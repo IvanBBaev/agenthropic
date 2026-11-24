@@ -9,7 +9,7 @@ address, auth, and whether the tool can spawn a `claude` subprocess). **The key
 takeaway: no audited project — including the 28.4k-star baseline — combines more than
 two or three of these, and the ones that come closest each carry something not worth
 inheriting** (an insecure-by-default bind, a live remote-code-execution spawner, or a
-schema welded to a vendor's own product). That gap, not a feature wish-list, is why
+schema tied to a vendor's own product). That gap, not a feature wish-list, is why
 agenthropic exists; see [the moat](the-moat.md) for the full evidence trail behind each
 missing capability.
 
@@ -106,7 +106,7 @@ Legend: **✅** shipped and confirmed · **⚠️** partial or caveated · **❌
 | `davila7/claude-code-templates` (28.4k★, MIT) | ❌ flat leaderboard/timeline only | ❌ | ❌ in-memory TTL cache | ❌ | ❌ |
 | `simple10/agents-observe` (607★, MIT) | ⚠️ real `buildAgentTree()` parent→child tree + force-directed graph, but edges are event-derived at render time, session-scoped, never persisted as first-class rows | ❌ | ✅ SQLite (`projects`/`sessions`/`agents`/`events`/`filters`) | ❌ | ❌ single-host |
 | `hoangsonww/Claude-Code-Agent-Monitor` (92,163 LOC, MIT) | ⚠️ real nested tree via a persisted `agents.parent_agent_id` column, recursively rendered — but the flagship `OrchestrationDAG.tsx` is a **type-aggregated**, 3–4-layer diagram of agent *categories*, not a per-instance graph | — no cost/pricing schema or live delegation-savings metric documented in the audit | ✅ 12-table schema, dual SQLite driver | ✅ first-class `formatTelegram` webhook provider + `alert_rules`/`webhook_targets`/`webhook_deliveries` schema | ❌ single-host |
-| `ek33450505/claude-code-dashboard` ("CAST", 3★) | — no hierarchy feature documented | ✅ delegation-savings metric (`analytics.ts:233-310`); pricing table hardcoded, re-verify | ✅ persisted, but **welded to a separate CAST host product** — 37/51 route files import `getCastDb` | ❌ | ❌ single-host |
+| `ek33450505/claude-code-dashboard` ("CAST", 3★) | — no hierarchy feature documented | ✅ delegation-savings metric (`analytics.ts:233-310`); pricing table hardcoded, re-verify | ✅ persisted, but **tied to a separate CAST host product** — 37/51 route files import `getCastDb` | ❌ | ❌ single-host |
 | `disler/claude-code-hooks-multi-agent-observability` (1,475★) | ❌ server **drops** `agent_id`/`agent_type` on ingest (`db.ts:127`); single flat `events` table, no parent column, no graph library anywhere | ❌ | ✅ SQLite `events` table, but flat — no hierarchy to persist | ❌ | ❌ single-host |
 | `NirDiamant/claude-watch` | ❌ no parent→child nesting, no `SubagentStop` handling at all | ❌ | ✅ SQLite via `/api/events` | ❌ | ❌ single-host |
 
@@ -149,7 +149,7 @@ non-negotiable posture (in full on [the security model](../security/model.md)):
   herring; the permission mode is the actual lever. The spawner is cleanly excisable
   (~6 files, one mount line, one table) if that codebase were ever touched — but
   agenthropic never builds this surface at all.
-- **Best pattern worth stealing:** CAST's `controlGate.ts` — read-only by default,
+- **Best pattern worth reusing:** CAST's `controlGate.ts` — read-only by default,
   non-safe verbs 404 unless a control flag **and** a token are both set,
   `timingSafeEqual` compare, mounted before the router. ~73 dependency-free lines.
   Adopted regardless of what else is grafted (see [the moat §5](the-moat.md)).
@@ -241,8 +241,8 @@ Edges come from JSONL alone.)*
   best Telegram provider in the whole survey (`formatTelegram`,
   `webhook-providers.js:177`). It also carries a live RCE (`/api/run`) and is
   maintained by a single author across 92,163 lines of code.
-- **CAST** (`ek33450505/claude-code-dashboard`, **C**) has two genuinely worth-stealing
-  ideas — the `controlGate.ts` auth shape and the delegation-savings formula — welded
+- **CAST** (`ek33450505/claude-code-dashboard`, **C**) has two genuinely reusable
+  ideas — the `controlGate.ts` auth shape and the delegation-savings formula — tied
   to a companion agent OS: 37 of 51 route files import `getCastDb`, so it can't be
   lifted out cleanly, and "MIT" is a README badge only (no `license` field, no
   `LICENSE` file).

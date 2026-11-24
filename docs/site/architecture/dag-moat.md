@@ -130,7 +130,7 @@ The second word matters because at least one audited rival built something that 
 like a DAG but collapses individual agent runs into categories. `DESIGN.md` §6 is
 explicit that this is not the same thing, and names it directly:
 
-> "`hoangsonww`'s 'DAG cockpit' is **oversold** — `OrchestrationDAG.tsx` is a
+> "`hoangsonww`'s 'DAG cockpit' is **narrower than its name suggests** — `OrchestrationDAG.tsx` is a
 > *type-aggregated* 3–4 layer diagram; its true nesting is a collapsible indented tree
 > reconstructed post-hoc on `SubagentStop`. Study its D3 Sankey / aggregate polish, but
 > know that the *global, persistent, per-instance* DAG (§2.1) is the thing we still have

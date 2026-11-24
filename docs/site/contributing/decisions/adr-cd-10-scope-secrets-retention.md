@@ -160,8 +160,8 @@ was written on 2026-09-09, and the stopwatch run is the owner's.
 ## Context
 
 Three separate risks compound if left undecided together: **scope creep** (a solo owner
-out-building a 28.4k★ incumbent on five axes plus a coverage gate plus a docs site is, in the
-Holistic lens's words, "the exact hoangsonww enterprise-cosplay-over-solo-project trap," §4.6);
+out-building a 28.4k★ incumbent on five axes plus a coverage gate plus a docs site is, per the
+Holistic lens (§4.6), the same over-scoping risk the hoangsonww assessment describes);
 **secret handling** (the Telegram bot token must never reach SQLite, the SSE stream, or the
 browser); and **unbounded local storage growth** (a local-first tool that never prunes its own
 history eventually chokes on its own data).
@@ -196,8 +196,8 @@ Supporting evidence, `development-plan.md`:
 
 ## Consequences
 
-- **Positive:** keeps a solo owner inside a shippable MVP instead of the "enterprise-cosplay"
-  trap; the Telegram secret never touches a code path that could leak it into a log, a SQLite
+- **Positive:** keeps a solo owner inside a shippable MVP instead of an over-scoped
+  build; the Telegram secret never touches a code path that could leak it into a log, a SQLite
   dump, or a browser payload; storage growth is bounded from the first release, not retrofitted.
 - **Negative / costs:** deferring fleet means the near-zero-cost `instance`/`host_id` hedge
   (ADR-0002, LB2) is paid now for value that may only be realized much later — a bet the

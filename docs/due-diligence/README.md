@@ -30,8 +30,8 @@ the disciplined.
 | [security.md](security.md) | Cross-cutting security reality (0.0.0.0, no-op auth, RCE, SSRF) + Mac Mini hardening checklist |
 | [recommendation.md](recommendation.md) | The decision, its rationale, the step plan, alternatives, and open questions |
 | [projects/simple10.md](projects/simple10.md) | **A−** — my pick as base |
-| [projects/hoangsonww.md](projects/hoangsonww.md) | **B−** — study, don't adopt blind |
-| [projects/cast.md](projects/cast.md) | **C** — two ideas worth stealing, else lock-in |
+| [projects/hoangsonww.md](projects/hoangsonww.md) | **B−** — study; adopt only after review |
+| [projects/cast.md](projects/cast.md) | **C** — two reusable ideas; coupled to its host |
 | [projects/disler.md](projects/disler.md) | **C−** — teaching example, no tests, no license |
 | [projects/nirdiamant.md](projects/nirdiamant.md) | **C+** — wrong shape (flat feed) |
 | [projects/claude-code-templates.md](projects/claude-code-templates.md) | The 28.4k★ tool the panel missed — the baseline to differentiate against |

@@ -236,12 +236,12 @@ packages and Definition-of-Done that turn each rule into CI-blocking code).
 
   The pattern this generalizes — read-only-by-default, non-safe verbs gated,
   constant-time compare, mounted before the router — is `cast`'s ~73-line
-  `controlGate.ts`, named as the auth-gate shape worth stealing in `ai/DESIGN.md` §7
+  `controlGate.ts`, named as the auth-gate shape worth reusing in `ai/DESIGN.md` §7
   and `docs/analysis/development-plan.md`'s track notes. It is **clean-room
   reimplemented**, not copied: `cast` carries no OSS license (`package.json` sets
   `private: true`, no `LICENSE` file), so it is all-rights-reserved by Berne default
   per CD-9 — see [licensing & provenance](../contributing/licensing.md). Note also
-  that stealing the *pattern* is not enough on its own: `cast` itself still binds
+  that reusing the *pattern* is not enough on its own: `cast` itself still binds
   `0.0.0.0` and leaves GET reads unauthenticated despite that same gate existing —
   rule 1 and rule 5 close exactly the gap that example leaves open.
 

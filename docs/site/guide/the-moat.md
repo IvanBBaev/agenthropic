@@ -127,7 +127,7 @@ per-session parent column with no cross-session graph:
   root synthesis, rendered by a dependency-free N-body force graph. But the edges are
   **derived from the event stream at render time, session-scoped**, never persisted as
   first-class rows (due-diligence [`projects/simple10.md`](../../due-diligence/projects/simple10.md)).
-- `hoangsonww`'s much-advertised "DAG cockpit" (`OrchestrationDAG.tsx`) is **oversold**:
+- `hoangsonww`'s advertised "DAG cockpit" (`OrchestrationDAG.tsx`) is **narrower than its name suggests**:
   it is a *type-aggregated*, 3–4-layer diagram of agent categories, not a per-instance
   orchestration graph. Its true nesting is a collapsible indented tree — genuinely
   backed by a persisted `agents.parent_agent_id` column, but session-scoped and
@@ -136,7 +136,7 @@ per-session parent column with no cross-session graph:
   [`projects/hoangsonww.md`](../../due-diligence/projects/hoangsonww.md);
   `DESIGN.md` §6).
 - `disler`'s server **drops** `agent_id`/`agent_type` on ingest (`db.ts:127`) — the
-  hierarchy is a dead path; no parent column, no graph library anywhere in the
+  hierarchy is not stored as structure; no parent column, no graph library anywhere in the
   dependency tree (due-diligence [`projects/disler.md`](../../due-diligence/projects/disler.md)).
   It survives on this page only as the clearest teaching example of the hook→HTTP→SQLite→WS
   ingest loop (`send_event.py`, ~180 lines).
@@ -387,9 +387,9 @@ panel's):
 | Project | Independent grade | Role |
 |---|---|---|
 | `simple10` | **A−** | Corrected #1 fork candidate |
-| `hoangsonww` | B− | Study & harvest (Telegram provider only), don't adopt blind |
-| `cast` | C | Harvest two ideas (control gate, delegation-savings), then walk away |
-| `nirdiamant` | C+ | One pattern worth stealing (run-checkpoint) |
+| `hoangsonww` | B− | Study & reuse (Telegram provider only); adopt only after review |
+| `cast` | C | Reuse two ideas (control gate, delegation-savings); not a base |
+| `nirdiamant` | C+ | One pattern worth reusing (run-checkpoint) |
 | `disler` | C− | Teaching example only |
 | `claude-code-templates` | C *(for this need)* | The baseline to differentiate against |
 
@@ -423,13 +423,12 @@ still doesn't have, and what it would drag in if adopted:
   This is the exact anti-pattern this project's design forbids outright
   (`DESIGN.md` §8) — we never add a browser-driven `claude`
   spawner, full stop.
-- **`hoangsonww` is bus-factor-1 across 92k LOC**, with "enterprise cosplay over a solo
-  project" red flags (70 badges, a 207 KB `ARCHITECTURE.md`) — adopting it wholesale is
+- **`hoangsonww` is bus-factor-1 across 92k LOC**, with a documentation and
+  feature surface sized for a team (70 badges, a 207 KB `ARCHITECTURE.md`) — adopting it wholesale is
   a real, ongoing support burden for a single owner
   ([`projects/hoangsonww.md`](../../due-diligence/projects/hoangsonww.md); echoed as a
-  named risk in concept-analysis-v2's Holistic lens, §4.6: "a solo owner out-building a
-  28.4k★ incumbent on five axes... is the exact hoangsonww
-  enterprise-cosplay-over-solo-project trap").
+  named risk in concept-analysis-v2's Holistic lens, §4.6: a solo owner out-building a
+  28.4k★ incumbent on five axes repeats the same over-scoping risk).
 
 `DESIGN.md` §0 states the resolution directly: "the audit's §6
 shows the genuine product surface is *what none of the six delivers*... a real

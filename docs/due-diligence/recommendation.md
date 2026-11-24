@@ -57,7 +57,7 @@ See [projects/simple10.md](projects/simple10.md) for the full evidence.
   `hoangsonww` loopback-only, **delete `run.js`/`run-spawner.js` first** (RCE), and
   accept the bus-factor-1 support burden on 92k LOC by a single author.
 - **Do not** base anything commercial on `disler` (no license, no tests, no hierarchy)
-  or `cast` (CAST-OS lock-in — 37/51 routes welded to `getCastDb` — + license-by-badge).
+  or `cast` (coupled to CAST-OS — 37/51 routes depend on `getCastDb` — + license-by-badge).
 - **Build-from-scratch** stays on the table as a later option, but forking simple10 is
   strictly faster to a working DAG and inherits its test suite; a clean rebuild is only
   justified if the graft/extend work reveals simple10's model is a poor fit.

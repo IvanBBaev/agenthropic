@@ -13,7 +13,7 @@
 still undefined.**
 
 **Scope discipline held.** No fleet, no multi-tenancy, no vector-DB feed. The solo
-owner did not build the enterprise-cosplay version. That is the load-bearing half of
+owner did not build the over-scoped version. That is the load-bearing half of
 this ADR and it survived contact with an actual implementation.
 
 **The fleet hedge is on one table, not "every row."** The criterion below says
@@ -118,7 +118,7 @@ From `concept-analysis-v2.md` §6 ("Product / business") and §4.5 (Gap #7, #9):
 
 ## Consequences
 
-- **Positive:** avoids the exact "enterprise-cosplay-over-solo-project" trap the Holistic lens
+- **Positive:** avoids the over-scoping risk the Holistic lens
   names as a live risk (§4.6, seam 3) — a solo owner attempting fleet + multi-tenancy + a
   coverage gate + a docs site simultaneously. Keeps the schema future-proof for a second host
   without paying multi-tenancy engineering cost today.

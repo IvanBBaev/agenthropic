@@ -1,7 +1,7 @@
 # NirDiamant/claude-watch — **C+**
 
-**Panel:** C+ (v1) / 2.6 (v2) · **Independent:** **C+** = · **Role: complement at
-best; one pattern worth stealing.**
+**Panel:** C+ (v1) / 2.6 (v2) · **Independent:** **C+** = · **Role: possible complement;
+one pattern worth reusing.**
 
 The one project where the panel's grade holds. It ingests live tool-calls correctly
 but renders them in the wrong shape for `agenthropic`.
@@ -9,8 +9,8 @@ but renders them in the wrong shape for `agenthropic`.
 ## What it does
 
 - Real live ingest: hook → `/api/events` → SQLite → WebSocket.
-- Renders as a **flat chronological feed**, fronted by a gimmicky static-config
-  **"brain-scanner"** — which is just a regex keyword classifier, not real analysis.
+- Renders as a **flat chronological feed**, fronted by a static-config
+  **"brain-scanner"** view — a regex keyword classifier rather than a semantic analysis.
 
 ## Why it's the wrong shape
 
@@ -25,7 +25,7 @@ but renders them in the wrong shape for `agenthropic`.
 - **Command injection** in the snapshot name via a double-quoted `execSync` `$(...)`.
 - **No LICENSE file**, though MIT is declared.
 
-## The one pattern worth stealing
+## The one pattern worth reusing
 
 - Its **non-destructive run-checkpoint**: git `stash` + tag to snapshot working state
   around a run, without a destructive reset. A clean idea, portable to `agenthropic`'s
@@ -33,5 +33,6 @@ but renders them in the wrong shape for `agenthropic`.
 
 ## Verdict
 
-Correct ingest, wrong visualisation, privacy-leaky AI feature, injectable. A possible
+Correct ingest, a visualisation that does not fit this use case, an AI feature that
+sends file contents to a third-party API, and a command-injection path. A possible
 complement, never a base. **C+.**

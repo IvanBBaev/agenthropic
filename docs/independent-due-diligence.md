@@ -57,26 +57,26 @@ The panel's grades are **systematically biased toward the flashy-but-fragile** (
 - **Clean:** MIT + real LICENSE, ports/adapters storage, strategy-pattern agent classes (Claude Code + Codex + `hermes`), arm64 multi-arch image. Highest forkability for an OPCⁿ product.
 - **Must fix before exposure:** binds **0.0.0.0**, wildcard CORS, **zero auth**, stores full tool payloads. Bind 127.0.0.1 + add a token first.
 
-### hoangsonww/Claude-Code-Agent-Monitor — **B−** (study, don't adopt blind)
+### hoangsonww/Claude-Code-Agent-Monitor — **B−** (study; adopt only after review)
 - **Real, well-tested core:** 92,163 LOC (exact), 12-table schema, dual SQLite driver (`better-sqlite3` + `node:sqlite` fallback), 1,478 server + 427 client assertions. Nested subagent tree is real (`SessionDetail.tsx:676-810` recursive `renderAgentNode`, backed by `agents.parent_agent_id`); issue #200 nested-hierarchy fix is the HEAD merge.
-- **But the "DAG cockpit" is oversold:** `OrchestrationDAG.tsx` is a **type-aggregated 3–4 layer** diagram, not a per-instance orchestration graph; the true nesting is a collapsible **indented tree**, reconstructed post-hoc on `SubagentStop`.
-- **The RCE is real and the report mis-diagnosed it:** `/api/run` (`server/routes/run.js`) accepts `permission-mode` from the browser body and `ALLOWED_PERMISSION_MODES` includes **`bypassPermissions`** (`run.js:96`) → spawns `claude --permission-mode bypassPermissions` in any absolute cwd = code exec as the host user. `DASHBOARD_TOKEN` auth is **opt-in and a no-op when unset** (`security.js:133`). On 0.0.0.0 without a token this is a self-hosted RCE box. Good news: the spawner is **cleanly excisable** (≈6 files + 1 mount line + 1 table).
+- **The "DAG cockpit" is narrower than described:** `OrchestrationDAG.tsx` is a **type-aggregated 3–4 layer** diagram, not a per-instance orchestration graph; the true nesting is a collapsible **indented tree**, reconstructed post-hoc on `SubagentStop`.
+- **The RCE is real and the report mis-diagnosed it:** `/api/run` (`server/routes/run.js`) accepts `permission-mode` from the browser body and `ALLOWED_PERMISSION_MODES` includes **`bypassPermissions`** (`run.js:96`) → spawns `claude --permission-mode bypassPermissions` in any absolute cwd = code exec as the host user. `DASHBOARD_TOKEN` auth is **opt-in and a no-op when unset** (`security.js:133`). On 0.0.0.0 without a token, any client that can reach the port can run code on the host. Good news: the spawner is **cleanly excisable** (≈6 files + 1 mount line + 1 table).
 - **Its genuine edge for Ivan:** first-class **`formatTelegram`** provider (`webhook-providers.js:177`) + `alert_rules`/`webhook_targets`/`webhook_deliveries` schema — the easiest Telegram bridge in the set.
-- **Bus factor = 1:** all 208 source files `@author Son Nguyen`. 70 badges, 207 KB `ARCHITECTURE.md`, 202 KB landing page — enterprise cosplay over a solo project.
+- **Bus factor = 1:** all 208 source files carry the same single `@author` tag. 70 badges, 207 KB `ARCHITECTURE.md`, 202 KB landing page — a large documentation surface for a single-maintainer project.
 
 ### ek33450505/claude-code-dashboard (CAST) — **C**
-- **Best security *pattern* (steal it):** `controlGate.ts` — read-only by default, non-safe verbs 404 unless `CAST_DASHBOARD_CONTROL=1` + `DASHBOARD_TOKEN`, `timingSafeEqual`, mounted before the router. 73 lines, dependency-free, drop-in.
-- **Best cost idea (steal it):** delegation-savings — `analytics.ts:233-310` re-prices Haiku sessions at Sonnet rates, conservative `max(0, sonnetEquiv − actualHaiku)`, runs off `~/.claude` JSONL. ~50 LOC, portable. (Pricing table is hardcoded/stale — re-verify.)
-- **But it's a lock-in trap:** **37 of 51 route files** import `getCastDb`; schema is "owned by CAST"; without the separate CAST agent OS ~72% of routes 503/empty. The "MIT" is a **README badge only** — `package.json` has `private:true`, no `license` field, no LICENSE file = all-rights-reserved. And despite "localhost", `index.ts:101` binds **0.0.0.0** with unauth GET reads that dump every table. Self-published "audit" ≠ third-party assurance. 3★, one maintainer.
+- **Best security *pattern* (reuse it):** `controlGate.ts` — read-only by default, non-safe verbs 404 unless `CAST_DASHBOARD_CONTROL=1` + `DASHBOARD_TOKEN`, `timingSafeEqual`, mounted before the router. 73 lines, dependency-free, drop-in.
+- **Best cost idea (reuse it):** delegation-savings — `analytics.ts:233-310` re-prices Haiku sessions at Sonnet rates, conservative `max(0, sonnetEquiv − actualHaiku)`, runs off `~/.claude` JSONL. ~50 LOC, portable. (Pricing table is hardcoded/stale — re-verify.)
+- **But it is tightly coupled to its host:** **37 of 51 route files** import `getCastDb`; schema is "owned by CAST"; without the separate CAST agent OS ~72% of routes 503/empty. The "MIT" is a **README badge only** — `package.json` has `private:true`, no `license` field, no LICENSE file = all-rights-reserved. And despite "localhost", `index.ts:101` binds **0.0.0.0** with unauth GET reads that dump every table. Its security audit is self-authored, not a third-party assessment. 3★, one maintainer.
 
-### disler/…observability — **C−** (the emperor has no tests)
-- **Its subagent data is a dead path:** the hook *sends* `agent_id`/`agent_type`, but the **server drops them** (`db.ts:127`) — they survive only inside a JSON blob. Schema is a single `events` table; **no parent column, no graph library anywhere** (no d3/cytoscape/dagre/reactflow). "Trace every task handoff across the swarm" is flat swim-lanes keyed on an app label.
-- **Zero tests. No license** (`private:true`, no `license` field → all-rights-reserved = hard OPCⁿ blocker). **Stalled 8 Feb 2026.** Effectively **1 real runtime dep** (Vue) + two dead deps.
-- **Security unfit for exposure:** unauth `POST /events`, CORS `*`, and an **SSRF** vector (server dials an arbitrary `responseWebSocketUrl` from the payload, `index.ts:198-201`); the `.env` guard is commented out.
+### disler/…observability — **C−** (teaching example only)
+- **Its subagent data is not persisted as structure:** the hook *sends* `agent_id`/`agent_type`, but the **server drops them** (`db.ts:127`) — they survive only inside a JSON blob. Schema is a single `events` table; **no parent column, no graph library anywhere** (no d3/cytoscape/dagre/reactflow). "Trace every task handoff across the swarm" is flat swim-lanes keyed on an app label.
+- **Zero tests. No license** (`private:true`, no `license` field → all-rights-reserved = hard OPCⁿ blocker). **No commits since 8 Feb 2026.** Effectively **1 real runtime dep** (Vue) + two dead deps.
+- **Not suitable for network exposure:** unauth `POST /events`, CORS `*`, and an **SSRF** vector (server dials an arbitrary `responseWebSocketUrl` from the payload, `index.ts:198-201`); the `.env` guard is commented out.
 - **Value:** its ~180-line `send_event.py` hook→HTTP→SQLite→WS loop is the clearest *teaching* example of the ingest pattern. Learn from it; do not build on it.
 
 ### NirDiamant/claude-watch — **C+** (wrong shape)
-- Genuinely ingests live tool-calls (hook→`/api/events`→SQLite→WS), but renders them as a **flat feed** behind a gimmicky static-config "brain-scanner" (regex keyword classifier). **No parent→child nesting, no `SubagentStop`.** Its only AI feature needs `ANTHROPIC_API_KEY` and ships your files to Anthropic. Zero tests; a command-injection in the snapshot name (`execSync` double-quoted `$(...)`). Complement at best. Worth stealing: the git-`stash`+tag non-destructive **run-checkpoint** pattern.
+- Genuinely ingests live tool-calls (hook→`/api/events`→SQLite→WS), but renders them as a **flat feed** behind a static-config "brain-scanner" view (a regex keyword classifier). **No parent→child nesting, no `SubagentStop`.** Its only AI feature needs `ANTHROPIC_API_KEY` and sends file contents to the Anthropic API. Zero tests; a command-injection in the snapshot name (`execSync` double-quoted `$(...)`). A possible complement. Worth reusing: the git-`stash`+tag non-destructive **run-checkpoint** pattern.
 
 ---
 
@@ -122,7 +122,7 @@ Confirmed gaps, true across all six:
 
 **If instead the priority is out-of-box richness today over clean-ownership:** adopt `hoangsonww` loopback-only, delete `run.js`/`run-spawner.js` first, and accept the bus-factor-1 support burden on 92k LOC.
 
-**Do not** base anything commercial on `disler` (no license) or `cast` (CAST-OS lock-in + license-by-badge).
+**Do not** base anything commercial on `disler` (no license) or `cast` (coupled to CAST-OS + license-by-badge).
 
 ---
 

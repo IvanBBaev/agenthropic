@@ -17,12 +17,12 @@ as beta software you must harden before it touches a network.
 
 ## The two standouts (opposite directions)
 
-- **Worst:** `hoangsonww`. On 0.0.0.0 with no token set, `/api/run` is a remote code
-  execution box — a browser request runs `claude` with `bypassPermissions` as the host
+- **Worst:** `hoangsonww`. On 0.0.0.0 with no token set, `/api/run` allows remote code
+  execution — a browser request runs `claude` with `bypassPermissions` as the host
   user in an attacker-chosen directory. The concurrency cap the report flagged is
   irrelevant; the permission mode is the lever. **Good news:** the spawner is cleanly
   excisable (~6 files + one mount line + one table) — delete it and this drops away.
-- **Best pattern (steal it):** `cast`'s `controlGate.ts` — read-only by default,
+- **Best pattern (reuse it):** `cast`'s `controlGate.ts` — read-only by default,
   non-safe verbs 404 unless `CAST_DASHBOARD_CONTROL=1` **and** `DASHBOARD_TOKEN` set,
   `timingSafeEqual` comparison, mounted before the router. ~73 lines, dependency-free,
   drop-in. Adopt this shape regardless of which base wins.

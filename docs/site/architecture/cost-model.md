@@ -246,7 +246,7 @@ must be dated rather than a single constant:
 > **Why.** Turns a silent staleness liability into a failing test.
 
 This directly answers the anti-pattern this system deliberately avoids. `cast`'s
-delegation-savings formula is worth stealing (§7 below), but its pricing table is, in
+delegation-savings formula is worth reusing (§7 below), but its pricing table is, in
 the source, **hardcoded and stale** (concept-analysis.md §6.4). The concept review
 names the concrete threat: the model lineup is **actively churning**
 (named examples as of the source analysis: *Opus 4.8, Sonnet 5, Haiku 4.5, Fable 5* —
@@ -707,7 +707,7 @@ given workload to a cheaper model, not merely decorate a dashboard tile.
 
 ## 8. Licensing: clean-room, not copy-paste
 
-`cast`'s delegation-savings formula is a pattern worth stealing; its **source code is
+`cast`'s delegation-savings formula is a pattern worth reusing; its **source code is
 not**. `cast` carries no `license` field and no LICENSE file — "MIT" appears only as a
 README badge, which under Berne convention makes it **all-rights-reserved by default**
 (concept-analysis.md §6.2; concept-analysis-v2 CD-9). The canonical rule:

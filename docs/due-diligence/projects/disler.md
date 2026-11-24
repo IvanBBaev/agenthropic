@@ -4,9 +4,10 @@
 example only.**
 
 The most-starred candidate (**1,475★ / 385 forks**, vs the report's "~1,400 / 372"),
-and the biggest gap between reputation and substance. **Stalled 2026-02-08.**
+and the widest gap between its popularity and its fit for this use case. **No commits
+since 2026-02-08.**
 
-## The subagent data is a dead path
+## Subagent data is not persisted as structure
 
 - The hook **sends** `agent_id` / `agent_type`, but the **server drops them**
   (`db.ts:127`) — they survive only inside an opaque JSON blob, not as columns.
@@ -21,9 +22,9 @@ and the biggest gap between reputation and substance. **Stalled 2026-02-08.**
 - **No license** — `private:true`, no `license` field → all-rights-reserved. A hard
   OPCⁿ blocker.
 - Effectively **one real runtime dependency** (Vue) plus two dead deps.
-- Stalled since 8 Feb 2026.
+- No commits since 8 Feb 2026.
 
-## Security — unfit for exposure
+## Security — not suitable for network exposure
 
 - Unauthenticated `POST /events`; **CORS `*`**.
 - **SSRF**: the server dials an arbitrary `responseWebSocketUrl` taken from the request
@@ -39,5 +40,6 @@ and the biggest gap between reputation and substance. **Stalled 2026-02-08.**
 
 ## Verdict
 
-Popular, but hollow: no hierarchy, no tests, no license, stalled, and insecure. Learn
-the pattern from its hook script and move on. **C−.**
+Popular and a clear introduction to the pattern, but without hierarchy, tests, a
+license, recent activity or an exposure-safe server, it is not a base for this
+project. Its hook script is the part worth studying. **C−.**

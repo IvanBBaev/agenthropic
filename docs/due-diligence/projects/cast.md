@@ -1,14 +1,14 @@
 # ek33450505/claude-code-dashboard (CAST) — **C**
 
-**Panel:** B− (v1) / 3.8 (v2) · **Independent:** **C** ▼ · **Role: harvest two
-ideas, then walk away.**
+**Panel:** B− (v1) / 3.8 (v2) · **Independent:** **C** ▼ · **Role: source of two
+reusable ideas, not a base.**
 
 Metrics: **3★**, single maintainer (`ek33450505`). The Tauri desktop app it advertises
 lives in a **separate repo**. "MIT" appears only as a README badge — `package.json` has
 `private:true`, **no `license` field, and no LICENSE file** = all-rights-reserved by
 default.
 
-## Two things genuinely worth stealing
+## Two ideas worth reusing
 
 ### 1. The security shape — `controlGate.ts`
 - Read-only by default: non-safe HTTP verbs return **404** unless
@@ -25,16 +25,16 @@ default.
 
 ## Why it's still a C
 
-- **Lock-in trap.** **37 of 51 route files** import `getCastDb`; the schema is "owned
+- **Tight coupling to its host.** **37 of 51 route files** import `getCastDb`; the schema is "owned
   by CAST." Without the separate CAST agent OS running, ~72% of routes return 503 /
   empty. You cannot lift the dashboard cleanly away from its host product.
 - **License-by-badge** (above) — a hard blocker for anything OPCⁿ-commercial.
-- **Security theatre on reads.** Despite "localhost" framing, `index.ts:101` binds
+- **Reads are unauthenticated.** Despite "localhost" framing, `index.ts:101` binds
   **0.0.0.0**, and unauthenticated GET routes dump every table. The write-gate is good;
   the read side is wide open.
-- Self-published "security audit" ≠ third-party assurance.
+- The published security audit is self-authored, not a third-party assessment.
 
 ## Verdict
 
-A welded-in companion dashboard for a niche agent OS, not a portable base. Harvest
-`controlGate.ts` and the delegation-savings formula; ignore the rest. **C.**
+A companion dashboard built for a specific agent OS, not a portable base. The
+`controlGate.ts` pattern and the delegation-savings formula are the reusable parts. **C.**

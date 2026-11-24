@@ -74,8 +74,8 @@ Two additional per-project facts sharpen the read:
   patch: bind `127.0.0.1`, add a `DASHBOARD_TOKEN`, same-origin WS check"
   (`docs/due-diligence/projects/simple10.md`).
 - `hoangsonww` was the **due-diligence panel's primary pick** before the independent
-  audit corrected the tie-break (DESIGN §0) — and it is simultaneously "the most
-  dangerous... of the serious options" (`docs/due-diligence/projects/hoangsonww.md`).
+  audit corrected the tie-break (DESIGN §0) — and it is simultaneously the one "with the largest
+  security surface" of the serious options (`docs/due-diligence/projects/hoangsonww.md`).
   The most feature-rich candidate in the set ships the worst finding in the set. That
   correlation is the whole reason this page exists: richness and safety were not the
   same axis anywhere in the field, so agenthropic cannot inherit the former and assume
@@ -246,8 +246,8 @@ attempt is needed to exfiltrate session contents, tool payloads, or cost data; a
    the report's originally-flagged "concurrency cap of 10,000" is a red herring; **the
    permission mode is the actual lever.**
 
-Put together: on an unconfigured install, this is — in
-`docs/due-diligence/projects/hoangsonww.md`'s own words — "a self-hosted RCE box." It
+Put together: on an unconfigured install, this means — in
+`docs/due-diligence/projects/hoangsonww.md`'s words — "any client that can reach the port can run code on the host." It
 is the single worst finding across every project audited (`docs/due-diligence/security.md`,
 "The two standouts").
 
