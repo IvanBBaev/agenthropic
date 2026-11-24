@@ -39,6 +39,41 @@ Two operational notes:
   creating one. The site now serves at <https://ivanbbaev.github.io/agenthropic/>, so
   "CI builds & publishes on merge" is true of both halves.
 
+### Pages enablement history — moved from the workflow header 2026-11-24
+
+Until 2026-11-24 this history lived as a long comment block at the top of
+`.github/workflows/pages.yml` (OSS-16). It is recorded here so that the workflow
+keeps only what a reader of the YAML needs.
+
+- An earlier revision of the workflow header claimed that the `enablement: true`
+  input of `actions/configure-pages` removes the one-time *Settings → Pages* click.
+  **That claim was wrong**, and the workflow proved it. Run `30528892265` failed
+  before the input was added. Runs `31318246506` and `31879212583` failed twice more
+  after it was added, each with:
+
+  ```text
+  Get Pages site failed. Error: Not Found
+  Create Pages site failed. Error: Resource not accessible by integration
+  ```
+
+- `pages: write` lets a workflow *deploy to* an existing Pages site; it does not let
+  the default `GITHUB_TOKEN` *create* one. Creation needs a token with repository
+  administration rights, which a workflow token deliberately never has. So no
+  workflow edit could have fixed it, and every run failed at the *Configure Pages*
+  step. That failure was honest — loud, not a deploy to nowhere — but it was a red
+  run on `main` for as long as it lasted.
+- **Resolved 2026-08-25** by the owner-credentialled call quoted above. Run
+  `32863218759` was then re-run and succeeded; `/` and `/site/` both returned 200.
+  Check the state with `gh api repos/IvanBBaev/agenthropic --jq .has_pages` (→ `true`).
+- The `enablement: true` input is kept. It is idempotent now that the site exists,
+  and if the site were ever deleted, the denial message names the cause better than
+  a bare 404.
+- What enabling changed: `has_pages` is `true` and `docs/` is published at the
+  project's github.io URL. That is a deliberate public surface, and the only one —
+  the application itself stays bound to `127.0.0.1`. `docs/ai/` is git-excluded and
+  never present in the CI checkout, so no local-only harness file can reach the
+  published site.
+
 One note on the Context below: it quotes `CLAUDE.md`'s bootstrap-phase wording ("no
 code scaffolded yet"), which was accurate on 2026-07-04 and is not accurate now —
 implementation began 2026-07-11 ([ADR-0010](adr-cd-8-phase-0-spike.md)). The quote is
