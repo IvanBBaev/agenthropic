@@ -610,7 +610,7 @@ milestone record, not a second copy._
   as `9b6c6b3` on Ivan's explicit instruction (198 files, +27 133 / −1 113). CI is
   `success` on that commit, so the README badge now attests to Waves 1–4 rather than
   to the Phase-1 foundation alone. The 2026-07-31 → 2026-08-09 hardening span was
-  committed and pushed 2026-08-09, again on an explicit ask («пушвай»). Further
+  committed and pushed 2026-08-09, again on an explicit ask ("push"). Further
   commits still require their own explicit ask.
 - The two physical KC acts: open the friction log, install ≥1 rival dashboard.
 - **LABEL-ME ratification** — until the hand-labeled corpus exists, the Phase-0 numbers

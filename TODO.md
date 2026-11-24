@@ -3,46 +3,24 @@
 Open work for **agenthropic**, keyed to the work packages (WPs) in
 [`docs/analysis/development-plan.md`](docs/analysis/development-plan.md) as amended by
 [`best-path-decision.md`](docs/analysis/best-path-decision.md) §6 (applied 2026-07-06).
-Completed milestones move to [`DONE.md`](DONE.md). Context-free session? Read
-[`docs/analysis/PROJECT-STATE-2026-07-06.md`](docs/analysis/PROJECT-STATE-2026-07-06.md) first.
+Completed milestones move to [`DONE.md`](DONE.md). For the project's history and the
+document map, see [`docs/analysis/PROJECT-STATE-2026-07-06.md`](docs/analysis/PROJECT-STATE-2026-07-06.md).
 
 > **Status:** `[ ]` open · `[~]` in progress · `[x]` done (then move to `DONE.md`).
-> **No production code starts until `WP-S7` reads GO** — that gate (CD-8) is encoded as
-> `WP-F1 → WP-S7`. **v1.0 = the DAG + cost cockpit answering the five daily questions —
-> no alerts** (best-path §6.1).
-> **⚠️ OWNER OVERRIDE 2026-07-11:** Ivan explicitly instructed implementation start in
-> chat ("пускай агенти и започвай да имплементираш") after being repeatedly informed that
-> CD-8's remaining conditions (LABEL-ME ratification of the CONDITIONAL GO; KC-0's two
-> physical boxes) were the block. Per the instruction-precedence rules, an explicit
-> current-chat owner instruction outranks this board — **scaffolding began 2026-07-11.**
-> The override does NOT touch: the security invariants, the KC calendar (KC-0's two open
-> boxes below are still Ivan's, deadline 2026-07-13), the LABEL-ME ratification (numbers
-> stay PROVISIONAL), or the no-commit-without-explicit-ask rule.
-> **⚠️ OWNER OVERRIDE 2026-07-18:** KC-0's date (2026-07-13) passed with its two physical
-> boxes still unchecked — the default branch is archive. Ivan explicitly instructed in chat
-> ("пускай Fable агенти и довършвай роудмапа") that implementation work continue; per the
-> instruction-precedence rules that explicit current-chat instruction outranks the default.
-> The override covers DISPATCHING ONLY: the two physical acts (open the friction log;
-> install ≥1 rival dashboard) remain Ivan's and remain open, KC-1 (2026-07-27) still turns
-> on the friction log, nothing is archived, and all other invariants stay intact.
-> **⚠️ OWNER OVERRIDE 2026-07-29:** KC-1's date (2026-07-27) also passed unmet. Two of its
-> three clauses were satisfied long ago (the WP-S7 verdict is written; the THROWAWAY
-> DAG-with-dollars render exists), but the third — "the friction log has not crowned a
-> rival" — was never *satisfiable*, because the log was never opened; an unopened log
-> cannot report a reading. The default branch is therefore archive. Ivan again instructed
-> in chat ("пускай агенти и довършвай роудмапа") that work continue. Same scope as the
-> two overrides above: **dispatching only.** Nothing is archived, nothing is committed,
-> the physical acts stay open and stay Ivan's, the numbers stay PROVISIONAL, and the
-> security invariants are untouched.
-> **⚠️ OWNER OVERRIDE 2026-10-24:** Ivan was informed in chat that v2.0 is entered only via
-> KC-5 (14 consecutive days of daily v1.0 use + ≥3 friction-log entries wanting alerts —
-> neither satisfiable yet: v1.0 is untagged and the friction log was never opened) and that
-> roadmap §8 freezes new analysis. He then explicitly instructed: "започвай с кодирането".
-> Per the instruction-precedence rules this outranks KC-5's entry condition for the
-> **v2.0 alerts core (A1–A7 + A10) implementation only**. No new analysis document is
-> written (§8 stands); the design decisions below (Post-1.0 section) are implementation
-> choices inside the already-decided scope. KC-4 (v1.0 tag by 2026-12-01) is untouched and
-> still the date that matters; A8/A9 stay cut; every security invariant binds unchanged.
+> **v1.0 = the DAG + cost cockpit answering the five daily questions — no alerts**
+> (best-path §6.1). The original CD-8 gate ("no production code until `WP-S7` reads GO")
+> is history: implementation began 2026-07-11.
+>
+> **Owner decisions on the KC defaults.** Four times the owner explicitly chose to
+> continue where a checkpoint's default said otherwise: implementation start before the
+> CD-8 conditions were met (2026-07-11); continued work after KC-0 (2026-07-18) and
+> KC-1 (2026-07-29) passed unmet; and the v2.0 alerts core (A1–A7 + A10) built ahead of
+> KC-5's entry condition, shipping dark (2026-10-24). Each decision covered dispatching
+> work only. Nothing was archived; the open physical acts stayed open and the owner's;
+> the spike numbers stayed PROVISIONAL; no new analysis was written (roadmap §8); A8/A9
+> stayed cut; every security invariant binds unchanged. **KC-4 (v1.0 tagged by
+> 2026-12-01) was never overridden and is the date that matters.**
+>
 > **Schedule of record:** [`roadmap-v1-v2-2026-07-06.md`](docs/analysis/roadmap-v1-v2-2026-07-06.md)
 > — kill checkpoints **KC-0…KC-5 with default-death**. Gate A signs by **2026-07-13**
 > (KC-0) or the project archives by default; **v1.0 hard date 2026-12-01** (KC-4).
@@ -206,9 +184,9 @@ amended by best-path §6. Status as of **2026-07-29**: **Phases 1–2 are substa
 complete, Phase 3 is complete except its proof suites, Phase 4 is complete on the
 server side and in progress on the SPA.** _(Updated **2026-07-30**: the SPA landed too —
 all four views ship. Everything below is now **committed and pushed** — `9b6c6b3` on
-`main`, on Ivan's explicit "пушвай"; further commits still need their own explicit ask.)_
+`main`, on Ivan's explicit "push"; further commits still need their own explicit ask.)_
 _(Updated **2026-08-09**: the 2026-07-31 → 2026-08-09 hardening waves are committed and
-pushed on a second explicit «пушвай» — coverage pinned at **100/100/100/100 in all five
+pushed on a second explicit "push" — coverage pinned at **100/100/100/100 in all five
 packages** with zero pragmas and guard tests, the status lifecycle + WP-IN12 watchdog
 live, the corpus-scale benchmark + read-path fixes, the WP-D10 retention mechanism
 (values still OPEN-1/2/3), the web/API honesty audits, and the six approved audit
@@ -707,7 +685,7 @@ files / 1540 tests, 100/100/100/100 in all five packages**. New PROVISIONAL cons
   mutation said so. **Was still open** until 2026-09-09: whether `GenericRealtimeEventSchema`
   should exist at all, and whether `ingest-failed` deserves a typed arm — a CD-5
   transport-contract question (what an unknown event type over SSE is allowed to mean), not an
-  agent's call. Decided by D5 (Ivan, "всички", 2026-09-08), landed as L4 below.
+  agent's call. Decided by D5 (Ivan, "all", 2026-09-08), landed as L4 below.
 
   **CONTRACT HALF CLOSED 2026-09-09 (L4 / D5).** `GenericRealtimeEventSchema` and its type are
   deleted; `IngestFailedEventSchema` is the union's third arm — `type: Literal('ingest-failed')`,
@@ -968,7 +946,7 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     1.5× too high; whether the seed's figure was ever right is itself unratified (WP-C1).
     Recommended default: migration 19 with the official five-bucket rows at the same floor,
     shipped together with the WP-C1 ratification tick.
-    **Decided and applied 2026-09-26** (Ivan, in chat: "продължавай" after the D10 offer) as
+    **Decided and applied 2026-09-26** (Ivan, in chat: "continue" after the D10 offer) as
     **migration 20** — 19 had meanwhile gone to `claude-opus-5-5`. The pricing page re-read that
     day settles the "was the seed ever right" half too: footnote 3 says the $2 / $10 launch
     price "is now the standard price" and the scheduled 3 / 15 increase "will not occur", so the
@@ -1258,7 +1236,7 @@ not counted._
 **Open decisions from the audit (Ivan)** — found, verified here, deliberately not built. Each is a
 one-word answer; the recommended default is first.
 
-> **Decisions recorded 2026-09-30** (Ivan, in chat: "Всички (a)" — every recommended default
+> **Decisions recorded 2026-09-30** (Ivan, in chat: "all (a)" — every recommended default
 > accepted). Dispatched the same day in three disjoint lanes: D11 (web, `apps/web`), D14
 > (fixtures, `packages/test-fixtures`), D12/D13/D15–D19 (docs: `development-plan.md`,
 > `RELEASE.md`, `docs/site`). D15's throwaway PR is opened only on Ivan's separate go-ahead.

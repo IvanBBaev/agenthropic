@@ -44,7 +44,7 @@ snapshot in §4–§5.
 >    package. The three P0 moat proofs and the 12-scenario negative catalogue are green.
 > 2. **"No production code until Gate A + WP-S7 GO — CD-8 is still binding" no longer
 >    describes the operating reality.** CD-8 was **overridden by the owner in chat on
->    2026-07-11** ("пускай агенти и започвай да имплементираш"), and again on 2026-07-18
+>    2026-07-11** ("start the agents and begin implementing"), and again on 2026-07-18
 >    to keep dispatching past a failed checkpoint. The override covers **dispatching
 >    only** — it does not relax the security invariants, the LABEL-ME ratification
 >    (Phase-0 numbers stay **PROVISIONAL**), Ivan's two physical KC acts, or

@@ -159,8 +159,8 @@ each report keeps its full question list.
 
 ### 6.1 Answers — 2026-10-30 (owner delegation)
 
-Ivan delegated every open owner item on 2026-10-30 (in chat: "всичко което чака мен - искам да
-направиш необходимите анализи и да решиш проблема"). Each answer below was taken by the
+Ivan delegated every open owner item on 2026-10-30 (in chat: "everything that is waiting on me — I want you to
+do the necessary analyses and solve the problem"). Each answer below was taken by the
 coordinator on that delegation, after the check named in the "Basis" column. Where an answer
 departs from the recommendation, the row says why.
 

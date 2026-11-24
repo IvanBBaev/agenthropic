@@ -67,7 +67,7 @@ defect it closes.
 |---|---|---|---|
 | **W0-A** — CHANGELOG `[Unreleased]` for the uncommitted tree | agent | `CHANGELOG.md` | every user-visible change since 0.3.0 listed under Added/Changed/Fixed, in the file's existing voice |
 | **W0-B** — decision batch D1…D8 | **Ivan** | `TODO.md` (dated lines) | eight one-word answers recorded |
-| **W0-C** — commit + push on D1 | **Ivan** ("commit" / «пушвай») | — | CI `success` on the pushed SHA (`gh api …/actions/workflows/ci.yml/runs?branch=main&per_page=1`) |
+| **W0-C** — commit + push on D1 | **Ivan** ("commit" / "push") | — | CI `success` on the pushed SHA (`gh api …/actions/workflows/ci.yml/runs?branch=main&per_page=1`) |
 | **KC-2 tick** | orchestrator, on 2026-09-14 | `TODO.md` KC table | Phase 1–2 exit gates re-verified green; zero velocity rebases used |
 
 ### Wave 1 — closing the code residue (2026-09-15 → 2026-09-28)
