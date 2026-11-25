@@ -965,7 +965,8 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
   only log-raised defects; at most one velocity rebase.
 - [ ] **Wave 4 · 2026-11-09 → 2026-11-22 — release candidate** — R1 mechanical
   `RELEASE.md` §1–3/5/6 pass (agent) · R2 docs truth pass + `CHANGELOG` `[1.0.0]` + `DONE.md`
-  milestone + `0.3.0 → 1.0.0` (agent) · R3 the `[HUMAN]` boxes, COPY-with-attribution review,
+  milestone + `0.3.0 → 1.0.0` (agent; the last three done 2026-11-25, see Wave 5) · R3 the
+  `[HUMAN]` boxes, COPY-with-attribution review,
   live backup→restore drill, usability signature (Ivan).
   - **R1 rehearsed 2026-09-18** on the uncommitted tree (HEAD `39e565a` + 83 modified
     files): the appendix block — install, typecheck, lint, format:check, test (131 files /
@@ -1100,6 +1101,14 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
 - [ ] **Wave 5 · by 2026-12-01 (KC-4)** — release commit, `v1.0.0` tag, push (Ivan) ·
   post-tag CI/Pages/badges green, `DONE.md` closed, this board reduced to the KC-5 items
   (orchestrator). One week of buffer; the critical path is D1 → Wave 3's 14 days → R3.
+  - **Release prep done 2026-11-25** (`6015bb5..265f1dd`, merged into `main`, no tag, not
+    pushed): version `1.0.0` in all six manifests, `CHANGELOG.md` cut into a user-level
+    `[1.0.0]` section with link references (the per-change record moved to the `DONE.md`
+    appendix), v1.0.0 wording in `README.md`, `SECURITY.md` and the docs site, and the
+    `DONE.md` "Milestone 2" entry. No `RELEASE.md` box ticked. Open (Ivan): the
+    `[1.0.0]` date (`2026-12-01` is a placeholder), the §1–§5 runs on the release commit,
+    the tag and the GitHub Release, pushing `main` together with the tag, and the
+    `v0.3.0` decision. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 
