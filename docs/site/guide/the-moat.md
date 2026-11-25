@@ -75,6 +75,7 @@ doesn't change the "build" verdict.
 >   package is at version `0.3.0`, publishable (`publishConfig.access: public`) but never
 >   published, so a checkout is the only way to run any of it.
 >   Nothing on this page describes a download.
+>   *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
 >
 > The argument below is kept as the design record, with `*(As built: … )*` notes where a
 > specific claim resolved differently.

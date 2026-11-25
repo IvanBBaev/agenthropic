@@ -32,6 +32,7 @@ is no longer true — see the update immediately below.)*
 > **not released**: no tag, no published package — version `0.3.0`, publishable in
 > principle (`publishConfig.access: public`, no `private` flag on the root package) but
 > never published, run from a checkout.
+> *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
 >
 > **Test figures, re-measured 2026-09-18:** **131 test files / 2428 tests** *(re-measured
 > again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**)*, with **100%
@@ -268,7 +269,8 @@ As of this writing, agenthropic is in the **bootstrap phase**:
   packages, re-measured 2026-09-18 *(re-measured again 2026-09-23: **140 test files /
   2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**, same 100%)*. What has *not* happened is a release: no tag, no
   published package — version `0.3.0`, publishable (`publishConfig.access: public`)
-  but never published.)*
+  but never published. Amended 2026-11-25: the version is now `1.0.0`; see `RELEASE.md`
+  §7 for the tag.)*
 - **A Phase 0 feasibility spike gates everything.** Before any production code is
   written, the spike must confirm — against real, hand-labeled Claude Code sessions —
   that the subagent tree can be built reliably from the JSONL logs alone

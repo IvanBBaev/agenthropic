@@ -24,6 +24,7 @@ Every answer below links to the deeper reference page for the full detail.
 >   plus a per-session cost-analysis panel. There is still no tag and no published package —
 >   the root is at `0.3.0` with no npm release and every workspace package is
 >   `private: true`, so a checkout is the only way to run it.
+>   *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
 >   Test figures, re-measured **2026-09-18**: **131 test files / 2428 tests** *(re-measured
 >   again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**)*, with **100%
 >   statements, branches, functions and lines** enforced in **all five** packages. Two

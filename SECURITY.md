@@ -12,14 +12,19 @@ counts as a vulnerability here, and how to report one.
 | Version | Supported |
 | --- | --- |
 | `main` | Yes |
-| Anything else | No |
+| `1.0.x` | Yes |
+| Anything older (`0.x`, never tagged) | No |
 
-There is no released version. The root package is at version `0.3.0` (`package.json`) and
-every workspace package is `private: true`; there is no tag, no published package and no
-binary, and the only way
-to run agenthropic is a checkout of `main` plus the Quickstart in `README.md`. v1.0 is
-targeted for **2026-12-01** (`RELEASE.md`, kill checkpoint KC-4). Until then, fixes land
-on `main` only, and "upgrade" means pulling `main`.
+The current version is `1.0.0` (`package.json`). Every workspace package is
+`private: true`; there is no published package and no binary, and the only way to run
+agenthropic is a checkout (of `main` or of a release tag) plus the Quickstart in
+`README.md`. The tag and GitHub Release are cut by the maintainer at the release commit
+(`RELEASE.md` §7). Fixes land on `main` first; "upgrade" means pulling `main` or checking
+out the newest release tag.
+
+*(Amended 2026-11-25: until this date the table listed `main` only, because nothing was
+released and the version was `0.3.0`, with v1.0 targeted for 2026-12-01 — kill
+checkpoint KC-4.)*
 
 Node 22 is required (`.nvmrc`; `engines.node` is `>=22 <23`, enforced at install and, by
 `scripts/check-node-version.mjs`, at `pnpm test` / `pnpm start`).

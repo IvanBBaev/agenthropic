@@ -51,7 +51,9 @@ this page (full grading rationale: [the moat §3](the-moat.md)).
 > output — the hierarchy-accuracy exit gate reports **NOT CERTIFIED at n = 0**, because no
 > session has been hand-labeled. Those four proofs are the whole of what is proven;
 > nothing here should be read as a broader guarantee. None of it is released, either:
-> there is no tag and no published package.
+> there is no tag and no published package. *(Amended 2026-11-25: the version is now
+> `1.0.0`; the tag is cut by the maintainer at the release commit, `RELEASE.md` §7. There
+> is still no published package.)*
 >
 > **2. No rival was ever installed.** Every claim about the six audited projects and the
 > baseline rests on **reading their source and documentation** during due diligence in

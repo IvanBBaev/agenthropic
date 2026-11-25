@@ -11,8 +11,8 @@ from token counts in the JSONL transcripts under `~/.claude/projects`.
 
 ## Where things stand
 
-agenthropic is **pre-1.0**. It has no tag and no published package, and v1.0 is planned
-for 2026-12-01. The repository's [`RELEASE.md`](https://github.com/IvanBBaev/agenthropic/blob/main/RELEASE.md) lists what still has to
+agenthropic is at **v1.0.0**. Tagged releases are on the repository's
+[Releases page](https://github.com/IvanBBaev/agenthropic/releases); there is no npm package, so it runs from a checkout. The repository's [`RELEASE.md`](https://github.com/IvanBBaev/agenthropic/blob/main/RELEASE.md) lists what still has to
 pass, and [`CHANGELOG.md`](https://github.com/IvanBBaev/agenthropic/blob/main/CHANGELOG.md) lists what changed.
 
 What runs today:

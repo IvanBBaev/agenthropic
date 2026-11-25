@@ -76,11 +76,12 @@ When a number is not known, agenthropic says nothing rather than zero:
 
 ## Status
 
-**Pre-1.0, not released.** The version is `0.3.0`, and there are no tags and no published
-packages. v1.0 is planned for 2026-12-01. The checklist it must pass is
-[`RELEASE.md`](RELEASE.md), and the change log is [`CHANGELOG.md`](CHANGELOG.md).
+**v1.0.0.** The release checklist is [`RELEASE.md`](RELEASE.md), the change log is
+[`CHANGELOG.md`](CHANGELOG.md), and tagged releases are on the
+[Releases page](https://github.com/IvanBBaev/agenthropic/releases). No package is published to npm: run agenthropic from a
+checkout, as in the Quickstart.
 
-What runs today:
+What v1.0.0 runs:
 
 - token-gated loopback server;
 - SQLite in WAL mode, with daily backups and a verified restore;
