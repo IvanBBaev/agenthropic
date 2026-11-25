@@ -384,6 +384,36 @@ never after a clean stop. Re-run the script after moving the checkout, changing 
 token or upgrading Node. The hooks read `DASHBOARD_TOKEN` from Claude Code's
 environment, so export the same value in your shell profile as well.
 
+### Log files and rotation
+
+launchd sends the server's standard output to `~/Library/Logs/agenthropic/server.log`
+and its standard error to `server.err.log` in the same folder. Nothing rotates them. At
+the default `DASHBOARD_LOG_LEVEL=warn` the server writes only warnings, errors and a few
+startup lines, so the files grow slowly. Look at their size now and then
+(`ls -lh ~/Library/Logs/agenthropic/`), and raise the level to `info` or `debug` only
+while you investigate something.
+
+To rotate them, rename the files and restart the service:
+
+```sh
+cd ~/Library/Logs/agenthropic
+mv server.log server.log.1
+mv server.err.log server.err.log.1
+launchctl kickstart -k gui/$(id -u)/io.github.ivanbbaev.agenthropic
+```
+
+The running server keeps writing to the renamed files until it restarts, because it holds
+them open. `kickstart -k` stops it cleanly, and launchd opens fresh files when it starts
+the server again. The restart is cheap: the server answers with the data it already has
+while `/api/health` reports `ingest: "replaying"`.
+
+There is no `newsyslog.conf` recipe. macOS `newsyslog` rotates by renaming. It can signal
+a process through a pid file, but it cannot make launchd reopen the files, and the server
+writes no pid file. A `newsyslog` entry on its own therefore leaves the server writing to
+the rotated file. Do not empty a live log in place (`: > server.log`) either. Whether that
+leaves a clean file depends on how launchd opened it, and this project has not verified
+that.
+
 ## Why there is no compiled server build
 
 `pnpm --filter @agenthropic/server start` is `tsx src/index.ts` — the server runs from
