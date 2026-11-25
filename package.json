@@ -1,6 +1,6 @@
 {
   "name": "agenthropic",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Self-hosted, local-first dashboard for observing Claude Code agent and subagent activity - persisted subagent DAG and dollar-accurate cost attribution, read from the JSONL transcripts.",
   "keywords": [
