@@ -14,6 +14,38 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-11-26 · W5-R1 — eighth rehearsal, on the 1.0.0 tree
+
+- **Eighth rehearsal — 2026-11-26, on `a14fe3f` (`main`), clean checkout, Node 22.23.2,
+  pnpm 11.11.0.** It is the first run on the version-1.0.0 tree (after W5-PREP and R11).
+  It is not a release-commit run: R9 (`c08825e`) landed on `main` while it ran and is not
+  covered. The whole `RELEASE.md` appendix block ran in 12 minutes (12:52–13:04). The
+  machine was heavily loaded: load average 37 at the start, 81 at the peak, 25 at the end.
+  - `pnpm install --frozen-lockfile`, typecheck, lint, format:check, the web build,
+    `gate:node` and **`pnpm test` exited 0**: shared 10 / 188, test-fixtures 6 / 167,
+    core 28 / 511, server 164 / 2500, web 33 / 1212. That is 241 files / 4,578 tests, the
+    same as the seventh rehearsal, with 100% on all four axes in five packages.
+  - The spawner gate scanned 468 files: 1 allowlisted, 6 inline-exempt lines, 6 manifests,
+    143 server-process files checked for outbound calls. All figures match the seventh
+    rehearsal.
+  - The license gate read 523 packages / 572 installed versions: 522 allowlisted, 1 documented
+    exception (`caniuse-lite`, CC-BY-4.0).
+  - `test:real` against `~/.claude/projects` passed 6/6: 465 sessions discovered, 463 ok,
+    0 failed, 2 skipped, 3418 subagents, 3417 edged, 1 unanchorable orphan. The corpus has
+    grown since the seventh rehearsal (454 / 3341).
+  - The bench ran and was correct: 141 of 141 sessions ok, 0 failed, 635,205 usage rows,
+    0 ingest failures. All six load marks were above the core count (26–48 on 10 cores), so
+    its timing figures are upper bounds. They are not recorded here and are not a baseline.
+  - The web e2e (Playwright) passed (1 test).
+  - §2: the no-SSRF grep matched only `telegram-sink.ts` (the call and its header comment). The
+    corpus write-symbol grep matched only the in-file comments. There is no `0.0.0.0` in
+    server source. §4: the `controlGate|nirdiamant` grep was empty. §6 leftovers: only history
+    marked as such (`running.md:13`, `hooks-installer.md:550`).
+  - The hierarchy exit gate printed NOT CERTIFIED (synthetic provenance, n = 14 < 52), as in
+    every rehearsal until LABEL-ME.
+  - Not re-run: the §5 live drill and the `gh api` checks. CI on `a14fe3f` was not checked
+    because it is not pushed. No box ticked.
+
 ### 2026-11-25 · W5-PREP — version, change log, wording
 - **Version 1.0.0** in all six manifests (the root and the five workspace packages). No
   source reads the package version, so the bump changes no behaviour; every package stays
@@ -37,7 +69,7 @@ on the release commit or an owner act, and neither has happened yet._
   date, used as a placeholder. Set it to the day the tag is cut.
 - **The release-commit runs** (`RELEASE.md` §1–§5): the full gate, `test:real`, the bench
   figures next to the previous tag's (there is none, see below), and the §5 restore drill.
-  The latest figures are from the seventh rehearsal (2026-11-21, `74a440f`, above) and are
+  The latest figures are from the eighth rehearsal (2026-11-26, `a14fe3f`, above). They are
   not a substitute.
 - **The §6 owner boxes**, including the time-to-understand stopwatch and LABEL-ME (§0).
   Until LABEL-ME closes, the `[1.0.0]` section's PROVISIONAL / NOT CERTIFIED lines stay.

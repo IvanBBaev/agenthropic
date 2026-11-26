@@ -1109,6 +1109,14 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     `[1.0.0]` date (`2026-12-01` is a placeholder), the §1–§5 runs on the release commit,
     the tag and the GitHub Release, pushing `main` together with the tag, and the
     `v0.3.0` decision. Row stays open.
+  - **R1 rehearsed again 2026-11-26** on clean `a14fe3f`, the version-1.0.0 tree, at load
+    ≈ 37–81 (W5-R1). Install, `gate:node`, typecheck, lint, format:check, the web build,
+    **`pnpm test` (241 files / 4,578 tests, 100% in five packages)**, `gate:spawner`,
+    `gate:licenses`, `test:real` (463 ok / 0 failed, 3417/3418 subagents edged, 1
+    unanchorable orphan), the bench (correct; timings are not a baseline under load) and the
+    web e2e all exited 0. The §2/§4/§6 greps came out as expected. The full record is in
+    `DONE.md`. It does not cover R9 (`c08825e`, which landed after it). Not re-run: the live
+    drill and the `gh api` checks. No box ticked. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 
