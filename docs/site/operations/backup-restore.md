@@ -236,8 +236,8 @@ The boot guards the schema in two ways:
   migrated directly. These backups match the backup-file pattern, so retention prunes them
   like the daily ones.
 
-There is still no backup at every boot: the first scheduled backup comes 24 hours after
-start, as before.
+Boot can also take one ordinary backup when the newest one is a day old or missing.
+This is the catch-up backup described under *Scheduling, as built* below (R9, 2026-11-26).
 
 **Upgrading an older install needs no migration.** The first boot on this version takes
 the database, its sidecars, the journal and every regular file directly in `backups/` to
@@ -274,12 +274,27 @@ badly the age window is set, the seven newest backups are never deleted.
 
 Four properties of this scheduler matter before you rely on it:
 
-- **It is a timer, not a boot task.** The first backup is written one full interval
-  after start — roughly 24 hours — not at startup. A server restarted daily therefore
-  never takes one. If you need a backup *now*, take it out of band; §3's drill works
-  against any copy. Boot does run the retention pass in **dry-run** mode and logs what
-  it *would* remove, so the first real prune happens after the first backup, never
-  before it.
+- **A timer, plus one catch-up at boot** (R9, 2026-11-26). The timer counts from
+  process start, so its first backup comes one full interval (roughly 24 hours) after
+  start. Before R9, a server restarted more often than that never took a backup.
+  Boot now takes one *catch-up* backup when both of these hold:
+  - the database file existed before this boot, so a fresh install has nothing to
+    protect yet;
+  - the newest backup in `backups/` is missing or at least `BACKUP_INTERVAL_MS` old.
+    A file stamped in the future, after a clock step, counts as fresh.
+
+  The catch-up starts once the server listens, before the startup transcript replay,
+  so it snapshots the database as the last run left it. It is not awaited, and
+  shutdown waits for it before closing the database. It writes the same dated file
+  and the same mirror copy as a timer tick, logs `database backup at boot: wrote
+  <path>.` (or `database backup at boot failed: <message>`), and **runs no retention
+  pass**. Pruning stays with the timer. So backups still land at most once a day
+  however often the server restarts, and the signed policy (§4) applies unchanged. A
+  boot that has just written a pre-migration backup sees that file as fresh and takes
+  no catch-up. If you need a backup *now* regardless, take it out of band; §3's drill
+  works against any copy. Boot still runs the retention pass in **dry-run** mode and
+  logs what it *would* remove, so a real prune only ever follows a timer backup that
+  landed.
 - **The timer is `unref`-ed.** A pending backup never keeps an otherwise-finished
   process alive, and server shutdown calls `stop()` on the scheduler before closing the
   database.

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Backup at boot.** A server restarted more often than once a day used to take no
+  backup, because the daily timer starts counting at boot. Boot now takes one backup of an
+  existing database when the newest backup is missing or at least a day old. That backup
+  runs no retention pass, and shutdown waits for it to finish.
+
 ## [1.0.0] - 2026-12-01
 
 The v1.0 release: the persisted subagent DAG and the dollar-accurate cost cockpit,

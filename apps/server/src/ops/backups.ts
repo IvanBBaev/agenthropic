@@ -29,6 +29,12 @@ export interface BackupScheduler {
    * Exactly what the daily timer fires.
    */
   runOnce(): Promise<void>;
+  /**
+   * R9: the boot catch-up - one backup (and its mirror and WAL checkpoint)
+   * with NO retention pass. Boot only reports retention as a dry run; the
+   * real pass stays with the daily timer. Never rejects.
+   */
+  runCatchUp(): Promise<void>;
   /** Clear the daily timer. Idempotent; wired into server close. */
   stop(): void;
   /**
@@ -79,6 +85,33 @@ export function newestBackupTime(directory: string): Date | null {
     }
   }
   return newest;
+}
+
+/**
+ * R9: whether boot owes a catch-up backup. The daily timer counts from process
+ * start, so a server restarted more often than once a day (a laptop, a
+ * `kickstart -k` after every pull) would otherwise never back up at all. Due
+ * when the database existed before this boot and the newest backup is missing
+ * or at least one interval old. A database this boot created holds nothing to
+ * protect; a backup stamped in the future (a clock step) counts as fresh.
+ * Because a due backup is at least a day after the previous one, the backup
+ * files stay at most one a day and the signed retention policy (30 days, the
+ * newest 7 kept) applies to them unchanged.
+ */
+export function bootBackupDue(input: {
+  readonly databaseExisted: boolean;
+  readonly lastBackupAt: Date | null;
+  readonly now: Date;
+  readonly intervalMs?: number;
+}): boolean {
+  if (!input.databaseExisted) {
+    return false;
+  }
+  if (input.lastBackupAt === null) {
+    return true;
+  }
+  const intervalMs = input.intervalMs ?? BACKUP_INTERVAL_MS;
+  return input.now.getTime() - input.lastBackupAt.getTime() >= intervalMs;
 }
 
 /**
@@ -189,7 +222,7 @@ export function scheduleDailyBackups(
     }
   }
 
-  async function runOnce(): Promise<void> {
+  async function cycle(withRetention: boolean): Promise<void> {
     if (running) {
       // The online backup yields between pages, so a manual `runOnce` COULD
       // overlap a timer-fired one - never two writers into the directory.
@@ -202,13 +235,15 @@ export function scheduleDailyBackups(
       await backup(db, destPath);
       lastBackupAt = at;
       lastError = null;
-      log(`database backup: wrote ${destPath}.`);
+      log(`database backup${withRetention ? '' : ' at boot'}: wrote ${destPath}.`);
       runMirror(destPath, at);
       // Reached only after a successful backup - the contract above.
-      runRetention(at);
+      if (withRetention) {
+        runRetention(at);
+      }
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
-      logError(`database backup failed: ${lastError}`);
+      logError(`database backup${withRetention ? '' : ' at boot'} failed: ${lastError}`);
     } finally {
       runCheckpoint();
       running = false;
@@ -231,12 +266,13 @@ export function scheduleDailyBackups(
   }
 
   const timer = setInterval(() => {
-    void runOnce();
+    void cycle(true);
   }, intervalMs);
   timer.unref();
 
   return {
-    runOnce,
+    runOnce: () => cycle(true),
+    runCatchUp: () => cycle(false),
     stop(): void {
       clearInterval(timer);
     },

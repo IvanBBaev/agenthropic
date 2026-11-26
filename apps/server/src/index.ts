@@ -15,6 +15,7 @@
  * fields, the boot retention report - lives in `ops/`; this file keeps the
  * wiring in `start()` and re-exports those modules' public names.
  */
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { FastifyInstance } from 'fastify';
@@ -62,7 +63,7 @@ import { replayPhaseEndLine, runStartupReplay } from './ops/startup-replay';
 import { type TickTroubleKind, tickTroubleTransition } from './ops/tick-trouble';
 import { reportIngestFailure } from './ops/ingest-failure';
 import { createSkipReporter } from './ops/skip-reporter';
-import { newestBackupTime, scheduleDailyBackups } from './ops/backups';
+import { bootBackupDue, newestBackupTime, scheduleDailyBackups } from './ops/backups';
 import { operationalHealth } from './ops/health';
 import { reportRetentionAtBoot } from './ops/retention-report';
 
@@ -80,6 +81,7 @@ export { createSkipReporter, SKIP_RELOG_INTERVAL_MS, type SkipReporter } from '.
 export {
   BACKUP_INTERVAL_MS,
   type BackupMirrorState,
+  bootBackupDue,
   type BackupScheduler,
   type BackupState,
   checkpointWal,
@@ -330,6 +332,9 @@ export async function start(
   // must stop the boot, never leave the server running without its alerts.
   const alertsConfig =
     config.alertsConfigPath === null ? null : loadAlertsConfig(config.alertsConfigPath);
+  // R9: read before openDatabase creates the file - only a database that
+  // existed before this boot can owe a catch-up backup.
+  const databaseExisted = existsSync(config.dbPath);
   const db = openDatabase(config.dbPath);
   const backupsDir = join(dirname(config.dbPath), 'backups');
   try {
@@ -630,10 +635,14 @@ export async function start(
   // Started inside the try below so a tokenRef that does not resolve fails the
   // boot through the same close path as a failed bind.
   let alerting: AlertingService | null = null;
+  // R9: the boot catch-up backup, started after a healthy bind; close() waits
+  // for it so the online backup never outlives its database connection.
+  let bootBackup: Promise<void> = Promise.resolve();
   const close = async (): Promise<void> => {
     // Awaited: an in-flight delivery must be recorded before db.close().
     await alerting?.stop();
     backups.stop();
+    await bootBackup;
     loopLag.stop();
     watcher?.stop();
     await app.close();
@@ -655,6 +664,17 @@ export async function start(
   } catch (error) {
     await close();
     throw error;
+  }
+  // R9: not awaited - the server answers while the online backup pages, and it
+  // snapshots the database before the startup replay below writes to it.
+  if (
+    bootBackupDue({
+      databaseExisted,
+      lastBackupAt: backups.state().lastBackupAt,
+      now: new Date(),
+    })
+  ) {
+    bootBackup = backups.runCatchUp();
   }
   if (watcher !== null) {
     // Chunked replay (see runStartupReplay): the server answers - health says

@@ -1155,6 +1155,11 @@ synthesis, not on this board._
   schema and takes a `-pre-migration-v<from>` backup before pending migrations; `restoreDatabase`
   checks `schema_version`. A backup at every boot was left out: the first backup still comes
   after 24 h, and adding one at boot needs a decision on how it counts toward retention.
+  — 2026-11-26: "backup at start" done. Boot takes one catch-up backup (`bootBackupDue` +
+  `runCatchUp` in `apps/server/src/ops/backups.ts`) when the database existed before boot and
+  the newest backup is missing or at least 24 h old. No retention pass runs at boot, so backups
+  stay at most one a day and the signed policy applies unchanged. Close waits for it.
+  Tests: `apps/server/test/backup-boot.test.ts`; docs: `operations/backup-restore.md`.
 - [x] **R10** RELEASE §5 drill on the real DB, with a real restore [OPS-10, OSS-5] _(done 2026-10-31 by an agent (D9) on a copy of a 342 MB real-corpus DB — drill + shipped `restoreDatabase()` OK, counts identical; re-run at the tag — `docs/measurement/real-corpus-boot-2026-10-31.md`)_
   — 2026-11-08: the drill is now `pnpm --filter @agenthropic/server drill:restore`
   (`apps/server/src/db/restore-drill.ts`): read-only source, shipped backup + restore,
