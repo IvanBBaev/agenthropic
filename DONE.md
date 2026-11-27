@@ -14,6 +14,33 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-11-27 · W5-CL — R9 folded into `[1.0.0]`, ninth rehearsal
+
+- **Change log.** The R9 boot catch-up backup (`c08825e`) moved from `[Unreleased]` into the
+  "Backups you can trust" bullet of `[1.0.0]` (`b27971e`). `[Unreleased]` is empty again. This
+  assumes the tag lands on `c08825e` or later. Where the tag goes is Ivan's decision.
+- **Ninth rehearsal — 2026-11-27, on `b27971e` (branch `docs/w5-cl-changelog-r9`, `main` +
+  the change-log commit), clean checkout, Node 22.23.2, pnpm 11.11.0.** It is the first run
+  that covers R9. Apart from the `[1.0.0]` date and this record, it is the tree a release
+  commit would be cut from. It took 39 minutes (22:57–23:36) at load averages from 36 to 159
+  on 10 cores: other sessions loaded the machine during `pnpm test`.
+  - Install, typecheck, lint, format:check, the web build, `gate:node` and **`pnpm test`
+    exited 0**: shared 10 / 188, test-fixtures 6 / 167, core 28 / 511, server 165 / 2511,
+    web 33 / 1212. That is 242 files / 4,589 tests (R9 added one file / 11 tests), with 100%
+    on all four axes in five packages.
+  - The spawner gate scanned 469 files: 1 allowlisted, 6 inline-exempt lines, 6 manifests,
+    143 server-process files checked for outbound calls. The license gate read 523 packages /
+    572 installed versions: 522 allowlisted, 1 documented exception (`caniuse-lite`).
+  - `test:real` against `~/.claude/projects` passed 6/6: 469 sessions discovered, 467 ok,
+    0 failed, 2 skipped, 3499 subagents, 3498 edged, 1 unanchorable orphan.
+  - The bench ran and was correct: 141 of 141 sessions ok, 0 failed, 635,205 usage rows,
+    0 ingest failures. All six load marks were above the core count (62–75), so its timings
+    are not recorded and are not a baseline. The web e2e passed (1 test).
+  - The §2/§4/§6 greps gave the same results as the eighth rehearsal. The hierarchy exit
+    gate printed NOT CERTIFIED (synthetic provenance, n = 14 < 52).
+  - Not re-run: the §5 live drill and the `gh api` checks. Not pushed, so no CI. No box
+    ticked.
+
 ### 2026-11-26 · W5-R1 — eighth rehearsal, on the 1.0.0 tree
 
 - **Eighth rehearsal — 2026-11-26, on `a14fe3f` (`main`), clean checkout, Node 22.23.2,
@@ -69,7 +96,7 @@ on the release commit or an owner act, and neither has happened yet._
   date, used as a placeholder. Set it to the day the tag is cut.
 - **The release-commit runs** (`RELEASE.md` §1–§5): the full gate, `test:real`, the bench
   figures next to the previous tag's (there is none, see below), and the §5 restore drill.
-  The latest figures are from the eighth rehearsal (2026-11-26, `a14fe3f`, above). They are
+  The latest figures are from the ninth rehearsal (2026-11-27, `b27971e`, above). They are
   not a substitute.
 - **The §6 owner boxes**, including the time-to-understand stopwatch and LABEL-ME (§0).
   Until LABEL-ME closes, the `[1.0.0]` section's PROVISIONAL / NOT CERTIFIED lines stay.

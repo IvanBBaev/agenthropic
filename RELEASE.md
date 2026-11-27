@@ -458,5 +458,5 @@ pnpm --filter @agenthropic/web e2e                          # real-browser smoke
 #       §0/§4/§6/§7 gh api verifications
 ```
 
-Last rehearsal on a non-release tree: **2026-11-26, `a14fe3f`**. All rehearsals, with their
+Last rehearsal on a non-release tree: **2026-11-27, `b27971e`**. All rehearsals, with their
 results and figures, are recorded in [`DONE.md`](DONE.md). A rehearsal ticks no box.

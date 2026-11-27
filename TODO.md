@@ -1117,6 +1117,14 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     web e2e all exited 0. The §2/§4/§6 greps came out as expected. The full record is in
     `DONE.md`. It does not cover R9 (`c08825e`, which landed after it). Not re-run: the live
     drill and the `gh api` checks. No box ticked. Row stays open.
+  - **R9 folded into `[1.0.0]` and R1 rehearsed again 2026-11-27** (W5-CL). The R9 change-log
+    entry moved from `[Unreleased]` into `[1.0.0]` (`b27971e`). This assumes the tag lands on
+    `c08825e` or later; that is Ivan's decision. The ninth rehearsal on `b27971e` was the
+    first to cover R9, at load ≈ 36–159. Every step exited 0: **`pnpm test` (242 files /
+    4,589 tests, 100% in five packages)**, the gates, `test:real` (467 ok / 0 failed,
+    3498/3499 subagents edged, 1 orphan), the bench (correct; its timings are not a
+    baseline) and the web e2e. The greps came out as expected. The full record is in
+    `DONE.md`. No box ticked. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 
