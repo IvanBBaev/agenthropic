@@ -345,7 +345,7 @@
       "childAgentId": "3fa9c2d1",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -355,7 +355,7 @@
       "childAgentId": "deadbe01",
       "source": "directory",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -365,7 +365,7 @@
       "childAgentId": "deadbe02",
       "source": "directory",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -375,7 +375,7 @@
       "childAgentId": "c0ffee42",
       "source": "task_notification",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -385,7 +385,7 @@
       "childAgentId": "ba5eba11",
       "source": "queue_operation",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -395,7 +395,7 @@
       "childAgentId": "d1d1a001",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -405,7 +405,7 @@
       "childAgentId": "d2d2b002",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -415,7 +415,7 @@
       "childAgentId": "0b501e7e",
       "source": "legacy_explore",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -425,7 +425,7 @@
       "childAgentId": "de1e7ed2",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -435,7 +435,7 @@
       "childAgentId": "fa11ed01",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -445,7 +445,7 @@
       "childAgentId": "c0c0a001",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -455,7 +455,7 @@
       "childAgentId": "c0c0b001",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -465,7 +465,7 @@
       "childAgentId": "c7a5bd01",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     }
   ],

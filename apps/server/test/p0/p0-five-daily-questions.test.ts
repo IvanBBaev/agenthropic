@@ -57,7 +57,7 @@
  */
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type {
   ChangesDto,
@@ -90,6 +90,15 @@ import {
   materializeCorpus,
   openSeededDb,
 } from './harness';
+
+// Edges are stamped with os.hostname() (WP-IN5). QA-11 commits the served payloads as
+// files, so the host is pinned: a recording must not depend on, or publish, the
+// name of the machine it was recorded on.
+vi.mock('node:os', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:os')>();
+  const hostname = (): string => 'p0-proof-host';
+  return { ...actual, hostname, default: { ...actual, hostname } };
+});
 
 const INSTANCE = 'p0-proof-4';
 const AUTH = { authorization: `Bearer ${TEST_TOKEN}` };

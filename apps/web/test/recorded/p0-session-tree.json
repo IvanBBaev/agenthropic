@@ -52,7 +52,7 @@
       "childAgentId": "d1d1a001",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     },
     {
@@ -62,7 +62,7 @@
       "childAgentId": "d2d2b002",
       "source": "tool_use",
       "instance": "p0-proof-4",
-      "hostId": "Baevs-MacBook-Pro-M5.local",
+      "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
     }
   ],
