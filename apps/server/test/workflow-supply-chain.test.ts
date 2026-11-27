@@ -111,7 +111,13 @@ describe('workflow supply chain (SEC-9)', () => {
     // The guard compares the running major with .nvmrc, so the job points it at 24.
     // The committed pin stays 22 until the policy's step 2 moves it.
     expect(node24).toContain('run: echo 24 > .nvmrc');
-    expect(readRepoFile('.nvmrc').trim()).toBe('22');
+    // That step has already run when the node24 job reaches this test, so there
+    // the checkout's .nvmrc reads 24. GITHUB_JOB is the job id Actions sets.
+    const expectedNvmrc = process.env.GITHUB_JOB === 'node24' ? '24' : '22';
+    expect(readRepoFile('.nvmrc').trim()).toBe(expectedNvmrc);
+    // package.json is not rewritten by the job, so it pins 22 in every job.
+    const manifest = JSON.parse(readRepoFile('package.json')) as { engines: { node: string } };
+    expect(manifest.engines.node).toBe('>=22 <23');
     expect(node24).toContain('--frozen-lockfile --config.engine-strict=false');
     // The full gate, coverage thresholds included, unlike the macOS subset.
     expect(node24).toContain('run: pnpm run typecheck');
