@@ -1125,6 +1125,10 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     3498/3499 subagents edged, 1 orphan), the bench (correct; its timings are not a
     baseline) and the web e2e. The greps came out as expected. The full record is in
     `DONE.md`. No box ticked. Row stays open.
+  - **CI on pushed `main` red since 2026-11-19, fixed locally 2026-11-28** (W5-CI). The QA-11
+    recordings held the recording host's name, and the OSS-12 check misread the node24 job's
+    `.nvmrc` (`1dd5583`, `eec86a3`). The local gate is green. The §0 "CI green on the
+    release commit" box needs a push to confirm. The details are in `DONE.md`. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 

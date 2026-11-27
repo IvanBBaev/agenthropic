@@ -14,6 +14,23 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-11-28 · W5-CI — CI on `main` made host-independent
+
+- **Found by the §0 `gh api` check.** CI on the last pushed `main` (`64b3e9a`) has failed
+  since 2026-11-19 (`6b833e9`, first red run). Local rehearsals did not catch it, because
+  the failure depends on the host.
+- **Cause 1, all three jobs.** The QA-11 recordings `apps/web/test/recorded/p0-dag-global.json`
+  and `p0-session-tree.json` (from `df186a0`) held the recording machine's `os.hostname()`
+  in every edge's `hostId`. Every runner has another name, so the file snapshot mismatched.
+  The P0 test now mocks `hostname()` to `p0-proof-host`, and both recordings were
+  re-recorded with it (`1dd5583`). The earlier recordings are still in the pushed history.
+- **Cause 2, `node24` only.** That job writes `24` into `.nvmrc` before the gate. The OSS-12
+  check then read `24` where it expected `22`. It now expects `24` when `GITHUB_JOB` is
+  `node24` and checks the 22 pin through `package.json` `engines` (`eec86a3`).
+- **Gate on Node 22.23.2:** typecheck, lint, format:check, the web build and `pnpm test`
+  (242 files / 4,589 tests, coverage thresholds held) exited 0. Not pushed, so whether CI
+  goes green is unconfirmed until Ivan pushes. No `RELEASE.md` box ticked.
+
 ### 2026-11-27 · W5-CL — R9 folded into `[1.0.0]`, ninth rehearsal
 
 - **Change log.** The R9 boot catch-up backup (`c08825e`) moved from `[Unreleased]` into the
