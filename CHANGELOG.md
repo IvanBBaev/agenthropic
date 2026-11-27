@@ -9,13 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- **Backup at boot.** A server restarted more often than once a day used to take no
-  backup, because the daily timer starts counting at boot. Boot now takes one backup of an
-  existing database when the newest backup is missing or at least a day old. That backup
-  runs no retention pass, and shutdown waits for it to finish.
-
 ## [1.0.0] - 2026-12-01
 
 The v1.0 release: the persisted subagent DAG and the dollar-accurate cost cockpit,
@@ -58,7 +51,9 @@ release, with its work-package ids and reasoning, is in
   crash. `SIGTERM` and `SIGINT` shut down cleanly.
 - **Backups you can trust.** Backups are written atomically and verified before they count.
   The boot takes a verified backup before migrating, and refuses a database written by a
-  newer build. An optional off-host mirror (`DASHBOARD_BACKUP_MIRROR_DIR`) copies each daily
+  newer build. When the newest backup of an existing database is missing or at least a day
+  old, boot takes one too, so a server restarted more often than once a day still gets its
+  daily backup. An optional off-host mirror (`DASHBOARD_BACKUP_MIRROR_DIR`) copies each daily
   backup elsewhere. There is a one-command restore drill (`drill:restore`) and an offline
   `db:vacuum`.
 - **Retention on the signed v1.0 policy.** Event rows expire after 90 days and backup files
