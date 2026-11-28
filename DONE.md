@@ -14,6 +14,58 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-11-28 · W5-R10 — tenth rehearsal, with the §5 live drill
+
+- **Tenth rehearsal — 2026-11-28, on `ee4a973` (`main` = `origin/main`, CI green), clean
+  detached checkout, Node 22.23.2, pnpm 11.11.0.** Apart from the `[1.0.0]` date and this
+  record, it is the tree a release commit would be cut from. The appendix block took 56
+  minutes (17:46–18:42) at load averages from 116 to 281 on 10 cores: other sessions
+  loaded the machine throughout.
+  - Install, typecheck, lint, format:check, the web build, `gate:node` and **`pnpm test`
+    exited 0**: shared 10 / 188, test-fixtures 6 / 167, core 28 / 511, server 165 / 2511,
+    web 33 / 1212. That is 242 files / 4,589 tests, the same as the ninth rehearsal, with
+    100% on all four axes in five packages.
+  - The spawner gate scanned 469 files: 1 allowlisted, 6 inline-exempt lines, 6 manifests,
+    143 server-process files checked for outbound calls. The license gate read 523 packages /
+    572 installed versions: 522 allowlisted, 1 documented exception (`caniuse-lite`). Both
+    match the ninth rehearsal.
+  - `test:real` against `~/.claude/projects` passed 6/6: 469 sessions discovered, 467 ok,
+    0 failed, 2 skipped (1 oversize file, 1 empty main), 4,007 transcripts read, 3,539
+    subagents, 3,538 edged, 1 unanchorable orphan, 0 cross-session usage collisions. It
+    reported 557,372,379 unpriced tokens. All of them are `claude-fable-5-2` (26 sessions,
+    2026-11-10 to 2026-11-26), which has no seeded price row; they are shown as unpriced,
+    never as `$0`.
+  - The bench ran and was correct: 141 of 141 sessions ok, 0 failed, 635,205 usage rows,
+    0 ingest failures. All six load marks were above the core count (172–281), so its
+    timings are not recorded and are not a baseline. The web e2e passed (1 test).
+  - The §2 outbound and corpus-write greps, the §4 `controlGate` grep and the §6 docs grep
+    gave the same results as the ninth rehearsal: the §6 matches are history marked as such.
+    The §4 `gh api` license check read `MIT`. The hierarchy exit gate printed NOT CERTIFIED
+    (synthetic provenance, n = 14 < 52).
+- **§5 live drill, on a real-corpus database.** There is no release database yet, so it ran
+  the 2026-10-31 way:
+  - **Setup.** `pnpm --filter @agenthropic/server start` on the same checkout, with a random
+    32-byte `DASHBOARD_TOKEN`, port 4391, and a throwaway `DASHBOARD_DB_PATH` under
+    `~/Development/_temp/w5-r10/boot/`. The owner's live data directory was not touched.
+  - **First boot, empty database.** `corpus replay: 467/469 sessions ok, 0 failed, 2
+    skipped, 4007 agents, 3539 edges, 1498225 usage rows, 2 files skipped`. It listened on
+    `127.0.0.1:4391` after 29 minutes under load. There was no boot backup, because the
+    database did not exist before the boot.
+  - **The drill.** It ran against the database while that server was still up, ingesting
+    live: schema v30 (this build v30), and 17 tables restored with matching row counts
+    (`token_usage` 1,498,745, `agents` 4,007, `orchestration_edges` 3,539, `sessions` 467).
+    The backup took 22.3 s and the restore + verify 21.9 s. It printed
+    `restore drill OK: …/backups/drill-2026-11-28T17-11-51-416Z.db`. The server then
+    stopped cleanly on SIGTERM.
+  - **Second boot, R9 on a real database.** The incremental replay took the 4 sessions that
+    had changed (2 ok, 0 failed, 2 skipped). The server then logged `database backup at boot: wrote
+    …/backups/agenthropic-2026-11-28T17-13-38-074Z.db`: the database existed, and no
+    `agenthropic-*.db` backup did (the drill file does not count). SIGTERM gave
+    `shutting down` and exit 0, and the port was released.
+  - **Not covered.** This is not the database the release boots on, so the §5 box stays
+    unticked. The drill backup above is a rehearsal file, not the pre-tag backup. Not
+    re-run: the §0/§7 `gh api` checks beyond the license read. No box ticked.
+
 ### 2026-11-28 · W5-CI — CI on `main` made host-independent
 
 - **Found by the §0 `gh api` check.** CI on the last pushed `main` (`64b3e9a`) has failed
@@ -28,8 +80,10 @@ on the release commit or an owner act, and neither has happened yet._
   check then read `24` where it expected `22`. It now expects `24` when `GITHUB_JOB` is
   `node24` and checks the 22 pin through `package.json` `engines` (`eec86a3`).
 - **Gate on Node 22.23.2:** typecheck, lint, format:check, the web build and `pnpm test`
-  (242 files / 4,589 tests, coverage thresholds held) exited 0. Not pushed, so whether CI
-  goes green is unconfirmed until Ivan pushes. No `RELEASE.md` box ticked.
+  (242 files / 4,589 tests, coverage thresholds held) exited 0. No `RELEASE.md` box ticked.
+- **CI green on `ee4a973`** (run `46159004240`, all three jobs: `ci`, `node24`, `macos`;
+  the Pages run `46159004287` also passed), confirmed after `main` was pushed. `ee4a973` is
+  not the release commit, so the §0 "CI green on the release commit" box stays unticked.
 
 ### 2026-11-27 · W5-CL — R9 folded into `[1.0.0]`, ninth rehearsal
 

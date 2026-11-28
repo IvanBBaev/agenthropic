@@ -1125,10 +1125,19 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     3498/3499 subagents edged, 1 orphan), the bench (correct; its timings are not a
     baseline) and the web e2e. The greps came out as expected. The full record is in
     `DONE.md`. No box ticked. Row stays open.
-  - **CI on pushed `main` red since 2026-11-19, fixed locally 2026-11-28** (W5-CI). The QA-11
+  - **CI on pushed `main` red since 2026-11-19, fixed 2026-11-28** (W5-CI). The QA-11
     recordings held the recording host's name, and the OSS-12 check misread the node24 job's
-    `.nvmrc` (`1dd5583`, `eec86a3`). The local gate is green. The §0 "CI green on the
-    release commit" box needs a push to confirm. The details are in `DONE.md`. Row stays open.
+    `.nvmrc` (`1dd5583`, `eec86a3`). CI green on `ee4a973` (run `46159004240`, all three
+    jobs). `ee4a973` is not the release commit, so the §0 "CI green on the release commit"
+    box stays unticked. The details are in `DONE.md`. Row stays open.
+  - **R1 rehearsed again 2026-11-28, with the §5 live drill** (W5-R10). The tenth rehearsal
+    ran on clean `ee4a973` (pushed, CI green) at load ≈ 116–281. Every step exited 0:
+    **`pnpm test` (242 files / 4,589 tests, 100% in five packages)**, the gates, `test:real`
+    (467 ok / 0 failed, 3538/3539 subagents edged, 1 orphan), the bench (correct; its
+    timings are not a baseline) and the web e2e. The greps came out as expected. The §5
+    drill passed on a throwaway real-corpus database (17 tables matched), and a second boot
+    logged the R9 catch-up backup. The full record is in `DONE.md`. No box ticked. Row
+    stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 
