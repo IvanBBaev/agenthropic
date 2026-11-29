@@ -100,6 +100,8 @@ release, with its work-package ids and reasoning, is in
 - **Nothing is published to npm.** The root package is now `private`, so an accidental
   publish is refused.
 - **CI runs from pinned action SHAs**, and also runs on a pushed `v*` tag.
+- **Dependencies updated before the tag**: better-sqlite3 13 and React 19.3 at runtime, and
+  ESLint 10, jsdom 31 and the minor and patch group for development.
 
 ### Fixed
 
