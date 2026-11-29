@@ -1149,6 +1149,20 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     tested together with #8; #10 vite 8, #7 TypeScript 6 and #5 @vitejs/plugin-react 6 fail
     for real and are v1.x work. Merging any of them before the tag is the owner's call;
     each merge needs the others rebased. Row stays open.
+  - **Dependencies merged and the release candidate rehearsed, 2026-11-29** (W5-REL). With
+    the owner's approval, #13, #4, #8 and #9 were merged into `main` one at a time, with CI
+    green after each. #11, #10, #7 and #5 stay open as v1.x work. The rehearsal on `b555a2b`
+    ran at load ≈ 55–81, and every step exited 0:
+    - **`pnpm test`: 242 files / 4,589 tests, 100% in five packages**;
+    - the gates, with the license gate now at 472 packages;
+    - the prod audit, which found nothing;
+    - `test:real`: 471 ok / 0 failed, 3585/3586 subagents edged, 1 orphan;
+    - the bench, which was correct; its timings are upper bounds only;
+    - the web e2e.
+
+    The §5 drill passed on a throwaway real-corpus database (17 tables matched), and the
+    second boot wrote the R9 backup. The full record is in `DONE.md`. No box ticked. Row
+    stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 

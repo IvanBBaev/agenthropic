@@ -286,7 +286,7 @@ scan."**
       - The printed `restore drill OK: <backup>` is the pass. That path is the backup to
         keep.
       - Online backup is safe under WAL, so the server may stay up.
-      - Last exercised 2026-11-28 (W5-R10) on a throwaway real-corpus database with the
+      - Last exercised 2026-11-29 (W5-REL) on a throwaway real-corpus database with the
         server up; the record is in [`DONE.md`](DONE.md). The first run was 2026-10-31, on a
         copy: see
         [`real-corpus-boot-2026-10-31.md`](docs/measurement/real-corpus-boot-2026-10-31.md).
@@ -460,5 +460,5 @@ pnpm --filter @agenthropic/web e2e                          # real-browser smoke
 #       §0/§4/§6/§7 gh api verifications
 ```
 
-Last rehearsal on a non-release tree: **2026-11-28, `ee4a973`**, with the §5 live drill. All rehearsals, with their
+Last rehearsal: **2026-11-29, `b555a2b`** (the release candidate), with the §5 live drill. All rehearsals, with their
 results and figures, are recorded in [`DONE.md`](DONE.md). A rehearsal ticks no box.

@@ -14,6 +14,76 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-11-29 · W5-REL — rehearsal on the release candidate `b555a2b`, with §5
+
+- **Dependency updates merged first.** With the owner's approval, four Dependabot PRs were
+  squash-merged into `main` one at a time. Each was rebased onto the previous merge first,
+  and CI on `main` was green on all three jobs after each one:
+  - #13, the minor-and-patch group (`e8c90ed`);
+  - #4, better-sqlite3 13 (`4662ab0`);
+  - #8, ESLint 10 (`694fe8f`);
+  - #9, jsdom 31 (`6ca50f6`).
+
+  Still open and not merged: #11, which is now `@eslint/js` 10.0.1; #10, vite 8; #7,
+  TypeScript 6; and #5, `@vitejs/plugin-react` 6. `b555a2b` adds one `[1.0.0]` change-log
+  bullet for the four updates on top of `6ca50f6`.
+- **Rehearsal on `b555a2b` — 2026-11-29, Node 22.23.2, pnpm 11.11.0, clean branch
+  worktree.** Apart from this record, it is the tree the release commit is cut from. The
+  appendix block ran from 20:45 to 20:55, at load averages of 55–81 on 10 cores.
+  - Every step exited 0: install, typecheck, lint, format:check, the web build, `gate:node`
+    and **`pnpm test`**. The test counts were shared 10 / 188, test-fixtures 6 / 167,
+    core 28 / 511, server 165 / 2511 and web 33 / 1212. That is 242 files / 4,589 tests,
+    unchanged by the updates, with 100% on all four axes in five packages.
+  - The spawner gate scanned 469 files: 1 allowlisted, 6 inline-exempt lines, 6 manifests,
+    and 143 server-process files checked for outbound calls.
+  - The license gate read 472 packages / 519 installed versions: 471 allowlisted and
+    1 documented exception (`caniuse-lite`). The updates removed 51 packages from the tree.
+  - `pnpm audit --prod --audit-level=high` found no known vulnerabilities.
+  - `test:real` against `~/.claude/projects` passed 6/6:
+    - sessions: 473 discovered, 471 ok, 0 failed, 2 skipped (1 oversize file, 1 empty
+      main);
+    - agents: 4,058 transcripts read, 3,586 subagents, 3,585 edged, 1 unanchorable orphan,
+      0 cross-session usage collisions;
+    - unpriced tokens: 557,372,379, the same `claude-fable-5-2` sessions as in W5-R10.
+  - The bench ran and was correct: 141 of 141 sessions ok, 0 failed, 324 agents, 183 edges,
+    635,205 usage rows, 0 ingest failures.
+    - All six load marks were above the core count (55–81), so the timings are upper
+      bounds only and not a baseline: cold replay 94.46 s, warm tick 16.5 ms, incremental
+      tick 53.9 ms.
+  - The web e2e passed (1 test).
+  - The hierarchy exit gate printed NOT CERTIFIED (synthetic provenance, n = 14 < 52).
+  - The §2 outbound and corpus-write greps found:
+    - one outbound call, the marked `fetch` in `telegram-sink.ts`;
+    - corpus writes in comments only.
+  - The §4 `controlGate` grep and the nirdiamant grep came back empty.
+  - The §6 docs grep matched only history marked as such.
+  - The `gh api` checks:
+    - license `MIT`;
+    - Pages on and serving;
+    - branch protection requiring `ci`;
+    - CI green on `6ca50f6`;
+    - private vulnerability reporting still off. That is a §0 [HUMAN] item.
+- **§5 on a throwaway real-corpus database**, in the same way as W5-R10.
+  - **Setup.** `pnpm --filter @agenthropic/server start` with a random `DASHBOARD_TOKEN`,
+    port 4392 and a `DASHBOARD_DB_PATH` under `~/Development/_temp/w5-rel/boot/`. The
+    owner's live data directory was not touched.
+  - **First boot, empty database.** It logged `corpus replay: 471/473 sessions ok,
+    0 failed, 2 skipped, 4060 agents, 3588 edges, 1520550 usage rows, 2 files skipped` after
+    342 s, then listened on `127.0.0.1:4392`.
+  - **The drill.** It ran with that server still up.
+    - Schema: v30 (this build v30).
+    - Row counts: 17 tables restored with matching counts (`token_usage` 1,520,550,
+      `agents` 4,060, `orchestration_edges` 3,588, `sessions` 471).
+    - Timings: backup 11.0 s, restore + verify 7.5 s.
+    - It printed `restore drill OK: …/backups/drill-2026-11-29T19-01-26-748Z.db`.
+    - The server stopped on SIGTERM with exit 0, and the port was released.
+  - **Second boot.** The incremental replay took the 4 sessions that had changed (4 ok,
+    2 skipped). It logged `database backup at boot: wrote
+    …/backups/agenthropic-2026-11-29T19-01-47-530Z.db` and exited 0 on SIGTERM.
+  - **Not covered.** This is not the database the release boots on, so the §5 boxes stay
+    unticked. The drill file is a rehearsal file, not the pre-tag backup.
+- **No box ticked.** The tag, its push and the GitHub Release are the owner's.
+
 ### 2026-11-28 · W5-R10 — tenth rehearsal, with the §5 live drill
 
 - **Tenth rehearsal — 2026-11-28, on `ee4a973` (`main` = `origin/main`, CI green), clean
