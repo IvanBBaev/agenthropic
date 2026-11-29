@@ -1138,6 +1138,17 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     drill passed on a throwaway real-corpus database (17 tables matched), and a second boot
     logged the R9 catch-up backup. The full record is in `DONE.md`. No box ticked. Row
     stays open.
+  - **Pre-tag state 2026-11-29.** `main` = `origin/main` = `3f81fac`, CI green on all three
+    jobs. No `v1*` tag exists, and README and the docs site already say v1.0.0, so the
+    `[1.0.0]` link and Releases stay empty until the tag lands. An untracked release-notes
+    draft for RELEASE §7 is ready; only the owner's TBDs remain (the §0 label lines, §1/§3
+    figures re-measured on the release commit, the §3 bench, the §5 backup path and date).
+    Dependabot, after an `@dependabot rebase` onto `ee4a973` (nothing merged): #13
+    minor-and-patch, #9 jsdom 31, #8 eslint 10 and #4 better-sqlite3 13 are green on all
+    three jobs and mergeable; #11 @eslint/js 9.39.5 is green on `ci` only and was never
+    tested together with #8; #10 vite 8, #7 TypeScript 6 and #5 @vitejs/plugin-react 6 fail
+    for real and are v1.x work. Merging any of them before the tag is the owner's call;
+    each merge needs the others rebased. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 
