@@ -51,7 +51,7 @@ const DATED_BACKUP = /^agenthropic-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.d
 const NOW = new Date('2026-09-10T12:00:00.000Z');
 /** Comfortably outside the signed 90-day events window. */
 const OLD = '2026-01-15T00:00:00.000Z';
-/** Comfortably inside it. */
+/** Comfortably inside it, relative to the fixed NOW. */
 const RECENT = '2026-09-01T00:00:00.000Z';
 
 /** The signed D3 numbers as `start()` would read them, over `directory`. */
@@ -545,7 +545,13 @@ describe('backup scheduling through start() (review M-20 + L9)', () => {
         insertSession(server.db, 's1');
         insertAgent(server.db, 'a1', 's1');
         insertProjectionEvent(server.db, 'old-1', OLD);
-        insertProjectionEvent(server.db, 'recent-1', RECENT);
+        // start() runs on the real clock, so "recent" must be relative to it:
+        // the fixed RECENT is inside the window only for the fixed NOW.
+        insertProjectionEvent(
+          server.db,
+          'recent-1',
+          new Date(Date.now() - 86_400_000).toISOString(),
+        );
         insertTokenUsage(server.db, 'usage-old', OLD);
 
         vi.advanceTimersByTime(BACKUP_INTERVAL_MS);
