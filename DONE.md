@@ -14,6 +14,25 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+### 2026-12-04 · W5-TAG — KC-4 override, release date and the `v1.0.0` tag
+
+- **KC-4 passed untagged.** The v1.0 hard date, 2026-12-01, passed without a tag. On
+  2026-12-04 the owner chose the late tag over the archive default (recorded in `TODO.md`).
+- **Release date.** The `[1.0.0]` heading in `CHANGELOG.md` now reads 2026-12-04, the tag
+  day.
+- **Date-dependent test fixed.** The tag-day `pnpm test` failed one test in
+  `apps/server/test/backup-scheduling.test.ts`. The `start()` test runs on the real clock
+  but seeded its "recent" event at the fixed 2026-09-01, which left the 90-day events window
+  on 2026-11-30, so the first pass pruned two rows instead of one. The event is now one day
+  before the real clock. Product code is unchanged.
+- **Tag.** The annotated tag `v1.0.0` goes on the commit that records this entry. Apart from
+  that test fixture it differs from the rehearsed release candidate `b555a2b` only in docs,
+  so the W5-REL rehearsal numbers stand for it. The GitHub release carries the prepared
+  notes.
+- **Unchanged.** No `RELEASE.md` box is ticked. LABEL-ME stays PROVISIONAL, and the
+  `[HUMAN]` boxes, the pre-tag backup of the release database and the `v0.3.0` decision stay
+  the owner's.
+
 ### 2026-11-29 · W5-REL — rehearsal on the release candidate `b555a2b`, with §5
 
 - **Dependency updates merged first.** With the owner's approval, four Dependabot PRs were

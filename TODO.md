@@ -11,15 +11,17 @@ document map, see [`docs/analysis/PROJECT-STATE-2026-07-06.md`](docs/analysis/PR
 > (best-path §6.1). The original CD-8 gate ("no production code until `WP-S7` reads GO")
 > is history: implementation began 2026-07-11.
 >
-> **Owner decisions on the KC defaults.** Four times the owner explicitly chose to
+> **Owner decisions on the KC defaults.** Five times the owner explicitly chose to
 > continue where a checkpoint's default said otherwise: implementation start before the
 > CD-8 conditions were met (2026-07-11); continued work after KC-0 (2026-07-18) and
-> KC-1 (2026-07-29) passed unmet; and the v2.0 alerts core (A1–A7 + A10) built ahead of
-> KC-5's entry condition, shipping dark (2026-10-24). Each decision covered dispatching
+> KC-1 (2026-07-29) passed unmet; the v2.0 alerts core (A1–A7 + A10) built ahead of
+> KC-5's entry condition, shipping dark (2026-10-24); and the `v1.0.0` tag cut on
+> 2026-12-04, three days after KC-4 passed untagged (2026-12-04). Each decision covered dispatching
 > work only. Nothing was archived; the open physical acts stayed open and the owner's;
 > the spike numbers stayed PROVISIONAL; no new analysis was written (roadmap §8); A8/A9
 > stayed cut; every security invariant binds unchanged. **KC-4 (v1.0 tagged by
-> 2026-12-01) was never overridden and is the date that matters.**
+> 2026-12-01) passed without a tag; the owner chose the late tag over the archive default
+> on 2026-12-04.** The release ships with the same open owner boxes as before.
 >
 > **Schedule of record:** [`roadmap-v1-v2-2026-07-06.md`](docs/analysis/roadmap-v1-v2-2026-07-06.md)
 > — kill checkpoints **KC-0…KC-5 with default-death**. Gate A signs by **2026-07-13**
@@ -1163,6 +1165,15 @@ exit and proof live in the plan. Dated one-word answers under D1…D8 are the si
     The §5 drill passed on a throwaway real-corpus database (17 tables matched), and the
     second boot wrote the R9 backup. The full record is in `DONE.md`. No box ticked. Row
     stays open.
+  - **KC-4 override and the `v1.0.0` tag, 2026-12-04** (W5-TAG). KC-4 (v1.0 tagged by
+    2026-12-01) passed without a tag. On 2026-12-04 the owner chose the late tag over the
+    archive default. The `[1.0.0]` date in `CHANGELOG.md` is now 2026-12-04, and the
+    annotated tag `v1.0.0` goes on the commit that records this. The tag-day gate found one
+    date-dependent test: `backup-scheduling.test.ts` seeded a fixed "recent" event that left
+    the 90-day window on 2026-11-30; it is now relative to the real clock. Apart from that
+    test fixture, the tagged commit differs from the rehearsed `b555a2b` only in docs. The
+    override covers the tag and the GitHub release only. LABEL-ME stays PROVISIONAL, the `[HUMAN]` boxes stay open, and every security
+    invariant binds unchanged. No box ticked. Row stays open.
 
 ### Role-review backlog (2026-10-29) _(plan of record: [`10-synthesis.md`](docs/analysis/role-reviews-2026-10-29/10-synthesis.md); roadmap §9)_
 

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-01
+## [1.0.0] - 2026-12-04
 
 The v1.0 release: the persisted subagent DAG and the dollar-accurate cost cockpit,
 answering the five daily questions from the transcripts alone. agenthropic is still run

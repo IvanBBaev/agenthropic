@@ -33,6 +33,8 @@ Rules of this document:
         and `ci` was required on `main`. The evidence is CI run `37306525655` on `2d85a71`,
         re-verified 2026-10-22. The tick is still Ivan's.
       - KC-5 cannot be met before the tag.
+      - KC-4 (2026-12-01) **passed without a tag**. On 2026-12-04 the owner chose the late
+        tag over the archive default; the override is recorded in `TODO.md`.
 
       Last checked **2026-11-20**: 11 days to KC-4. Redo this box on the tag day.
 - [ ] **[HUMAN] LABEL-ME ratification.** Ivan hand-fills the five
