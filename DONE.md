@@ -14,6 +14,11 @@ _The agent half of `RELEASE.md` §6–7, done on 2026-11-25 (W5-PREP) and merged
 **without a tag and without a push**. No `RELEASE.md` box is ticked: every box needs a run
 on the release commit or an owner act, and neither has happened yet._
 
+_**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12-04
+([release](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0)); CI is green on
+`main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
+The `RELEASE.md` boxes are still the owner's to tick._
+
 ### 2026-12-04 · W5-TAG — KC-4 override, release date and the `v1.0.0` tag
 
 - **KC-4 passed untagged.** The v1.0 hard date, 2026-12-01, passed without a tag. On
