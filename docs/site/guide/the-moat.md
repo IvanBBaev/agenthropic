@@ -76,6 +76,7 @@ doesn't change the "build" verdict.
 >   published, so a checkout is the only way to run any of it.
 >   Nothing on this page describes a download.
 >   *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
+>   *(Amended 2026-12-07: `v1.0.0` was tagged and released on 2026-12-04, three days after KC-4, by owner decision — see the [release notes](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0). The workspace packages stay `private: true` and unpublished.)*
 >
 > The argument below is kept as the design record, with `*(As built: … )*` notes where a
 > specific claim resolved differently.

@@ -67,8 +67,8 @@ a deferral *is* the failure.
 | **KC-0** | 2026-07-13 | Gate A signed **and** the friction log opened **and** ≥1 rival dashboard installed for a two-week trial | Archive the repo; salvage the security posture and probe method as a write-up | **PASSED UNMET** — Gate A was signed 2026-07-10, but the friction log was never opened and no rival was ever installed. 2 of 5 boxes open at the deadline. |
 | **KC-1** | 2026-07-27 | The WP-S7 verdict written (GO or CONDITIONAL-GO) **and** the throwaway DAG-with-dollars render exists **and** the 14-day friction log does **not** show a rival answering ≥4 of the 5 daily questions acceptably | Archive | **PASSED UNMET** — see below. |
 | **KC-2** | 2026-09-14 | Phases 1–2 exit gates green (security spine live, coverage gate blocking, ingest idempotent, kill+restart zero-loss) | Descope per the ladder if the P0 chain is intact; otherwise archive | **MET** — ticked 2026-09-18, four days after the date (the bookkeeping was late, not the condition: nothing in the tree changed after 2026-09-10). Phase 1 and Phase 2 exit gates green — 2,428 tests, 100% coverage in all five packages, the coverage gate failing the CI run when it slips — zero velocity rebases applied, and the descope ladder was not pulled. "Blocking" is literal for a contributor since 2026-08-25 (`main` requires the `ci` check); the repository owner stays exempt by design (`enforce_admins` off — one maintainer, one direct-push workflow). |
-| **KC-3** | 2026-10-12 | The three P0 release blockers green and merge-blocking | Archive — "the moat proof *is* the project" | Not yet reached, and not yet due. The three proofs are green in CI, and since 2026-08-25 the *merge-blocking* half of the condition holds for anyone who is not the repository owner — `main` requires the `ci` check, with `enforce_admins` deliberately off so the sole maintainer is not locked out of their own repository ([the standing correction](../contributing/decisions/README.md#a-standing-correction-merge-blocking)). That half only; the checkpoint itself is not declared passed. |
-| **KC-4** | **2026-12-01** | v1.0 tagged: five daily questions answerable, <30s time-to-understand, tree/DAG served from `orchestration_edges`, every dollar traceable. **This date does not move.** | Archive + a public write-up of what was learned. No third rebase exists. | Not yet reached. Note that one clause of this condition — the <30s figure — has never been measured, so it cannot currently be evaluated any more than KC-1's could. |
+| **KC-3** | 2026-10-12 | The three P0 release blockers green and merge-blocking | Archive — "the moat proof *is* the project" | *(Amended 2026-12-07: the date passed with the condition met — the three P0 proofs green and `ci` required on `main`, CI run `37306525655`; the formal tick is the owner's.)* Not yet reached, and not yet due. The three proofs are green in CI, and since 2026-08-25 the *merge-blocking* half of the condition holds for anyone who is not the repository owner — `main` requires the `ci` check, with `enforce_admins` deliberately off so the sole maintainer is not locked out of their own repository ([the standing correction](../contributing/decisions/README.md#a-standing-correction-merge-blocking)). That half only; the checkpoint itself is not declared passed. |
+| **KC-4** | **2026-12-01** | v1.0 tagged: five daily questions answerable, <30s time-to-understand, tree/DAG served from `orchestration_edges`, every dollar traceable. **This date does not move.** | Archive + a public write-up of what was learned. No third rebase exists. | **PASSED WITHOUT A TAG** *(amended 2026-12-07)* — no tag existed on 2026-12-01; on 2026-12-04 the owner chose the late tag over the archive default, and [`v1.0.0`](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0) was tagged and released that day. Before the date this cell read "Not yet reached." Note that one clause of this condition — the <30s figure — has never been measured, so it cannot currently be evaluated any more than KC-1's could. |
 | **KC-5** | earned, never dated | v2.0 entry: **14 consecutive days of real daily use of v1.0 by its own author**, plus ≥3 dated friction-log entries asking for alerts | v2 cancelled; maintenance mode | Not entered; may never be — **and never entering it is a success of the roadmap, not a failure.** |
 
 ### Why "passed unmet" and not "passed"
@@ -94,21 +94,24 @@ run.
 
 ### What actually kept the project alive
 
-Three explicit owner overrides, recorded in the repository's own tracker:
+Five explicit owner overrides, recorded in the repository's own tracker *(three until 2026-10-24; the last two rows were added 2026-12-07)*:
 
 | Date | Scope | What it did |
 |---|---|---|
 | **2026-07-11** | Implementation start | Overrode CD-8 (no production code before a GO verdict) after being told that CD-8's remaining conditions — LABEL-ME ratification of the CONDITIONAL GO, and KC-0's two physical boxes — were the block. Scaffolding began that day. |
 | **2026-07-18** | Dispatching only | KC-0's date had passed with its two physical boxes unchecked; the default branch was archive. Work was instructed to continue. |
 | **2026-07-29** | Dispatching only | KC-1's date had passed unmet for the reason above; the default branch was archive. Work was instructed to continue. |
+| **2026-10-24** | v2.0 alerts core only | KC-5's entry condition was not satisfiable (v1.0 untagged, friction log never opened). The alerts core (WP-A1–A7 plus A10) was built anyway and ships **off by default**; A8/A9 stay cut. |
+| **2026-12-04** | The `v1.0.0` tag and release only | KC-4's date had passed without a tag; the default branch was archive. The owner chose the late tag; `v1.0.0` was tagged and released that day. |
 
-None of the three overrides relaxed anything else. The security invariants, the KC calendar
+None of the overrides relaxed anything else. The security invariants, the KC calendar
 itself, the LABEL-ME ratification (the spike numbers stay **PROVISIONAL**), and the
 no-commit-without-an-explicit-ask rule all remain in force, and the two physical acts — open
 the friction log, install a rival — remain open and remain the owner's.
 
 **Say it plainly: work continues by owner decision, not because the gates were satisfied.**
 KC-4 (2026-12-01) is the next hard date, and that one does not move.
+*(Amended 2026-12-07: it passed without a tag; the tag followed on 2026-12-04 by owner decision — the last row above. The only checkpoint left is KC-5, which is earned, not dated.)*
 
 ### Where the phases below actually stand
 
@@ -120,7 +123,7 @@ KC-4 (2026-12-01) is the next hard date, and that one does not move.
 | 2 — Ingest substrate | **Built, with a recorded divergence** — see the note on that section. There is no single merged cross-source event log. |
 | 3 — Projection, DAG moat, reconciliation, cost | **Built, with a recorded divergence** — no separate Normalizer/Projection stage, and the DAG is derived from JSONL alone rather than "two independent paths." All three P0 proofs are green in CI. Hierarchy *accuracy*, as opposed to code coverage, is still **NOT CERTIFIED**: the gate needs ≥52 hand-labeled edges and has 0. |
 | 4 — Read API + dashboard | **Built** — all four views, plus a per-session cost-analysis panel added afterwards, because the endpoint had shipped without a UI and "all five daily questions answerable (server + UI)" was therefore true of the server and false of the dashboard. The "<30s to understand a session" exit criterion is **unmeasured**; nobody has timed it. |
-| 5 — Alerting core | **Not started.** v2.0, behind KC-5, may never start. |
+| 5 — Alerting core | **Not started.** v2.0, behind KC-5, may never start. *(Amended 2026-12-07: the core was built ahead of KC-5 by owner decision on 2026-10-24 and ships **off by default** — it runs only when `DASHBOARD_ALERTS_CONFIG` names a config file, with no alerts API or UI. KC-5 itself is still not entered.)* |
 | 6 — Operator alerts UI + release hardening | Alerts API + UI **cut outright**. Release hardening is tracked separately. |
 | Experimental — context-layer feed | **Not built**; the placeholder was deleted rather than left as a stub. |
 | Deferred — fleet aggregation | Only the schema key exists, and only on `orchestration_edges`. No second host. |

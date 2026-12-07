@@ -33,6 +33,7 @@ is no longer true — see the update immediately below.)*
 > principle (`publishConfig.access: public`, no `private` flag on the root package) but
 > never published, run from a checkout.
 > *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
+> *(Amended 2026-12-07: `v1.0.0` was tagged and released on 2026-12-04, three days after KC-4, by owner decision — see the [release notes](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0). The workspace packages stay `private: true` and unpublished.)*
 >
 > **Test figures, re-measured 2026-09-18:** **131 test files / 2428 tests** *(re-measured
 > again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**)*, with **100%
