@@ -76,6 +76,11 @@ function asString(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** A string with at least one non-whitespace character, else `undefined`. */
+function asVisibleString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
 function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
 }
@@ -240,6 +245,13 @@ interface AgentSidecar {
    * spawn-owner index must tell a fork's copies from the originals.
    */
   isFork: boolean;
+  /**
+   * The spawn's own `description` (the short label the spawner gave the
+   * `Agent` call), verbatim; `undefined` when the key is absent, not a string,
+   * or holds nothing a reader could see. Present on roughly three sidecars in
+   * four on the author's corpus - older CLI versions did not write it.
+   */
+  description: string | undefined;
 }
 
 /**
@@ -390,6 +402,7 @@ function collectSidecars(files: readonly ParsedFile[]): Map<string, AgentSidecar
         !('toolUseId' in record) &&
         !('spawnDepth' in record),
       isFork: record['isFork'] === true,
+      description: asVisibleString(record['description']),
     });
   }
   return sidecars;
@@ -1191,6 +1204,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
       forkParents.set(agentFile.hex, resolution.parentAgentId);
     }
     const span = transcriptTimespan(agentFile.records, `agent "${agentFile.hex}"`);
+    const description = sidecars.get(agentFile.hex)?.description;
     agents.push({
       id: agentFile.hex,
       type: 'subagent',
@@ -1198,6 +1212,8 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
       parentAgentId: resolution.parentAgentId,
       startedAt: span.startedAt,
       endedAt: span.endedAt,
+      // Omitted, not null, when the sidecar carries none - see `ParsedAgent`.
+      ...(description === undefined ? {} : { description }),
     });
     if (resolution.edge !== undefined) {
       edges.push(resolution.edge);

@@ -254,6 +254,51 @@ describe('normalizeSession', () => {
     });
   });
 
+  describe('the agent description', () => {
+    function descriptionOf(overrides: Partial<ParsedAgent>): string | null | undefined {
+      return normalizeSession(parsed({ agents: [agent('a1', overrides)] }), OPTIONS).agents[0]
+        ?.description;
+    }
+
+    it('is null when the parser reported none - never an empty string', () => {
+      expect(descriptionOf({})).toBeNull();
+      expect(descriptionOf({ description: ' \n ' })).toBeNull();
+    });
+
+    it('goes through the label storage rule: one line, trimmed, bounded', () => {
+      expect(descriptionOf({ description: '  Map the ingest\npipeline  ' })).toBe(
+        'Map the ingest pipeline',
+      );
+      expect(descriptionOf({ description: 'x'.repeat(500) })).toBe('x'.repeat(120));
+    });
+
+    it('is masked, never stored raw - a spawner can paste a credential into a description', () => {
+      expect(descriptionOf({ description: 'Rotate sk-ant-api03-abcdefghijklmnop' })).toBe(
+        'Rotate [REDACTED]',
+      );
+    });
+
+    it('stays with its own agent when several are described', () => {
+      const result = normalizeSession(
+        parsed({
+          agents: [
+            agent(SESSION, { type: 'main', subagentType: null }),
+            agent('a1', { parentAgentId: SESSION, description: 'first' }),
+            agent('a2', { parentAgentId: SESSION }),
+            agent('a3', { parentAgentId: 'a1', description: 'third' }),
+          ],
+        }),
+        OPTIONS,
+      );
+      expect(result.agents.map((a) => [a.id, a.description])).toEqual([
+        [SESSION, null],
+        ['a1', 'first'],
+        ['a2', null],
+        ['a3', 'third'],
+      ]);
+    });
+  });
+
   describe('observed outcomes (the only "error" producer)', () => {
     // `parsed.outcomes` is almost always absent or empty — see the field's own
     // doc comment on ParsedSession. This block is the one place that exercises

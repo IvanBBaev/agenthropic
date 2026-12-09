@@ -404,7 +404,7 @@ that, four rules keep the cache from ever becoming an answer:
 - **Scope.** Checkpoints are keyed by a sha-256 of the *resolved* corpus root, so a different
   root can never be mistaken for the same corpus — and no absolute path (which on this
   machine encodes the user's home directory and project names) is persisted.
-- **Revision.** Every row carries `REPLAY_CHECKPOINT_REVISION` (currently `5`), a stamp of
+- **Revision.** Every row carries `REPLAY_CHECKPOINT_REVISION` (currently `6`), a stamp of
   the ingest semantics that produced the projection. Bumping it when the parser, the cost
   engine or the projected schema changes invalidates every checkpoint at once, instead of
   letting a code change quietly leave stale rows in place. It is a constant in code precisely

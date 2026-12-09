@@ -586,6 +586,13 @@ Those masks recognise known credential shapes and nothing else, so the rule abov
 holds for the store as a whole: a title is text derived from the transcript, and the
 database needs the same protection as `~/.claude`.
 
+Migration 32 adds the second such column, `agents.description` — the short
+label a spawner gave a subagent, read from the agent's sidecar file. It is written by a
+model about a task, so it can quote whatever the task quoted; it goes through the same
+rule and the same 120-character bound, and the same caveat applies. Nothing else from a
+sidecar is stored: in particular not the spawn prompt, which this project never reads
+into the database.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

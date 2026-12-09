@@ -3,7 +3,13 @@
  * in UX-16 (2026-11-19).
  */
 import type { GlobalDagDto } from '../../dto';
-import { agentTypeLabel, formatTokens, shortId } from '../../format';
+import {
+  agentDescription,
+  agentModelsText,
+  agentTypeLabel,
+  formatTokens,
+  shortId,
+} from '../../format';
 import { UsdCell } from '../UsdCell';
 import { rankTopBurners } from '../top-burners';
 import { TOP_BURNERS_N, TOP_BURNERS_NODE_LIMIT, UnpricedCell } from './shared';
@@ -90,6 +96,7 @@ function BurnersPanel({ dag }: { readonly dag: GlobalDagDto }) {
           <tr>
             <th className="num">#</th>
             <th>Agent</th>
+            <th>Models</th>
             <th>Session</th>
             <th className="num">Tokens</th>
             <th className="num">Cost</th>
@@ -101,8 +108,22 @@ function BurnersPanel({ dag }: { readonly dag: GlobalDagDto }) {
             <tr key={agent.id}>
               <td className="num">{index + 1}</td>
               <td>
+                {/* The spawn's description first when one was recorded - it is
+                    what tells two agents of one type apart - then the type and
+                    id every row has. */}
+                {agentDescription(agent.description) !== null && (
+                  <>
+                    <span className="session-title">
+                      {agentDescription(agent.description)}
+                    </span>{' '}
+                  </>
+                )}
                 {agentTypeLabel(agent.subagentType, agent.type)} <code>{shortId(agent.id)}</code>
               </td>
+              {/* What the agent's own usage rows name, most tokens first. A
+                  ranked row has tokens, so an empty cell here means the list
+                  was not served, and it says so rather than staying blank. */}
+              <td>{agentModelsText(agent.models) ?? 'not recorded'}</td>
               <td>
                 <code>{shortId(agent.sessionId)}</code>
               </td>

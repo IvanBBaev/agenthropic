@@ -83,6 +83,10 @@ export function agentNode(overrides: Partial<AgentNodeDto> = {}): AgentNodeDto {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
     type: 'main',
     subagentType: null,
+    // No label and no usage-derived model by default: a fixture that named
+    // every agent would hide the unnamed case most real rows are in.
+    description: null,
+    models: [],
     status: 'working',
     // NULL is the honest default: "no parent-side outcome was observed", not
     // a claim that the agent finished cleanly. A fixture that defaulted to a

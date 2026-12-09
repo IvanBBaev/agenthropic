@@ -156,6 +156,46 @@ describe('global DAG - per-session agent usage cache', () => {
     expect(sortedPriced(priced)).toEqual(['s-a', 's-b', 's-b']);
   });
 
+  describe('labels beside the cached rollup (migration 32)', () => {
+    const node = (dag: ReturnType<typeof read>, id: string) =>
+      dag.nodes.find((candidate) => candidate.id === id);
+
+    it('serves the cached model list unchanged, and re-reads it with the rollup', () => {
+      const { probe, priced } = makeProbe();
+      expect(node(read(probe), 's-b-sub')?.models).toEqual(['claude-sonnet-5']);
+      expect(node(read(probe), 's-b-sub')?.models).toEqual(['claude-sonnet-5']);
+      expect(priced).toHaveLength(2);
+
+      // A new usage row stamps the session, so the list moves with the totals.
+      temp.db
+        .prepare(
+          `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at)
+           VALUES ('s-b', 's-b-sub', 's-b-s2', 'claude-fable-5', 'output', 3000000, 0, ?)`,
+        )
+        .run(AT);
+      const after = read(probe);
+      expect(priced.slice(2)).toEqual(['s-b']);
+      expect(node(after, 's-b-sub')?.models).toEqual(['claude-fable-5', 'claude-sonnet-5']);
+      expect(node(after, 's-a-sub')?.models).toEqual(['claude-sonnet-5']);
+    });
+
+    it('never serves a stale description: it is read with the row, not cached', () => {
+      const { probe, priced } = makeProbe();
+      expect(node(read(probe), 's-a-sub')?.description).toBeNull();
+      // Migration 32 keeps `description` out of the ingest_seq stamp, so this
+      // write re-prices nothing - and must still be visible on the next read.
+      temp.db.prepare(`UPDATE agents SET description = 'named later' WHERE id = 's-a-sub'`).run();
+      expect(node(read(probe), 's-a-sub')?.description).toBe('named later');
+      expect(priced).toHaveLength(2);
+    });
+
+    it('hands each read its own model arrays, so a caller cannot edit the cache', () => {
+      const first = read();
+      node(first, 's-a-sub')?.models.push('tampered');
+      expect(node(read(), 's-a-sub')?.models).toEqual(['claude-sonnet-5']);
+    });
+  });
+
   it('keeps only the current selection in the cache', () => {
     const { probe, priced } = makeProbe();
     read(probe);

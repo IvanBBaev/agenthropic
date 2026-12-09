@@ -14,6 +14,7 @@
  *   collapsed to a boolean: 19 of the 33 observed causes are
  *   `concurrency_limit`, a scheduling fact with no failed agent in it, and
  *   only 2 are `terminated_early`. Flattening would invent 33 failures.
+ * - `models` is what the usage rows say ran, never what a spawn asked for.
  */
 import { Type, type Static } from '@sinclair/typebox';
 import {
@@ -31,6 +32,23 @@ export const AgentNodeSchema = Type.Object(
     sessionId: Type.String(),
     type: nullable(AgentTypeSchema),
     subagentType: nullable(Type.String()),
+    /**
+     * The short label the spawner gave this subagent (the `Agent` call's
+     * `description`), read from the agent's sidecar file and stored masked,
+     * on one line, at most 120 characters. NULL for the main agent, for a
+     * spawn whose sidecar carries none, and for a row not re-read since the
+     * column was added. It is a name, not a record of the prompt.
+     */
+    description: nullable(Type.String()),
+    /**
+     * The models this agent's OWN usage rows name, in its own session - most
+     * tokens first, ties by name; a model that used no tokens is not listed.
+     * Ground truth from the usage ledger, like every token count here: it is
+     * never the alias the spawner requested (`opus`, `inherit`), which is not
+     * what ran. Empty when no usage is attributed to the node, which says
+     * nothing about the model the agent would have run on.
+     */
+    models: Type.Array(Type.String()),
     status: nullable(AgentStatusSchema),
     /**
      * Why the run ended, when a parent-side outcome was observed. NULL means

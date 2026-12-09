@@ -9,7 +9,14 @@ import { type GlobalDagDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { ledgerEpoch } from '../../db/ledger-epoch';
 import { COST_USD, UNPRICED, canonicalInstant, pricedCte } from './shared';
-import { type AgentNodeRow, EDGE_COLUMNS, type EdgeRow, toAgentNode, toEdge } from './sessions';
+import {
+  type AgentNodeRow,
+  EDGE_COLUMNS,
+  type EdgeRow,
+  agentModelsReader,
+  toAgentNode,
+  toEdge,
+} from './sessions';
 import { pricingFingerprint } from './cost';
 import { UNSTAMPED } from './savings';
 
@@ -24,6 +31,17 @@ interface DagAgentUsage {
   readonly total_tokens: number;
   readonly cost_usd: number;
   readonly unpriced_tokens: number;
+}
+
+/**
+ * What the cache holds for one session: each agent's usage rollup and the
+ * models its usage rows name. Both are read from the session's usage rows
+ * alone, so one stamp guards both.
+ */
+interface DagSessionEntry {
+  readonly seq: number;
+  readonly usage: Map<string, DagAgentUsage>;
+  readonly models: Map<string, string[]>;
 }
 
 /** Test seam: observes every session whose agent usage is re-priced. */
@@ -49,12 +67,17 @@ export interface GlobalDagProbe {
  *   - a session with no sessions row has no stamp and is re-priced every time.
  * The per-session map is rebuilt from the current selection on each read, so
  * it holds at most `nodeLimit` sessions.
+ *
+ * Each agent's model list rides in the same entry: it is derived from the same
+ * usage rows, so everything that can move it moves the stamp or the global
+ * key. The agent's `description` is NOT cached - it is read with the agent row
+ * on every call, because migration 32 keeps it out of the `ingest_seq` stamp.
  */
 const dagUsageCache = new WeakMap<
   SqliteDatabase,
   {
     readonly globalKey: string;
-    readonly perSession: Map<string, { seq: number; usage: Map<string, DagAgentUsage> }>;
+    readonly perSession: Map<string, DagSessionEntry>;
   }
 >();
 
@@ -68,7 +91,7 @@ function dagUsageBySession(
   db: SqliteDatabase,
   agentRows: readonly DagAgentRow[],
   probe: GlobalDagProbe | undefined,
-): Map<string, Map<string, DagAgentUsage>> {
+): Map<string, DagSessionEntry> {
   // Read through `prepare`, the only surface getGlobalDag uses (the M-5
   // scoping test wraps the connection in a prepare-only spy).
   const { data_version: dataVersion } = db.prepare('PRAGMA data_version').get() as {
@@ -77,8 +100,9 @@ function dagUsageBySession(
   const globalKey = JSON.stringify([dataVersion, ledgerEpoch(db), pricingFingerprint(db)]);
   const cached = dagUsageCache.get(db);
   const previous = cached?.globalKey === globalKey ? cached.perSession : undefined;
-  const perSession = new Map<string, { seq: number; usage: Map<string, DagAgentUsage> }>();
+  const perSession = new Map<string, DagSessionEntry>();
   const usageStmt = db.prepare(DAG_SESSION_USAGE_SQL);
+  const modelsOf = agentModelsReader(db);
   for (const row of agentRows) {
     if (perSession.has(row.session_id)) {
       continue;
@@ -98,14 +122,14 @@ function dagUsageBySession(
         unpriced_tokens: u.unpriced_tokens,
       });
     }
-    perSession.set(row.session_id, { seq, usage });
+    perSession.set(row.session_id, {
+      seq,
+      usage,
+      models: modelsOf(row.session_id),
+    });
   }
   dagUsageCache.set(db, { globalKey, perSession });
-  const result = new Map<string, Map<string, DagAgentUsage>>();
-  for (const [sessionId, entry] of perSession) {
-    result.set(sessionId, entry.usage);
-  }
-  return result;
+  return perSession;
 }
 
 /** Recent-first agent order by instant, for an optional table alias prefix. */
@@ -177,7 +201,8 @@ export function getGlobalDag(
     .prepare(
       `SELECT
          ag.id AS id, ag.session_id AS session_id, ag.type AS type,
-         ag.subagent_type AS subagent_type, ag.status AS status,
+         ag.subagent_type AS subagent_type, ag.description AS description,
+         ag.status AS status,
          ag.outcome_cause AS outcome_cause,
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
@@ -188,17 +213,19 @@ export function getGlobalDag(
        ORDER BY ${agentRecencyOrder('ag.')}`,
     )
     .all(...ids) as DagAgentRow[];
-  const usage = dagUsageBySession(db, agentRows, probe);
-  const nodeRows = agentRows.map((row): AgentNodeRow => {
+  const bySession = dagUsageBySession(db, agentRows, probe);
+  const nodes = agentRows.map((row) => {
     // Scoped to the agent's OWN session, as the session tree scopes it: a
     // usage row in another session that names this agent id is that
     // session's unattributed usage, never this node's (no FK forbids it).
-    const totals = usage.get(row.session_id)?.get(row.id);
-    return {
+    const session = bySession.get(row.session_id);
+    const totals = session?.usage.get(row.id);
+    const nodeRow: AgentNodeRow = {
       id: row.id,
       session_id: row.session_id,
       type: row.type,
       subagent_type: row.subagent_type,
+      description: row.description,
       status: row.status,
       outcome_cause: row.outcome_cause,
       parent_agent_id: row.parent_agent_id,
@@ -208,6 +235,7 @@ export function getGlobalDag(
       cost_usd: totals?.cost_usd ?? 0,
       unpriced_tokens: totals?.unpriced_tokens ?? 0,
     };
+    return toAgentNode(nodeRow, session?.models.get(row.id));
   });
   // The edge scan reuses the SAME resolved id list instead of re-deriving the
   // selection with a second ORDER BY/LIMIT subquery - nodes and edges can
@@ -222,8 +250,8 @@ export function getGlobalDag(
     )
     .all(...ids, ...ids) as EdgeRow[];
   return {
-    nodes: nodeRows.map(toAgentNode),
+    nodes,
     edges: edgeRows.map(toEdge),
-    counts: counts(nodeRows.length, edgeRows.length),
+    counts: counts(nodes.length, edgeRows.length),
   };
 }

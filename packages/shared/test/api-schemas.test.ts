@@ -36,6 +36,8 @@ const agentNode: AgentNodeDto = {
   sessionId: 'session-1',
   type: 'subagent',
   subagentType: 'explorer',
+  description: 'Map the ingest pipeline',
+  models: ['claude-opus-5-5', 'claude-haiku-5-5'],
   status: 'working',
   outcomeCause: 'concurrency_limit',
   parentAgentId: 'agent-0',
@@ -141,6 +143,8 @@ describe('graph schemas', () => {
         ...agentNode,
         type: null,
         subagentType: null,
+        description: null,
+        models: [],
         status: null,
         outcomeCause: null,
         parentAgentId: null,
@@ -148,6 +152,21 @@ describe('graph schemas', () => {
         lastSeenAt: null,
       }),
     ).toBe(true);
+  });
+
+  it('requires the description and the models list - null and empty, never absent', () => {
+    // An unnamed agent is `description: null` and an agent with no usage is
+    // `models: []`. Both are said, so a reader can tell "none" from "not sent".
+    const withoutDescription: Record<string, unknown> = { ...agentNode };
+    delete withoutDescription.description;
+    const withoutModels: Record<string, unknown> = { ...agentNode };
+    delete withoutModels.models;
+    expect(Value.Check(AgentNodeSchema, withoutDescription)).toBe(false);
+    expect(Value.Check(AgentNodeSchema, withoutModels)).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, description: 7 })).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, models: null })).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, models: 'claude-opus-5-5' })).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, models: [null] })).toBe(false);
   });
 
   it('rejects an agent node with negative tokens or extra properties', () => {

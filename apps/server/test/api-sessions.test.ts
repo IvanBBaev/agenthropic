@@ -298,6 +298,37 @@ describe('session endpoints (WP-U3)', () => {
     expect(body.unattributed.unpricedTokens).toBe(0);
   });
 
+  it('serves each agent description and the models its own usage names (migration 32)', async () => {
+    temp.db.exec(`
+      UPDATE agents SET description = 'Map the ingest pipeline' WHERE id = 'a-sub1';
+      INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at) VALUES
+        ('session-a', 'a-sub1', 'm6', 'another-model', 'output', 500, 0, '2026-07-10T01:41:00Z'),
+        ('session-a', 'a-sub1', 'm7', '<synthetic>', 'output', 0, 0, '2026-07-10T01:42:00Z'),
+        ('session-b', 'a-sub1', 'm8', 'other-session-model', 'input', 9999999, 0, '2026-07-12T00:30:00Z'),
+        ('session-a', 'a-sub2', 'm9', 'claude-fable-5', 'output', 10, 0, '2026-07-10T00:25:00Z');
+    `);
+    const response = await app.inject({
+      method: 'GET',
+      url: '/api/sessions/session-a/tree',
+      headers: AUTH,
+    });
+    expect(response.statusCode).toBe(200);
+    const [main, sub1, sub2] = response.json().agents;
+
+    // Null and empty are said, never left out: the main agent has no sidecar
+    // and no usage row of its own here.
+    expect(main).toMatchObject({ description: null, models: [] });
+    expect(sub1.description).toBe('Map the ingest pipeline');
+    // Most tokens first (fable 1,000,250), then the 500-token tie by name.
+    // `<synthetic>` used no tokens and is not a model the agent ran on; the
+    // session-b row names this agent id from ANOTHER session and is that
+    // session's unattributed usage, never this node's.
+    expect(sub1.models).toEqual(['claude-fable-5', 'another-model', 'mystery-model']);
+    expect(sub2).toMatchObject({ description: null, models: ['claude-fable-5'] });
+    // The model list is a second read of the same rows and moves no total.
+    expect(sub1.totalTokens).toBe(1_001_250);
+  });
+
   it('returns the honest empty shape on a virgin database', async () => {
     const empty = createMigratedTempDb();
     const emptyApp = buildServer({ token: TEST_TOKEN, schemaVersion: 7, db: empty.db });

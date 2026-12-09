@@ -71,6 +71,10 @@ import { readNowMs, useNowMs } from '../clock';
 import { createCoalescer } from '../coalesce';
 import type { AgentNodeDto, SessionSummaryDto, SessionTreeDto } from '../dto';
 import {
+  agentDescription,
+  agentDescriptionTitlePart,
+  agentModelsText,
+  agentModelsTitlePart,
   agentTypeLabel,
   formatTokens,
   formatUsd,
@@ -81,6 +85,7 @@ import {
   quoteRawValue,
   sessionWhenText,
   shortId,
+  truncateLabel,
 } from '../format';
 import { sessionHash, useRoute } from '../router';
 import { isAgentStatusChangedEvent } from './live-model';
@@ -282,6 +287,26 @@ export function groupSessionsByLocalDay(
 
 function agentLabel(agent: AgentNodeDto): string {
   return agentTypeLabel(agent.subagentType, agent.type);
+}
+
+/**
+ * How many characters of a description fit under one tree node: the layered
+ * layout puts neighbours 130px apart and the label is drawn at 11px.
+ */
+export const NODE_LABEL_MAX_CHARS = 22;
+
+/**
+ * The line drawn under a tree node: the spawn's description when one was
+ * recorded - it is what tells five `general-purpose` nodes apart - cut to the
+ * slot's width, otherwise the type. The type and the whole description are
+ * never lost to the cut: both are in the node's title and in the names list
+ * under the tree.
+ */
+export function nodeLabel(agent: AgentNodeDto): string {
+  const description = agentDescription(agent.description);
+  return description === null
+    ? agentLabel(agent)
+    : truncateLabel(description, NODE_LABEL_MAX_CHARS);
 }
 
 /**
@@ -496,8 +521,22 @@ function TreePanel({
     return cause === null ? [] : [{ agent, cause }];
   });
   const outcomesId = `tree-outcomes-${tree.sessionId}`;
+  // The names and models as their own rows, for the reason the outcomes are:
+  // role="img" hides the SVG subtree, so a description that lived only on a
+  // node label or in its <title> would be a fact this reader is never told -
+  // and the label is cut to the slot's width, so it is also the only place a
+  // sighted reader sees the whole text without a hover. Read from
+  // `tree.agents` as served; an agent with neither fact has no row, because
+  // there is nothing to say about it that the summary does not already count.
+  const named = tree.agents.flatMap((agent) => {
+    const description = agentDescription(agent.description);
+    const models = agentModelsText(agent.models);
+    return description === null && models === null ? [] : [{ agent, description, models }];
+  });
+  const namesId = `tree-agent-names-${tree.sessionId}`;
+  const namesDescribedBy = named.length > 0 ? `${chartDescribedBy} ${namesId}` : chartDescribedBy;
   const outcomesDescribedBy =
-    outcomes.length > 0 ? `${chartDescribedBy} ${outcomesId}` : chartDescribedBy;
+    outcomes.length > 0 ? `${namesDescribedBy} ${outcomesId}` : namesDescribedBy;
   // Owner decisions 1 and 2: the honesty line is below the outcomes, so it is
   // named last, and - the DG-3 rule again - only while it is rendered.
   const hasHonesty = tree.partial !== null || tree.usageRecordsDropped !== 0;
@@ -603,14 +642,14 @@ function TreePanel({
             return (
               <g key={agent.id} className={meta.className} data-testid={`tree-node-${agent.id}`}>
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
                   {meta.symbol}
                 </text>
                 <text className="node-label" x={placed.x} y={placed.y + 24} textAnchor="middle">
-                  {agentLabel(agent)}
+                  {nodeLabel(agent)}
                 </text>
                 {/* UX-5: the figures a reader came for, without a hover. */}
                 <text className="node-figures" x={placed.x} y={placed.y + 38} textAnchor="middle">
@@ -624,6 +663,28 @@ function TreePanel({
       <p className="chart-summary" id={summaryId}>
         {summary}
       </p>
+      {named.length > 0 && (
+        <details className="caveat-details" data-testid="tree-agent-names">
+          <summary>
+            Names and models of {named.length} agent{named.length === 1 ? '' : 's'}
+          </summary>
+          <div className="caveat-body" id={namesId}>
+            <p className="muted">
+              A name is the short description the spawner gave the agent, as recorded. A model is
+              one the agent&apos;s own usage records name - what ran, not what a spawn asked for.
+            </p>
+            <ul className="muted" aria-label="agent names and models">
+              {named.map(({ agent, description, models }) => (
+                <li key={agent.id}>
+                  {agentLabel(agent)} {shortId(agent.id)}
+                  {description === null ? '' : ` - ${description}`}
+                  {models === null ? '' : ` - ran on ${models}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
       {outcomes.length > 0 && (
         <div id={outcomesId} data-testid="tree-outcomes">
           <p className="muted">

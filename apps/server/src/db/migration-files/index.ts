@@ -18,5 +18,6 @@
 import type { Migration } from '../migrations';
 import { migration as migration030 } from './030-ingest-failures';
 import { migration as migration031 } from './031-sessions-title';
+import { migration as migration032 } from './032-agents-description';
 
-export const fileMigrations: readonly Migration[] = [migration030, migration031];
+export const fileMigrations: readonly Migration[] = [migration030, migration031, migration032];

@@ -104,6 +104,30 @@ describe('/api/dag/global (WP-U4)', () => {
     });
   });
 
+  it('serves each node description and the models its own usage names (migration 32)', async () => {
+    temp.db.exec(`
+      UPDATE agents SET description = 'Plan the rollout' WHERE id = 'h-sub1';
+      INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at) VALUES
+        ('s1', 'g-sub1', 'd2', 'claude-sonnet-5', 'output', 2000000, 0, '2026-07-10T01:10:00Z'),
+        ('s2', 'g-sub1', 'd3', 'other-session-model', 'input', 5, 0, '2026-07-12T00:20:00Z');
+    `);
+    const response = await app.inject({ method: 'GET', url: '/api/dag/global', headers: AUTH });
+    expect(response.statusCode).toBe(200);
+    const nodes = response.json().nodes as Array<{
+      id: string;
+      description: string | null;
+      models: string[];
+    }>;
+    expect(nodes.map((n) => [n.id, n.description, n.models])).toEqual([
+      ['h-main', null, []],
+      ['h-sub1', 'Plan the rollout', []],
+      ['g-main', null, []],
+      // Most tokens first; the s2 row naming g-sub1 belongs to s2's
+      // unattributed usage and names no model here.
+      ['g-sub1', null, ['claude-sonnet-5', 'claude-fable-5']],
+    ]);
+  });
+
   it('caps nodes at ?limit, keeps only edges with both endpoints, and flags truncation', async () => {
     const response = await app.inject({
       method: 'GET',

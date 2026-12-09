@@ -115,6 +115,7 @@ leaves the schema byte-identical.
 | 29 | `sessions-cost-state` | `ALTER TABLE sessions ADD COLUMN cost_state` — the normalized `cost-state` record of each session's latest main-transcript parse, the input of the pricing drift alarm (DAT-10) |
 | 30 | `ingest-failures` | `ingest_failures` (`WITHOUT ROWID`) — the persisted retry budget (ARC-5); the first migration shipped as a file under `migration-files/` |
 | 31 | `sessions-title` | `ALTER TABLE sessions ADD COLUMN title` — the session title Claude Code generated (`ai-title`), masked, one line, `CHECK`ed to 1–120 characters |
+| 32 | `agents-description` | `ALTER TABLE agents ADD COLUMN description` — the short description the spawner gave a subagent (sidecar `description`), under the same rule and bound as `sessions.title` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -493,6 +494,35 @@ cascades into deleting its subtree, it just detaches it.
 > non-`NULL` value verbatim. The Live view shows per-cause counts per session
 > (`outcomeCauseCounts` on the session summary; D9, decided yes 2026-10-29), with
 > `NULL`-cause agents counted in no bucket.
+
+**Amended 2026-12-09 (migration 32).** One naming column was added:
+
+```sql
+description TEXT CHECK (description IS NULL OR length(description) BETWEEN 1 AND 120)
+```
+
+`description` is the short label the spawner gave the subagent — the `description`
+argument of the `Agent` call, which Claude Code copies into the agent's
+`agent-<hex>.meta.json` sidecar. It is a field read, and it is not the spawn prompt. It
+passes the same label storage rule as `sessions.title` (`apps/server/src/ingest/label.ts`):
+credential shapes masked before anything is cut, one line, at most 120 code points, with
+the `CHECK` holding the bound at the storage layer.
+
+`NULL` means the sidecar carries no description (older Claude Code versions did not write
+one — about one sidecar in four on the author's corpus), the agent is the main agent
+(which has no sidecar), or the row has not been re-read since the migration. The upsert
+keeps a stored description over an incoming `NULL`, like `outcome_cause` and
+`parent_agent_id`: a pass that could not read the sidecar is absence of evidence, and a
+sidecar is written once at spawn, so there is no "the description was removed" for a
+`NULL` to mean. Like `sessions.title`, the column is not in migration 22's `ingest_seq`
+trigger.
+
+**The model an agent ran on is deliberately not a column.** The sidecar has a `model` key,
+but it holds the alias the spawner *requested* (`opus`, `inherit`, a full id) and only on
+about one sidecar in five — it is not what ran. What ran is already ground truth in
+`token_usage.model`, so the API derives each node's `models` list from the agent's own
+usage rows in its own session (most tokens first, a model with zero tokens left out) and
+nothing is stored twice.
 
 ## `orchestration_edges` — the persisted DAG (the moat artifact)
 
@@ -974,7 +1004,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `5`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `6`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still

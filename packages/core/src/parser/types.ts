@@ -43,6 +43,22 @@ export interface ParsedAgent {
    * watchdog — see `LIVENESS_STATUS` in the server's normalizer.
    */
   endedAt: string;
+  /**
+   * The short label the spawner gave this subagent (`Agent` tool `description`),
+   * read VERBATIM from the `agent-<hex>.meta.json` sidecar - never trimmed,
+   * capped or masked here; shaping it for storage is the normalizer's job
+   * (apps/server `ingest/label.ts`), exactly as for `ParsedSession.title`.
+   *
+   * OMITTED, never null, when there is nothing to report: the main agent has no
+   * sidecar, older CLI versions wrote none, and a blank value names nothing.
+   * Optional so the field stayed additive - an agent-shaped value built by a
+   * caller that never reads labels keeps compiling unchanged.
+   *
+   * NOT the model. The sidecar's `model` key is the alias the spawner REQUESTED
+   * (`opus`, `inherit`, ...), which is not what ran; the model that ran is read
+   * from the usage rows (`DedupedUsage.model`), the only ground truth for it.
+   */
+  description?: string;
 }
 
 /**

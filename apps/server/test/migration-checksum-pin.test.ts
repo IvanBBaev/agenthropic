@@ -34,8 +34,8 @@
  *
  *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for TWENTY-SIX of the thirty-one migrations - ids 1-6, 8, 9, 10,
- *   12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30 and 31. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   checksum for TWENTY-SEVEN of the thirty-two migrations - ids 1-6, 8, 9, 10,
+ *   12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 and 32. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -105,6 +105,11 @@
  * migration 29's shape - one `db.exec` of a single template literal holding
  * one `ALTER TABLE` - and was measured identical under tsx and vitest
  * (b96e9bafc2fc6d56dbb17629d3015f26f6ca44ce567814475e2f160fd12ff194) on the
+ * day it was written.
+ * Migration 32 (`agents-description`, appended 2026-12-09) has the same shape
+ * - one `ALTER TABLE` in a single template literal - and was measured
+ * identical under tsx and vitest
+ * (2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128) on the
  * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
@@ -386,6 +391,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 31,
     name: 'sessions-title',
     checksum: 'b96e9bafc2fc6d56dbb17629d3015f26f6ca44ce567814475e2f160fd12ff194',
+  },
+  {
+    id: 32,
+    name: 'agents-description',
+    checksum: '2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128',
   },
 ];
 

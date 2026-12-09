@@ -309,6 +309,7 @@ export interface AgentNodeRow {
   readonly session_id: string;
   readonly type: string | null;
   readonly subagent_type: string | null;
+  readonly description: string | null;
   readonly status: string | null;
   readonly outcome_cause: string | null;
   readonly parent_agent_id: string | null;
@@ -319,12 +320,24 @@ export interface AgentNodeRow {
   readonly unpriced_tokens: number;
 }
 
-export function toAgentNode(row: AgentNodeRow): AgentNodeDto {
+/** No usage row names a model for this agent - a fact about the ledger, not the agent. */
+const NO_MODELS: readonly string[] = [];
+
+/**
+ * `models` is the agent's entry in {@link agentModelsReader} for its OWN
+ * session; absent means no usage is attributed to the node.
+ */
+export function toAgentNode(
+  row: AgentNodeRow,
+  models: readonly string[] = NO_MODELS,
+): AgentNodeDto {
   return {
     id: row.id,
     sessionId: row.session_id,
     type: row.type as AgentNodeDto['type'],
     subagentType: row.subagent_type,
+    description: row.description,
+    models: [...models],
     status: row.status as AgentNodeDto['status'],
     // Served as persisted. NULL is "no outcome was observed", not "succeeded",
     // and the six causes stay distinct - see AgentNodeSchema.
@@ -335,6 +348,49 @@ export function toAgentNode(row: AgentNodeRow): AgentNodeDto {
     totalTokens: row.total_tokens,
     costUsd: row.cost_usd,
     unpricedTokens: row.unpriced_tokens,
+  };
+}
+
+/**
+ * The models each agent of ONE session ran on, read from the usage ledger.
+ *
+ * GROUND TRUTH, the same as the token counts: `token_usage.model` is the model
+ * the API reported for the turn. The sidecar's `model` key is deliberately not
+ * a source - it is the alias the spawner requested (`opus`, `inherit`, ...),
+ * which is not what ran.
+ *
+ * Scoped to the session, as the usage rollup beside it is: a usage row in
+ * another session that names this agent id is that session's unattributed
+ * usage, never this node's. A model whose rows sum to zero tokens is left out
+ * - it names nothing the agent consumed. Ordered most tokens first, ties by
+ * model name, so the list is stable across reads.
+ */
+const AGENT_MODELS_SQL = `SELECT agent_id, model, SUM(tokens) AS tokens
+  FROM token_usage
+  WHERE session_id = ? AND agent_id IS NOT NULL
+  GROUP BY agent_id, model
+  HAVING SUM(tokens) > 0
+  ORDER BY agent_id ASC, tokens DESC, model ASC`;
+
+/**
+ * Prepares the model read once and returns it as a per-session lookup, so a
+ * caller that asks for many sessions (the global DAG) compiles one statement.
+ */
+export function agentModelsReader(
+  db: SqliteDatabase,
+): (sessionId: string) => Map<string, string[]> {
+  const statement = db.prepare(AGENT_MODELS_SQL);
+  return (sessionId) => {
+    const byAgent = new Map<string, string[]>();
+    for (const row of statement.all(sessionId) as Array<{ agent_id: string; model: string }>) {
+      const models = byAgent.get(row.agent_id);
+      if (models === undefined) {
+        byAgent.set(row.agent_id, [row.model]);
+      } else {
+        models.push(row.model);
+      }
+    }
+    return byAgent;
   };
 }
 
@@ -396,7 +452,8 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
        )
        SELECT
          ag.id AS id, ag.session_id AS session_id, ag.type AS type,
-         ag.subagent_type AS subagent_type, ag.status AS status,
+         ag.subagent_type AS subagent_type, ag.description AS description,
+         ag.status AS status,
          ag.outcome_cause AS outcome_cause,
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
@@ -409,6 +466,7 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
        ORDER BY COALESCE(${canonicalInstant('ag.first_seen_at')}, '') ASC, ag.id ASC`,
     )
     .all(sessionId, sessionId) as AgentNodeRow[];
+  const models = agentModelsReader(db)(sessionId);
   const edgeRows = db
     .prepare(`SELECT ${EDGE_COLUMNS} FROM orchestration_edges WHERE session_id = ? ORDER BY id ASC`)
     .all(sessionId) as EdgeRow[];
@@ -430,7 +488,7 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
   };
   return {
     sessionId,
-    agents: agentRows.map(toAgentNode),
+    agents: agentRows.map((row) => toAgentNode(row, models.get(row.id))),
     edges: edgeRows.map(toEdge),
     agentCount: agentRows.length,
     edgeCount: edgeRows.length,

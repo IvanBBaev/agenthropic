@@ -6,6 +6,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "waiting",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -20,6 +24,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "subagent",
       "subagentType": "depth1-agent",
+      "description": "depth-1 dispatch",
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "working",
       "outcomeCause": null,
       "parentAgentId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
@@ -34,6 +42,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "subagent",
       "subagentType": "grandchild-agent",
+      "description": "depth-2 grandchild",
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "completed",
       "outcomeCause": null,
       "parentAgentId": "d1d1a001",

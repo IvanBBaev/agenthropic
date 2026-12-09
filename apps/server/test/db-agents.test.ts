@@ -306,6 +306,57 @@ describe('upsertAgent (WP-D6)', () => {
     });
   });
 
+  describe('description on re-parse (migration 32)', () => {
+    function upsertChild(description?: string | null): void {
+      upsertAgent(temp.db, {
+        id: CHILD_ID,
+        sessionId: SESSION_ID,
+        type: 'subagent',
+        subagentType: 'explorer',
+        status: 'working',
+        parentAgentId: null,
+        firstSeenAt: TS,
+        lastSeenAt: TS,
+        outcomeCause: null,
+        ...(description === undefined ? {} : { description }),
+      });
+    }
+
+    function readDescription(): unknown {
+      return temp.db.prepare('SELECT description FROM agents WHERE id = ?').get(CHILD_ID);
+    }
+
+    it('stores the description of a first sighting, and NULL when the pass has none', () => {
+      upsertChild('Map the ingest pipeline');
+      expect(readDescription()).toEqual({ description: 'Map the ingest pipeline' });
+
+      temp.db.prepare('DELETE FROM agents WHERE id = ?').run(CHILD_ID);
+      upsertChild();
+      expect(readDescription()).toEqual({ description: null });
+    });
+
+    it('keeps a stored description when a later pass read no sidecar (null is absence of evidence)', () => {
+      upsertChild('Map the ingest pipeline');
+      upsertChild(null);
+      expect(readDescription()).toEqual({ description: 'Map the ingest pipeline' });
+      upsertChild();
+      expect(readDescription()).toEqual({ description: 'Map the ingest pipeline' });
+    });
+
+    it('adopts a description for a row first stored without one, and replaces it with a new one', () => {
+      upsertChild(null);
+      upsertChild('Map the ingest pipeline');
+      expect(readDescription()).toEqual({ description: 'Map the ingest pipeline' });
+      upsertChild('Map the read models');
+      expect(readDescription()).toEqual({ description: 'Map the read models' });
+    });
+
+    it('refuses a description the label rule would never produce (the CHECK is the last line)', () => {
+      expect(() => upsertChild('')).toThrow(/CHECK constraint failed/);
+      expect(() => upsertChild('a'.repeat(121))).toThrow(/CHECK constraint failed/);
+    });
+  });
+
   it("throws when parent_agent_id references a non-existent agent (FK - ordering is the caller's job)", () => {
     expect(() =>
       upsertAgent(temp.db, {

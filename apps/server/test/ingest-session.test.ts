@@ -632,4 +632,66 @@ describe('ingestSession (WP-IN9)', () => {
       expect(title()).toBe('Renamed');
     });
   });
+
+  describe('the agent description (migration 32)', () => {
+    const DESCRIBED = '88888888-aaaa-4bbb-8ccc-dddddddddddd';
+    const CHILD = 'c1c2c3c4c5c6c7c8';
+    const line = (record: Record<string, unknown>): string =>
+      JSON.stringify({ sessionId: DESCRIBED, ...record });
+    const main = {
+      relativePath: `${DESCRIBED}.jsonl`,
+      lines: [line({ type: 'user', timestamp: '2026-07-11T10:00:00.000Z' })],
+    };
+    const child = {
+      relativePath: `${DESCRIBED}/subagents/agent-${CHILD}.jsonl`,
+      lines: [line({ type: 'user', agentId: CHILD, timestamp: '2026-07-11T10:00:30.000Z' })],
+    };
+    const sidecar = (description: unknown) => ({
+      relativePath: `${DESCRIBED}/subagents/agent-${CHILD}.meta.json`,
+      lines: [JSON.stringify({ agentType: 'Plan', description, model: 'opus' })],
+    });
+    const descriptions = (): unknown =>
+      temp.db
+        .prepare('SELECT id, description FROM agents WHERE session_id = ? ORDER BY id')
+        .all(DESCRIBED);
+
+    it('reads the sidecar description into agents.description, shaped for storage', () => {
+      const outcome = ingestSession(
+        {
+          files: [
+            main,
+            child,
+            sidecar('  Rotate sk-ant-api03-abcdefghijklmnop\nfor the watcher  '),
+          ],
+        },
+        makeDeps(),
+      );
+
+      expect(outcome.ok).toBe(true);
+      expect(descriptions()).toEqual([
+        // The main agent has no sidecar, so it has no description.
+        { id: DESCRIBED, description: null },
+        { id: CHILD, description: 'Rotate [REDACTED] for the watcher' },
+      ]);
+    });
+
+    it('keeps the description when a later pass could not read the sidecar', () => {
+      expect(
+        ingestSession({ files: [main, child, sidecar('Plan the rollout')] }, makeDeps()).ok,
+      ).toBe(true);
+      expect(ingestSession({ files: [main, child] }, makeDeps()).ok).toBe(true);
+      expect(descriptions()).toEqual([
+        { id: DESCRIBED, description: null },
+        { id: CHILD, description: 'Plan the rollout' },
+      ]);
+    });
+
+    it('stores the description the shipped flat fixture carries', () => {
+      expect(ingestSession(getFixture('flat-tool-use'), makeDeps()).ok).toBe(true);
+      const stored = temp.db
+        .prepare('SELECT description FROM agents WHERE description IS NOT NULL')
+        .all();
+      expect(stored).toEqual([{ description: 'Synthetic subagent task: count the widgets.' }]);
+    });
+  });
 });

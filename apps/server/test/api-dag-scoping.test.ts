@@ -115,14 +115,23 @@ describe('getGlobalDag rollup scoping (M-5)', () => {
       truncated: true,
     });
 
-    // Scoping proof: exactly ONE statement scans token_usage, and it is bound
-    // to a single selected SESSION per run (row-1 per-session usage cache), so
-    // the scan follows the selection, never the corpus.
+    // Scoping proof: exactly TWO statements scan token_usage - the priced
+    // rollup and the per-agent model list (migration 32's read) - and each is
+    // bound to a single selected SESSION per run (row-1 per-session usage
+    // cache), so both scans follow the selection, never the corpus.
     const usageScans = statements.filter((sql) => sql.includes('FROM token_usage'));
-    expect(usageScans).toHaveLength(1);
-    expect(usageScans[0]).toMatch(/FROM token_usage tu\s+WHERE tu\.session_id = \?/);
-    // No unconditional rollup remains: the scan is never left unfiltered.
-    expect(usageScans[0]).not.toMatch(/FROM token_usage tu\s*\)/);
+    expect(usageScans).toHaveLength(2);
+    expect(
+      usageScans.filter((sql) => /FROM token_usage tu\s+WHERE tu\.session_id = \?/.test(sql)),
+    ).toHaveLength(1);
+    expect(
+      usageScans.filter((sql) => /FROM token_usage\s+WHERE session_id = \? AND/.test(sql)),
+    ).toHaveLength(1);
+    // No unconditional rollup remains: neither scan is ever left unfiltered.
+    for (const sql of usageScans) {
+      expect(sql).not.toMatch(/FROM token_usage tu\s*\)/);
+      expect(sql).toMatch(/session_id = \?/);
+    }
 
     // The edge scan binds the SAME resolved id list on both endpoints instead
     // of re-deriving the selection - membership cannot diverge from nodes.

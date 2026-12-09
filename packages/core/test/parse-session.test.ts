@@ -91,6 +91,7 @@ describe('parseSession — flat-tool-use fixture (tool_use join)', () => {
       parentAgentId: SESSION,
       startedAt: '2026-01-15T10:00:06.000Z',
       endedAt: '2026-01-15T10:00:09.000Z',
+      description: 'Synthetic subagent task: count the widgets.',
     });
   });
 

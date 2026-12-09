@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 26 of the 31, up from 0 - and
+ * bracket. After it, vitest agrees with tsx on 27 of the 32, up from 0 - and
  * `node --experimental-strip-types` agrees on the same ids (1-6, 8, 9, 10, 12,
- * 13, 17, 18, 19, 20), also up from 0 (migrations 21-31 measured under
+ * 13, 17, 18, 19, 20), also up from 0 (migrations 21-32 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -36,7 +36,7 @@
  * 2026-11-14 when migration 28 was appended, and under tsx and vitest on
  * 2026-11-19 when migration 29 was appended, and under tsx and vitest on
  * 2026-11-20 when migration 30 was appended, and under tsx and vitest on
- * 2026-12-09 when migration 31 was appended.
+ * 2026-12-09 when migrations 31 and 32 were appended.
  *
  * Migration 17 (`agents-outcome-cause`) is the twelfth, appended after the H-1
  * measurement above, and it agrees for a reason its body states: one `db.exec`
@@ -70,7 +70,8 @@
  * (ARC-4): one `db.exec` of a single template literal holding one
  * `CREATE TABLE`, no JS number literal, no `new`, no arrow function.
  * Migration 31 (`sessions-title`) is the twenty-sixth: a file migration of
- * migration 29's shape, one `ALTER TABLE`.
+ * migration 29's shape, one `ALTER TABLE`. Migration 32 (`agents-description`)
+ * is the twenty-seventh, the same shape again.
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
@@ -174,10 +175,11 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
   29: '8965228d9439fad6a0231b530f6b5a4834c9abecad70a969c939dba7ffe2801c',
   30: 'a80c0837db53f7e36f1fa7a73c38feeed828a6c9be915cd234805404dca7a3ee',
   31: 'b96e9bafc2fc6d56dbb17629d3015f26f6ca44ce567814475e2f160fd12ff194',
+  32: '2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128',
 };
 
 /**
- * The same thirty-one, computed inside this vitest process. Spelled as the
+ * The same thirty-two, computed inside this vitest process. Spelled as the
  * operator table plus the five overrides, so a migration the two executors
  * agree on - which is every one not listed here, migrations 17 to 23
  * included - cannot drift in one table without drifting in the other.

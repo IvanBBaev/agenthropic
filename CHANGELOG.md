@@ -18,6 +18,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cost summary's top sessions and the changed-session rows. It is stored by migration
   31 after the label storage rule: credential shapes masked, one line, at most 120
   characters. The first start after the upgrade re-reads the whole corpus once.
+- **Agent names and models.** A subagent is now named by the short description its
+  spawner gave it (read from the `agent-<hex>.meta.json` sidecar) instead of by its type
+  alone, so several agents of one type in a session can be told apart: under the node in
+  the session tree, in the node titles of the tree and the global DAG, in a "Names and
+  models" list under the tree, and in the Cost page's burners table. Each agent also
+  lists the models it ran on. `description` (nullable) and `models` (array) are new
+  fields on every agent node of `/api/sessions/:id/tree` and `/api/dag/global`. The
+  description is stored by migration 32 under the same label storage rule as the session
+  title. `models` is not stored: it is read from the usage ledger, so it is what ran, not
+  the alias a spawn asked for.
 
 ## [1.0.0] - 2026-12-04
 

@@ -449,10 +449,16 @@ per-model array of `{ model, tokens, costUsd, unpricedTokens }`.
 
 **`GET /api/sessions/:id/tree`** → `{ sessionId, agents, edges, agentCount, edgeCount,
 unattributed, partial, usageRecordsDropped }`. Each agent node carries `id`, `sessionId`, `type`, `subagentType`,
-`status`, `outcomeCause`, `parentAgentId`, `firstSeenAt`, `lastSeenAt`, `totalTokens`,
-`costUsd`, `unpricedTokens` — `outcomeCause` (nullable) names *why* a terminal status
-was assigned, so a watchdog `unknown` and a hook-reported one are distinguishable in the
-payload. Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
+`description`, `models`, `status`, `outcomeCause`, `parentAgentId`, `firstSeenAt`,
+`lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens` — `outcomeCause` (nullable) names
+*why* a terminal status was assigned, so a watchdog `unknown` and a hook-reported one are
+distinguishable in the payload. `description` (nullable, added 2026-12-09) is the short
+label the spawner gave the subagent, stored masked, on one line and at most 120
+characters; it is `null` for the main agent and for a spawn whose sidecar carries none.
+`models` (array of strings, added 2026-12-09) lists the models the agent's **own usage
+rows** name in this session, most tokens first, ties by name; a model that used no tokens
+is not listed. It is read from the usage ledger, so it is what ran — never the alias a
+spawn requested — and it is `[]` when no usage is attributed to the node. Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
 `source`, `instance`, `hostId`, `createdAt`. **`unattributed` is always present** —
 `{ totalTokens, costUsd, unpricedTokens }` for usage that resolves to no materialized
 agent row. It is rendered even when it is all zeros, because the alternative is tokens
@@ -580,9 +586,9 @@ no stored row is counted but can never be returned, so `returnedEdges` can fall 
 gap is read from the two edge counts.
 
 Each node carries the same fields as a session-tree node - `id`, `sessionId`, `type`,
-`subagentType`, `status`, `outcomeCause`, `parentAgentId`, `firstSeenAt`, `lastSeenAt`,
-`totalTokens`, `costUsd`, `unpricedTokens` - and **a node's usage is scoped to the agent's own
-session**. The query groups `token_usage` by `(agent_id, session_id)` and joins on both
+`subagentType`, `description`, `models`, `status`, `outcomeCause`, `parentAgentId`,
+`firstSeenAt`, `lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens` - and **a node's
+usage, and the `models` list read from it, is scoped to the agent's own session**. The query groups `token_usage` by `(agent_id, session_id)` and joins on both
 columns, exactly as the per-session tree does, so the two endpoints report the same figure for
 the same agent. This is worth stating because nothing in the schema forbids the other reading:
 no foreign key stops a usage row in session B from naming an agent id that also exists in

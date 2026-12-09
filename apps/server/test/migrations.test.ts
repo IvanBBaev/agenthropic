@@ -248,7 +248,7 @@ describe('migration runner (WP-D3)', () => {
           .run(),
       ).toThrow(/CHECK/);
 
-      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31]);
+      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31, 32]);
 
       expect(
         db.prepare(`SELECT * FROM orchestration_edges WHERE child_agent_id = 'child-a'`).get(),
@@ -1275,7 +1275,7 @@ describe('migration runner (WP-D3)', () => {
       // The fresh database is at the latest schema; migration 20 touches only
       // claude-sonnet-5, so the opus-5-5 rows read exactly as 19 wrote them.
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(31);
+      expect(currentSchemaVersion(temp.db)).toBe(32);
       expect(opus55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1421,7 +1421,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('prices claude-sonnet-5 at the official per-bucket rates on a fresh database', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(31);
+      expect(currentSchemaVersion(temp.db)).toBe(32);
       expect(sonnet5Rows(temp.db)).toEqual(at(OFFICIAL_RATES));
     });
 
@@ -1535,7 +1535,7 @@ describe('migration runner (WP-D3)', () => {
         insertSession(db, 'sess-c');
 
         expect(runMigrations(db, migrations).appliedIds).toEqual([
-          22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+          22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
         ]);
 
         expect(stamps(db)).toEqual([
@@ -1646,7 +1646,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-sonnet-5-5 with the official per-bucket rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(31);
+      expect(currentSchemaVersion(temp.db)).toBe(32);
       expect(sonnet55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1712,7 +1712,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-haiku-5-5 with the official base-tier rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(31);
+      expect(currentSchemaVersion(temp.db)).toBe(32);
       expect(haiku55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1737,7 +1737,7 @@ describe('migration runner (WP-D3)', () => {
             .all();
         const before = otherRows();
 
-        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31]);
+        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31, 32]);
         expect(haiku55Rows(db)).toHaveLength(OFFICIAL_RATES.length);
         expect(otherRows()).toEqual(before);
         expect(runMigrations(db).appliedIds).toEqual([]);
@@ -1766,7 +1766,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31]);
+        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31, 32]);
         expect(columns(db)).toEqual([{ claude_code_versions: null, format_census: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1813,7 +1813,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31]);
+        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31, 32]);
         expect(costState(db)).toEqual([{ cost_state: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1862,7 +1862,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([30, 31]);
+        expect(runMigrations(db).appliedIds).toEqual([30, 31, 32]);
         expect(db.prepare('SELECT COUNT(*) AS n FROM ingest_failures').get()).toEqual({ n: 0 });
         expect(db.prepare('SELECT id FROM sessions').all()).toEqual([{ id: 'sess-a' }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
@@ -1939,6 +1939,71 @@ describe('migration runner (WP-D3)', () => {
       const seq = (): unknown => db.prepare(`SELECT ingest_seq FROM sessions`).get();
       const before = seq();
       db.prepare(`UPDATE sessions SET title = 'renamed' WHERE id = 'sess-a'`).run();
+      expect(seq()).toEqual(before);
+    });
+  });
+
+  /**
+   * Migration 32 (2026-12-09): the agent description, under the same bound as
+   * the session title - both are free text from Claude Code's own files.
+   */
+  describe('migration 32 (agents-description)', () => {
+    const descriptions = (db: SqliteDatabase): unknown[] =>
+      db.prepare('SELECT description FROM agents ORDER BY id').all();
+    const insertAgent = (db: SqliteDatabase, id: string): void => {
+      db.prepare(`INSERT INTO agents (id, session_id, type) VALUES (?, 'sess-a', 'subagent')`).run(
+        id,
+      );
+    };
+
+    it('adds the column as NULL to every existing agent on a schema-31 database', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'agenthropic-mig32-'));
+      const db = openDatabase(join(dir, 'v31.db'));
+      try {
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 31),
+        );
+        insertSession(db, 'sess-a');
+        insertAgent(db, 'agent-a');
+
+        // Bounded at 32: an unbounded run would also apply any later migration.
+        const throughMigration32 = migrations.filter((m) => m.id <= 32);
+        expect(runMigrations(db, throughMigration32).appliedIds).toEqual([32]);
+        expect(descriptions(db)).toEqual([{ description: null }]);
+        expect(runMigrations(db, throughMigration32).appliedIds).toEqual([]);
+      } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('holds the 1..120 code-point bound at the storage layer', () => {
+      temp = createMigratedTempDb();
+      const { db } = temp;
+      insertSession(db, 'sess-a');
+      insertAgent(db, 'agent-a');
+      const set = (value: string | null): void => {
+        db.prepare(`UPDATE agents SET description = ? WHERE id = 'agent-a'`).run(value);
+      };
+      set('Map the ingest pipeline');
+      expect(descriptions(db)).toEqual([{ description: 'Map the ingest pipeline' }]);
+      // 120 astral characters are 240 UTF-16 units and still 120 code points.
+      set('𝒜'.repeat(120));
+      set(null);
+      expect(descriptions(db)).toEqual([{ description: null }]);
+      expect(() => set('')).toThrow(/CHECK constraint failed/);
+      expect(() => set('a'.repeat(121))).toThrow(/CHECK constraint failed/);
+    });
+
+    it('does not bump the session ingest_seq when only the description changes', () => {
+      temp = createMigratedTempDb();
+      const { db } = temp;
+      insertSession(db, 'sess-a');
+      insertAgent(db, 'agent-a');
+      const seq = (): unknown => db.prepare(`SELECT ingest_seq FROM sessions`).get();
+      const before = seq();
+      db.prepare(`UPDATE agents SET description = 'renamed' WHERE id = 'agent-a'`).run();
       expect(seq()).toEqual(before);
     });
   });

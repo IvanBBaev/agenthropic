@@ -88,8 +88,11 @@ import type { SqliteDatabase } from './connection';
  *  - 5: migration 31 added `sessions.title` and the parser began reading
  *    Claude Code's `ai-title` records. A revision-4 checkpoint would leave
  *    every finished session without a title for good.
+ *  - 6: migration 32 added `agents.description` and the parser began reading
+ *    the `description` of the `agent-<hex>.meta.json` sidecar. A revision-5
+ *    checkpoint would leave every agent of a finished session unnamed.
  */
-export const REPLAY_CHECKPOINT_REVISION = 5;
+export const REPLAY_CHECKPOINT_REVISION = 6;
 
 export interface ReplayCheckpointStore {
   /**

@@ -308,6 +308,9 @@ export function normalizeSession(
       firstSeenAt: agent.startedAt,
       lastSeenAt: agent.endedAt,
       outcomeCause,
+      // The label storage rule, as for the session title: the parser hands the
+      // sidecar text over verbatim and nothing unshaped reaches the database.
+      description: storedLabel(agent.description),
     });
     emittedAgentIds.add(agent.id);
   }

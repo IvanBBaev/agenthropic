@@ -263,6 +263,67 @@ export function sessionTitle(title: string | null | undefined): string | null {
 }
 
 /**
+ * An agent's recorded description when it holds something a reader can see,
+ * else null - the agent-node twin of `sessionTitle`, under the same rule: the
+ * DTO guards do not check strings and a server older than the field sends
+ * none, so anything but a visible string is "no description" and the caller
+ * falls back to the type and id it always has.
+ */
+export function agentDescription(description: string | null | undefined): string | null {
+  return typeof description === 'string' && hasVisibleText(description) ? description : null;
+}
+
+/**
+ * The models an agent's usage rows name, exactly as served and in the server's
+ * order (most tokens first). Anything but an array is "no model named" - the
+ * DTO guards do not hold this list, and a server older than the field sends
+ * none - and an entry a reader could not see is not a model name.
+ */
+export function agentModels(models: unknown): readonly string[] {
+  if (!Array.isArray(models)) return [];
+  return models.filter(
+    (model): model is string => typeof model === 'string' && hasVisibleText(model),
+  );
+}
+
+/** `a, b` for the models an agent ran on, or null when its usage names none. */
+export function agentModelsText(models: unknown): string | null {
+  const named = agentModels(models);
+  return named.length === 0 ? null : named.join(', ');
+}
+
+/**
+ * The description and model parts of an agent node's hover title, each led by
+ * the ` - ` the title's other parts use, and each absent when there is nothing
+ * to say. One implementation, because the session tree and the global DAG
+ * print the same two facts about the same node.
+ */
+export function agentDescriptionTitlePart(description: string | null | undefined): string {
+  const text = agentDescription(description);
+  return text === null ? '' : ` - ${text}`;
+}
+
+export function agentModelsTitlePart(models: unknown): string {
+  const text = agentModelsText(models);
+  return text === null ? '' : ` - ran on ${text}`;
+}
+
+/**
+ * `text` in at most `max` characters, the last one an ellipsis when it was
+ * cut. Counted in code points, so a cut never lands inside a surrogate pair.
+ * For a label drawn in a fixed-width slot only: wherever the full text has
+ * room (a title, a list row) it is printed whole.
+ */
+export function truncateLabel(text: string, max: number): string {
+  const points = [...text];
+  if (points.length <= max) return text;
+  return `${points
+    .slice(0, Math.max(max - 1, 0))
+    .join('')
+    .trimEnd()}…`;
+}
+
+/**
  * A session with no persisted project slug is a RECORDING GAP, not a session
  * that belongs to no project - the copy says so instead of asserting absence.
  *

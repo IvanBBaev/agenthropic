@@ -5,6 +5,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "subagent",
       "subagentType": "grandchild-agent",
+      "description": "depth-2 grandchild",
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "completed",
       "outcomeCause": null,
       "parentAgentId": "d1d1a001",
@@ -19,6 +23,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "subagent",
       "subagentType": "depth1-agent",
+      "description": "depth-1 dispatch",
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "working",
       "outcomeCause": null,
       "parentAgentId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
@@ -33,6 +41,10 @@
       "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "waiting",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -47,6 +59,10 @@
       "sessionId": "c0c0b000-1111-4222-8333-444444444444",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -61,6 +77,10 @@
       "sessionId": "c0c0a000-1111-4222-8333-444444444444",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -75,6 +95,10 @@
       "sessionId": "c0c0b000-1111-4222-8333-444444444444",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: audit the sprocket registry.",
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "c0c0b000-1111-4222-8333-444444444444",
@@ -89,6 +113,10 @@
       "sessionId": "c0c0a000-1111-4222-8333-444444444444",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: audit the sprocket registry.",
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "c0c0a000-1111-4222-8333-444444444444",
@@ -103,6 +131,10 @@
       "sessionId": "c7a5bed0-1111-4222-8333-444444444444",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: rebuild the gadget index.",
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "c7a5bed0-1111-4222-8333-444444444444",
@@ -117,6 +149,10 @@
       "sessionId": "c7a5bed0-1111-4222-8333-444444444444",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -131,6 +167,10 @@
       "sessionId": "a9c0de00-1111-4222-8333-444444444444",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: draft the outage postmortem.",
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": "user_interrupt",
       "parentAgentId": "a9c0de00-1111-4222-8333-444444444444",
@@ -145,6 +185,10 @@
       "sessionId": "a9c0de00-1111-4222-8333-444444444444",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: page through the outage timeline.",
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "error",
       "outcomeCause": "terminated_early",
       "parentAgentId": "a9c0de00-1111-4222-8333-444444444444",
@@ -159,6 +203,10 @@
       "sessionId": "a9c0de00-1111-4222-8333-444444444444",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -173,6 +221,11 @@
       "sessionId": "55555555-6666-4777-8888-999999999999",
       "type": "subagent",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a",
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -187,6 +240,10 @@
       "sessionId": "99999999-aaaa-4bbb-8ccc-dddddddddddd",
       "type": "subagent",
       "subagentType": "Explore",
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "99999999-aaaa-4bbb-8ccc-dddddddddddd",
@@ -201,6 +258,10 @@
       "sessionId": "99999999-aaaa-4bbb-8ccc-dddddddddddd",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -215,6 +276,10 @@
       "sessionId": "44444444-5555-4666-8777-888888888888",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": null,
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "44444444-5555-4666-8777-888888888888",
@@ -229,6 +294,8 @@
       "sessionId": "44444444-5555-4666-8777-888888888888",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -243,6 +310,8 @@
       "sessionId": "33333333-4444-4555-8666-777777777777",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -257,6 +326,10 @@
       "sessionId": "33333333-4444-4555-8666-777777777777",
       "type": "subagent",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "33333333-4444-4555-8666-777777777777",
@@ -271,6 +344,10 @@
       "sessionId": "22222222-3333-4444-8555-666666666666",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": null,
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "22222222-3333-4444-8555-666666666666",
@@ -285,6 +362,10 @@
       "sessionId": "22222222-3333-4444-8555-666666666666",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": null,
+      "models": [
+        "synthetic-model-b"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "22222222-3333-4444-8555-666666666666",
@@ -299,6 +380,10 @@
       "sessionId": "22222222-3333-4444-8555-666666666666",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,
@@ -313,6 +398,10 @@
       "sessionId": "11111111-2222-4333-8444-555555555555",
       "type": "subagent",
       "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: count the widgets.",
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": "11111111-2222-4333-8444-555555555555",
@@ -327,6 +416,10 @@
       "sessionId": "11111111-2222-4333-8444-555555555555",
       "type": "main",
       "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
       "status": "unknown",
       "outcomeCause": null,
       "parentAgentId": null,

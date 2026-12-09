@@ -40,7 +40,14 @@ import { useEffect, useState } from 'react';
 import { fetchGlobalDag } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import type { GlobalDagDto } from '../dto';
-import { agentTypeLabel, formatTokens, formatUsd, shortId } from '../format';
+import {
+  agentDescriptionTitlePart,
+  agentModelsTitlePart,
+  agentTypeLabel,
+  formatTokens,
+  formatUsd,
+  shortId,
+} from '../format';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { describeAgentGraph } from './chart-summary';
 import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
@@ -411,7 +418,7 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
             return (
               <g key={agent.id} className={meta.className} data-testid={`dag-node-${agent.id}`}>
                 <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)} - session ${shortId(agent.sessionId)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${asOf}`}
+                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={7} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 3.5} textAnchor="middle">

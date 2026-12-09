@@ -337,6 +337,19 @@ moat itself (the moat is §3, next).
 > - Cyclic nodes are likewise declared rather than laid out as if acyclic, and the
 >   `unattributed` bucket is always rendered — including when it is empty.
 
+**Naming an agent** *(added 2026-12-09)*. Under each node the tree prints the short
+description the spawner gave that subagent, cut to the width of the slot (22 characters),
+and falls back to the agent type when no description was recorded — the main agent and
+spawns from older Claude Code versions have none. The description is what tells several
+`general-purpose` nodes apart; the type is not lost to it. Hovering a node shows the type,
+the whole description and the models the agent ran on, and the same three facts are
+listed in prose under the diagram, in the **Names and models** disclosure — one row per
+agent that has a description or a model — because the diagram is an image to a screen
+reader and a cut label is not the whole text. The models are the ones the agent's own
+usage records name: what ran, not what a spawn asked for. The global DAG adds the same
+two facts to each node's hover title, and the Cost page's burners table prints the
+description in front of the type and id and has a **Models** column.
+
 **Naming a session** *(added 2026-12-09)*. Wherever a session is listed — the Live board,
 this list, the Cost page's top sessions and the "Changed since" panel — it is named by the
 title Claude Code generated for it, in front of its short id. The id is always printed,

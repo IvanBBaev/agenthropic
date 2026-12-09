@@ -188,6 +188,8 @@ function agent(overrides: Partial<AgentNodeDto> = {}): AgentNodeDto {
     sessionId: 'session-1',
     type: 'main',
     subagentType: null,
+    description: null,
+    models: [],
     status: 'working',
     outcomeCause: null,
     parentAgentId: null,

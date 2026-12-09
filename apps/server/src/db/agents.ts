@@ -4,13 +4,13 @@
  *
  * Idempotent replay lives in the storage engine: ON CONFLICT(id) DO UPDATE
  * refreshes the mutable projection (type, subagent_type, status, outcome_cause,
- * parent, and the seen-at timestamps) while leaving session_id - the immutable owning
+ * description, parent, and the seen-at timestamps) while leaving session_id - the immutable owning
  * session - untouched. A null incoming parent never erases a stored one. Foreign keys (session_id -> sessions, parent_agent_id
  * -> agents self) are enforced by the WP-D2 connection pragmas; the CALLER
  * guarantees the session and any referenced parent agent are inserted first.
  *
- * `status`, `outcome_cause`, `parent_agent_id` and `last_seen_at` are the
- * columns the upsert does not simply overwrite - see the status CASE, the
+ * `status`, `outcome_cause`, `description`, `parent_agent_id` and the seen-at
+ * pair are the columns the upsert does not simply overwrite - see the status CASE, the
  * COALESCEs and the monotonic last_seen_at in
  * {@link upsertAgent}.
  */
@@ -39,6 +39,13 @@ export interface AgentUpsert {
    * cause with a later `null` (see {@link upsertAgent}).
    */
   readonly outcomeCause: AgentOutcomeCause | null;
+  /**
+   * The spawn's short description, ALREADY shaped by the label storage rule
+   * (`ingest/label.ts`) - the column's CHECK rejects anything longer than 120
+   * characters. `null`/absent when this pass has none to report; the upsert
+   * then keeps a stored one (see {@link upsertAgent}).
+   */
+  readonly description?: string | null;
 }
 
 /** One non-terminal agent row projected for the WP-IN12 watchdog decision. */
@@ -155,8 +162,8 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
   db.prepare(
     `INSERT INTO agents
        (id, session_id, type, subagent_type, status, parent_agent_id, first_seen_at,
-        last_seen_at, outcome_cause)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        last_seen_at, outcome_cause, description)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        type            = excluded.type,
        subagent_type   = excluded.subagent_type,
@@ -194,7 +201,13 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
        -- report. Overwriting would read that silence as "it did not happen".
        -- Replaying identical bytes still writes an identical row, so the P0
        -- byte-identical double-replay property is untouched.
-       outcome_cause   = COALESCE(excluded.outcome_cause, agents.outcome_cause)`,
+       outcome_cause   = COALESCE(excluded.outcome_cause, agents.outcome_cause),
+       -- COALESCE, not overwrite: the description lives in the sidecar file,
+       -- which one pass may fail to read (EACCES, a torn write) while the
+       -- transcript beside it still ingests. That NULL is absence of evidence;
+       -- a sidecar is written once at spawn, so there is no "the description
+       -- was removed" for a NULL to mean. A non-null value still replaces.
+       description     = COALESCE(excluded.description, agents.description)`,
   ).run(
     row.id,
     row.sessionId,
@@ -205,6 +218,7 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
     row.firstSeenAt,
     row.lastSeenAt,
     row.outcomeCause,
+    row.description ?? null,
   );
   return { inserted: existing === undefined };
 }
