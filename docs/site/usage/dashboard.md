@@ -337,8 +337,14 @@ moat itself (the moat is §3, next).
 > - Cyclic nodes are likewise declared rather than laid out as if acyclic, and the
 >   `unattributed` bucket is always rendered — including when it is empty.
 
-**Finding a session** *(Amended 2026-11-19, UX-12)*. Above the list are a search box
-(session id or project slug, case-insensitive substring) and a status filter; both are
+**Naming a session** *(added 2026-12-09)*. Wherever a session is listed — the Live board,
+this list, the Cost page's top sessions and the "Changed since" panel — it is named by the
+title Claude Code generated for it, in front of its short id. The id is always printed,
+because a title can repeat across sessions. A session with no recorded title shows the id
+alone, exactly as before.
+
+**Finding a session** *(Amended 2026-11-19, UX-12; 2026-12-09)*. Above the list are a search box
+(title, session id or project slug, case-insensitive substring) and a status filter; both are
 applied on the server, so the "Showing N of M" line counts the *matching* sessions. An
 empty filtered read says that nothing matched — it never uses the "no sessions ingested
 yet" wording, which is a claim about the whole corpus. **Load older sessions** asks the

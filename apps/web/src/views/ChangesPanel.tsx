@@ -37,10 +37,10 @@ import {
   nameOrBlank,
   projectLabel,
   quoteRawValue,
-  shortId,
 } from '../format';
 import { snapshotAge } from './snapshot';
 import { UNRECOGNISED_STATUS_LABEL } from './status';
+import { SessionName } from './SessionName';
 import { UnpricedNote } from './unpriced';
 
 /** Page size requested from `/api/changes` (the server's own default, made explicit). */
@@ -192,9 +192,9 @@ function ChangesResult({
         <ul className="muted" aria-label="changed sessions">
           {sessions.map((session) => (
             <li key={session.id}>
-              <code>{shortId(session.id)}</code> {projectLabel(session.projectSlug)} -{' '}
-              {changeKindText(session.change)} at {session.changedAt} ·{' '}
-              {plural(session.agentsAppeared, 'agent')} appeared ·{' '}
+              <SessionName id={session.id} title={session.title} />{' '}
+              {projectLabel(session.projectSlug)} - {changeKindText(session.change)} at{' '}
+              {session.changedAt} · {plural(session.agentsAppeared, 'agent')} appeared ·{' '}
               {formatTokens(session.tokensAdded)} tokens · {formatUsd(session.costAddedUsd)} added
               <UnpricedNote tokens={session.unpricedTokensAdded} lead=" · " />
             </li>

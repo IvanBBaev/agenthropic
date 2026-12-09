@@ -47,6 +47,7 @@ export function outcomeCauseCounts(
 export function sessionSummary(overrides: Partial<SessionSummaryDto> = {}): SessionSummaryDto {
   return {
     id: 'aaaaaaaa-1111-2222-3333-444444444444',
+    title: null,
     projectSlug: 'agenthropic',
     status: 'working',
     startedAt: '2026-07-29T10:00:00.000Z',
@@ -200,6 +201,7 @@ export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummar
 export function sessionCost(overrides: Partial<SessionCostDto> = {}): SessionCostDto {
   return {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    title: null,
     projectSlug: 'agenthropic',
     tokens: 1000,
     costUsd: 1,
@@ -415,6 +417,7 @@ export function outcomeCauseAgents(): readonly AgentNodeDto[] {
 export function changedSession(overrides: Partial<ChangedSessionDto> = {}): ChangedSessionDto {
   return {
     id: 'cccccccc-1111-2222-3333-444444444444',
+    title: null,
     projectSlug: 'agenthropic',
     status: 'completed',
     startedAt: '2026-09-29T08:00:00.000Z',

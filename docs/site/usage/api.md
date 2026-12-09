@@ -421,7 +421,9 @@ sets `additionalProperties: false`, so a field not listed here cannot appear.
 lists.)*
 
 **`GET /api/sessions`** → `{ sessions, total, limit, offset }`. Each session summary is
-`id`, `projectSlug`, `status`, `startedAt`, `lastActivityAt` (the last four nullable),
+`id`, `title`, `projectSlug`, `status`, `startedAt`, `lastActivityAt` (the last five
+nullable; `title` is the session title Claude Code generated, added 2026-12-09, and is a
+name rather than an identity — two sessions can share one),
 `agentCount`, `totalTokens`, `totalCostUsd`, `unpricedTokens`, and `statusCounts` — an
 object carrying **all five** buckets (`working`, `waiting`, `completed`, `error`,
 `unknown`) every time, so a bucket at zero is a stated zero rather than a gap the client
@@ -438,8 +440,8 @@ integer: usage records excluded because they had no `message.id`).
 
 Two optional query parameters narrow the list *(Amended 2026-11-19, UX-12)*: `status`
 (an exact match on the stored session status) and `q` (a case-insensitive substring of
-the session id **or** the project slug, matched literally, so `%` and `_` are not
-wildcards). Both are 1–256 characters and combine with AND. `total` then counts the
+the session id, the project slug **or** the title, matched literally, so `%` and `_` are
+not wildcards; case is folded for ASCII only). Both are 1–256 characters and combine with AND. `total` then counts the
 matching sessions, and `limit`/`offset` page through those.
 
 **`GET /api/sessions/:id`** → the same summary shape plus `edgeCount` and `models`, a
@@ -472,8 +474,8 @@ rows that carry no timestamp — again a named bucket rather than a silent omiss
 sessions with any usage that the slice was cut from, and `hasMore` is `true` when the
 slice is shorter than that count — so a client can print "5 of 51" instead of hedging
 that five might be the whole corpus (added 2026-09-09, closing-plan L1). Each
-`topSessions` row also carries `partial` and `usageRecordsDropped`, as the session
-summary does. The top-level `partialSessions` and `usageRecordsDropped` are corpus-wide
+`topSessions` row also carries `title` (nullable) and `partial` and
+`usageRecordsDropped`, as the session summary does. The top-level `partialSessions` and `usageRecordsDropped` are corpus-wide
 counts, covering every session and not only the slice; a non-zero value means `totals`
 is a lower bound. `malformedLinesSkipped` is the corpus-wide count of transcript lines
 that were not valid JSON and that ingest skipped instead of failing the session (R13),
@@ -544,7 +546,7 @@ in this window, including undated ones, as `{ after, total, sessionIds, next }`.
 is oldest stamp first and capped at `limit`. When it is cut, `next` is the stamp to resume
 from; otherwise `next` is the cursor itself, including when `after` is ahead of it, as after
 a backup restore. Without `after`, `lateIngested` is `null`. Delivery is at-least-once, so
-a client dedupes by session id. Each session row carries `id`, `projectSlug`,
+a client dedupes by session id. Each session row carries `id`, `title`, `projectSlug`,
 `status`, `startedAt`, `lastActivityAt`, `changedAt`, `change` (`new` / `updated` /
 `unknown` — `unknown` is a first-class answer for a session whose start is unparseable,
 not a synonym for `updated`), `agentsAppeared`, `tokensAdded`, `costAddedUsd`,

@@ -3,17 +3,11 @@
  * Split out of CostView.tsx in UX-16 (2026-11-19).
  */
 import type { CostSummaryDto } from '../../dto';
-import {
-  formatTokens,
-  formatUsd,
-  hasVisibleText,
-  nameOrBlank,
-  projectLabel,
-  shortId,
-} from '../../format';
+import { formatTokens, formatUsd, hasVisibleText, nameOrBlank, projectLabel } from '../../format';
 import { isReadableDay } from '../cost-windows';
 import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { NO_FIGURE_META } from '../status';
+import { SessionName } from '../SessionName';
 import { UsdCell } from '../UsdCell';
 import { plural, UnpricedCell, USD_EPSILON } from './shared';
 
@@ -443,7 +437,7 @@ export function TopSessionsTable({
                       onAnalyse(session.sessionId);
                     }}
                   >
-                    <code>{shortId(session.sessionId)}</code>
+                    <SessionName id={session.sessionId} title={session.title} />
                   </button>
                   <PartialBadge partial={session.partial} lead=" " />
                   <DroppedUsageNote count={session.usageRecordsDropped} lead=" " />

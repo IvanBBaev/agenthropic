@@ -21,6 +21,7 @@ export type {
   ReconcileSpan,
 } from './cost/reconcile-cost-state';
 export { extractCostState } from './parser/cost-state';
+export { AI_TITLE_RECORD_TYPE, extractSessionTitle } from './parser/session-title';
 export type { CostStateModelUsage, CostStateSnapshot, ParsedCostState } from './parser/cost-state';
 export { computeCompactionAwareCost } from './cost/compaction-repricing';
 export type { CompactionSegment, CompactionRepricingResult } from './cost/compaction-repricing';

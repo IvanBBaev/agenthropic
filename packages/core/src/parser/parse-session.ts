@@ -41,6 +41,7 @@ import { parseTimestampMs } from '../time';
 import { dedupeUsageByMessageId } from '../usage/dedupe';
 import { classifyAgentOutcomeCause } from './agent-outcome';
 import { extractCostState } from './cost-state';
+import { extractSessionTitle } from './session-title';
 import { censusFormat } from './format-census';
 import { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './types';
 import type {
@@ -1234,6 +1235,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
       malformedLines,
     ),
     costState: extractCostState(mainRecords),
+    title: extractSessionTitle(mainRecords),
   };
 }
 

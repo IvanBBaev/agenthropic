@@ -181,4 +181,13 @@ export interface ParsedSession {
    * `parseSession`'s output, for the same additive reason as `outcomes`.
    */
   costState?: ParsedCostState | null;
+  /**
+   * The session title Claude Code generated, from the main transcript's
+   * `ai-title` records - the last usable one, VERBATIM (see `session-title.ts`).
+   * Unbounded and unmasked here on purpose: bounding and masking are storage
+   * rules, applied by whoever persists it. Null when the main transcript has
+   * no such record (or was not read). Optional on the type, always present on
+   * `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  title?: string | null;
 }

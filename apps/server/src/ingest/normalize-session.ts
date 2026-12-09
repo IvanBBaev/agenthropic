@@ -33,6 +33,7 @@ import type { AgentOutcomeCause, AgentStatus, SessionPartialDto } from '@agenthr
 import type { AgentUpsert } from '../db/agents';
 import type { OrchestrationEdgeInsert } from '../db/edges';
 import type { SessionUpsert } from '../db/sessions';
+import { storedLabel } from './label';
 
 /**
  * The only status ingest asserts from reading alone (an observed ERROR_CAUSES
@@ -325,6 +326,7 @@ export function normalizeSession(
       claudeCodeVersions: parsed.claudeCodeVersions ?? null,
       formatCensus: parsed.formatCensus ?? null,
       costState: parsed.costState ?? null,
+      title: storedLabel(parsed.title),
     },
     agents,
     edges: parsed.edges.map((edge) => ({

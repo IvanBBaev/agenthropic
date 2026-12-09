@@ -248,7 +248,7 @@ describe('migration runner (WP-D3)', () => {
           .run(),
       ).toThrow(/CHECK/);
 
-      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30]);
+      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31]);
 
       expect(
         db.prepare(`SELECT * FROM orchestration_edges WHERE child_agent_id = 'child-a'`).get(),
@@ -1275,7 +1275,7 @@ describe('migration runner (WP-D3)', () => {
       // The fresh database is at the latest schema; migration 20 touches only
       // claude-sonnet-5, so the opus-5-5 rows read exactly as 19 wrote them.
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(30);
+      expect(currentSchemaVersion(temp.db)).toBe(31);
       expect(opus55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1421,7 +1421,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('prices claude-sonnet-5 at the official per-bucket rates on a fresh database', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(30);
+      expect(currentSchemaVersion(temp.db)).toBe(31);
       expect(sonnet5Rows(temp.db)).toEqual(at(OFFICIAL_RATES));
     });
 
@@ -1489,12 +1489,12 @@ describe('migration runner (WP-D3)', () => {
           { bucket: 'input', rate_effective_from: FLOOR, tokens: 1_000_000 },
           { bucket: 'output', rate_effective_from: FLOOR, tokens: 100_000 },
         ]);
-        // The cost reader is today's, and it reads migration 21's and 26's
-        // session columns (26's census since OPS-14); stand those in on this
-        // schema-19 database so the read-time re-pricing below is observed
-        // through the real reader. Both touch only `sessions`, never pricing
-        // or the rollup.
-        for (const id of [21, 26]) migrations.find((m) => m.id === id)!.up(db);
+        // The cost reader is today's, and it reads migration 21's, 26's and
+        // 31's session columns (26's census since OPS-14, 31's title); stand
+        // those in on this schema-19 database so the read-time re-pricing
+        // below is observed through the real reader. All three touch only
+        // `sessions`, never pricing or the rollup.
+        for (const id of [21, 26, 31]) migrations.find((m) => m.id === id)!.up(db);
         // 1M input @ $3 + 100k output @ $15 = 3 + 1.5.
         expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(4.5, 9);
 
@@ -1535,7 +1535,7 @@ describe('migration runner (WP-D3)', () => {
         insertSession(db, 'sess-c');
 
         expect(runMigrations(db, migrations).appliedIds).toEqual([
-          22, 23, 24, 25, 26, 27, 28, 29, 30,
+          22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
         ]);
 
         expect(stamps(db)).toEqual([
@@ -1646,7 +1646,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-sonnet-5-5 with the official per-bucket rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(30);
+      expect(currentSchemaVersion(temp.db)).toBe(31);
       expect(sonnet55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1712,7 +1712,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-haiku-5-5 with the official base-tier rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(30);
+      expect(currentSchemaVersion(temp.db)).toBe(31);
       expect(haiku55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1737,7 +1737,7 @@ describe('migration runner (WP-D3)', () => {
             .all();
         const before = otherRows();
 
-        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30]);
+        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31]);
         expect(haiku55Rows(db)).toHaveLength(OFFICIAL_RATES.length);
         expect(otherRows()).toEqual(before);
         expect(runMigrations(db).appliedIds).toEqual([]);
@@ -1766,7 +1766,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30]);
+        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31]);
         expect(columns(db)).toEqual([{ claude_code_versions: null, format_census: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1813,7 +1813,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([29, 30]);
+        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31]);
         expect(costState(db)).toEqual([{ cost_state: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1862,7 +1862,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([30]);
+        expect(runMigrations(db).appliedIds).toEqual([30, 31]);
         expect(db.prepare('SELECT COUNT(*) AS n FROM ingest_failures').get()).toEqual({ n: 0 });
         expect(db.prepare('SELECT id FROM sessions').all()).toEqual([{ id: 'sess-a' }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
@@ -1883,6 +1883,63 @@ describe('migration runner (WP-D3)', () => {
       insert.run('scope-b', 'sess-a', 3);
       expect(() => insert.run('scope-a', 'sess-a', 2)).toThrow(/UNIQUE constraint failed/);
       expect(() => insert.run('scope-a', 'sess-b', 0)).toThrow(/CHECK constraint failed/);
+    });
+  });
+
+  /**
+   * Migration 31 (2026-12-09): the session title, the first free text from a
+   * transcript this database stores - so the column carries its own bound.
+   */
+  describe('migration 31 (sessions-title)', () => {
+    const titles = (db: SqliteDatabase): unknown[] =>
+      db.prepare('SELECT title FROM sessions ORDER BY id').all();
+
+    it('adds the column as NULL to every existing session on a schema-30 database', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'agenthropic-mig31-'));
+      const db = openDatabase(join(dir, 'v30.db'));
+      try {
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 30),
+        );
+        insertSession(db, 'sess-a');
+
+        // Bounded at 31: an unbounded run would also apply any later migration.
+        const throughMigration31 = migrations.filter((m) => m.id <= 31);
+        expect(runMigrations(db, throughMigration31).appliedIds).toEqual([31]);
+        expect(titles(db)).toEqual([{ title: null }]);
+        expect(runMigrations(db, throughMigration31).appliedIds).toEqual([]);
+      } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('holds the 1..120 code-point bound at the storage layer', () => {
+      temp = createMigratedTempDb();
+      const { db } = temp;
+      insertSession(db, 'sess-a');
+      const set = (value: string | null): void => {
+        db.prepare(`UPDATE sessions SET title = ? WHERE id = 'sess-a'`).run(value);
+      };
+      set('Add session titles');
+      expect(titles(db)).toEqual([{ title: 'Add session titles' }]);
+      // 120 astral characters are 240 UTF-16 units and still 120 code points.
+      set('𝒜'.repeat(120));
+      set(null);
+      expect(titles(db)).toEqual([{ title: null }]);
+      expect(() => set('')).toThrow(/CHECK constraint failed/);
+      expect(() => set('a'.repeat(121))).toThrow(/CHECK constraint failed/);
+    });
+
+    it('does not bump ingest_seq when only the title changes', () => {
+      temp = createMigratedTempDb();
+      const { db } = temp;
+      insertSession(db, 'sess-a');
+      const seq = (): unknown => db.prepare(`SELECT ingest_seq FROM sessions`).get();
+      const before = seq();
+      db.prepare(`UPDATE sessions SET title = 'renamed' WHERE id = 'sess-a'`).run();
+      expect(seq()).toEqual(before);
     });
   });
 });

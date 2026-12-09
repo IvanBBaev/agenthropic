@@ -577,6 +577,15 @@ The database therefore holds raw data derived from transcripts. It needs the sam
 protection as `~/.claude` itself, which is why section 6.2 exists. Hook redaction is
 defence in depth on one path, not a property of the whole store.
 
+**Amended 2026-12-09 — one more path is masked.** Until migration 31 the rows ingested
+from the corpus held no free text: ids, instants, counters and model ids. The session
+title (`sessions.title`) is the first, so it is not stored as read. It passes the label
+storage rule (`apps/server/src/ingest/label.ts`): the same credential-shape masks as a
+hook payload, applied before anything is cut, then one line and at most 120 code points.
+Those masks recognise known credential shapes and nothing else, so the rule above still
+holds for the store as a whole: a title is text derived from the transcript, and the
+database needs the same protection as `~/.claude`.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

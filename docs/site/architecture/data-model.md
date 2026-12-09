@@ -114,6 +114,7 @@ leaves the schema byte-identical.
 | 28 | `orchestration-edges-prompt-id-source` | Rebuilds the edge table to admit the sixth `source` value, `prompt_id`, and recreates migration 22's ingest-clock trigger with it |
 | 29 | `sessions-cost-state` | `ALTER TABLE sessions ADD COLUMN cost_state` — the normalized `cost-state` record of each session's latest main-transcript parse, the input of the pricing drift alarm (DAT-10) |
 | 30 | `ingest-failures` | `ingest_failures` (`WITHOUT ROWID`) — the persisted retry budget (ARC-5); the first migration shipped as a file under `migration-files/` |
+| 31 | `sessions-title` | `ALTER TABLE sessions ADD COLUMN title` — the session title Claude Code generated (`ai-title`), masked, one line, `CHECK`ed to 1–120 characters |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -387,6 +388,31 @@ Session rows created by the hook path, before any transcript ingest, keep the de
 response); the cost summary also
 carries the corpus-wide `partialSessions` and `usageRecordsDropped` aggregates. *(Amended
 2026-10-08: until then this list omitted the cost-analysis response.)*
+
+**Amended 2026-12-09 (migration 31).** One naming column was added:
+
+```sql
+title TEXT CHECK (title IS NULL OR length(title) BETWEEN 1 AND 120)
+```
+
+`title` is the title Claude Code itself generated for the session and wrote into the main
+transcript as `{ type: 'ai-title', sessionId, aiTitle }` — the last usable record wins. It
+is a field read: no prompt text is read and nothing is inferred from the conversation. It
+is also the **first free text from a transcript this database stores** (every other column
+is an id, an instant, a counter or a model id), so it passes the label storage rule
+(`apps/server/src/ingest/label.ts`) before it is written: credential shapes are masked
+with the hook redactor's string pass *before* anything is cut, control and separator
+characters become a space, invisible format characters are removed, and the result is
+capped at 120 code points. The `CHECK` holds the same bound at the storage layer.
+
+The title lives in the main transcript only, so it follows the `cost_state` rule: a whole
+read overwrites it, and a partial pass (main transcript over the read cap) keeps the stored
+value. `NULL` means no title record was seen, the row was created by a hook, or the row
+has not been re-read since the migration. It is a name for the reader, never an identity —
+two sessions can share one. Like `cost_state`, it is not in migration 22's `ingest_seq`
+trigger: a title appearing is not a change `/api/changes` reports. The API carries it as
+`title` on the session summary and detail, the cost summary's top sessions and the
+changed-session rows.
 
 ## `agents` — the self-referential subagent tree
 
@@ -948,7 +974,8 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `2`). Bumping it invalidates every checkpoint at once. That is the intended
+  currently `5`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still
   matches. Reuse is only ever claimed for the current revision.

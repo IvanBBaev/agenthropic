@@ -893,10 +893,10 @@ describe('migration 16 - the seed and the triggers produce the same table', () =
     }
 
     // A real upgrade continues past 16 to the latest migration; the cost
-    // reader reads migration 21's and 26's session columns (26's census since
-    // OPS-14), so stand those in here. Both touch only `sessions`, never the
-    // ledger or the rollup.
-    for (const id of [21, 26]) migrations.find((m) => m.id === id)!.up(upgraded);
+    // reader reads migration 21's, 26's and 31's session columns (26's census
+    // since OPS-14, 31's title), so stand those in here. All three touch only
+    // `sessions`, never the ledger or the rollup.
+    for (const id of [21, 26, 31]) migrations.find((m) => m.id === id)!.up(upgraded);
     const seededBill = getCostSummary(upgraded, 5);
     expect(seededBill).toEqual(getCostSummary(fresh, 5));
 

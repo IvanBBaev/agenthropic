@@ -137,6 +137,7 @@ interface ChangeClassRow {
 
 interface ChangedSessionRow {
   readonly id: string;
+  readonly title: string | null;
   readonly project_slug: string | null;
   readonly status: string | null;
   readonly started_at: string | null;
@@ -415,6 +416,7 @@ function computeChanges(
     .prepare(
       `SELECT
          s.id AS id,
+         s.title AS title,
          s.project_slug AS project_slug,
          s.status AS status,
          s.started_at AS started_at,
@@ -521,6 +523,7 @@ function computeChanges(
       const added = money.get(row.id) ?? NO_WINDOW_MONEY;
       return {
         id: row.id,
+        title: row.title,
         projectSlug: row.project_slug,
         status: row.status,
         startedAt: row.started_at,

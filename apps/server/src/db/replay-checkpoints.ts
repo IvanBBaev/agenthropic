@@ -85,8 +85,11 @@ import type { SqliteDatabase } from './connection';
  *  - 4: DAT-10 / migration 29 added `sessions.cost_state` and the parser began
  *    reading Claude Code's `cost-state` records. A revision-3 checkpoint would
  *    leave every finished session NULL, outside the reconciliation report.
+ *  - 5: migration 31 added `sessions.title` and the parser began reading
+ *    Claude Code's `ai-title` records. A revision-4 checkpoint would leave
+ *    every finished session without a title for good.
  */
-export const REPLAY_CHECKPOINT_REVISION = 4;
+export const REPLAY_CHECKPOINT_REVISION = 5;
 
 export interface ReplayCheckpointStore {
   /**

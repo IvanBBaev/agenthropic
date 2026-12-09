@@ -481,20 +481,22 @@ export function getCostSummary(
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byBinary(aKey, bKey))
     .slice(0, topN);
-  // Only the surviving sessions need a project slug. A session_id present in
-  // `token_usage` but absent from `sessions` keeps a null slug, exactly as the
-  // LEFT JOIN this replaces did - the row is never dropped to hide the gap.
+  // Only the surviving sessions need a project slug and a title. A session_id
+  // present in `token_usage` but absent from `sessions` keeps both null,
+  // exactly as the LEFT JOIN this replaces did - the row is never dropped to
+  // hide the gap.
   const slugRows =
     top.length === 0
       ? []
       : (db
           .prepare(
-            `SELECT id, project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
+            `SELECT id, title, project_slug, partial_reason, partial_skipped_bytes,
+                    usage_records_dropped
                FROM sessions
               WHERE id IN (${Array.from({ length: top.length }, () => '?').join(', ')})`,
           )
           .all(...top.map(([id]) => id)) as Array<
-          HonestyRow & { id: string; project_slug: string | null }
+          HonestyRow & { id: string; title: string | null; project_slug: string | null }
         >);
   const sessionRows = new Map(slugRows.map((row) => [row.id, row]));
   // Owner decisions 1 and 2, corpus-wide: how many sessions' totals are a lower
@@ -529,6 +531,7 @@ export function getCostSummary(
       const row = sessionRows.get(sessionId);
       return {
         sessionId,
+        title: row?.title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
         ...(row === undefined

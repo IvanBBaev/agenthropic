@@ -110,6 +110,21 @@ describe('LiveView', () => {
     expect(screen.getByText('1 session, most recent first.')).toBeDefined();
   });
 
+  it('names a card by its recorded title, in front of the id it still links by', async () => {
+    const titled = sessionSummary({ title: 'Add session titles' });
+    const untitled = sessionSummary({ id: 'bbbbbbbb-1111-2222-3333-444444444444' });
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionList([titled, untitled])));
+    const { container } = renderView();
+    await screen.findByRole('list', { name: 'sessions' });
+
+    const links = [...container.querySelectorAll('a.card-link')];
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Add session titles aaaaaaaa… agenthropic',
+      'bbbbbbbb… agenthropic',
+    ]);
+    expect(links[0]?.getAttribute('href')).toBe(`#/sessions/${titled.id}`);
+  });
+
   it('prints the observed outcome causes as plain text on the card (D9)', async () => {
     const withCauses = sessionSummary({
       outcomeCauseCounts: outcomeCauseCounts({ concurrency_limit: 2, terminated_early: 1 }),

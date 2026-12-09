@@ -77,6 +77,7 @@
   "topSessions": [
     {
       "sessionId": "55555555-6666-4777-8888-999999999999",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 177324,
       "costUsd": 0.177324,
@@ -86,6 +87,7 @@
     },
     {
       "sessionId": "22222222-3333-4444-8555-666666666666",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 4686,
       "costUsd": 0.004686,
@@ -95,6 +97,7 @@
     },
     {
       "sessionId": "33333333-4444-4555-8666-777777777777",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 3183,
       "costUsd": 0.0031829999999999996,
@@ -104,6 +107,7 @@
     },
     {
       "sessionId": "c0c0a000-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 2403,
       "costUsd": 0.0024030000000000006,
@@ -113,6 +117,7 @@
     },
     {
       "sessionId": "c0c0b000-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 2403,
       "costUsd": 0.0024030000000000006,

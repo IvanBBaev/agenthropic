@@ -293,7 +293,7 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
     .slice(0, topN);
   const sessionOf = db.prepare(
-    `SELECT project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
+    `SELECT title, project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
        FROM sessions WHERE id = ?`,
   );
   const honesty = db
@@ -324,6 +324,7 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
       // and reads as whole with nothing dropped.
       const row = sessionOf.get(sessionId) as
         | {
+            title: string | null;
             project_slug: string | null;
             partial_reason: 'main-transcript-oversize' | null;
             partial_skipped_bytes: number | null;
@@ -332,6 +333,7 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
         | undefined;
       return {
         sessionId,
+        title: row?.title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
         partial:
@@ -897,6 +899,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
     // it cannot fall out of the top-N and quietly take the null case with it.
     expect(summary.topSessions[0]).toEqual({
       sessionId: orphan,
+      title: null,
       projectSlug: null,
       tokens: 4_000_000,
       costUsd: 12,
@@ -1253,6 +1256,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
     expect(summary.topSessions.filter((entry) => entry.sessionId === 'sc-span')).toEqual([
       {
         sessionId: 'sc-span',
+        title: null,
         projectSlug: 'proj-span',
         tokens: 1_500_000,
         // 1M input at $4/Mtok on day one + 0.5M output at $4/Mtok on day two.

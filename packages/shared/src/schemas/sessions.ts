@@ -46,9 +46,20 @@ export const SessionOutcomeCauseCountsSchema = Type.Object(
 
 export type SessionOutcomeCauseCountsDto = Static<typeof SessionOutcomeCauseCountsSchema>;
 
+/**
+ * A session's title: the one Claude Code generated and wrote into the main
+ * transcript (`ai-title`), stored masked, on one line and capped at 120 code
+ * points. `null` means none was recorded - an older transcript, a session only
+ * a hook has reported so far, or a row not re-read since the column was added.
+ * It is a NAME for the reader, never an identity: two sessions can share one,
+ * so every consumer still keys on the session id.
+ */
+export const SessionTitleSchema = nullable(Type.String());
+
 export const SessionSummarySchema = Type.Object(
   {
     id: Type.String(),
+    title: SessionTitleSchema,
     projectSlug: nullable(Type.String()),
     status: nullable(Type.String()),
     startedAt: nullable(Type.String()),

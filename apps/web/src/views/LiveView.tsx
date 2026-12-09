@@ -89,6 +89,7 @@ import {
 import { AGENT_STATUSES, NO_FIGURE_META, STATUS_META, statusMeta } from './status';
 import type { ViewProps } from './types';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
+import { SessionName } from './SessionName';
 import { UnpricedNote } from './unpriced';
 
 /** Page size for the board snapshot (server max is far above this). */
@@ -578,7 +579,7 @@ export function LiveView({ token, sse, onAuthRejected }: ViewProps) {
             href={sessionHash(session.id)}
             title="Open this session's agent tree"
           >
-            <code>{shortId(session.id)}</code>{' '}
+            <SessionName id={session.id} title={session.title} />{' '}
             <span className={session.projectSlug === null ? 'muted' : undefined}>
               {projectLabel(session.projectSlug)}
             </span>

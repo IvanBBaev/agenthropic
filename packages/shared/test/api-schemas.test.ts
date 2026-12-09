@@ -59,6 +59,7 @@ const edge: OrchestrationEdgeDto = {
 
 const sessionSummary: SessionSummaryDto = {
   id: 'session-1',
+  title: null,
   projectSlug: 'demo',
   status: 'active',
   startedAt: '2026-07-11T00:00:00Z',
@@ -345,6 +346,7 @@ describe('cost and DAG schemas', () => {
       topSessions: [
         {
           sessionId: 'session-1',
+          title: 'Add session titles',
           projectSlug: null,
           tokens: 5000,
           costUsd: 0.07,

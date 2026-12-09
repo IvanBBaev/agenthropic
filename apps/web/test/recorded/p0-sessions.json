@@ -2,6 +2,7 @@
   "sessions": [
     {
       "id": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "waiting",
       "startedAt": "2026-04-02T00:00:00.000Z",
@@ -30,6 +31,7 @@
     },
     {
       "id": "c0c0b000-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-22T15:00:01.000Z",
@@ -58,6 +60,7 @@
     },
     {
       "id": "c0c0a000-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-22T15:00:00.000Z",
@@ -86,6 +89,7 @@
     },
     {
       "id": "c7a5bed0-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-21T09:00:00.000Z",
@@ -114,6 +118,7 @@
     },
     {
       "id": "a9c0de00-1111-4222-8333-444444444444",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-20T10:00:00.000Z",
@@ -142,6 +147,7 @@
     },
     {
       "id": "55555555-6666-4777-8888-999999999999",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "working",
       "startedAt": "2026-01-19T11:00:01.000Z",
@@ -170,6 +176,7 @@
     },
     {
       "id": "99999999-aaaa-4bbb-8ccc-dddddddddddd",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-18T10:00:00.000Z",
@@ -198,6 +205,7 @@
     },
     {
       "id": "44444444-5555-4666-8777-888888888888",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-18T08:00:00.000Z",
@@ -226,6 +234,7 @@
     },
     {
       "id": "33333333-4444-4555-8666-777777777777",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-17T14:00:00.000Z",
@@ -254,6 +263,7 @@
     },
     {
       "id": "22222222-3333-4444-8555-666666666666",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-16T09:00:00.000Z",
@@ -282,6 +292,7 @@
     },
     {
       "id": "11111111-2222-4333-8444-555555555555",
+      "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "startedAt": "2026-01-15T10:00:00.000Z",

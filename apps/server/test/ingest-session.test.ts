@@ -581,4 +581,55 @@ describe('ingestSession (WP-IN9)', () => {
       3 * BUCKETS.length,
     );
   });
+
+  describe('the session title (migration 31)', () => {
+    const TITLED = '99999999-aaaa-4bbb-8ccc-dddddddddddd';
+    const CHILD = 'b1b2b3b4b5b6b7b8';
+    const line = (record: Record<string, unknown>): string =>
+      JSON.stringify({ sessionId: TITLED, ...record });
+    const main = (aiTitle: string) => ({
+      relativePath: `${TITLED}.jsonl`,
+      lines: [
+        line({ type: 'user', timestamp: '2026-07-11T10:00:00.000Z' }),
+        line({ type: 'ai-title', aiTitle }),
+        line({ type: 'user', timestamp: '2026-07-11T10:01:00.000Z' }),
+      ],
+    });
+    const child = {
+      relativePath: `${TITLED}/subagents/agent-${CHILD}.jsonl`,
+      lines: [line({ type: 'user', agentId: CHILD, timestamp: '2026-07-11T10:00:30.000Z' })],
+    };
+    const title = (): unknown =>
+      (temp.db.prepare('SELECT title FROM sessions WHERE id = ?').get(TITLED) as { title: unknown })
+        .title;
+
+    it('reads the ai-title record of the main transcript into sessions.title, shaped for storage', () => {
+      const outcome = ingestSession(
+        { files: [main('  Rotate sk-ant-api03-abcdefghijklmnop\nfor the watcher  ')] },
+        makeDeps(),
+      );
+
+      expect(outcome.ok).toBe(true);
+      expect(title()).toBe('Rotate [REDACTED] for the watcher');
+    });
+
+    it('keeps the title on a partial pass that could not read the main transcript', () => {
+      expect(ingestSession({ files: [main('Add session titles'), child] }, makeDeps()).ok).toBe(
+        true,
+      );
+      expect(title()).toBe('Add session titles');
+
+      // The corpus runner skips an oversize main and ingests the rest.
+      const partial = ingestSession(
+        { files: [child] },
+        makeDeps({ partial: { reason: 'main-transcript-oversize', skippedBytes: 1 } }),
+      );
+      expect(partial.ok).toBe(true);
+      expect(title()).toBe('Add session titles');
+
+      // A whole read is the truth again, and it may rename the session.
+      expect(ingestSession({ files: [main('Renamed'), child] }, makeDeps()).ok).toBe(true);
+      expect(title()).toBe('Renamed');
+    });
+  });
 });

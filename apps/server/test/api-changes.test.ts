@@ -672,6 +672,7 @@ describe('assertChangesInvariants (WP-U11)', () => {
       sessions: [
         {
           id: 's-new',
+          title: null,
           projectSlug: 'proj-a',
           status: 'active',
           startedAt: '2026-07-11T00:00:00Z',

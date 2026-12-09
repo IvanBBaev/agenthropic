@@ -671,6 +671,13 @@ button:disabled {
   background: var(--bg-hover);
 }
 
+/* A session's recorded title, wherever a session is named (views/SessionName.tsx).
+   Up to 120 characters with no guaranteed break, so it may wrap anywhere. */
+.session-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .session-active {
   background: var(--bg-active);
   border-color: var(--border-active);

@@ -252,6 +252,17 @@ export function shortId(id: string): string {
 }
 
 /**
+ * A session's recorded title when it holds something a reader can see, else
+ * null. The DTO guards deliberately do not check strings, and a server older
+ * than the field sends none, so this is the one place that decides whether
+ * there is a title to print: anything but a visible string is "no title", and
+ * the caller falls back to the id it always has.
+ */
+export function sessionTitle(title: string | null | undefined): string | null {
+  return typeof title === 'string' && hasVisibleText(title) ? title : null;
+}
+
+/**
  * A session with no persisted project slug is a RECORDING GAP, not a session
  * that belongs to no project - the copy says so instead of asserting absence.
  *

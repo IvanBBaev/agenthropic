@@ -173,6 +173,13 @@ describe('session endpoints (WP-U3)', () => {
     });
     // `%` is matched literally, never as a LIKE wildcard.
     expect(await ids(`q=${encodeURIComponent('%')}`)).toEqual({ ids: ['Session-C%'], total: 1 });
+    // The title is searched too - it is the name a reader remembers.
+    temp.db.exec(`UPDATE sessions SET title = 'Fix 100% CPU in Watcher' WHERE id = 'session-a'`);
+    expect(await ids('q=watcher')).toEqual({ ids: ['session-a'], total: 1 });
+    expect(await ids(`q=${encodeURIComponent('100% cpu')}`)).toEqual({
+      ids: ['session-a'],
+      total: 1,
+    });
     // Filters combine with AND, and pagination applies to the matching rows.
     expect(await ids('q=session&status=active&limit=1')).toEqual({ ids: ['session-b'], total: 2 });
     expect(await ids('q=proj-b&status=completed')).toEqual({ ids: [], total: 0 });
@@ -185,6 +192,27 @@ describe('session endpoints (WP-U3)', () => {
       });
       expect(response.statusCode).toBe(400);
     }
+  });
+
+  it('serves the stored title on the list and the detail, and null when none was recorded', async () => {
+    temp.db.exec(`UPDATE sessions SET title = 'Add session titles' WHERE id = 'session-a'`);
+    const list = await app.inject({ method: 'GET', url: '/api/sessions', headers: AUTH });
+    expect(list.statusCode).toBe(200);
+    const titles = Object.fromEntries(
+      (list.json().sessions as Array<{ id: string; title: string | null }>).map((s) => [
+        s.id,
+        s.title,
+      ]),
+    );
+    expect(titles).toEqual({ 'session-a': 'Add session titles', 'session-b': null });
+
+    const detail = await app.inject({
+      method: 'GET',
+      url: '/api/sessions/session-a',
+      headers: AUTH,
+    });
+    expect(detail.statusCode).toBe(200);
+    expect(detail.json().title).toBe('Add session titles');
   });
 
   it('serves the session detail with edge count and per-model cost rollup', async () => {

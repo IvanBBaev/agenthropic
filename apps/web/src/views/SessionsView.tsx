@@ -95,6 +95,7 @@ import type { ViewProps } from './types';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { sessionRejectionText, type SessionRejectionText } from './session-rejection';
+import { SessionName } from './SessionName';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
 
 /** Page size for the selectable session list. */
@@ -158,8 +159,8 @@ function SessionFilterForm({
     >
       <input
         type="search"
-        aria-label="search sessions by id or project"
-        placeholder="Session id or project"
+        aria-label="search sessions by title, id or project"
+        placeholder="Title, session id or project"
         maxLength={256}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
@@ -958,7 +959,7 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
                       aria-pressed={session.id === selectedId}
                       onClick={() => selectSession(session.id)}
                     >
-                      <code>{shortId(session.id)}</code>{' '}
+                      <SessionName id={session.id} title={session.title} />{' '}
                       <span className={session.projectSlug === null ? 'muted' : undefined}>
                         {projectLabel(session.projectSlug)}
                       </span>{' '}

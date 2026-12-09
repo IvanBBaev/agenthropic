@@ -19,6 +19,7 @@ import {
   localDayLabel,
   localMidnightMs,
   projectLabel,
+  sessionTitle,
   sessionWhenText,
   shortId,
   UNREADABLE_TIMESTAMP,
@@ -280,6 +281,21 @@ describe('a name slot the server left blank (lane-P)', () => {
     // A blank in the preferred field must not hide a usable value in the
     // fallback field - that would turn a recorded fact into a gap.
     expect(agentTypeLabel('', 'general-purpose')).toBe('general-purpose');
+  });
+});
+
+describe('sessionTitle', () => {
+  it('returns a visible title verbatim', () => {
+    expect(sessionTitle('Add session titles')).toBe('Add session titles');
+    expect(sessionTitle('  padded ')).toBe('  padded ');
+  });
+
+  it('is null for anything a reader could not see as a title', () => {
+    expect(sessionTitle(null)).toBeNull();
+    expect(sessionTitle(undefined)).toBeNull();
+    expect(sessionTitle('')).toBeNull();
+    expect(sessionTitle(' \t')).toBeNull();
+    expect(sessionTitle(7 as unknown as string)).toBeNull();
   });
 });
 

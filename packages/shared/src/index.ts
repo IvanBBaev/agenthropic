@@ -72,6 +72,7 @@ export {
   SessionStatusCountsSchema,
   SessionOutcomeCauseCountsSchema,
   SessionSummarySchema,
+  SessionTitleSchema,
   SessionListResponseSchema,
   SessionDetailSchema,
   SessionTreeResponseSchema,

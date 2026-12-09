@@ -73,6 +73,8 @@ export type SessionChangeKind = Static<typeof SessionChangeKindSchema>;
 export const ChangedSessionSchema = Type.Object(
   {
     id: Type.String(),
+    /** The session's title, or null - see `SessionTitleSchema` in `sessions.ts`. */
+    title: nullable(Type.String()),
     projectSlug: nullable(Type.String()),
     status: nullable(Type.String()),
     startedAt: nullable(Type.String()),

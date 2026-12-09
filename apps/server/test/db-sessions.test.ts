@@ -15,6 +15,7 @@ interface SessionRow {
   readonly claude_code_versions: string | null;
   readonly format_census: string | null;
   readonly cost_state: string | null;
+  readonly title: string | null;
   readonly ingest_seq: number;
 }
 
@@ -29,6 +30,7 @@ const WHOLE = {
   claude_code_versions: null,
   format_census: null,
   cost_state: null,
+  title: null,
 };
 
 describe('upsertSession (WP-D4)', () => {
@@ -281,5 +283,78 @@ describe('upsertSession - DAT-10 cost_state column', () => {
     const first = temp.db.prepare('SELECT * FROM sessions').get();
     upsertSession(temp.db, row);
     expect(temp.db.prepare('SELECT * FROM sessions').get()).toEqual(first);
+  });
+});
+
+describe('upsertSession - title column (migration 31)', () => {
+  let temp: TempDb;
+
+  beforeEach(() => {
+    temp = createMigratedTempDb();
+  });
+
+  afterEach(() => {
+    temp.cleanup();
+  });
+
+  const BASE: SessionUpsert = {
+    id: 'session-t',
+    projectSlug: 'agenthropic',
+    startedAt: '2026-07-11T00:00:00Z',
+    lastActivityAt: '2026-07-11T00:05:00Z',
+    status: 'active',
+  };
+  const PARTIAL = { partialReason: 'main-transcript-oversize', partialSkippedBytes: 10 } as const;
+
+  function stored(): string | null {
+    const row = temp.db.prepare('SELECT title FROM sessions WHERE id = ?').get('session-t') as {
+      title: string | null;
+    };
+    return row.title;
+  }
+
+  it('is NULL when the pass carries no title', () => {
+    upsertSession(temp.db, BASE);
+    expect(stored()).toBeNull();
+  });
+
+  it('stores the title and lets a whole pass overwrite it, NULL included', () => {
+    upsertSession(temp.db, { ...BASE, title: 'Add session titles' });
+    expect(stored()).toBe('Add session titles');
+    upsertSession(temp.db, { ...BASE, title: 'Add session titles and agent labels' });
+    expect(stored()).toBe('Add session titles and agent labels');
+    upsertSession(temp.db, { ...BASE, title: null });
+    expect(stored()).toBeNull();
+  });
+
+  it('keeps the stored title on a partial pass that read no main transcript', () => {
+    upsertSession(temp.db, { ...BASE, title: 'Add session titles' });
+    upsertSession(temp.db, { ...BASE, ...PARTIAL });
+    expect(stored()).toBe('Add session titles');
+  });
+
+  it('takes a partial pass title when it has one of its own', () => {
+    upsertSession(temp.db, { ...BASE, title: 'old' });
+    upsertSession(temp.db, { ...BASE, ...PARTIAL, title: 'new' });
+    expect(stored()).toBe('new');
+  });
+
+  it('writes a byte-identical row on an identical replay', () => {
+    const row: SessionUpsert = { ...BASE, title: 'Add session titles' };
+    upsertSession(temp.db, row);
+    const first = temp.db.prepare('SELECT * FROM sessions').get();
+    upsertSession(temp.db, row);
+    expect(temp.db.prepare('SELECT * FROM sessions').get()).toEqual(first);
+  });
+
+  it('refuses a title the label rule would never produce', () => {
+    // The CHECK is the storage-layer half of the bound: a write path that
+    // skipped `storedLabel` fails loudly instead of widening the column.
+    expect(() => upsertSession(temp.db, { ...BASE, title: '' })).toThrow(/CHECK constraint failed/);
+    expect(() => upsertSession(temp.db, { ...BASE, title: 'a'.repeat(121) })).toThrow(
+      /CHECK constraint failed/,
+    );
+    upsertSession(temp.db, { ...BASE, title: 'a'.repeat(120) });
+    expect(stored()).toBe('a'.repeat(120));
   });
 });

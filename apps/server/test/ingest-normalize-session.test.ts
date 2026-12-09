@@ -224,6 +224,20 @@ describe('normalizeSession', () => {
       expect(result.agents).toEqual([]);
     });
 
+    it('carries the title through the label storage rule', () => {
+      expect(normalizeSession(parsed(), OPTIONS).session.title).toBeNull();
+      expect(normalizeSession(parsed({ title: null }), OPTIONS).session.title).toBeNull();
+      expect(
+        normalizeSession(parsed({ title: '  Add session\ntitles  ' }), OPTIONS).session.title,
+      ).toBe('Add session titles');
+      // Masked, never stored raw: the title is transcript text.
+      expect(
+        normalizeSession(parsed({ title: 'Rotate sk-ant-api03-abcdefghijklmnop' }), OPTIONS).session
+          .title,
+      ).toBe('Rotate [REDACTED]');
+      expect(normalizeSession(parsed({ title: ' \n ' }), OPTIONS).session.title).toBeNull();
+    });
+
     it('never concludes an ending — every status is the liveness status', () => {
       const result = normalizeSession(
         parsed({

@@ -52,6 +52,14 @@ export interface SessionUpsert {
    * read the main, keeps the stored value unless it has one of its own.
    */
   readonly costState?: ParsedCostState | null;
+  /**
+   * The session title from the main transcript's `ai-title` records, already
+   * shaped by the label storage rule (`ingest/label.ts`). Omitted means null.
+   * Follows the `costState` rule: a whole pass overwrites; a partial pass,
+   * which did not read the main, keeps the stored value unless it has one of
+   * its own.
+   */
+  readonly title?: string | null;
 }
 
 /**
@@ -73,10 +81,10 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
   db.prepare(
     `INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status,
                            partial_reason, partial_skipped_bytes, usage_records_dropped,
-                           claude_code_versions, format_census, cost_state)
+                           claude_code_versions, format_census, cost_state, title)
      VALUES (@id, @projectSlug, @startedAt, @lastActivityAt, @status,
              @partialReason, @partialSkippedBytes, @usageRecordsDropped,
-             @claudeCodeVersions, @formatCensus, @costState)
+             @claudeCodeVersions, @formatCensus, @costState, @title)
      ON CONFLICT(id) DO UPDATE SET
        project_slug     = excluded.project_slug,
        -- Honesty facts about THIS pass, not accumulations: overwritten, so a
@@ -95,6 +103,14 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
          WHEN excluded.partial_reason IS NOT NULL
            THEN COALESCE(excluded.cost_state, sessions.cost_state)
          ELSE excluded.cost_state
+       END,
+       -- The title lives in the main transcript only, so it follows the
+       -- cost_state rule above for the same reason: a partial pass's NULL is
+       -- absence of evidence, a whole read is the truth.
+       title                 = CASE
+         WHEN excluded.partial_reason IS NOT NULL
+           THEN COALESCE(excluded.title, sessions.title)
+         ELSE excluded.title
        END,
        -- One exception to "overwritten". A partial pass did not read the main,
        -- so its count misses the main's id-less records - while the totals
@@ -141,6 +157,7 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
       row.claudeCodeVersions == null ? null : JSON.stringify([...row.claudeCodeVersions].sort()),
     formatCensus: row.formatCensus == null ? null : JSON.stringify(row.formatCensus),
     costState: row.costState == null ? null : JSON.stringify(row.costState),
+    title: row.title ?? null,
   });
 }
 

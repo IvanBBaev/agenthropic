@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Session titles.** A session is now named by the title Claude Code generated for it
+  (the `ai-title` records of the main transcript), in front of its short id, on the Live
+  board, the Sessions list, the Cost page and the "Changed since" panel. The session
+  search also matches the title. `title` is a new nullable field on the session summary,
+  the cost summary's top sessions and the changed-session rows. It is stored by migration
+  31 after the label storage rule: credential shapes masked, one line, at most 120
+  characters. The first start after the upgrade re-reads the whole corpus once.
+
 ## [1.0.0] - 2026-12-04
 
 The v1.0 release: the persisted subagent DAG and the dollar-accurate cost cockpit,
