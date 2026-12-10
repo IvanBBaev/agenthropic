@@ -76,6 +76,7 @@ export function startAlerting(deps: AlertingDeps): AlertingService {
     } catch (error) {
       throw new Error(
         `Alert target "${target.id}": tokenRef ${target.tokenRef} does not resolve - ${(error as Error).message}`,
+        { cause: error },
       );
     }
   }
