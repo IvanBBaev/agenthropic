@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 27 of the 32, up from 0 - and
+ * bracket. After it, vitest agrees with tsx on 28 of the 33, up from 0 - and
  * `node --experimental-strip-types` agrees on the same ids (1-6, 8, 9, 10, 12,
- * 13, 17, 18, 19, 20), also up from 0 (migrations 21-32 measured under
+ * 13, 17, 18, 19, 20), also up from 0 (migrations 21-33 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -36,7 +36,8 @@
  * 2026-11-14 when migration 28 was appended, and under tsx and vitest on
  * 2026-11-19 when migration 29 was appended, and under tsx and vitest on
  * 2026-11-20 when migration 30 was appended, and under tsx and vitest on
- * 2026-12-09 when migrations 31 and 32 were appended.
+ * 2026-12-09 when migrations 31 and 32 were appended, and under tsx and vitest
+ * on 2026-12-19 when migration 33 was appended.
  *
  * Migration 17 (`agents-outcome-cause`) is the twelfth, appended after the H-1
  * measurement above, and it agrees for a reason its body states: one `db.exec`
@@ -71,7 +72,13 @@
  * `CREATE TABLE`, no JS number literal, no `new`, no arrow function.
  * Migration 31 (`sessions-title`) is the twenty-sixth: a file migration of
  * migration 29's shape, one `ALTER TABLE`. Migration 32 (`agents-description`)
- * is the twenty-seventh, the same shape again.
+ * is the twenty-seventh, the same shape again. Migration 33
+ * (`usage-git-branch`) is the twenty-eighth: three `db.exec` calls of one
+ * template literal each - a column, a rollup table with its seed, and three
+ * triggers. It maintains a rollup the way migration 16 does, and is the
+ * counter-example to 16: its trigger bodies are written out as SQL text
+ * instead of being assembled by arrow functions, so `keepNames` has nothing to
+ * wrap.
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
@@ -176,10 +183,11 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
   30: 'a80c0837db53f7e36f1fa7a73c38feeed828a6c9be915cd234805404dca7a3ee',
   31: 'b96e9bafc2fc6d56dbb17629d3015f26f6ca44ce567814475e2f160fd12ff194',
   32: '2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128',
+  33: 'f3427390ce90f2a8ce5015c605513eaa7973e1a78c3c3a4a238f3c4ce720f99f',
 };
 
 /**
- * The same thirty-two, computed inside this vitest process. Spelled as the
+ * The same thirty-three, computed inside this vitest process. Spelled as the
  * operator table plus the five overrides, so a migration the two executors
  * agree on - which is every one not listed here, migrations 17 to 23
  * included - cannot drift in one table without drifting in the other.

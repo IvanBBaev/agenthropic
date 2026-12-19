@@ -138,6 +138,13 @@ export const MAX_PAGE_OFFSET = 1_000_000;
 /** Caps for the cost summary's top-N session leaderboard. */
 export const DEFAULT_COST_TOP_N = 5;
 export const MAX_COST_TOP_N = 50;
+/**
+ * Default length of the cost summary's per-branch ranking (`branchN`), capped
+ * by `MAX_COST_TOP_N` like the session leaderboard. Larger than the session
+ * default because a branch is the unit a reader budgets by: the ten costliest
+ * cover a working week of branches, where five sessions are one afternoon.
+ */
+export const DEFAULT_COST_TOP_BRANCHES = 10;
 
 /** Node caps for the global DAG so the client can bound its render. */
 export const DEFAULT_DAG_NODE_LIMIT = 1000;

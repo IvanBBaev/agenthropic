@@ -586,8 +586,9 @@ function applyMigrationSixteen(db: SqliteDatabase): void {
   // schema this file has no business carrying and, worse, would turn the
   // assertion below into a list that grows with every future migration, so a
   // reader could no longer tell "16 ran here" from "16 was already applied and
-  // something else ran". Nothing after 16 touches `token_usage` or
-  // `token_usage_rollup`, so the fixture loses no coverage by stopping here.
+  // something else ran". Nothing after 16 rewrites a `token_usage` row or
+  // touches `token_usage_rollup` (migration 33 adds a nullable column and a
+  // sibling table), so the fixture loses no coverage by stopping here.
   const applied = runMigrations(
     db,
     migrations.filter((m) => m.id <= 16),
@@ -895,8 +896,13 @@ describe('migration 16 - the seed and the triggers produce the same table', () =
     // A real upgrade continues past 16 to the latest migration; the cost
     // reader reads migration 21's, 26's and 31's session columns (26's census
     // since OPS-14, 31's title), so stand those in here. All three touch only
-    // `sessions`, never the ledger or the rollup.
-    for (const id of [21, 26, 31]) migrations.find((m) => m.id === id)!.up(upgraded);
+    // `sessions`, never the ledger or the rollup. Migration 33 is stood in for
+    // the per-branch read: it adds a nullable column to the ledger and seeds
+    // its own table from it, and changes no stored ledger row and no row of
+    // `token_usage_rollup` - so the bill compared below is still migration
+    // 16's seed against migration 16's triggers, now with migration 33's seed
+    // against migration 33's triggers beside it.
+    for (const id of [21, 26, 31, 33]) migrations.find((m) => m.id === id)!.up(upgraded);
     const seededBill = getCostSummary(upgraded, 5);
     expect(seededBill).toEqual(getCostSummary(fresh, 5));
 

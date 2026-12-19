@@ -147,6 +147,25 @@
   ],
   "sessionCount": 11,
   "hasMore": true,
+  "branches": {
+    "top": [
+      {
+        "projectSlug": "-Users-synthetic-p0-project",
+        "gitBranch": null,
+        "sessions": 11,
+        "tokens": 198840,
+        "costUsd": 0.1988400000000001,
+        "unpricedTokens": 0
+      }
+    ],
+    "count": 1,
+    "hasMore": false,
+    "withoutBranch": {
+      "tokens": 198840,
+      "costUsd": 0.1988400000000001,
+      "unpricedTokens": 0
+    }
+  },
   "partialSessions": 0,
   "usageRecordsDropped": 0,
   "sessionsWithMalformedLines": 0,

@@ -19,6 +19,7 @@ import {
   localDayLabel,
   localMidnightMs,
   projectLabel,
+  branchLabel,
   sessionTitle,
   sessionWhenText,
   shortId,
@@ -269,6 +270,12 @@ describe('a name slot the server left blank (lane-P)', () => {
     expect(projectLabel('')).toBe('blank project slug ("")');
     expect(projectLabel('  ')).toBe('blank project slug ("  ")');
     expect(projectLabel(null)).toBe('project unknown');
+    // A branch follows the same rule: the absence has a name, a recorded name
+    // passes through as written, and a name with nothing visible is quoted.
+    expect(branchLabel(null)).toBe('no branch recorded');
+    expect(branchLabel('feat/cost-by-branch')).toBe('feat/cost-by-branch');
+    expect(branchLabel('HEAD')).toBe('HEAD');
+    expect(branchLabel(' ')).toBe('blank branch name (" ")');
   });
 
   it('keeps naming the gap when an agent type is the empty string', () => {

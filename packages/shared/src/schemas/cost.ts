@@ -185,6 +185,72 @@ export const ProjectCostSchema = Type.Object(
 export type ProjectCostDto = Static<typeof ProjectCostSchema>;
 
 /**
+ * One git branch of one project inside the scope - see `branches`.
+ *
+ * A branch is a fact read off the transcript: Claude Code writes the checked
+ * out branch on every line, and each usage record is filed under the branch of
+ * its own line. A session that changed branch therefore appears under each
+ * branch it ran on, with the usage it spent there. The name is stored under
+ * the same rule as a session title: credential shapes masked, one line, at
+ * most 120 characters.
+ */
+export const BranchCostSchema = Type.Object(
+  {
+    /**
+     * The project the branch belongs to. A branch name means nothing without
+     * it - every repository has a `main` - so the pair is the row's identity.
+     * Null as in {@link ProjectCostSchema}.
+     */
+    projectSlug: nullable(Type.String()),
+    /**
+     * The branch as recorded, or null for usage with no branch recorded: its
+     * transcript line names none, or the row was stored before branches were
+     * read and its transcript has not been re-read since. `HEAD` is a
+     * recorded value, not an absence: it is the name git gives a detached
+     * checkout.
+     */
+    gitBranch: nullable(Type.String()),
+    /** Sessions with at least one usage row on this branch in scope. */
+    sessions: Type.Integer({ minimum: 0 }),
+    tokens: Type.Integer({ minimum: 0 }),
+    costUsd: Type.Number({ minimum: 0 }),
+    unpricedTokens: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+export type BranchCostDto = Static<typeof BranchCostSchema>;
+
+/**
+ * The scope's usage by git branch - see `branches` on the summary.
+ *
+ * Narrowed by the day window AND by `project`, like `topSessions`. Over the
+ * whole population (not the slice) the rows' tokens add up to `totals.tokens`
+ * exactly: every usage row is under one branch or under "no branch recorded".
+ */
+export const BranchBreakdownSchema = Type.Object(
+  {
+    /** The `branchN` costliest (project, branch) pairs - a slice, by cost. */
+    top: Type.Array(BranchCostSchema),
+    /** The population `top` was cut from, not the length of the slice. */
+    count: Type.Integer({ minimum: 0 }),
+    /** `true` when `count` exceeds the slice - the table is truncated. */
+    hasMore: Type.Boolean(),
+    /**
+     * The usage in scope with no branch recorded, over every project - the sum
+     * of the `gitBranch: null` rows of the whole population, so it is known
+     * even when the slice leaves those rows out. Right after an upgrade this is
+     * everything, until the one-time re-read of the corpus has filled the
+     * branches in.
+     */
+    withoutBranch: CostTotalsSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type BranchBreakdownDto = Static<typeof BranchBreakdownSchema>;
+
+/**
  * `GET /api/cost/summary` response.
  *
  * Amended 2026-12-19: the route takes an optional day window (`from`, `to`) and
@@ -192,6 +258,8 @@ export type ProjectCostDto = Static<typeof ProjectCostSchema>;
  * `sessionCount` and `hasMore` are all computed inside that scope, which the
  * payload echoes in `scope`. With no filter the scope is the whole corpus and
  * every figure is what it was before the amendment.
+ *
+ * Amended again 2026-12-19: `branches` reports the same scope by git branch.
  */
 export const CostSummaryResponseSchema = Type.Object(
   {
@@ -218,6 +286,19 @@ export const CostSummaryResponseSchema = Type.Object(
     sessionCount: Type.Integer({ minimum: 0 }),
     /** `true` when `sessionCount` exceeds the slice - the table is truncated. */
     hasMore: Type.Boolean(),
+    /**
+     * The scope by git branch, or null when it cannot be stood behind.
+     *
+     * The per-branch table and the cost rollup are two projections of one
+     * ledger, and the branch figures are priced by walking them side by side.
+     * When they do not list the same usage, one of them is wrong and nothing
+     * here can say which, so NO per-branch figure is served - null, never a
+     * partial or a best-effort table. Every other figure in the payload comes
+     * from the cost rollup alone and is unaffected. A healthy database never
+     * yields null: it is a statement that something is broken, and a client
+     * must say so instead of rendering an empty table.
+     */
+    branches: nullable(BranchBreakdownSchema),
     /**
      * Sessions marked partial (see {@link SessionPartialSchema}). Non-zero
      * means `totals` is a lower bound.

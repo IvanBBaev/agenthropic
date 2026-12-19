@@ -18,6 +18,7 @@ import {
   CostAnalysisSchema,
   CostReconciliationSchema,
   CostSummaryResponseSchema,
+  DEFAULT_COST_TOP_BRANCHES,
   DEFAULT_COST_TOP_N,
   DEFAULT_DAG_NODE_LIMIT,
   DEFAULT_PAGE_LIMIT,
@@ -138,11 +139,17 @@ const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
  * window and an optional project. `from` and `to` are UTC calendar days, both
  * inclusive, either one alone leaving the other side open; `project` is an
  * exact `project_slug`, matched literally. All three absent is the whole
- * corpus, the answer this route always gave.
+ * corpus, the answer this route always gave. `branchN` sizes the per-branch
+ * ranking the way `topN` sizes the session one, under the same cap.
  */
 const CostQuerySchema = Type.Object(
   {
     topN: Type.Integer({ minimum: 1, maximum: MAX_COST_TOP_N, default: DEFAULT_COST_TOP_N }),
+    branchN: Type.Integer({
+      minimum: 1,
+      maximum: MAX_COST_TOP_N,
+      default: DEFAULT_COST_TOP_BRANCHES,
+    }),
     from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
@@ -543,7 +550,13 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       if ('error' in filter) {
         return reply.code(400).send({ error: filter.error });
       }
-      const summary = getCostSummary(db, request.query.topN, undefined, filter);
+      const summary = getCostSummary(
+        db,
+        request.query.topN,
+        undefined,
+        filter,
+        request.query.branchN,
+      );
       // Attached here rather than inside getCostSummary: the query answers
       // "what do the stored rows say", and what ingest could NOT store is not
       // knowable from those rows. Keeping the seam at the route means the

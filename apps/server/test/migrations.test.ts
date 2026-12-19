@@ -248,7 +248,7 @@ describe('migration runner (WP-D3)', () => {
           .run(),
       ).toThrow(/CHECK/);
 
-      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31, 32]);
+      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31, 32, 33]);
 
       expect(
         db.prepare(`SELECT * FROM orchestration_edges WHERE child_agent_id = 'child-a'`).get(),
@@ -1275,7 +1275,7 @@ describe('migration runner (WP-D3)', () => {
       // The fresh database is at the latest schema; migration 20 touches only
       // claude-sonnet-5, so the opus-5-5 rows read exactly as 19 wrote them.
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(32);
+      expect(currentSchemaVersion(temp.db)).toBe(33);
       expect(opus55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1421,7 +1421,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('prices claude-sonnet-5 at the official per-bucket rates on a fresh database', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(32);
+      expect(currentSchemaVersion(temp.db)).toBe(33);
       expect(sonnet5Rows(temp.db)).toEqual(at(OFFICIAL_RATES));
     });
 
@@ -1490,11 +1490,12 @@ describe('migration runner (WP-D3)', () => {
           { bucket: 'output', rate_effective_from: FLOOR, tokens: 100_000 },
         ]);
         // The cost reader is today's, and it reads migration 21's, 26's and
-        // 31's session columns (26's census since OPS-14, 31's title); stand
-        // those in on this schema-19 database so the read-time re-pricing
-        // below is observed through the real reader. All three touch only
-        // `sessions`, never pricing or the rollup.
-        for (const id of [21, 26, 31]) migrations.find((m) => m.id === id)!.up(db);
+        // 31's session columns (26's census since OPS-14, 31's title) and
+        // migration 33's per-branch table; stand those in on this schema-19
+        // database so the read-time re-pricing below is observed through the
+        // real reader. The first three touch only `sessions`, and 33 adds a
+        // table beside the rollup: none of them touches pricing or the rollup.
+        for (const id of [21, 26, 31, 33]) migrations.find((m) => m.id === id)!.up(db);
         // 1M input @ $3 + 100k output @ $15 = 3 + 1.5.
         expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(4.5, 9);
 
@@ -1535,7 +1536,7 @@ describe('migration runner (WP-D3)', () => {
         insertSession(db, 'sess-c');
 
         expect(runMigrations(db, migrations).appliedIds).toEqual([
-          22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+          22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
         ]);
 
         expect(stamps(db)).toEqual([
@@ -1646,7 +1647,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-sonnet-5-5 with the official per-bucket rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(32);
+      expect(currentSchemaVersion(temp.db)).toBe(33);
       expect(sonnet55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1712,7 +1713,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-haiku-5-5 with the official base-tier rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(32);
+      expect(currentSchemaVersion(temp.db)).toBe(33);
       expect(haiku55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1737,7 +1738,7 @@ describe('migration runner (WP-D3)', () => {
             .all();
         const before = otherRows();
 
-        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31, 32]);
+        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31, 32, 33]);
         expect(haiku55Rows(db)).toHaveLength(OFFICIAL_RATES.length);
         expect(otherRows()).toEqual(before);
         expect(runMigrations(db).appliedIds).toEqual([]);
@@ -1766,7 +1767,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31, 32]);
+        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31, 32, 33]);
         expect(columns(db)).toEqual([{ claude_code_versions: null, format_census: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1813,7 +1814,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31, 32]);
+        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31, 32, 33]);
         expect(costState(db)).toEqual([{ cost_state: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1862,7 +1863,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([30, 31, 32]);
+        expect(runMigrations(db).appliedIds).toEqual([30, 31, 32, 33]);
         expect(db.prepare('SELECT COUNT(*) AS n FROM ingest_failures').get()).toEqual({ n: 0 });
         expect(db.prepare('SELECT id FROM sessions').all()).toEqual([{ id: 'sess-a' }]);
         expect(runMigrations(db).appliedIds).toEqual([]);

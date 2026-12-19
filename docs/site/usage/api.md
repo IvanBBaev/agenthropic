@@ -472,9 +472,9 @@ timestamp, so every row's time is when the *server received* it, and the field s
 every row instead of letting a reader assume it is when the thing happened. If a true
 event time is ever wired, the union widens and old rows stay honestly labelled.
 
-**`GET /api/cost/summary?topN&from&to&project`** → `{ scope, totals, perModel, perDay,
-perProject, topSessions, sessionCount, hasMore, partialSessions, usageRecordsDropped,
-sessionsWithMalformedLines, malformedLinesSkipped, coverage? }`.
+**`GET /api/cost/summary?topN&branchN&from&to&project`** → `{ scope, totals, perModel,
+perDay, perProject, topSessions, sessionCount, hasMore, branches, partialSessions,
+usageRecordsDropped, sessionsWithMalformedLines, malformedLinesSkipped, coverage? }`.
 
 *(Added 2026-12-19.)* The summary can be asked for a **scope**: a window of days and one
 project. All three parameters are optional, and with none of them the answer is the
@@ -498,6 +498,7 @@ What the scope narrows, and what it does not:
 |---|---|---|
 | `totals`, `perModel`, `perDay`, `topSessions`, `sessionCount`, `hasMore` | narrowed | narrowed |
 | `perProject` | narrowed | **not narrowed** |
+| `branches` | narrowed | narrowed |
 | `partialSessions`, `usageRecordsDropped`, `sessionsWithMalformedLines`, `malformedLinesSkipped` | **not narrowed** | narrowed |
 | `coverage` | **not narrowed** | **not narrowed** |
 
@@ -518,6 +519,40 @@ What the scope narrows, and what it does not:
   it fell outside a window; counting it for every window can only overstate the doubt.
 - `topSessions` rows are the session's figures **inside the scope**, not its all-time
   figures.
+
+*(Added 2026-12-19.)* **`branches`** is the scope's usage by git branch:
+`{ top, count, hasMore, withoutBranch }`, or `null`.
+
+- `top` is the `branchN` costliest rows (1 to 50, default 10), each
+  `{ projectSlug, gitBranch, sessions, tokens, costUsd, unpricedTokens }`. A row is one
+  branch **of one project**: every repository has a `main`, so the pair is the row's
+  identity. Rows are ordered by cost; equal cost falls back to the project and then the
+  branch, a missing one after every named one.
+- The branch is read, not inferred. Claude Code writes the checked-out branch on every
+  transcript line, and each usage record is filed under the branch of its own line. A
+  session that changed branch therefore appears under each branch it ran on, with the
+  usage it spent there, and `sessions` counts the sessions with usage on that branch in
+  the scope. The name is stored masked, on one line and at most 120 characters, like a
+  session title.
+- `gitBranch` is `null` for usage with no branch recorded: its transcript line names
+  none, or the row was stored before branches were read and its transcript has not been
+  re-read since. `HEAD` is a recorded value, not an absence: it is the name git gives a
+  detached checkout. `projectSlug` is `null` as in `perProject`.
+- `count` is the number of rows the slice was cut from and `hasMore` is `true` when the
+  slice is shorter, so a client can print "10 of 37 branches". Over all `count` rows the
+  tokens add up to `totals.tokens`.
+- `withoutBranch` is `{ tokens, costUsd, unpricedTokens }` for the usage in scope with no
+  branch recorded, over every project. It is the sum of the `gitBranch: null` rows of the
+  whole population, so it is known even when the slice leaves those rows out.
+- **`branches` is `null` when the breakdown is withheld.** The server keeps usage by
+  branch in a table of its own and prices it by walking that table beside the cost
+  rollup. When the two do not list the same usage, one of them is wrong and the server
+  cannot say which, so it serves no per-branch figure at all instead of a partial or
+  best-effort one. Every other field of the response comes from the cost rollup alone and
+  is unaffected. A healthy database never answers `null`; a client must report it as a
+  fault and not render an empty list.
+- There is no filter by branch: `branches` is a breakdown of the scope, not a parameter
+  of it.
 
 `perDay` uses `YYYY-MM-DD` keys, with the literal string `"unknown"` for usage
 rows that carry no timestamp — again a named bucket rather than a silent omission.

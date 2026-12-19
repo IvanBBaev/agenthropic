@@ -633,4 +633,96 @@ describe('insertTokenUsageRows (WP-D8 / LONG token_usage matrix)', () => {
       expect(storedTimes()).toEqual([]);
     });
   });
+
+  /**
+   * Migration 33: the git branch a message ran on, stored on each of its five
+   * rows under the label storage rule.
+   */
+  describe('git branch (migration 33)', () => {
+    const onBranch = (
+      gitBranch: string | undefined,
+      output = 20,
+      messageId = 'msg-branch',
+    ): DedupedUsage => ({
+      messageId,
+      model: 'claude-opus-4-8',
+      timestamp: '2026-07-11T10:00:10Z',
+      agentId: null,
+      usage: { input: 4, output, cacheRead: 100, cacheWrite5m: 0, cacheWrite1h: 0 },
+      ...(gitBranch === undefined ? {} : { gitBranch }),
+    });
+    const branches = (messageId = 'msg-branch'): Array<string | null> =>
+      (
+        temp.db
+          .prepare('SELECT git_branch FROM token_usage WHERE message_id = ? ORDER BY bucket')
+          .all(messageId) as Array<{ git_branch: string | null }>
+      ).map((row) => row.git_branch);
+    const five = (value: string | null): Array<string | null> =>
+      Array<string | null>(5).fill(value);
+    const write = (entry: DedupedUsage): { inserted: number; corrected: number } => {
+      const { inserted, corrected } = insertTokenUsageRows(temp.db, sessionId, [entry]);
+      return { inserted, corrected };
+    };
+    const rollupBranches = (): unknown[] =>
+      temp.db
+        .prepare(
+          `SELECT git_branch, SUM(tokens) AS tokens, SUM(row_count) AS n
+             FROM token_usage_branch_rollup GROUP BY git_branch ORDER BY git_branch`,
+        )
+        .all();
+
+    it('stores the branch on all five rows of the message, and NULL when it has none', () => {
+      write(onBranch('feat/cost-by-branch'));
+      write(onBranch(undefined, 20, 'msg-plain'));
+
+      expect(branches()).toEqual(five('feat/cost-by-branch'));
+      expect(branches('msg-plain')).toEqual(five(null));
+    });
+
+    it('applies the label storage rule before the value reaches the column', () => {
+      write(onBranch('fix/sk-ant-api03-abcdefghijklmnop', 20, 'msg-masked'));
+      write(onBranch(`feat/${'x'.repeat(200)}`, 20, 'msg-long'));
+      write(onBranch(' \t ', 20, 'msg-blank'));
+
+      expect(branches('msg-masked')[0]).not.toContain('sk-ant');
+      expect([...(branches('msg-long')[0] ?? '')]).toHaveLength(120);
+      expect(branches('msg-blank')).toEqual(five(null));
+    });
+
+    it('fills the branch in on a re-read of rows stored without one, then settles', () => {
+      // The upgrade path: the rows were stored before the column existed, and
+      // the unchanged transcript is read again. That read does not "settle" -
+      // its output equals the stored one - so the fill has its own arm.
+      expect(write(onBranch(undefined))).toEqual({ inserted: 5, corrected: 0 });
+      expect(rollupBranches()).toEqual([{ git_branch: '', tokens: 124, n: 5 }]);
+
+      expect(write(onBranch('main'))).toEqual({ inserted: 0, corrected: 5 });
+      expect(branches()).toEqual(five('main'));
+      expect(rollupBranches()).toEqual([{ git_branch: 'main', tokens: 124, n: 5 }]);
+
+      // Byte-identical replay: zero UPDATEs, as for every other column.
+      expect(write(onBranch('main'))).toEqual({ inserted: 0, corrected: 0 });
+    });
+
+    it('does not replace a stored branch on a read that does not settle', () => {
+      write(onBranch('main'));
+      expect(write(onBranch('other'))).toEqual({ inserted: 0, corrected: 0 });
+      expect(write(onBranch('other', 5))).toEqual({ inserted: 0, corrected: 0 });
+      expect(branches()).toEqual(five('main'));
+    });
+
+    it('moves the branch with the settled read, like the model and the timestamp', () => {
+      write(onBranch('main'));
+      expect(write(onBranch('feat/later', 300))).toEqual({ inserted: 0, corrected: 5 });
+      expect(branches()).toEqual(five('feat/later'));
+      expect(rollupBranches()).toEqual([{ git_branch: 'feat/later', tokens: 404, n: 5 }]);
+    });
+
+    it('never clears a stored branch, even on a settling read that carries none', () => {
+      write(onBranch('main'));
+      // Only the output row moves: nothing else in the message changed.
+      expect(write(onBranch(undefined, 300))).toEqual({ inserted: 0, corrected: 1 });
+      expect(branches()).toEqual(five('main'));
+    });
+  });
 });

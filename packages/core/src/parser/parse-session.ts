@@ -1115,12 +1115,17 @@ function extractUsageRows(
       if (forkParent !== undefined && owners.get(messageId)!.has(forkParent)) {
         continue;
       }
+      // The branch of THIS line, so a session that changed branch (or a
+      // subagent in another worktree) reports each message where it ran. An
+      // empty string names no branch, so it is treated as an absent field.
+      const gitBranch = asString(record?.['gitBranch']);
       rows.push({
         messageId,
         model: asString(message?.['model']) ?? '',
         timestamp: asString(record?.['timestamp']) ?? '',
         usage: mapUsageBuckets(usage),
         agentId,
+        ...(gitBranch === undefined || gitBranch === '' ? {} : { gitBranch }),
       });
     }
   }

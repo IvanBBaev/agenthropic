@@ -5,8 +5,13 @@
  * entry point and re-exports this module. The cost and honesty rules that
  * govern every read here are documented at the top of that file.
  */
-import { type CostSummaryDto, type ProjectCostDto } from '@agenthropic/shared';
+import {
+  DEFAULT_COST_TOP_BRANCHES,
+  type CostSummaryDto,
+  type ProjectCostDto,
+} from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
+import { readBranchCosts } from './cost-branches';
 import { COST_USD, pricedCte } from './shared';
 import { type HonestyRow, toHonesty } from './sessions';
 
@@ -127,7 +132,10 @@ function readRateTable(db: SqliteDatabase): Map<string, number | null> {
  * to $0: silently counting those tokens as unpriced would present real, priced
  * spend as unknown and hide the broken table that caused it.
  */
-function rateFor(rates: Map<string, number | null>, row: CostRollupRow): number | null {
+function rateFor(
+  rates: Map<string, number | null>,
+  row: Pick<CostRollupRow, 'model' | 'bucket' | 'rate_effective_from'>,
+): number | null {
   const rate = rates.get(rateKey(row.model, row.bucket, row.rate_effective_from));
   if (rate === undefined) {
     throw new Error(
@@ -250,6 +258,7 @@ const UNDATED_DAY = 'unknown';
 interface CostSummaryCacheEntry {
   readonly stateKey: string;
   readonly topN: number;
+  readonly branchN: number;
   /** The filter the summary was computed under, serialized (see `filterKey`). */
   readonly filterKey: string;
   readonly summary: CostSummaryDto;
@@ -303,7 +312,9 @@ const costSummaryCache = new WeakMap<SqliteDatabase, CostSummaryCacheEntry>();
  * three sorts and the top-N slug lookup — because all of it sits below this
  * call and none of it runs on a hit. So the count still equals the whole of
  * the work a cache hit avoids: the probe reports no scan that has stopped
- * happening and hides none that still does.
+ * happening and hides none that still does. Since 2026-12-19 that work also
+ * includes the per-branch read (`cost-branches.ts`): one ordered scan of
+ * `token_usage_branch_rollup`, walked against the rollup rows already read.
  *
  * What it deliberately does NOT count is {@link costSummaryStateKey}, which
  * runs BEFORE the hit test and therefore on every request, hit or miss.
@@ -401,6 +412,7 @@ export function getCostSummary(
   topN: number,
   probe?: CostSummaryProbe,
   filter: CostSummaryFilter = WHOLE_CORPUS,
+  branchN: number = DEFAULT_COST_TOP_BRANCHES,
 ): CostSummaryDto {
   // M-19 — THE CUTOVER. This read is bounded by the persisted rollup.
   //
@@ -479,6 +491,7 @@ export function getCostSummary(
     cached !== undefined &&
     cached.stateKey === stateKey &&
     cached.topN === topN &&
+    cached.branchN === branchN &&
     cached.filterKey === scopeKey
   ) {
     return cached.summary;
@@ -588,6 +601,35 @@ export function getCostSummary(
     accumulate(byDay, row.day, add);
     accumulate(bySession, row.session_id, add);
   }
+
+  // BY GIT BRANCH (2026-12-19), in the same scope as the totals above: the day
+  // window and the project both narrow it, and under a window undated usage is
+  // left out exactly as it is left out of `totals` (and reported once, in
+  // `scope.undatedExcluded`). Over its whole population the branch rows
+  // therefore add up to `totals.tokens`. Null when the branch table does not
+  // reproduce the rollup just scanned - withheld, not thrown; the reasons are
+  // at the top of `cost-branches.ts`. The predicate restates the loop's
+  // scope rather than sharing code with it: that loop's shape is pinned by the
+  // equivalence suite, and the conservation is asserted by test instead.
+  const branches = readBranchCosts(db, {
+    rollup,
+    rateOf: (row) => (row.rate_effective_from === '' ? null : rateFor(rates, row)),
+    projectOf: (sessionId) => slugBySession.get(sessionId) ?? null,
+    inScope: (sessionId, day) => {
+      if (filter.project !== undefined && slugBySession.get(sessionId) !== filter.project) {
+        return false;
+      }
+      if (!windowed) {
+        return true;
+      }
+      return (
+        day !== UNDATED_DAY &&
+        (filter.from === undefined || day >= filter.from) &&
+        (filter.to === undefined || day <= filter.to)
+      );
+    },
+    branchN,
+  });
 
   const perModel = [...byModel]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byBinary(aKey, bKey))
@@ -699,6 +741,7 @@ export function getCostSummary(
     // "sessions with cost" and are not counted here.
     sessionCount: bySession.size,
     hasMore: bySession.size > top.length,
+    branches,
     partialSessions: honestyTotals.partial_sessions,
     usageRecordsDropped: honestyTotals.usage_records_dropped,
     sessionsWithMalformedLines: honestyTotals.malformed_sessions,
@@ -706,6 +749,6 @@ export function getCostSummary(
   };
   // Stored under the key OBSERVED BEFORE the scan — safe because better-sqlite3
   // is synchronous: nothing on this connection can write between the two.
-  costSummaryCache.set(db, { stateKey, topN, filterKey: scopeKey, summary });
+  costSummaryCache.set(db, { stateKey, topN, branchN, filterKey: scopeKey, summary });
   return summary;
 }

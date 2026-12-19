@@ -419,6 +419,41 @@ function isProjectCost(row: Record<string, unknown>): boolean {
 }
 
 /**
+ * A `branches.top` row. Its two names are printed through `projectLabel` and
+ * `branchLabel`, which take a string or null and nothing else - so, unlike a
+ * per-project row, the names are checked here and not only the figures.
+ */
+function isBranchCost(row: Record<string, unknown>): boolean {
+  return (
+    hasCostRowNumbers(row) &&
+    hasNumbers(row, ['sessions']) &&
+    ['projectSlug', 'gitBranch'].every((key) => row[key] === null || typeof row[key] === 'string')
+  );
+}
+
+/**
+ * `branches` (2026-12-19) - the scope by git branch, or `null` when the server
+ * withheld it. Both are answers; an ABSENT key is not. It is how a server older
+ * than the field looks, and rendering that as "withheld" would report a broken
+ * database to a reader whose database is fine. `count` is printed raw as a
+ * denominator and `hasMore` gates the slice sentence, the same pair - for the
+ * same reasons - as `sessionCount` and `hasMore` on the summary itself.
+ */
+function hasBranchBreakdown(body: Record<string, unknown>): boolean {
+  if (body['branches'] === null) return true;
+  const branches = recordAt(body, 'branches');
+  if (branches === null) return false;
+  const withoutBranch = recordAt(branches, 'withoutBranch');
+  return (
+    isArrayOfRecords(branches['top'], isBranchCost) &&
+    hasNumbers(branches, ['count']) &&
+    typeof branches['hasMore'] === 'boolean' &&
+    withoutBranch !== null &&
+    hasCostRowNumbers(withoutBranch)
+  );
+}
+
+/**
  * `scope` - what the summary was computed in. It captions every total on the
  * page ("all time", or the window and project it names), so an absent one is
  * not a blank: it would be read as "all time" over figures that may be a
@@ -461,6 +496,7 @@ export function isCostSummary(body: Record<string, unknown>): boolean {
     // whole rather than captioned "all time" by default.
     hasCostScope(body) &&
     isArrayOfRecords(body['perProject'], isProjectCost) &&
+    hasBranchBreakdown(body) &&
     isArrayOfRecords(body['topSessions'], isTopSession) &&
     // The population the slice above was cut from, printed raw as a
     // denominator: an absent counter reaches the reader as itself.

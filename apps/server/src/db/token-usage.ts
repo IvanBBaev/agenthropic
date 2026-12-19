@@ -99,13 +99,18 @@
  * module cannot store a non-canonical value either.
  */
 import type { DedupedUsage } from '@agenthropic/core';
+import { storedLabel } from '../ingest/label';
 import type { SqliteDatabase } from './connection';
 import { bumpLedgerEpoch } from './ledger-epoch';
 
 export interface TokenUsageInsertResult {
   /** Rows genuinely inserted - a (message_id, bucket) pair that did not exist. */
   readonly inserted: number;
-  /** Existing rows corrected in place by a later, fuller read of the same message. */
+  /**
+   * Existing rows changed in place: corrected by a later, fuller read of the
+   * same message, or given the git branch a row stored before migration 33
+   * did not have.
+   */
   readonly corrected: number;
   /**
    * Messages (not rows) whose message_id another session also carries - the
@@ -232,21 +237,36 @@ const FOUR_DIGIT_YEAR_CANONICAL = /^\d{4}-/;
  * `MAX(a, b)` is SQLite's two-argument scalar max, and `IS NOT` is its
  * null-safe inequality. The guard lists every column the SET can actually
  * change: when none of them would move, no UPDATE runs at all.
+ *
+ * `git_branch` (migration 33) moves with the settled read, like the model and
+ * the timestamp it was read beside - and has one arm of its own: a stored NULL
+ * is filled by any read that carries a branch, settling or not. That arm is
+ * what a re-read of an unchanged transcript uses to give the rows stored
+ * before the column existed their branch; such a read never settles, because
+ * its output equals the stored one. A stored branch is never replaced by a
+ * read that does not settle, and never cleared by one that carries none.
  */
 const UPSERT_SQL = `
   INSERT INTO token_usage
-    (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at)
-  VALUES (@sessionId, @agentId, @messageId, @model, @bucket, @tokens, 0, @occurredAt)
+    (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline,
+     occurred_at, git_branch)
+  VALUES (@sessionId, @agentId, @messageId, @model, @bucket, @tokens, 0, @occurredAt, @gitBranch)
   ON CONFLICT (message_id, bucket) DO UPDATE SET
     agent_id    = excluded.agent_id,
     model       = CASE WHEN @settles = 1 THEN excluded.model ELSE token_usage.model END,
     tokens      = MAX(token_usage.tokens, excluded.tokens),
-    occurred_at = CASE WHEN @settles = 1 THEN excluded.occurred_at ELSE token_usage.occurred_at END
+    occurred_at = CASE WHEN @settles = 1 THEN excluded.occurred_at ELSE token_usage.occurred_at END,
+    git_branch  = CASE WHEN @settles = 1 AND excluded.git_branch IS NOT NULL
+                       THEN excluded.git_branch
+                       ELSE COALESCE(token_usage.git_branch, excluded.git_branch) END
   WHERE excluded.tokens > token_usage.tokens
      OR token_usage.agent_id IS NOT excluded.agent_id
      OR (@settles = 1
          AND (token_usage.model IS NOT excluded.model
-              OR token_usage.occurred_at IS NOT excluded.occurred_at))
+              OR token_usage.occurred_at IS NOT excluded.occurred_at
+              OR (excluded.git_branch IS NOT NULL
+                  AND token_usage.git_branch IS NOT excluded.git_branch)))
+     OR (token_usage.git_branch IS NULL AND excluded.git_branch IS NOT NULL)
 `;
 
 export function insertTokenUsageRows(
@@ -307,6 +327,10 @@ export function insertTokenUsageRows(
       // one timestamp, and a throw must abort the message before any of its
       // rows is written rather than midway through the fan-out.
       const occurredAt = canonicalizeOccurredAt(entry.timestamp);
+      // The label storage rule, applied at the one place a branch is written:
+      // the parser hands the transcript's text over verbatim, and nothing
+      // unshaped reaches the column (whose CHECK holds the same bound).
+      const gitBranch = storedLabel(entry.gitBranch);
       let changes = 0;
       for (const [key, bucket] of BUCKET_COLUMNS) {
         const info = upsertStatement.run({
@@ -317,6 +341,7 @@ export function insertTokenUsageRows(
           bucket,
           tokens: entry.usage[key],
           occurredAt,
+          gitBranch,
           settles: settles ? 1 : 0,
         });
         changes += info.changes;

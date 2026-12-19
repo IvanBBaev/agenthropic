@@ -340,6 +340,17 @@ export function projectLabel(slug: string | null): string {
 }
 
 /**
+ * A git branch as a reader should see it. Null is the server's statement that
+ * no branch was recorded for the usage - a fact with a name, never a blank
+ * cell. A recorded name passes through as written (`HEAD` included: it is what
+ * git reports for a detached checkout), under the same visible-text rule as
+ * `projectLabel`.
+ */
+export function branchLabel(gitBranch: string | null): string {
+  return gitBranch === null ? 'no branch recorded' : nameOrBlank(gitBranch, 'branch name');
+}
+
+/**
  * Agent identity in one word: the subagent type when the ingest recorded one,
  * otherwise the agent type, otherwise an explicit gap marker. Never the bare
  * word "agent", which would read as a recorded fact rather than a hole.

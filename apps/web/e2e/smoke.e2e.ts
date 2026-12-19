@@ -37,6 +37,9 @@ const KNOWN_SHORT = `${KNOWN_SESSION.slice(0, 8)}…`;
 const KNOWN_COST = '$0.0017';
 
 /** A brand-new synthetic session, written while the page is open. */
+/** The git branch the fresh session's transcript lines name. */
+const FRESH_BRANCH = 'e2e/cost-by-branch';
+
 function writeFreshSession(sessionId: string): void {
   const now = new Date().toISOString();
   const lines = [
@@ -45,6 +48,7 @@ function writeFreshSession(sessionId: string): void {
       isSidechain: false,
       userType: 'external',
       cwd: '/home/synthetic/project',
+      gitBranch: FRESH_BRANCH,
       sessionId,
       version: '2.0.0',
       type: 'user',
@@ -55,6 +59,7 @@ function writeFreshSession(sessionId: string): void {
     {
       parentUuid: null,
       isSidechain: false,
+      gitBranch: FRESH_BRANCH,
       sessionId,
       type: 'assistant',
       message: {
@@ -161,6 +166,13 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(scopeLine).toHaveCount(0);
   await expect(cost).toContainText(/\$\d+\.\d{2}/);
 
+  // 5c. Cost by git branch. The fixture transcripts name no branch, so the
+  //     whole corpus is one row, and it says so instead of showing a blank.
+  const perBranch = cost.getByRole('table', { name: 'cost per branch' });
+  await expect(perBranch.getByRole('row')).toHaveCount(2);
+  await expect(perBranch).toContainText('no branch recorded');
+  await expect(cost.getByTestId('perbranch-withheld')).toHaveCount(0);
+
   // SSE: back on Live, write a new session and watch it arrive without a reload.
   await openRoute(page, 'live');
   await expect(board).toContainText(KNOWN_SHORT);
@@ -199,6 +211,16 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(board).toContainText(`${freshSession.slice(0, 8)}…`);
   await expect(board).toContainText('$0.05');
   expect(navigations).toEqual([]);
+
+  // The fresh transcript names a branch on its lines: read by the real
+  // parser, stored on the usage rows, rolled up and priced - one more row.
+  await openRoute(page, 'cost');
+  const branchRow = page
+    .getByRole('table', { name: 'cost per branch' })
+    .getByRole('row')
+    .filter({ hasText: FRESH_BRANCH });
+  await expect(branchRow).toHaveCount(1);
+  await expect(branchRow).toContainText('$0.05');
 
   expect(consoleProblems).toEqual([]);
 });

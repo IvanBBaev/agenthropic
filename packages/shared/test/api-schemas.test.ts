@@ -8,6 +8,7 @@ import {
   CostScopeSchema,
   CostSummaryResponseSchema,
   DEFAULT_COST_TOP_N,
+  DEFAULT_COST_TOP_BRANCHES,
   DEFAULT_DAG_NODE_LIMIT,
   DEFAULT_PAGE_LIMIT,
   IngestFailedEventSchema,
@@ -17,6 +18,8 @@ import {
   MAX_PAGE_LIMIT,
   OrchestrationEdgeDtoSchema,
   ProjectCostSchema,
+  BranchCostSchema,
+  BranchBreakdownSchema,
   RealtimeEventSchema,
   SessionDetailSchema,
   SessionEventsResponseSchema,
@@ -133,6 +136,8 @@ describe('common API schemas', () => {
   it('pagination and cap constants are coherent (default never above max)', () => {
     expect(DEFAULT_PAGE_LIMIT).toBeLessThanOrEqual(MAX_PAGE_LIMIT);
     expect(DEFAULT_COST_TOP_N).toBeLessThanOrEqual(MAX_COST_TOP_N);
+    expect(DEFAULT_COST_TOP_BRANCHES).toBeGreaterThanOrEqual(1);
+    expect(DEFAULT_COST_TOP_BRANCHES).toBeLessThanOrEqual(MAX_COST_TOP_N);
     expect(DEFAULT_DAG_NODE_LIMIT).toBeLessThanOrEqual(MAX_DAG_NODE_LIMIT);
   });
 });
@@ -363,6 +368,14 @@ const WHOLE_CORPUS_SCOPE = {
   undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
 };
 
+/** The per-branch breakdown of a scope that holds no usage. */
+const NO_BRANCHES = {
+  top: [],
+  count: 0,
+  hasMore: false,
+  withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+};
+
 describe('cost and DAG schemas', () => {
   it('accepts a full cost summary', () => {
     const summary = {
@@ -390,6 +403,7 @@ describe('cost and DAG schemas', () => {
       ],
       sessionCount: 1,
       hasMore: false,
+      branches: NO_BRANCHES,
       partialSessions: 0,
       usageRecordsDropped: 0,
       sessionsWithMalformedLines: 0,
@@ -407,6 +421,7 @@ describe('cost and DAG schemas', () => {
       perDay: [],
       perProject: [],
       topSessions: [],
+      branches: NO_BRANCHES,
       partialSessions: 0,
       usageRecordsDropped: 0,
       sessionsWithMalformedLines: 0,
@@ -445,6 +460,7 @@ describe('cost and DAG schemas', () => {
       topSessions: [],
       sessionCount: 0,
       hasMore: false,
+      branches: NO_BRANCHES,
       partialSessions: 0,
       usageRecordsDropped: 0,
       sessionsWithMalformedLines: 0,
@@ -486,6 +502,7 @@ describe('cost and DAG schemas', () => {
       topSessions: [],
       sessionCount: 0,
       hasMore: false,
+      branches: NO_BRANCHES,
       partialSessions: 0,
       usageRecordsDropped: 0,
       sessionsWithMalformedLines: 0,
@@ -494,7 +511,7 @@ describe('cost and DAG schemas', () => {
     // A summary without its scope or its per-project list is the shape from
     // before the filter existed; a client must refuse it, not caption it
     // "all time" by default.
-    for (const key of ['scope', 'perProject'] as const) {
+    for (const key of ['scope', 'perProject', 'branches'] as const) {
       const without: Record<string, unknown> = { ...whole };
       delete without[key];
       expect(Value.Check(CostSummaryResponseSchema, without), key).toBe(false);
@@ -536,6 +553,78 @@ describe('cost and DAG schemas', () => {
     const withoutSlug: Record<string, unknown> = { ...row };
     delete withoutSlug['projectSlug'];
     expect(Value.Check(ProjectCostSchema, withoutSlug)).toBe(false);
+  });
+
+  it('accepts a per-branch row with either half of its identity null', () => {
+    const row = {
+      projectSlug: 'proj-a',
+      gitBranch: 'feat/cost-by-branch',
+      sessions: 2,
+      tokens: 1500,
+      costUsd: 3,
+      unpricedTokens: 0,
+    };
+    expect(Value.Check(BranchCostSchema, row)).toBe(true);
+    // No branch recorded, and usage whose session has no project.
+    expect(Value.Check(BranchCostSchema, { ...row, gitBranch: null })).toBe(true);
+    expect(Value.Check(BranchCostSchema, { ...row, projectSlug: null, gitBranch: null })).toBe(
+      true,
+    );
+    expect(Value.Check(BranchCostSchema, { ...row, sessions: 1.5 })).toBe(false);
+    expect(Value.Check(BranchCostSchema, { ...row, costUsd: -1 })).toBe(false);
+    expect(Value.Check(BranchCostSchema, { ...row, extra: 1 })).toBe(false);
+    // null is the statement "no branch recorded"; an absent key is no statement.
+    for (const key of ['projectSlug', 'gitBranch'] as const) {
+      const without: Record<string, unknown> = { ...row };
+      delete without[key];
+      expect(Value.Check(BranchCostSchema, without), key).toBe(false);
+    }
+  });
+
+  it('carries the per-branch breakdown in a summary, or null when it is withheld', () => {
+    const summary = {
+      scope: WHOLE_CORPUS_SCOPE,
+      totals: { tokens: 1500, costUsd: 3, unpricedTokens: 0 },
+      perModel: [],
+      perDay: [],
+      perProject: [],
+      topSessions: [],
+      sessionCount: 0,
+      hasMore: false,
+      branches: {
+        top: [
+          {
+            projectSlug: 'proj-a',
+            gitBranch: 'main',
+            sessions: 1,
+            tokens: 1000,
+            costUsd: 2,
+            unpricedTokens: 0,
+          },
+        ],
+        count: 2,
+        hasMore: true,
+        withoutBranch: { tokens: 500, costUsd: 1, unpricedTokens: 0 },
+      },
+      partialSessions: 0,
+      usageRecordsDropped: 0,
+      sessionsWithMalformedLines: 0,
+      malformedLinesSkipped: 0,
+    };
+    expect(Value.Check(CostSummaryResponseSchema, summary)).toBe(true);
+    // Withheld: the per-branch table does not reproduce the cost rollup.
+    expect(Value.Check(CostSummaryResponseSchema, { ...summary, branches: null })).toBe(true);
+
+    const { branches } = summary;
+    expect(Value.Check(BranchBreakdownSchema, branches)).toBe(true);
+    expect(Value.Check(BranchBreakdownSchema, { ...branches, count: -1 })).toBe(false);
+    expect(Value.Check(BranchBreakdownSchema, { ...branches, hasMore: 1 })).toBe(false);
+    expect(Value.Check(BranchBreakdownSchema, { ...branches, extra: 1 })).toBe(false);
+    for (const key of ['top', 'count', 'hasMore', 'withoutBranch'] as const) {
+      const without: Record<string, unknown> = { ...branches };
+      delete without[key];
+      expect(Value.Check(BranchBreakdownSchema, without), key).toBe(false);
+    }
   });
 
   it('accepts a global DAG response with counts and the truncated flag', () => {

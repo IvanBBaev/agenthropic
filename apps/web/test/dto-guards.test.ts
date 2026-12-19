@@ -36,6 +36,8 @@ import {
   costSummary,
   globalDag,
   projectCost,
+  branchBreakdown,
+  branchCost,
   sessionList,
   sessionSummary,
   sessionTree,
@@ -364,6 +366,77 @@ describe('isCostSummary', () => {
       ).toBe(false);
     },
   );
+
+  it('refuses a summary with no `branches` key - an older server, not a withheld breakdown', () => {
+    expect(isCostSummary(omit(costSummary(), 'branches'))).toBe(false);
+    expect(isCostSummary(body({ ...costSummary(), branches: undefined }))).toBe(false);
+    expect(isCostSummary(body({ ...costSummary(), branches: [] }))).toBe(false);
+  });
+
+  it('accepts a withheld breakdown, an empty one and one with rows', () => {
+    expect(isCostSummary(body(costSummary({ branches: null })))).toBe(true);
+    expect(isCostSummary(body(costSummary()))).toBe(true);
+    expect(
+      isCostSummary(
+        body(
+          costSummary({
+            branches: branchBreakdown({
+              top: [branchCost(), branchCost({ projectSlug: null, gitBranch: null })],
+              count: 9,
+            }),
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['top', 'count', 'hasMore', 'withoutBranch'] as const)(
+    'refuses a breakdown with no `%s`',
+    (key) => {
+      expect(
+        isCostSummary(body(costSummary({ branches: omit(branchBreakdown(), key) as never }))),
+      ).toBe(false);
+    },
+  );
+
+  it('refuses a breakdown whose flag, counter or unrecorded part is the wrong kind', () => {
+    const broken = (overrides: Record<string, unknown>): boolean =>
+      isCostSummary(
+        body(costSummary({ branches: { ...branchBreakdown(), ...overrides } as never })),
+      );
+    expect(broken({ hasMore: 'no' })).toBe(false);
+    expect(broken({ count: '3' })).toBe(false);
+    expect(broken({ top: {} })).toBe(false);
+    expect(broken({ withoutBranch: null })).toBe(false);
+    expect(broken({ withoutBranch: { tokens: 1, costUsd: 0 } })).toBe(false);
+  });
+
+  it.each(['sessions', 'tokens', 'costUsd', 'unpricedTokens', 'projectSlug', 'gitBranch'] as const)(
+    'refuses a per-branch row with no `%s`',
+    (key) => {
+      expect(
+        isCostSummary(
+          body(
+            costSummary({ branches: branchBreakdown({ top: [omit(branchCost(), key) as never] }) }),
+          ),
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it('refuses a per-branch row whose name is neither text nor null', () => {
+    for (const row of [{ gitBranch: 7 }, { projectSlug: false }, { gitBranch: ['main'] }]) {
+      expect(
+        isCostSummary(
+          body(
+            costSummary({
+              branches: branchBreakdown({ top: [{ ...branchCost(), ...row } as never] }),
+            }),
+          ),
+        ),
+      ).toBe(false);
+    }
+  });
 
   it('refuses a per-model row with no `costUsd`', () => {
     expect(

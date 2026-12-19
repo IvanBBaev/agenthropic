@@ -226,6 +226,12 @@ describe('/api/cost/summary (WP-U4)', () => {
         topSessions: [],
         sessionCount: 0,
         hasMore: false,
+        branches: {
+          top: [],
+          count: 0,
+          hasMore: false,
+          withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        },
         partialSessions: 0,
         usageRecordsDropped: 0,
         sessionsWithMalformedLines: 0,

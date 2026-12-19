@@ -187,3 +187,87 @@ describe('NN1 — usage records without a message.id are counted, not silently s
     expect(result.usageRecordsDropped).toBe(0);
   });
 });
+
+describe('the git branch of a usage record', () => {
+  function onBranch(id: string, gitBranch: unknown, second: number): string {
+    return jline({
+      sessionId: SESSION,
+      type: 'assistant',
+      gitBranch,
+      timestamp: `2026-09-01T00:00:${String(second).padStart(2, '0')}.000Z`,
+      message: { id, model: 'm', usage: { input_tokens: 1, output_tokens: 1 } },
+    });
+  }
+
+  it('is read from the line the usage is on, so one session can report several', () => {
+    const result = parseSession(
+      mainOnly([
+        onBranch('m1', 'main', 1),
+        onBranch('m2', 'feat/cost-by-branch', 2),
+        onBranch('m3', 'main', 3),
+      ]),
+    );
+    expect(result.usage.map((entry) => [entry.messageId, entry.gitBranch])).toEqual([
+      ['m1', 'main'],
+      ['m2', 'feat/cost-by-branch'],
+      ['m3', 'main'],
+    ]);
+  });
+
+  it('is omitted when the line has none, an empty one, or one that is not text', () => {
+    const result = parseSession(
+      mainOnly([
+        assistant({ id: 'm1', model: 'm', usage: { input_tokens: 1 } }, 1),
+        onBranch('m2', '', 2),
+        onBranch('m3', 42, 3),
+        onBranch('m4', null, 4),
+      ]),
+    );
+    expect(result.usage).toHaveLength(4);
+    for (const entry of result.usage) {
+      expect(entry, entry.messageId).not.toHaveProperty('gitBranch');
+    }
+  });
+
+  it('keeps a detached checkout as git reports it', () => {
+    const result = parseSession(mainOnly([onBranch('m1', 'HEAD', 1)]));
+    expect(result.usage[0]?.gitBranch).toBe('HEAD');
+  });
+
+  it('is read on a subagent transcript too, where a worktree can differ from the parent', () => {
+    const hex = 'a1b2c3d4e5f60718';
+    const result = parseSession({
+      files: [
+        {
+          relativePath: `${SESSION}.jsonl`,
+          lines: [
+            jline({
+              sessionId: SESSION,
+              type: 'user',
+              timestamp: '2026-09-01T00:00:00.000Z',
+              message: { role: 'user', content: 'go' },
+            }),
+            onBranch('m-main', 'main', 1),
+          ],
+        },
+        {
+          relativePath: `subagents/agent-${hex}.jsonl`,
+          lines: [
+            jline({
+              sessionId: SESSION,
+              agentId: hex,
+              isSidechain: true,
+              type: 'assistant',
+              gitBranch: 'worktree-agent',
+              timestamp: '2026-09-01T00:00:05.000Z',
+              message: { id: 'm-sub', model: 'm', usage: { input_tokens: 1, output_tokens: 1 } },
+            }),
+          ],
+        },
+      ],
+    });
+    expect(
+      Object.fromEntries(result.usage.map((entry) => [entry.messageId, entry.gitBranch])),
+    ).toEqual({ 'm-main': 'main', 'm-sub': 'worktree-agent' });
+  });
+});

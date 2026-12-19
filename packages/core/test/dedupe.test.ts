@@ -58,6 +58,32 @@ describe('dedupeUsageByMessageId', () => {
     expect(deduped[0]?.timestamp).toBe('2026-07-10T12:00:00.000Z');
   });
 
+  it('carries the git branch of the message, and omits the key when no row has one', () => {
+    const [onBranch, plain] = dedupeUsageByMessageId([
+      row({ messageId: 'msg_a', gitBranch: 'feat/cost' }),
+      row({ messageId: 'msg_b' }),
+    ]);
+    expect(onBranch?.gitBranch).toBe('feat/cost');
+    expect(plain).not.toHaveProperty('gitBranch');
+  });
+
+  it('takes the branch from the first row that has one, like the timestamp', () => {
+    // A later partial fills a gap; it never replaces a branch already read.
+    expect(
+      dedupeUsageByMessageId([row(), row({ gitBranch: 'main' }), row({ gitBranch: 'other' })])[0]
+        ?.gitBranch,
+    ).toBe('main');
+    expect(
+      dedupeUsageByMessageId([row({ gitBranch: 'main' }), row({ gitBranch: 'other' })])[0]
+        ?.gitBranch,
+    ).toBe('main');
+  });
+
+  it("keeps the branch verbatim - shaping it for storage is not the parser's job", () => {
+    const raw = '  feat/with space\u200b  ';
+    expect(dedupeUsageByMessageId([row({ gitBranch: raw })])[0]?.gitBranch).toBe(raw);
+  });
+
   it('normalizes an undefined agentId to null and matches an explicit null duplicate', () => {
     const deduped = dedupeUsageByMessageId([row(), row({ agentId: null })]);
     expect(deduped).toHaveLength(1);

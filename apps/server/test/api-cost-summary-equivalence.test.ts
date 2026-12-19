@@ -36,7 +36,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PricingEntry } from '@agenthropic/core';
 import { getFixture, type Fixture } from '@agenthropic/test-fixtures';
-import type { CostSummaryDto } from '@agenthropic/shared';
+import { DEFAULT_COST_TOP_BRANCHES, type CostSummaryDto } from '@agenthropic/shared';
 import { getCostSummary, type CostSummaryFilter, type CostSummaryProbe } from '../src/api/queries';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import { runCorpusIngest } from '../src/corpus/ingest-corpus';
@@ -133,6 +133,7 @@ interface LedgerUsageRow {
   readonly bucket: string;
   readonly tokens: number;
   readonly occurred_at: string | null;
+  readonly git_branch: string | null;
 }
 
 interface LedgerPriceRow {
@@ -158,6 +159,20 @@ interface OracleGroup {
   /** `null` means no rate was in force - unpriced, never $0-by-assumption. */
   readonly rate: number | null;
   tokens: number;
+}
+
+/** {@link OracleGroup} one level finer: the same group, on one git branch. */
+interface OracleBranchGroup extends OracleGroup {
+  /** '' when the ledger row has no branch recorded. */
+  readonly gitBranch: string;
+}
+
+/** A named value before a missing one; two named ones by text. */
+function byName(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return byText(a, b);
 }
 
 function addInto(into: Map<string, OracleTotals>, key: string, delta: OracleTotals): void {
@@ -199,14 +214,23 @@ function addInto(into: Map<string, OracleTotals>, key: string, delta: OracleTota
  * database this suite builds. The divergence when they do NOT is covered
  * separately, by the test that drops the canonicalizing trigger and asserts
  * `readRateTable` throws rather than silently picking a winner.
+ *
+ * BY GIT BRANCH (2026-12-19). The per-branch figures are re-derived the same
+ * way and from the same two tables: the ledger rows grouped one level finer,
+ * by `git_branch` as well, each group priced at the rate resolved above, and
+ * summed in (group, branch, rate) order. The oracle never reads
+ * `token_usage_branch_rollup`, so production's side-by-side walk of the two
+ * rollups, its three pricing arms and its scope predicate are all checked
+ * against a derivation that shares none of them.
  */
 function ledgerOracle(
   db: SqliteDatabase,
   topN = TOP_N,
   scope: CostSummaryFilter = {},
+  branchN = DEFAULT_COST_TOP_BRANCHES,
 ): CostSummaryDto {
   const usage = db
-    .prepare('SELECT session_id, model, bucket, tokens, occurred_at FROM token_usage')
+    .prepare('SELECT session_id, model, bucket, tokens, occurred_at, git_branch FROM token_usage')
     .all() as LedgerUsageRow[];
   const prices = db
     .prepare('SELECT model, bucket, usd_per_mtok, effective_from FROM model_pricing')
@@ -214,6 +238,8 @@ function ledgerOracle(
 
   const groups: OracleGroup[] = [];
   const index = new Map<string, OracleGroup>();
+  const branchGroups: OracleBranchGroup[] = [];
+  const branchIndex = new Map<string, OracleBranchGroup>();
   for (const row of usage) {
     let winner: LedgerPriceRow | undefined;
     for (const price of prices) {
@@ -253,7 +279,24 @@ function ledgerOracle(
       groups.push(group);
     }
     group.tokens += row.tokens;
+    const branchKey = JSON.stringify([key, row.git_branch ?? '']);
+    let branchGroup = branchIndex.get(branchKey);
+    if (branchGroup === undefined) {
+      branchGroup = { ...group, gitBranch: row.git_branch ?? '', tokens: 0 };
+      branchIndex.set(branchKey, branchGroup);
+      branchGroups.push(branchGroup);
+    }
+    branchGroup.tokens += row.tokens;
   }
+  branchGroups.sort(
+    (a, b) =>
+      byText(a.sessionId, b.sessionId) ||
+      byText(a.model, b.model) ||
+      byText(a.bucket, b.bucket) ||
+      byText(a.day, b.day) ||
+      byText(a.gitBranch, b.gitBranch) ||
+      byText(a.rateEffectiveFrom, b.rateEffectiveFrom),
+  );
   groups.sort(
     (a, b) =>
       byText(a.sessionId, b.sessionId) ||
@@ -327,6 +370,66 @@ function ledgerOracle(
     addInto(byDay, group.day, delta);
     addInto(bySession, group.sessionId, delta);
   }
+
+  // By branch, in the scope of `totals`: the window AND the project.
+  interface OracleBranch extends OracleTotals {
+    readonly projectSlug: string | null;
+    readonly gitBranch: string | null;
+    readonly ids: Set<string>;
+  }
+  const byBranch = new Map<string, OracleBranch>();
+  const withoutBranch: OracleTotals = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  for (const group of branchGroups) {
+    const slug = slugOf(group.sessionId);
+    const dated = group.day !== 'unknown';
+    if (scope.project !== undefined && slug !== scope.project) continue;
+    if (
+      windowed &&
+      !(
+        dated &&
+        (scope.from === undefined || group.day >= scope.from) &&
+        (scope.to === undefined || group.day <= scope.to)
+      )
+    ) {
+      continue;
+    }
+    const costUsd = group.rate === null ? 0 : (group.tokens * group.rate) / 1_000_000;
+    const unpricedTokens = group.rate === null ? group.tokens : 0;
+    const gitBranch = group.gitBranch === '' ? null : group.gitBranch;
+    const key = JSON.stringify([slug, gitBranch]);
+    const branch = byBranch.get(key) ?? {
+      projectSlug: slug,
+      gitBranch,
+      tokens: 0,
+      costUsd: 0,
+      unpricedTokens: 0,
+      ids: new Set<string>(),
+    };
+    branch.tokens += group.tokens;
+    branch.costUsd += costUsd;
+    branch.unpricedTokens += unpricedTokens;
+    branch.ids.add(group.sessionId);
+    byBranch.set(key, branch);
+    if (gitBranch === null) {
+      withoutBranch.tokens += group.tokens;
+      withoutBranch.costUsd += costUsd;
+      withoutBranch.unpricedTokens += unpricedTokens;
+    }
+  }
+  const rankedBranches = [...byBranch.values()].sort(
+    (a, b) =>
+      b.costUsd - a.costUsd ||
+      byName(a.projectSlug, b.projectSlug) ||
+      byName(a.gitBranch, b.gitBranch),
+  );
+  const topBranches = rankedBranches.slice(0, branchN).map((branch) => ({
+    projectSlug: branch.projectSlug,
+    gitBranch: branch.gitBranch,
+    sessions: branch.ids.size,
+    tokens: branch.tokens,
+    costUsd: branch.costUsd,
+    unpricedTokens: branch.unpricedTokens,
+  }));
 
   const perModel = [...byModel]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
@@ -427,6 +530,14 @@ function ledgerOracle(
     // row, priced or not - never the slice length.
     sessionCount: bySession.size,
     hasMore: bySession.size > top.length,
+    // The oracle has one table, so it is never withheld: a served `null`
+    // against this object is a failed comparison, which is the point.
+    branches: {
+      top: topBranches,
+      count: rankedBranches.length,
+      hasMore: rankedBranches.length > topBranches.length,
+      withoutBranch,
+    },
     partialSessions: honesty.p,
     usageRecordsDropped: honesty.d,
     sessionsWithMalformedLines: malformedPerSession.filter((lines) => lines > 0).length,
@@ -1034,6 +1145,12 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       topSessions: [],
       sessionCount: 0,
       hasMore: false,
+      branches: {
+        top: [],
+        count: 0,
+        hasMore: false,
+        withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      },
       partialSessions: 0,
       usageRecordsDropped: 0,
       sessionsWithMalformedLines: 0,
@@ -1740,10 +1857,20 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       {
         label: 'drop the insert-side rollup trigger, then write a ledger row',
         verdict: 'ledger-oracle-catches-it',
-        // MEASURED: the served total does NOT move. The ledger grew by 250,000
-        // tokens and the bill did not notice - tokens vanish silently, and only
-        // the ledger comparison objects.
-        servedMoves: false,
+        // MEASURED: the served TOTALS do not move. The ledger grew by 250,000
+        // tokens and the bill did not notice - tokens vanish silently from
+        // every figure the cost rollup feeds, and only the ledger comparison
+        // objects to those.
+        //
+        // Re-measured 2026-12-19, when this entry went from `false` to `true`:
+        // the served VALUE now moves, in one field. The per-branch table
+        // (migration 33) has an insert trigger of its own, which this tamper
+        // leaves in place, so it did record the row; the two rollups then
+        // disagree and the summary withholds the breakdown - `branches: null`.
+        // That is the new table doing its own work, not the dropped trigger
+        // coming back: `test/api-cost-branches.test.ts` pins both halves, the
+        // unmoved totals and the withheld breakdown.
+        servedMoves: true,
         apply: (db) => {
           db.exec('DROP TRIGGER token_usage_rollup_usage_insert');
           db.prepare(

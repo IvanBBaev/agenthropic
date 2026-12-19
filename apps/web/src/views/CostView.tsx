@@ -45,6 +45,7 @@ import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchGlobalDag } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import type { CostSummaryDto, ProjectCostDto } from '../dto';
+import { PerBranchTable } from './cost/BranchesPanel';
 import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
@@ -251,6 +252,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         costHonestyDescribedBy={costHonestyDescribedBy}
         onPick={(project) => setChoice((current) => ({ ...current, project }))}
       />
+      <PerBranchTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
       <PerDayTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
       <BurnersSection
         burners={burners}

@@ -30,6 +30,8 @@ import {
   AgentDelegationSavingsSchema,
   AgentNodeSchema,
   AggregateDelegationSavingsSchema,
+  BranchBreakdownSchema,
+  BranchCostSchema,
   ChangedSessionSchema,
   ChangesResponseSchema,
   CompactionSegmentSchema,
@@ -134,6 +136,31 @@ const BUILDERS: ReadonlyArray<{
         scope: fixtures.costScope({ from: '2026-07-10', project: 'agenthropic' }),
         perProject: [fixtures.projectCost(), fixtures.projectCost({ projectSlug: null })],
       }),
+      fixtures.costSummary({
+        branches: fixtures.branchBreakdown({ top: [fixtures.branchCost()], count: 4 }),
+      }),
+      // Withheld: the per-branch table does not reproduce the cost rollup.
+      fixtures.costSummary({ branches: null }),
+    ],
+  },
+  {
+    name: 'branchBreakdown',
+    schema: BranchBreakdownSchema,
+    samples: () => [
+      fixtures.branchBreakdown(),
+      fixtures.branchBreakdown({
+        top: [fixtures.branchCost(), fixtures.branchCost({ gitBranch: null })],
+        count: 7,
+        withoutBranch: { tokens: 1000, costUsd: 1, unpricedTokens: 0 },
+      }),
+    ],
+  },
+  {
+    name: 'branchCost',
+    schema: BranchCostSchema,
+    samples: () => [
+      fixtures.branchCost(),
+      fixtures.branchCost({ projectSlug: null, gitBranch: null }),
     ],
   },
   {
@@ -330,6 +357,9 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     body: fixtures.costSummary({
       topSessions: [fixtures.sessionCost()],
       perProject: [fixtures.projectCost()],
+      branches: fixtures.branchBreakdown({
+        top: [fixtures.branchCost(), fixtures.branchCost({ gitBranch: null })],
+      }),
     }),
   },
   { label: 'fixture aggregateSavings', body: fixtures.aggregateSavings() },

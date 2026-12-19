@@ -29,6 +29,12 @@ export interface UsageRow {
   usage: TokenBuckets;
   /** Inline hard attribution key; absent/null for the main agent's own turns. */
   agentId?: string | null;
+  /**
+   * The `gitBranch` Claude Code wrote on this JSONL line, VERBATIM, when the
+   * line carried a non-empty one. Omitted otherwise - never null and never
+   * the empty string, so "no branch" has exactly one spelling downstream.
+   */
+  gitBranch?: string;
 }
 
 /** One entry per `messageId` after dedup (parser-spec section 5.2, gate N3). */
@@ -39,6 +45,18 @@ export interface DedupedUsage {
   timestamp: string;
   usage: TokenBuckets;
   agentId: string | null;
+  /**
+   * The git branch this message was written on: the `gitBranch` of the first
+   * row of the message that carried one, VERBATIM - never trimmed, capped or
+   * masked here; shaping it for storage is the writer's job, exactly as for
+   * `ParsedSession.title`. A fact read off the line, per message, so a session
+   * that changed branch reports each message under the branch it ran on.
+   *
+   * OMITTED, never null, when no row of the message carried one. Optional so
+   * the field stayed additive: a usage-shaped value built by a caller that
+   * never reads branches keeps compiling unchanged.
+   */
+  gitBranch?: string;
 }
 
 /**

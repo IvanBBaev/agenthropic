@@ -34,8 +34,9 @@
  *
  *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for TWENTY-SEVEN of the thirty-two migrations - ids 1-6, 8, 9, 10,
- *   12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31 and 32. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   checksum for TWENTY-EIGHT of the thirty-three migrations - ids 1-6, 8, 9,
+ *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
+ *   and 33. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -110,6 +111,13 @@
  * - one `ALTER TABLE` in a single template literal - and was measured
  * identical under tsx and vitest
  * (2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128) on the
+ * day it was written.
+ * Migration 33 (`usage-git-branch`, appended 2026-12-19) carries a column, a
+ * rollup table, its seed and three triggers - the trigger family migration 16
+ * builds with helper arrow functions, here written out as literal SQL in three
+ * `db.exec` calls of one template literal each, precisely so that it would not
+ * join 16 in the residual set. Measured identical under tsx and vitest
+ * (f3427390ce90f2a8ce5015c605513eaa7973e1a78c3c3a4a238f3c4ce720f99f) on the
  * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
@@ -396,6 +404,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 32,
     name: 'agents-description',
     checksum: '2af2c91322c05006f57596a4cb2fb3d781b5144bfcefaf40cb4afb66d14ce128',
+  },
+  {
+    id: 33,
+    name: 'usage-git-branch',
+    checksum: 'f3427390ce90f2a8ce5015c605513eaa7973e1a78c3c3a4a238f3c4ce720f99f',
   },
 ];
 

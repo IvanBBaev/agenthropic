@@ -91,8 +91,11 @@ import type { SqliteDatabase } from './connection';
  *  - 6: migration 32 added `agents.description` and the parser began reading
  *    the `description` of the `agent-<hex>.meta.json` sidecar. A revision-5
  *    checkpoint would leave every agent of a finished session unnamed.
+ *  - 7: migration 33 added `token_usage.git_branch` and the parser began
+ *    reading the `gitBranch` of each usage line. A revision-6 checkpoint would
+ *    leave every usage row of a finished session under "no branch recorded".
  */
-export const REPLAY_CHECKPOINT_REVISION = 6;
+export const REPLAY_CHECKPOINT_REVISION = 7;
 
 export interface ReplayCheckpointStore {
   /**

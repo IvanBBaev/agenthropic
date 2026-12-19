@@ -48,6 +48,7 @@ constraint, and invariant named in the tables is sourced.
 | `orchestration_edges` | Projection (moat) | **Built** (migration 5; rebuilt by migration 13, indexed by 12) | Persisted, per-instance parent→child edges; the source every tree/DAG view queries; as built derived from JSONL via **five** provenance-tagged join paths | DESIGN §4/§6, CD-4, `WP-D7`, `WP-IN8` |
 | `token_usage` | Projection | **Built** (migration 6; attribution repaired by 8, indexed by 10, `occurred_at` canonicalized and guarded by 15) | Ground-truth token rows — as built one row per `(message_id, bucket)` over five priced buckets; never pruned | DESIGN §4, CD-3/CD-4, `WP-D8` |
 | `token_usage_rollup` | Derived (work already done) | **Built** (migration 16) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, rate_effective_from)` — tokens and the resolved pricing row, never dollars — kept exact by triggers on both `token_usage` and `model_pricing`; the table `GET /api/cost/summary` reads; equal to a direct grouped scan by construction and pinned to it by an equivalence suite | review M-19, `WP-U4` |
+| `token_usage_branch_rollup` | Derived (work already done) | **Built** (migration 33) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, git_branch)` — tokens only, no rate — kept exact by triggers on `token_usage`; what the per-branch part of `GET /api/cost/summary` reads, priced at read time from `token_usage_rollup`; equal to a direct grouped scan by construction | cost by git branch (2026-12-19) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -116,6 +117,7 @@ leaves the schema byte-identical.
 | 30 | `ingest-failures` | `ingest_failures` (`WITHOUT ROWID`) — the persisted retry budget (ARC-5); the first migration shipped as a file under `migration-files/` |
 | 31 | `sessions-title` | `ALTER TABLE sessions ADD COLUMN title` — the session title Claude Code generated (`ai-title`), masked, one line, `CHECK`ed to 1–120 characters |
 | 32 | `agents-description` | `ALTER TABLE agents ADD COLUMN description` — the short description the spawner gave a subagent (sidecar `description`), under the same rule and bound as `sessions.title` |
+| 33 | `usage-git-branch` | `ALTER TABLE token_usage ADD COLUMN git_branch` — the branch Claude Code wrote on the usage record's transcript line, under the same rule and bound as `sessions.title` — plus `token_usage_branch_rollup` (`WITHOUT ROWID`), seeded from `token_usage`, and three triggers that keep it exact under every mutation of `token_usage` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -738,6 +740,93 @@ Rationale — updated to the as-built facts:
 
 Full cost mechanics — dated-price resolution, delegation-savings, and PreCompact
 repricing — belong to [the cost model](../architecture/cost-model.md).
+
+### `git_branch` — where the tokens were spent (migration 33)
+
+Added 2026-12-19: `git_branch TEXT CHECK (git_branch IS NULL OR length(git_branch) BETWEEN
+1 AND 120)`. Claude Code writes the checked-out branch on every transcript line
+(`gitBranch`); this column holds the one on the usage record's own line, so it is a field
+read and not an inference.
+
+- **Per usage row, not per session.** Measured on the author's corpus (the 200 newest main
+  transcripts, 2026-12-19): 74 of them recorded more than one branch, one of them 52, and
+  in 3 sessions a subagent ran on a branch its parent never recorded (a worktree). One
+  branch per session would file the whole of such a session — typically the long,
+  expensive ones — under a branch most of it never ran on. That is a `PROVISIONAL`
+  single-corpus observation; the direction is what the column is built on.
+- **Stored under the label storage rule** (`apps/server/src/ingest/label.ts`), like
+  `sessions.title` and `agents.description`: credential shapes masked, one line, at most
+  120 code points. A branch name is free text chosen by a person or a model.
+- **`NULL` means no branch was recorded**: the line names none, or the row was stored
+  before this migration and its transcript has not been re-read since. Why a line would
+  name none is not characterised here: in the measurement above every session named at
+  least one branch, so that case is provided for and was not observed. `HEAD` is stored as
+  written; it is the name git gives a detached checkout.
+- **One branch per message.** A message's five bucket rows carry the same branch. It moves
+  with the settled read, like the model and the timestamp, and a re-read fills a stored
+  `NULL` without waiting for one: that is how the rows stored before the column existed
+  get their branch on the one-time re-read that checkpoint revision 7 forces. A stored
+  branch is never cleared by a read that carries none.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `sessions.title` is
+  not: the one-time re-read would otherwise report every session as changed on
+  `/api/changes`.
+
+## `token_usage_branch_rollup` — cost by git branch
+
+Added 2026-12-19 by migration 33 (`usage-git-branch`). It is the sibling of
+`token_usage_rollup` below, and like it a table of **work already done**: it equals a
+direct grouped scan of `token_usage` by construction.
+
+```sql
+CREATE TABLE token_usage_branch_rollup (
+  session_id TEXT    NOT NULL,
+  model      TEXT    NOT NULL,
+  bucket     TEXT    NOT NULL,
+  day        TEXT    NOT NULL,
+  git_branch TEXT    NOT NULL,
+  tokens     INTEGER NOT NULL,
+  row_count  INTEGER NOT NULL,
+  PRIMARY KEY (session_id, model, bucket, day, git_branch)
+) WITHOUT ROWID;
+```
+
+- **A second table, so the first keeps its grain.** `token_usage_rollup` bounds every cost
+  read and is held to the ledger by its own proof suites. Adding the branch to its key
+  would have changed the grain those proofs are written against. This table carries the
+  branch instead, and nothing about the first one changed.
+- **No rate in the key.** The sibling stores which pricing row won for each
+  `(session, model, bucket, day)` group; this table stores only tokens. So nothing here
+  resolves a dated rate, no `model_pricing` change can make a row stale, and it needs
+  three triggers where the sibling needs six.
+- **Priced at read time from the sibling.** Both tables are stored in primary-key order
+  and share the first four key columns, so the reader walks them side by side with no sort
+  and no lookup table. A group with one rate row prices each of its branch rows at that
+  rate. A group with several rate rows and one branch row gives that branch each rate
+  row's tokens. Only a group with several of both — a price that took effect mid-day, in a
+  session that was on more than one branch that day — is split from `token_usage` itself,
+  one indexed slice of one session.
+- **`git_branch` is `''` for "no branch recorded"**, a total non-`NULL` encoding for the
+  reason `rate_effective_from` has one. The column's `CHECK` on `token_usage` makes `''`
+  unstorable there, so it cannot collide with a real branch.
+- **`day`, `row_count`, `WITHOUT ROWID` and the trigger bodies** are the sibling's, for
+  the sibling's reasons: the day is derived through the same canonical `strftime` form, a
+  group of zero-token rows is still a group, and each trigger applies a signed delta and
+  prunes an emptied group last.
+- **The reader withholds, it does not guess.** The two tables must list the same groups
+  with the same token totals. The reader checks every group as it walks, whatever scope
+  was asked for, and on the first mismatch it returns no per-branch figure at all:
+  `branches` is `null` in the response. It does not throw, because every other figure of
+  the summary comes from the sibling alone and is exactly what it was before this table
+  existed. It is pinned by `apps/server/test/db-token-usage-branch-rollup.test.ts` on the
+  table and `api-cost-branches.test.ts` and `api-cost-summary-equivalence.test.ts` on the
+  read; the last one re-derives every per-branch figure from `token_usage` and
+  `model_pricing` alone.
+- **What it costs.** One more ordered scan and a walk on each cold cost-summary read.
+  Measured 2026-12-19 on a synthetic 382,500-row ledger (1,500 sessions, 45,000 groups in
+  each rollup) on one M4 Mac mini under heavy concurrent load, best of 15: 13 ms for the
+  sibling's scan alone, 39 ms for this table's scan plus the walk. Treat the ratio as the
+  finding — the cold read roughly doubles and stays bounded by rollup size, not by ledger
+  size — and the absolute numbers as that corpus on that machine.
 
 ## `token_usage_rollup` — the bounded cost read
 

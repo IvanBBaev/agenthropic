@@ -649,6 +649,32 @@ narrowed by the project filter, so the other projects stay listed while one is s
 Usage whose session carries no project is gathered in one "project unknown" row, which
 cannot be selected.
 
+The **Per branch** table *(added 2026-12-19)* lists the usage of the chosen scope by git
+branch, costliest first: project, branch, sessions, tokens, cost and unpriced tokens.
+Unlike the per-project table it is narrowed by both the window and the project.
+
+- **Where the branch comes from.** Claude Code writes the checked-out branch on every
+  transcript line. Each usage record is filed under the branch of its own line, so the
+  table is read from the transcripts and nothing in it is inferred. A session that
+  changed branch is counted under each branch it ran on, with what it spent there; the
+  *Sessions* column counts the sessions with usage on that branch.
+- **A branch is listed per project.** `main` in one project and `main` in another are two
+  rows.
+- **"no branch recorded"** is usage whose transcript line names no branch, and usage
+  stored before branches were read. The sentence above the table says how much that is in
+  the current scope, even when the row itself is not among the ones shown. After an
+  upgrade everything starts there and moves to its branch as the one-time re-read of the
+  corpus reaches each session.
+- **`HEAD`** is the name git gives a detached checkout. It is shown as recorded.
+- **A slice says so.** The table shows the ten costliest branches. When there are more,
+  the sentence above it states how many there are, how much of the scope's total the
+  rows account for, and how much is on the branches it does not list.
+- **"The per-branch breakdown is withheld"** means the server found that its per-branch
+  table and its cost rollup do not list the same usage. It then shows no per-branch
+  figure instead of one it cannot stand behind. The rest of the page is unaffected. This
+  does not happen in a healthy database; if you see it, the database needs attention.
+- The table cannot be filtered or clicked: there is no branch filter yet.
+
 ### Top agent burners — ranked by tokens, not by dollars
 
 Q2 asks which agent burned the most. The sankey answers it in SVG `<title>` tooltips,

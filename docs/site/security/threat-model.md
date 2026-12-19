@@ -593,6 +593,13 @@ rule and the same 120-character bound, and the same caveat applies. Nothing else
 sidecar is stored: in particular not the spawn prompt, which this project never reads
 into the database.
 
+**Amended 2026-12-19.** Migration 33 adds the third, `token_usage.git_branch` — the
+branch name Claude Code wrote on the transcript line of a usage record. A branch name is
+chosen by a person or a model and can carry a ticket id, a customer name or, by mistake,
+a credential. It goes through the same rule and the same 120-character bound, and its
+copy in `token_usage_branch_rollup` is that stored value, never the raw one. The same
+caveat applies: the masks recognise known credential shapes and nothing else.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

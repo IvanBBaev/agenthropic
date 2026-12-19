@@ -129,6 +129,12 @@ describe('the cost summary requires the corpus-wide aggregates', () => {
     topSessions: [],
     sessionCount: 0,
     hasMore: false,
+    branches: {
+      top: [],
+      count: 0,
+      hasMore: false,
+      withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
     partialSessions: 2,
     usageRecordsDropped: 7,
     sessionsWithMalformedLines: 1,

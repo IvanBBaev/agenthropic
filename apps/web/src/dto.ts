@@ -16,6 +16,8 @@ export type {
   AgentNodeDto,
   AgentStatus,
   AgentStatusChangedEvent,
+  BranchBreakdownDto,
+  BranchCostDto,
   ChangedSessionDto,
   ChangesDto,
   CompactionAnalysisDto,

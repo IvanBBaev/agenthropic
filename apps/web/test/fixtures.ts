@@ -8,6 +8,8 @@ import type {
   AggregateDelegationSavingsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,
+  BranchBreakdownDto,
+  BranchCostDto,
   ChangedSessionDto,
   ChangesDto,
   CompactionSegmentDto,
@@ -193,6 +195,9 @@ export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummar
     perModel: [],
     perDay: [],
     perProject: [],
+    // Present and empty by default: `null` is the server WITHHOLDING the
+    // breakdown, a warning a test opts into by passing it.
+    branches: branchBreakdown(),
     partialSessions: 0,
     usageRecordsDropped: 0,
     sessionsWithMalformedLines: 0,
@@ -211,6 +216,37 @@ export function costScope(overrides: Partial<CostScopeDto> = {}): CostScopeDto {
     to: null,
     project: null,
     undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    ...overrides,
+  };
+}
+
+/**
+ * The cost summary's `branches`: the per-branch rows and the population they
+ * were cut from. Like `costSummary`, the two derive from the rows unless a
+ * test says otherwise - `count` from `top`, `hasMore` from the pair - so a
+ * slice is something a test asks for by passing a larger `count`.
+ */
+export function branchBreakdown(overrides: Partial<BranchBreakdownDto> = {}): BranchBreakdownDto {
+  const top = overrides.top ?? [];
+  const count = overrides.count ?? top.length;
+  return {
+    withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    ...overrides,
+    top,
+    count,
+    hasMore: overrides.hasMore ?? count > top.length,
+  };
+}
+
+/** One `branches.top` row of the cost summary. */
+export function branchCost(overrides: Partial<BranchCostDto> = {}): BranchCostDto {
+  return {
+    projectSlug: 'agenthropic',
+    gitBranch: 'main',
+    sessions: 1,
+    tokens: 1000,
+    costUsd: 1,
+    unpricedTokens: 0,
     ...overrides,
   };
 }

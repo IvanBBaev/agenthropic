@@ -82,7 +82,8 @@ function assertValidBuckets(row: UsageRow): void {
 
 /**
  * Collapses raw usage rows into exactly one entry per `messageId`, preserving
- * first-seen order and the first row's timestamp. Rows sharing a `messageId`
+ * first-seen order, the first row's timestamp and the first `gitBranch` any of
+ * its rows carried. Rows sharing a `messageId`
  * are streamed partials of one message, so their `usage` is collapsed to the
  * PER-BUCKET MAXIMUM (the final, complete usage) — never summed — except the
  * cache-write split, which is taken as a PAIR from the partial with the largest
@@ -114,6 +115,7 @@ export function dedupeUsageByMessageId(rows: readonly UsageRow[]): DedupedUsage[
         timestamp: row.timestamp,
         usage: { ...row.usage },
         agentId,
+        ...(row.gitBranch === undefined ? {} : { gitBranch: row.gitBranch }),
       };
       byMessageId.set(row.messageId, entry);
       modelPicks.set(row.messageId, {
@@ -129,6 +131,14 @@ export function dedupeUsageByMessageId(rows: readonly UsageRow[]): DedupedUsage[
       throw new UsageConflictError(
         `message "${row.messageId}": conflicting agent attribution ("${String(seen.agentId)}" vs "${String(agentId)}")`,
       );
+    }
+
+    // The branch is taken like the timestamp, from the first row that has
+    // one. The partials of one message are written within moments of each
+    // other; a later row fills a gap, and if two ever named different
+    // branches the first one stands, as the first timestamp does.
+    if (seen.gitBranch === undefined && row.gitBranch !== undefined) {
+      seen.gitBranch = row.gitBranch;
     }
 
     // Settle the model to the greatest-`output` row. A strictly greater output

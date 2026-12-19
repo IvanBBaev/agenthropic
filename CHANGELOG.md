@@ -39,6 +39,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calendar does not have, or a `from` after `to`, is a `400`. Not narrowed by the scope,
   and labelled so while one is applied: the local-time strip, the delegation savings and
   the agent burners.
+- **Cost by git branch.** The Cost page has a "Per branch" table: the usage of the chosen
+  scope by git branch, per project, costliest first. The branch is the one Claude Code
+  wrote on the transcript line of each usage record, so a session that changed branch is
+  counted under each branch it ran on, with what it spent there. Usage with no branch
+  recorded is its own row. `/api/cost/summary` returns a new field, `branches`
+  (`{ top, count, hasMore, withoutBranch }`), and takes a new optional parameter,
+  `branchN` (1 to 50, default 10), for the length of the list. `branches` is `null` when
+  the per-branch table and the cost rollup do not list the same usage: the breakdown is
+  then withheld, and every other figure is served as before. The branch is stored by
+  migration 33 on each usage row, under the label storage rule (credential shapes masked,
+  one line, at most 120 characters), with a second rollup table beside the cost rollup.
+  The first start after the upgrade re-reads the whole corpus once to fill the branches
+  in; until a session has been re-read its usage is listed under "no branch recorded".
+  The list cannot be filtered by branch, and the scope form has no branch field.
 
 ## [1.0.0] - 2026-12-04
 
