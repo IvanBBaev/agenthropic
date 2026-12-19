@@ -116,9 +116,16 @@ describe('per-session DTOs require both honesty fields', () => {
 
 describe('the cost summary requires the corpus-wide aggregates', () => {
   const base = {
+    scope: {
+      from: null,
+      to: null,
+      project: null,
+      undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
     totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
     perModel: [],
     perDay: [],
+    perProject: [],
     topSessions: [],
     sessionCount: 0,
     hasMore: false,

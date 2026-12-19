@@ -1,4 +1,14 @@
 {
+  "scope": {
+    "from": null,
+    "to": null,
+    "project": null,
+    "undatedExcluded": {
+      "tokens": 0,
+      "costUsd": 0,
+      "unpricedTokens": 0
+    }
+  },
   "totals": {
     "tokens": 198840,
     "costUsd": 0.1988400000000001,
@@ -71,6 +81,15 @@
       "day": "2026-01-15",
       "tokens": 1666,
       "costUsd": 0.0016659999999999997,
+      "unpricedTokens": 0
+    }
+  ],
+  "perProject": [
+    {
+      "projectSlug": "-Users-synthetic-p0-project",
+      "sessions": 11,
+      "tokens": 198840,
+      "costUsd": 0.1988400000000001,
       "unpricedTokens": 0
     }
   ],

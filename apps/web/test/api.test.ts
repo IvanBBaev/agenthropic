@@ -375,6 +375,36 @@ describe('fetchCostSummary', () => {
     await fetchCostSummary('secret-token', 5);
     expect(lastRequest().url).toBe('/api/cost/summary?topN=5');
   });
+
+  it('sends each part of the scope that was given, and none that was not', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, costSummary()));
+    await fetchCostSummary('secret-token', 5, undefined, {});
+    expect(lastRequest().url).toBe('/api/cost/summary?topN=5');
+
+    await fetchCostSummary('secret-token', 5, undefined, { from: '2026-12-13' });
+    expect(lastRequest().url).toBe('/api/cost/summary?topN=5&from=2026-12-13');
+
+    await fetchCostSummary('secret-token', 5, undefined, { to: '2026-12-19' });
+    expect(lastRequest().url).toBe('/api/cost/summary?topN=5&to=2026-12-19');
+
+    await fetchCostSummary('secret-token', undefined, undefined, {
+      from: '2026-12-13',
+      to: '2026-12-19',
+      project: 'agenthropic',
+    });
+    expect(lastRequest().url).toBe(
+      '/api/cost/summary?from=2026-12-13&to=2026-12-19&project=agenthropic',
+    );
+  });
+
+  it('encodes a project slug, so it cannot add or end a parameter', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, costSummary()));
+    await fetchCostSummary('secret-token', undefined, undefined, { project: 'a&topN=50 #x/y' });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect([...url.searchParams.keys()]).toEqual(['project']);
+    expect(url.searchParams.get('project')).toBe('a&topN=50 #x/y');
+    expect(url.hash).toBe('');
+  });
 });
 
 describe('fetchCostAnalysis', () => {

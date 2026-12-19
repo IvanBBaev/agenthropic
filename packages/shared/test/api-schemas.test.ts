@@ -5,6 +5,7 @@ import {
   AgentStatusSchema,
   AgentStatusChangedEventSchema,
   ApiErrorSchema,
+  CostScopeSchema,
   CostSummaryResponseSchema,
   DEFAULT_COST_TOP_N,
   DEFAULT_DAG_NODE_LIMIT,
@@ -15,6 +16,7 @@ import {
   MAX_DAG_NODE_LIMIT,
   MAX_PAGE_LIMIT,
   OrchestrationEdgeDtoSchema,
+  ProjectCostSchema,
   RealtimeEventSchema,
   SessionDetailSchema,
   SessionEventsResponseSchema,
@@ -353,14 +355,26 @@ describe('hook liveness event schemas (WP-D5)', () => {
   });
 });
 
+/** A cost summary's scope when nothing narrowed it. */
+const WHOLE_CORPUS_SCOPE = {
+  from: null,
+  to: null,
+  project: null,
+  undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+};
+
 describe('cost and DAG schemas', () => {
   it('accepts a full cost summary', () => {
     const summary = {
+      scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 5000, costUsd: 0.07, unpricedTokens: 100 },
       perModel: [{ model: 'claude-fable-5', tokens: 5000, costUsd: 0.07, unpricedTokens: 100 }],
       perDay: [
         { day: '2026-07-11', tokens: 4000, costUsd: 0.06, unpricedTokens: 0 },
         { day: 'unknown', tokens: 1000, costUsd: 0.01, unpricedTokens: 100 },
+      ],
+      perProject: [
+        { projectSlug: 'proj-a', sessions: 1, tokens: 5000, costUsd: 0.07, unpricedTokens: 100 },
       ],
       topSessions: [
         {
@@ -387,9 +401,11 @@ describe('cost and DAG schemas', () => {
 
   it('requires the population counter next to the topSessions slice (L1)', () => {
     const base = {
+      scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
       perModel: [],
       perDay: [],
+      perProject: [],
       topSessions: [],
       partialSessions: 0,
       usageRecordsDropped: 0,
@@ -418,14 +434,108 @@ describe('cost and DAG schemas', () => {
   });
 
   it('rejects a negative dollar figure anywhere in the cost summary', () => {
+    // Whole apart from the one figure, so the refusal is about the dollars
+    // and not about a field the literal happened to leave out.
+    const whole = {
+      scope: WHOLE_CORPUS_SCOPE,
+      totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perModel: [],
+      perDay: [],
+      perProject: [],
+      topSessions: [],
+      sessionCount: 0,
+      hasMore: false,
+      partialSessions: 0,
+      usageRecordsDropped: 0,
+      sessionsWithMalformedLines: 0,
+      malformedLinesSkipped: 0,
+    };
+    expect(Value.Check(CostSummaryResponseSchema, whole)).toBe(true);
     expect(
       Value.Check(CostSummaryResponseSchema, {
+        ...whole,
         totals: { tokens: 0, costUsd: -0.01, unpricedTokens: 0 },
-        perModel: [],
-        perDay: [],
-        topSessions: [],
       }),
     ).toBe(false);
+    expect(
+      Value.Check(CostSummaryResponseSchema, {
+        ...whole,
+        scope: {
+          ...WHOLE_CORPUS_SCOPE,
+          undatedExcluded: { tokens: 0, costUsd: -0.01, unpricedTokens: 0 },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      Value.Check(CostSummaryResponseSchema, {
+        ...whole,
+        perProject: [
+          { projectSlug: 'proj-a', sessions: 1, tokens: 0, costUsd: -0.01, unpricedTokens: 0 },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it('requires the scope the figures were computed in (2026-12-19)', () => {
+    const whole = {
+      scope: WHOLE_CORPUS_SCOPE,
+      totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perModel: [],
+      perDay: [],
+      perProject: [],
+      topSessions: [],
+      sessionCount: 0,
+      hasMore: false,
+      partialSessions: 0,
+      usageRecordsDropped: 0,
+      sessionsWithMalformedLines: 0,
+      malformedLinesSkipped: 0,
+    };
+    // A summary without its scope or its per-project list is the shape from
+    // before the filter existed; a client must refuse it, not caption it
+    // "all time" by default.
+    for (const key of ['scope', 'perProject'] as const) {
+      const without: Record<string, unknown> = { ...whole };
+      delete without[key];
+      expect(Value.Check(CostSummaryResponseSchema, without), key).toBe(false);
+    }
+    expect(
+      Value.Check(CostSummaryResponseSchema, {
+        ...whole,
+        scope: {
+          from: '2026-07-10',
+          to: '2026-07-12',
+          project: 'proj-a',
+          undatedExcluded: { tokens: 800, costUsd: 0, unpricedTokens: 800 },
+        },
+      }),
+    ).toBe(true);
+  });
+
+  it('accepts a scope with any bound open and refuses one with a bound missing', () => {
+    expect(Value.Check(CostScopeSchema, WHOLE_CORPUS_SCOPE)).toBe(true);
+    expect(Value.Check(CostScopeSchema, { ...WHOLE_CORPUS_SCOPE, from: '2026-07-10' })).toBe(true);
+    expect(Value.Check(CostScopeSchema, { ...WHOLE_CORPUS_SCOPE, to: '2026-07-10' })).toBe(true);
+    // null is the statement "no bound"; an absent key is no statement at all.
+    for (const key of ['from', 'to', 'project', 'undatedExcluded'] as const) {
+      const without: Record<string, unknown> = { ...WHOLE_CORPUS_SCOPE };
+      delete without[key];
+      expect(Value.Check(CostScopeSchema, without), key).toBe(false);
+    }
+    expect(Value.Check(CostScopeSchema, { ...WHOLE_CORPUS_SCOPE, from: 20260710 })).toBe(false);
+    expect(Value.Check(CostScopeSchema, { ...WHOLE_CORPUS_SCOPE, extra: 1 })).toBe(false);
+  });
+
+  it('accepts a per-project row with a null slug and refuses a broken count', () => {
+    const row = { projectSlug: null, sessions: 2, tokens: 1500, costUsd: 3, unpricedTokens: 0 };
+    expect(Value.Check(ProjectCostSchema, row)).toBe(true);
+    expect(Value.Check(ProjectCostSchema, { ...row, projectSlug: 'proj-a' })).toBe(true);
+    expect(Value.Check(ProjectCostSchema, { ...row, sessions: -1 })).toBe(false);
+    expect(Value.Check(ProjectCostSchema, { ...row, sessions: 1.5 })).toBe(false);
+    expect(Value.Check(ProjectCostSchema, { ...row, extra: 1 })).toBe(false);
+    const withoutSlug: Record<string, unknown> = { ...row };
+    delete withoutSlug['projectSlug'];
+    expect(Value.Check(ProjectCostSchema, withoutSlug)).toBe(false);
   });
 
   it('accepts a global DAG response with counts and the truncated flag', () => {

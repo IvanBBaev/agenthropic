@@ -298,7 +298,7 @@ column names the route that actually shipped.)*
 |---|---|---|---|---|
 | `GET /sessions/:id/tree` | The session-scoped subagent tree (daily Q1/Q3/Q5) | Query over `orchestration_edges`, joined to `agents` | `WP-U3` — fixed path: "`GET /sessions/:id/tree` built from a query over `orchestration_edges` (proven, not reconstruction)" | `GET /api/sessions/:id/tree` — note the `/api` prefix |
 | Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
-| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN` (DB rollup: totals, per-model, per-day, top sessions), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
+| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
 | Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
 | Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No dedicated endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows or per-bucket breakdowns |
 | Events _(planned shape)_ | Read access to normalized `events` (and, where exposed, `events_raw`) for a session/agent | `events`, `events_raw` | Implied by `WP-U2`'s Read API foundation over the projection; no dedicated WP names an events-listing endpoint explicitly | `GET /api/sessions/:id/events?limit&offset` (WP-D5). Serves the normalized `events` table only — `events_raw` is never exposed |
@@ -472,18 +472,63 @@ timestamp, so every row's time is when the *server received* it, and the field s
 every row instead of letting a reader assume it is when the thing happened. If a true
 event time is ever wired, the union widens and old rows stay honestly labelled.
 
-**`GET /api/cost/summary`** → `{ totals, perModel, perDay, topSessions, sessionCount,
-hasMore, partialSessions, usageRecordsDropped, sessionsWithMalformedLines,
-malformedLinesSkipped, coverage? }`. `perDay` uses `YYYY-MM-DD` keys, with the literal string `"unknown"` for usage
+**`GET /api/cost/summary?topN&from&to&project`** → `{ scope, totals, perModel, perDay,
+perProject, topSessions, sessionCount, hasMore, partialSessions, usageRecordsDropped,
+sessionsWithMalformedLines, malformedLinesSkipped, coverage? }`.
+
+*(Added 2026-12-19.)* The summary can be asked for a **scope**: a window of days and one
+project. All three parameters are optional, and with none of them the answer is the
+whole corpus, as it always was.
+
+| Parameter | Meaning |
+|---|---|
+| `from` | First day of the window, `YYYY-MM-DD`, inclusive. Absent: no lower bound. |
+| `to` | Last day of the window, `YYYY-MM-DD`, inclusive. Absent: no upper bound. |
+| `project` | An exact project slug, matched literally: no prefix, no pattern, no case folding. Absent: every project. |
+
+A day here is a **UTC calendar day**, the same day basis as `perDay`. A day the calendar
+does not have (`2026-02-30`), a day not spelled `YYYY-MM-DD`, an empty `project`, and a
+`from` later than `to` are each a `400`; an inverted window is refused instead of being
+answered as empty. A `project` that no session has is not an error: it is answered with
+zeros.
+
+What the scope narrows, and what it does not:
+
+| Field | Day window | Project |
+|---|---|---|
+| `totals`, `perModel`, `perDay`, `topSessions`, `sessionCount`, `hasMore` | narrowed | narrowed |
+| `perProject` | narrowed | **not narrowed** |
+| `partialSessions`, `usageRecordsDropped`, `sessionsWithMalformedLines`, `malformedLinesSkipped` | **not narrowed** | narrowed |
+| `coverage` | **not narrowed** | **not narrowed** |
+
+- `scope` is `{ from, to, project, undatedExcluded }`: the bounds and the project as
+  they were applied, each `null` when not asked for, so a client captions its figures
+  from the answer and not from its own request. `undatedExcluded` is
+  `{ tokens, costUsd, unpricedTokens }` for the usage that carries no timestamp. Such
+  usage belongs to no day, so a day window can neither include it nor drop it silently:
+  inside the project scope it is summed here instead. It is all zeros when no window was
+  asked for, because the `"unknown"` row of `perDay` then carries it.
+- `perProject` is one row per project slug, `{ projectSlug, sessions, tokens, costUsd,
+  unpricedTokens }`, costliest first; `sessions` counts the sessions with usage in the
+  window. `projectSlug` is `null` for the usage whose session has no slug or no session
+  row. The list is deliberately not narrowed by `project`: it is what a client offers to
+  pick a project from, so it keeps naming the others while one is selected.
+- The four lower-bound counts follow the project and never the window. What a partial
+  session, a dropped record or a skipped line is missing has no date, so nothing can show
+  it fell outside a window; counting it for every window can only overstate the doubt.
+- `topSessions` rows are the session's figures **inside the scope**, not its all-time
+  figures.
+
+`perDay` uses `YYYY-MM-DD` keys, with the literal string `"unknown"` for usage
 rows that carry no timestamp — again a named bucket rather than a silent omission.
 `topSessions` is the `topN` costliest sessions, a slice; `sessionCount` is the number of
 sessions with any usage that the slice was cut from, and `hasMore` is `true` when the
 slice is shorter than that count — so a client can print "5 of 51" instead of hedging
 that five might be the whole corpus (added 2026-09-09, closing-plan L1). Each
 `topSessions` row also carries `title` (nullable) and `partial` and
-`usageRecordsDropped`, as the session summary does. The top-level `partialSessions` and `usageRecordsDropped` are corpus-wide
-counts, covering every session and not only the slice; a non-zero value means `totals`
-is a lower bound. `malformedLinesSkipped` is the corpus-wide count of transcript lines
+`usageRecordsDropped`, as the session summary does. The top-level `partialSessions` and `usageRecordsDropped` are
+counts over every session and not only the slice (every session of the project, when one
+is asked for); a non-zero value means `totals` is a lower bound. `malformedLinesSkipped` is the corpus-wide count of transcript lines
 that were not valid JSON and that ingest skipped instead of failing the session (R13),
 and `sessionsWithMalformedLines` is how many sessions they are in. Each such session is
 ingested and counted in `totals`, but whatever usage the skipped line held is not, so a

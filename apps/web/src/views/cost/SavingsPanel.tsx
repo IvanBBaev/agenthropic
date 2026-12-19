@@ -2,6 +2,7 @@
  * The cost view's corpus-wide delegation-savings estimate (M-9, aggregate
  * half). Split out of CostView.tsx in UX-16 (2026-11-19).
  */
+import type { ReactNode } from 'react';
 import type { AggregateDelegationSavingsDto, AggregateSavingsSkipDto } from '../../dto';
 import { formatUsd, quoteRawValue, shortId } from '../../format';
 import { NO_FIGURE_META } from '../status';
@@ -193,7 +194,14 @@ function AggregateSavingsPanel({
 }
 
 /** The "Delegation savings, whole corpus" section, in each state of its read. */
-export function SavingsSection({ savings }: { readonly savings: SavingsState }) {
+export function SavingsSection({
+  savings,
+  note = null,
+}: {
+  readonly savings: SavingsState;
+  /** Rendered under the heading - the page's "not in the chosen scope" marker. */
+  readonly note?: ReactNode;
+}) {
   return (
     <>
       <h2>
@@ -202,6 +210,7 @@ export function SavingsSection({ savings }: { readonly savings: SavingsState }) 
           estimate
         </span>
       </h2>
+      {note}
       {savings.kind === 'loading' && <p className="muted">Loading delegation savings…</p>}
       {savings.kind === 'error' && (
         <p className="empty-state">

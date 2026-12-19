@@ -12,6 +12,7 @@ import {
   isImpossibleUnpriced,
 } from '../chart-summary';
 import { computeCostFlow, type CostFlowLayout, type FlowNode } from '../layout/cost-flow';
+import { isScoped, totalPhrase } from './scope';
 import { COST_HONESTY_ID } from './shared';
 
 /**
@@ -141,7 +142,7 @@ export function FlowPanel({
           This diagram does not account for itself - read it as a sketch and the tables below as the
           record.{' '}
           {!flow.balance.totalReadable &&
-            'The served all-time total is not a readable amount, so nothing here can be reconciled against it. '}
+            `The served ${totalPhrase(summary.scope)} is not a readable amount, so nothing here can be reconciled against it. `}
           {flow.balance.modelsMinusTotalUsd !== 0 &&
             `The per-model rows sum to ${formatUsd(flow.balance.perModelUsd)} while the served total is ${formatUsd(flow.balance.totalUsd)}; the left side of the diagram is drawn from the first and the right side from the second, and they differ by ${formatUsd(flow.balance.modelsMinusTotalUsd)}. `}
           {flow.balance.sessionsOverTotalUsd > 0 &&
@@ -242,8 +243,12 @@ export function FlowPanel({
         </>
       ) : (
         <p className="empty-state">
-          Nothing priced yet - no dollar flow to draw. Token usage may still exist as unpriced
-          tokens (see the tables below).
+          {/* 2026-12-19: "yet" is a statement about the database. Inside a
+              scope the same empty diagram only says the scope holds no priced
+              usage, and must not be read as the first. */}
+          {isScoped(summary.scope) ? 'Nothing priced in this scope' : 'Nothing priced yet'} - no
+          dollar flow to draw. Token usage may still exist as unpriced tokens (see the tables
+          below).
         </p>
       )}
       {flow.zeroCostModels.length > 0 && (

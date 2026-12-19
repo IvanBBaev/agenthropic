@@ -141,6 +141,26 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(cost).toContainText(/Total cost/i);
   await expect(cost).toContainText(/\$\d+\.\d{2}/);
 
+  // 5b. The cost scope through the real route and the real query string:
+  //     narrow to the fixture project from the per-project table, then to
+  //     today's UTC day from the form, then clear. The scope line is written
+  //     from what the server echoes, so it proves the round trip.
+  const scopeForm = cost.getByRole('form', { name: 'cost scope' });
+  const scopeLine = cost.getByTestId('cost-scope');
+  await expect(scopeLine).toHaveCount(0);
+  await cost
+    .getByRole('table', { name: 'cost per project' })
+    .getByRole('button', { name: 'Show only this' })
+    .click();
+  await expect(scopeLine).toContainText(`Scope: all time · ${E2E_SLUG}.`);
+  await expect(cost.getByTestId('savings-unscoped')).toBeVisible();
+  await scopeForm.getByLabel('Period').selectOption('today');
+  await scopeForm.getByRole('button', { name: 'Apply' }).click();
+  await expect(scopeLine).toContainText(/Scope: on \d{4}-\d{2}-\d{2} UTC · /);
+  await scopeForm.getByRole('button', { name: 'Clear scope' }).click();
+  await expect(scopeLine).toHaveCount(0);
+  await expect(cost).toContainText(/\$\d+\.\d{2}/);
+
   // SSE: back on Live, write a new session and watch it arrive without a reload.
   await openRoute(page, 'live');
   await expect(board).toContainText(KNOWN_SHORT);

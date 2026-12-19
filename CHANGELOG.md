@@ -28,6 +28,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   description is stored by migration 32 under the same label storage rule as the session
   title. `models` is not stored: it is read from the usage ledger, so it is what ran, not
   the alias a spawn asked for.
+- **Cost by period and project.** The Cost page has a scope form: a period (today, the
+  last 7 or 30 days, or custom days) and a project. The totals, the cost flow and the
+  per-model, per-day and top-session tables are then computed for that scope, and each
+  figure is captioned with it. A new "Per project" table lists usage by project and
+  narrows the page to one with a click. Days are UTC calendar days, both ends included.
+  `/api/cost/summary` takes three new optional parameters, `from`, `to` (`YYYY-MM-DD`)
+  and `project` (an exact project slug), and returns two new fields: `scope`, the scope
+  it applied plus the undated usage a day window leaves out, and `perProject`. A day the
+  calendar does not have, or a `from` after `to`, is a `400`. Not narrowed by the scope,
+  and labelled so while one is applied: the local-time strip, the delegation savings and
+  the agent burners.
 
 ## [1.0.0] - 2026-12-04
 

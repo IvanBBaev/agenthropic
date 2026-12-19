@@ -471,13 +471,24 @@ export function fetchGlobalDag(
   return getJson<GlobalDagDto>(`/api/dag/global${query}`, token, isGlobalDag, signal);
 }
 
-/** GET /api/cost/summary - totals, per-model, per-day and top-N sessions. */
+/**
+ * GET /api/cost/summary - totals, per-model, per-day, per-project and top-N
+ * sessions, optionally inside a window of UTC days and one project (`scope`).
+ * An absent bound or project is simply not sent: the server reads a missing
+ * parameter as "no limit", and an empty one as a malformed request.
+ */
 export function fetchCostSummary(
   token: string,
   topN?: number,
   signal?: AbortSignal,
+  scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
 ): Promise<ApiResult<CostSummaryDto>> {
-  const query = topN !== undefined ? `?topN=${String(topN)}` : '';
+  const params = new URLSearchParams();
+  if (topN !== undefined) params.set('topN', String(topN));
+  if (scope.from !== undefined) params.set('from', scope.from);
+  if (scope.to !== undefined) params.set('to', scope.to);
+  if (scope.project !== undefined) params.set('project', scope.project);
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
   return getJson<CostSummaryDto>(`/api/cost/summary${query}`, token, isCostSummary, signal);
 }
 

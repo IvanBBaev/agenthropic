@@ -649,6 +649,40 @@ button:disabled {
   margin-top: 0.75rem;
 }
 
+/* The cost page's scope form (period + project). Same shape as the session
+   filter above; labels wrap with their control, so a narrow window breaks
+   between pairs and never between a label and what it names. */
+.cost-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.cost-scope label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.cost-scope input,
+.cost-scope select {
+  padding: 0.4rem 0.6rem;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+  max-width: 100%;
+}
+
+.cost-scope-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .session-list {
   list-style: none;
   margin: 0;

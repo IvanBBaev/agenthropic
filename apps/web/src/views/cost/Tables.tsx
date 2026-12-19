@@ -9,6 +9,7 @@ import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { NO_FIGURE_META } from '../status';
 import { SessionName } from '../SessionName';
 import { UsdCell } from '../UsdCell';
+import { isScoped, totalPhrase } from './scope';
 import { plural, UnpricedCell, USD_EPSILON } from './shared';
 
 /**
@@ -134,7 +135,11 @@ export function PerModelTable({
     <>
       <h2>Per model</h2>
       {summary.perModel.length === 0 ? (
-        <p className="empty-state">No per-model usage recorded yet.</p>
+        <p className="empty-state">
+          {isScoped(summary.scope)
+            ? 'No per-model usage in this scope.'
+            : 'No per-model usage recorded yet.'}
+        </p>
       ) : (
         <table
           className="data-table"
@@ -207,7 +212,11 @@ export function PerDayTable({
         </p>
       )}
       {summary.perDay.length === 0 ? (
-        <p className="empty-state">No daily usage recorded yet.</p>
+        <p className="empty-state">
+          {isScoped(summary.scope)
+            ? 'No daily usage in this scope.'
+            : 'No daily usage recorded yet.'}
+        </p>
       ) : (
         <table
           className="data-table"
@@ -386,12 +395,12 @@ export function TopSessionsTable({
                 listedSessionCount === 1
                   ? 'The only row carries'
                   : `All ${String(listedSessionCount)} rows carry`
-              } an unreadable cost, so none of the ${formatUsd(summary.totals.costUsd)} all-time total can be placed.`
+              } an unreadable cost, so none of the ${formatUsd(summary.totals.costUsd)} ${totalPhrase(summary.scope)} can be placed.`
             : unreadableCostRows > 0
               ? ` ${String(unreadableCostRows)} of the ${String(listedSessionCount)} rows ${
                   unreadableCostRows === 1 ? 'carries' : 'carry'
-                } an unreadable cost, so the readable rows account for ${formatUsd(shownSessionsUsd)} of the ${formatUsd(summary.totals.costUsd)} all-time total and where the rest of it went cannot be said.`
-              : ` The rows account for ${formatUsd(shownSessionsUsd)} of the ${formatUsd(summary.totals.costUsd)} all-time total.`}
+                } an unreadable cost, so the readable rows account for ${formatUsd(shownSessionsUsd)} of the ${formatUsd(summary.totals.costUsd)} ${totalPhrase(summary.scope)} and where the rest of it went cannot be said.`
+              : ` The rows account for ${formatUsd(shownSessionsUsd)} of the ${formatUsd(summary.totals.costUsd)} ${totalPhrase(summary.scope)}.`}
           {unreadableCostRows === 0 &&
             outsideTopSessionsUsd > USD_EPSILON &&
             (summary.hasMore
@@ -405,7 +414,9 @@ export function TopSessionsTable({
             ? 'No session rows were served for this table.'
             : totalsReportUsage
               ? `No session carries recorded usage, yet the totals above report ${formatTokens(summary.totals.tokens)} tokens and ${formatUsd(summary.totals.costUsd)}: the served totals and the served session count disagree.`
-              : 'No sessions recorded yet.'}
+              : isScoped(summary.scope)
+                ? 'No session has usage in this scope.'
+                : 'No sessions recorded yet.'}
         </p>
       ) : (
         <table

@@ -33,15 +33,26 @@
  * reads, their state and the page order. Each section renders from its own
  * module under ./cost/ (KpiStrip, SavingsPanel, FlowPanel, Tables,
  * BurnersPanel); the shared constants live in ./cost/shared.tsx.
+ *
+ * AMENDED 2026-12-19: the summary can be read inside a SCOPE - a window of UTC
+ * days and one project (cost/scope.ts, cost/ScopeBar.tsx). The scope narrows
+ * the summary read only. The local-time strip, the delegation savings and the
+ * agent burners come from other endpoints that take no such filter, so they
+ * stay whole-corpus and say so while a scope is applied. Every caption is
+ * written from the scope the served summary reports, never from the form.
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchGlobalDag } from '../api';
 import { readNowMs, useNowMs } from '../clock';
-import type { CostSummaryDto } from '../dto';
+import type { CostSummaryDto, ProjectCostDto } from '../dto';
 import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
+import { PerProjectTable } from './cost/ProjectsPanel';
 import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
+import { costQueryOf, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
+import type { CostScopeChoice } from './cost/scope';
+import { CostScopeForm, CostScopeNote, UnscopedNote } from './cost/ScopeBar';
 import { COST_HONESTY_ID, COST_TOP_N, REFRESH_LABEL, TOP_BURNERS_NODE_LIMIT } from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
@@ -66,6 +77,12 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   // Per-session analysis (WP-C4/C5) reads transcripts off disk, so it is opt-in
   // per session rather than fetched for every row of the summary.
   const [analysedSessionId, setAnalysedSessionId] = useState<string | null>(null);
+  // The scope the reader applied, and the projects the last summary listed.
+  // The list outlives the summary it came from on purpose: the form has to
+  // stay usable while a read is in flight and after one failed, or a scope
+  // that cannot be answered could not be changed either.
+  const [choice, setChoice] = useState<CostScopeChoice>(WHOLE_CORPUS);
+  const [projects, setProjects] = useState<readonly ProjectCostDto[]>([]);
   // M-10: the reading that cuts the UTC windows below. It has to be read here,
   // above the early returns, because it is a hook - and it ticks, so this view
   // re-renders when the day boundary moves under a long-open tab.
@@ -81,7 +98,13 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchCostSummary(token, COST_TOP_N, controller.signal).then((result) => {
+    // A relative period ("last 7 days") becomes concrete days HERE, against
+    // the clock at the moment the read is issued - the same fetch-once rule as
+    // the rest of the page. A tab left open past UTC midnight keeps the window
+    // it asked for, and the captions keep naming it, because they are written
+    // from the scope the server echoes and not from the word "today".
+    const query = costQueryOf(choice, utcDayOf(readNowMs()));
+    void fetchCostSummary(token, COST_TOP_N, controller.signal, query).then((result) => {
       if (controller.signal.aborted) return;
       if (result.kind === 'unauthorized') {
         onAuthRejected();
@@ -92,10 +115,11 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         // it would drift, and not from the ticking store, whose reading can be
         // half a minute old and so can name the wrong UTC day near midnight.
         setState({ kind: 'ready', summary: result.data, observedAtMs: readNowMs() });
+        setProjects(result.data.perProject);
       }
     });
     return () => controller.abort();
-  }, [token, reload, onAuthRejected, replayEpoch]);
+  }, [token, reload, onAuthRejected, replayEpoch, choice]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -127,9 +151,12 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     return () => controller.abort();
   }, [token, reload, onAuthRejected, replayEpoch]);
 
+  const scopeForm = <CostScopeForm applied={choice} projects={projects} onApply={setChoice} />;
+
   if (state.kind === 'loading') {
     return (
       <section aria-label="cost summary">
+        {scopeForm}
         <p className="muted">Loading cost summary…</p>
       </section>
     );
@@ -137,6 +164,9 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   if (state.kind === 'error') {
     return (
       <section aria-label="cost summary">
+        {/* Above the error on purpose: a scope the server refuses or cannot
+            answer has to stay changeable, or Retry is the only way out. */}
+        {scopeForm}
         <p className="empty-state">
           <span className="status-error">✕</span> Could not load cost summary: {state.message}
         </p>
@@ -186,22 +216,46 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         savings={savings}
         describedBy={costHonestyDescribedBy}
       />
+      {/* The scope controls sit BELOW the local-time strip: the strip is not
+          narrowed by them, and what follows the form is what it scopes - bar
+          the two sections that say otherwise under their own headings. */}
+      {scopeForm}
+      <CostScopeNote summary={summary} hasCostHonesty={hasCostHonesty} />
       <TotalsKpis
         summary={summary}
         hasCostHonesty={hasCostHonesty}
         costHonestyDescribedBy={costHonestyDescribedBy}
       />
-      <WindowKpis
-        summary={summary}
-        observedAtMs={state.observedAtMs}
-        nowMs={nowMs}
-        costHonestyDescribedBy={costHonestyDescribedBy}
+      {/* The today / last-7-days tiles are cut client-side from `perDay`.
+          Inside a day window those rows are the window's own, so a "last 7
+          days" tile over a one-day window would print one day's figure under
+          a week's label. They are left out rather than relabelled; the scope
+          sentence above says so. A project-only scope keeps every day, so
+          there the tiles stay and are simply the project's. */}
+      {!isWindowed(summary.scope) && (
+        <WindowKpis
+          summary={summary}
+          observedAtMs={state.observedAtMs}
+          nowMs={nowMs}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+        />
+      )}
+      <SavingsSection
+        savings={savings}
+        note={<UnscopedNote summary={summary} testId="savings-unscoped" />}
       />
-      <SavingsSection savings={savings} />
       <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
       <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
+      <PerProjectTable
+        summary={summary}
+        costHonestyDescribedBy={costHonestyDescribedBy}
+        onPick={(project) => setChoice((current) => ({ ...current, project }))}
+      />
       <PerDayTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
-      <BurnersSection burners={burners} />
+      <BurnersSection
+        burners={burners}
+        note={<UnscopedNote summary={summary} testId="burners-unscoped" />}
+      />
       <TopSessionsTable
         summary={summary}
         costHonestyDescribedBy={costHonestyDescribedBy}

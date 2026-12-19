@@ -213,9 +213,16 @@ describe('/api/cost/summary (WP-U4)', () => {
       });
       expect(response.statusCode).toBe(200);
       expect(response.json()).toEqual({
+        scope: {
+          from: null,
+          to: null,
+          project: null,
+          undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        },
         totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
         perModel: [],
         perDay: [],
+        perProject: [],
         topSessions: [],
         sessionCount: 0,
         hasMore: false,

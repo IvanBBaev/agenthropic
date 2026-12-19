@@ -1,0 +1,718 @@
+/**
+ * The cost page's scope (2026-12-19): a window of UTC days and a project,
+ * chosen in the scope form and answered by `/api/cost/summary`.
+ *
+ * What this suite pins, beyond "the query string is right":
+ *  - every caption is written from the scope the SERVED summary reports, so a
+ *    figure is never labelled with a scope it was not computed in;
+ *  - the sections the scope does not reach say so while one is applied;
+ *  - the form stays usable while a read is in flight and after one failed.
+ * fetch is mocked - no real server.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { CostView } from '../src/views/CostView';
+import { createSseClient, type SseClient } from '../src/sse';
+import type { CostSummaryDto } from '../src/dto';
+import {
+  aggregateSavings,
+  changes,
+  costScope,
+  costSummary,
+  deferred,
+  globalDag,
+  jsonResponse,
+  projectCost,
+  sessionCost,
+} from './fixtures';
+import { MockEventSource } from './mock-event-source';
+
+const fetchMock = vi.fn();
+let sse: SseClient;
+const onAuthRejected = vi.fn();
+
+/** 2026-12-19 12:00 UTC - the instant every relative period is resolved at. */
+const NOON = Date.UTC(2026, 11, 19, 12, 0, 0);
+
+beforeEach(() => {
+  MockEventSource.reset();
+  fetchMock.mockReset();
+  onAuthRejected.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('EventSource', MockEventSource);
+  vi.spyOn(Date, 'now').mockReturnValue(NOON);
+  sse = createSseClient('secret-token');
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const PROJECTS = [
+  projectCost({ projectSlug: 'agenthropic', sessions: 4, tokens: 40_000, costUsd: 1 }),
+  projectCost({ projectSlug: 'kiko', sessions: 2, tokens: 9_000, costUsd: 0.25 }),
+  projectCost({ projectSlug: null, sessions: 1, tokens: 1_000, costUsd: 0 }),
+];
+
+/** A whole-corpus summary with money in it and three project groups. */
+function wholeSummary(overrides: Partial<CostSummaryDto> = {}): CostSummaryDto {
+  return costSummary({
+    sessionCount: 7,
+    totals: { tokens: 50_000, costUsd: 1.25, unpricedTokens: 0 },
+    perModel: [{ model: 'claude-opus-4', tokens: 50_000, costUsd: 1.25, unpricedTokens: 0 }],
+    perDay: [{ day: '2026-12-19', tokens: 50_000, costUsd: 1.25, unpricedTokens: 0 }],
+    perProject: PROJECTS,
+    topSessions: [sessionCost({ tokens: 40_000, costUsd: 1 })],
+    ...overrides,
+  });
+}
+
+/**
+ * Routes the three reads of the page. The summary arm answers from the QUERY
+ * it was asked, the way the server does: the scope it echoes is the scope in
+ * the URL, so a test cannot pass by a caption reading the form instead.
+ */
+function routeFetch(
+  summaryFor: (query: URLSearchParams) => Response | Promise<Response> = (query) =>
+    jsonResponse(200, echoScope(query)),
+) {
+  fetchMock.mockImplementation((url: string) => {
+    if (url.startsWith('/api/changes')) return Promise.resolve(jsonResponse(200, changes()));
+    if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+    if (url.includes('/api/cost/delegation-savings')) {
+      return Promise.resolve(jsonResponse(200, aggregateSavings()));
+    }
+    return Promise.resolve(summaryFor(new URL(url, 'http://localhost').searchParams));
+  });
+}
+
+function echoScope(
+  query: URLSearchParams,
+  overrides: Partial<CostSummaryDto> = {},
+): CostSummaryDto {
+  return wholeSummary({
+    scope: costScope({
+      from: query.get('from'),
+      to: query.get('to'),
+      project: query.get('project'),
+    }),
+    ...overrides,
+  });
+}
+
+/** The query strings of every summary read so far, in order. */
+function summaryQueries(): string[] {
+  return fetchMock.mock.calls
+    .map(([url]) => url as string)
+    .filter((url) => url.startsWith('/api/cost/summary'))
+    .map((url) => url.slice('/api/cost/summary'.length));
+}
+
+function renderView() {
+  return render(<CostView token="secret-token" sse={sse} onAuthRejected={onAuthRejected} />);
+}
+
+function scopeForm() {
+  return within(screen.getByRole('form', { name: 'cost scope' }));
+}
+
+function choosePeriod(value: string) {
+  fireEvent.change(scopeForm().getByLabelText('Period'), { target: { value } });
+}
+
+function chooseProject(value: string) {
+  fireEvent.change(scopeForm().getByLabelText('Project'), { target: { value } });
+}
+
+function apply() {
+  fireEvent.click(scopeForm().getByRole('button', { name: 'Apply' }));
+}
+
+async function ready() {
+  await screen.findByRole('group', { name: 'totals' });
+}
+
+describe('cost scope: the whole corpus', () => {
+  it('reads the summary with no scope and captions the totals "all time"', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    expect(summaryQueries()).toEqual(['?topN=5']);
+    const totals = within(screen.getByRole('group', { name: 'totals' }));
+    expect(totals.getAllByText('all time')).toHaveLength(2);
+    expect(screen.queryByTestId('cost-scope')).toBeNull();
+    expect(screen.queryByTestId('savings-unscoped')).toBeNull();
+    expect(screen.queryByTestId('burners-unscoped')).toBeNull();
+    expect(screen.getByRole('group', { name: 'recent windows' })).toBeTruthy();
+    expect(scopeForm().queryByRole('button', { name: 'Clear scope' })).toBeNull();
+  });
+
+  it('offers every period, and the named projects with what each cost', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    const period = scopeForm().getByLabelText('Period') as HTMLSelectElement;
+    expect([...period.options].map((option) => option.textContent)).toEqual([
+      'All time',
+      'Today (UTC)',
+      'Last 7 days (UTC)',
+      'Last 30 days (UTC)',
+      'Custom days (UTC)',
+    ]);
+    expect(period.value).toBe('all');
+    const project = scopeForm().getByLabelText('Project') as HTMLSelectElement;
+    // The no-project group has no slug to ask for, so it is not an option.
+    expect([...project.options].map((option) => option.textContent)).toEqual([
+      'All projects',
+      'agenthropic - $1.00',
+      'kiko - $0.25',
+    ]);
+    expect(project.value).toBe('');
+  });
+
+  it('lists usage per project, costliest first, with the residue not selectable', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    const table = within(screen.getByRole('table', { name: 'cost per project' }));
+    const rows = table.getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual([
+      'agenthropic',
+      'kiko',
+      'project unknown',
+    ]);
+    expect(within(rows[0]!).getAllByRole('cell')[1]?.textContent).toBe('4');
+    expect(within(rows[0]!).getByRole('button', { name: 'Show only this' })).toBeTruthy();
+    expect(within(rows[2]!).queryByRole('button')).toBeNull();
+    expect(within(rows[2]!).getByText('not selectable')).toBeTruthy();
+    const scope = screen.getByTestId('perproject-scope').textContent;
+    expect(scope).toContain('3 projects with usage, all time, costliest first.');
+    expect(scope).toContain('"project unknown" gathers usage whose session carries no project');
+  });
+
+  it('does not explain the no-project group when there is none', async () => {
+    routeFetch(() => jsonResponse(200, wholeSummary({ perProject: PROJECTS.slice(0, 1) })));
+    renderView();
+    await ready();
+    const scope = screen.getByTestId('perproject-scope').textContent;
+    expect(scope).toContain('1 project with usage, all time');
+    expect(scope).not.toContain('project unknown');
+  });
+
+  it('says an empty corpus has no project to list', async () => {
+    routeFetch(() => jsonResponse(200, costSummary()));
+    renderView();
+    await ready();
+    expect(screen.getByTestId('perproject-empty').textContent).toBe(
+      'No usage recorded yet, so there is no project to list.',
+    );
+    expect(screen.getByTestId('no-usage-note').textContent).toContain('an empty database');
+    expect(screen.getByText(/Nothing priced yet - no dollar flow to draw\./)).toBeTruthy();
+    expect(screen.getByText('No per-model usage recorded yet.')).toBeTruthy();
+    expect(screen.getByText('No daily usage recorded yet.')).toBeTruthy();
+    expect(screen.getByTestId('top-sessions-empty').textContent).toBe('No sessions recorded yet.');
+  });
+});
+
+describe('cost scope: a day window', () => {
+  it('turns "last 7 days" into concrete UTC days, today included', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('last7');
+    // Choosing is not applying: a half-made choice issues no read.
+    expect(summaryQueries()).toEqual(['?topN=5']);
+    apply();
+    await screen.findByTestId('cost-scope');
+    expect(summaryQueries()).toEqual(['?topN=5', '?topN=5&from=2026-12-13&to=2026-12-19']);
+  });
+
+  it('turns "today" into a one-day window and "last 30 days" into thirty', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain('Scope: on 2026-12-19 UTC.'),
+    );
+    choosePeriod('last30');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain(
+        'Scope: 2026-11-20 to 2026-12-19 UTC.',
+      ),
+    );
+    expect(summaryQueries().slice(1)).toEqual([
+      '?topN=5&from=2026-12-19&to=2026-12-19',
+      '?topN=5&from=2026-11-20&to=2026-12-19',
+    ]);
+  });
+
+  it('captions the totals with the window and says what the window does not reach', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('last7');
+    apply();
+    const note = (await screen.findByTestId('cost-scope')).textContent;
+    expect(note).toContain('Scope: 2026-12-13 to 2026-12-19 UTC.');
+    expect(note).toContain('Days are UTC calendar days, and both ends of the window are included.');
+    expect(note).toContain('the today and last-7-days tiles are left out');
+    expect(note).toContain(
+      'The local-time strip, the delegation savings and the agent burners are not: they cover every project and all time.',
+    );
+    const totals = within(screen.getByRole('group', { name: 'totals' }));
+    expect(totals.getAllByText('2026-12-13 to 2026-12-19 UTC')).toHaveLength(2);
+    expect(totals.queryByText('all time')).toBeNull();
+    // The tiles cut from `perDay` would relabel the window's rows: left out.
+    expect(screen.queryByRole('group', { name: 'recent windows' })).toBeNull();
+    // Each section the scope does not reach says so under its own heading.
+    for (const testId of ['savings-unscoped', 'burners-unscoped']) {
+      expect(screen.getByTestId(testId).textContent).toBe(
+        'Not narrowed by the scope chosen above - this section covers every project and all time.',
+      );
+    }
+    expect(screen.getByTestId('perproject-scope').textContent).toContain(
+      '3 projects with usage, 2026-12-13 to 2026-12-19 UTC, costliest first.',
+    );
+    expect(screen.getByTestId('top-sessions-scope').textContent).toContain(
+      'of the $1.25 total in this scope',
+    );
+  });
+
+  it('reports undated usage as outside the window, in all three figures', async () => {
+    routeFetch((query) =>
+      jsonResponse(
+        200,
+        echoScope(query, {
+          scope: costScope({
+            from: query.get('from'),
+            to: query.get('to'),
+            undatedExcluded: { tokens: 5000, costUsd: 0, unpricedTokens: 5000 },
+          }),
+        }),
+      ),
+    );
+    renderView();
+    await ready();
+    // With no window the block is all zeros and nothing is said.
+    expect(screen.queryByTestId('cost-scope')).toBeNull();
+    choosePeriod('today');
+    apply();
+    expect((await screen.findByTestId('cost-scope')).textContent).toContain(
+      '5,000 tokens carry no timestamp, belong to no day and are outside this window (priced at $0.00; 5,000 of them unpriced).',
+    );
+  });
+
+  it('says nothing about undated usage when there is none', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    expect((await screen.findByTestId('cost-scope')).textContent).not.toContain(
+      'carry no timestamp',
+    );
+  });
+
+  it('explains that the lower-bound caveats do not shrink with the window', async () => {
+    routeFetch((query) => jsonResponse(200, echoScope(query, { partialSessions: 2 })));
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    const note = (await screen.findByTestId('cost-scope')).textContent;
+    expect(note).toContain(
+      'The lower-bound caveats below are counted for the project, not for the window',
+    );
+    // ...and the caveat it points at is on the page.
+    expect(document.getElementById('cost-honesty')).not.toBeNull();
+  });
+
+  it('does not mention caveats that are not on the page', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    expect((await screen.findByTestId('cost-scope')).textContent).not.toContain(
+      'lower-bound caveats',
+    );
+  });
+
+  it('calls an empty window empty, not an empty database', async () => {
+    routeFetch((query) =>
+      jsonResponse(
+        200,
+        query.has('from')
+          ? costSummary({ scope: costScope({ from: query.get('from'), to: query.get('to') }) })
+          : wholeSummary(),
+      ),
+    );
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await screen.findByTestId('cost-scope');
+    expect(screen.getByTestId('no-usage-note').textContent).toBe(
+      'No usage in this scope - these zeros describe the scope chosen above, not the whole corpus.',
+    );
+    expect(screen.getByTestId('perproject-empty').textContent).toBe(
+      'No usage is dated on 2026-12-19 UTC.',
+    );
+    expect(
+      screen.getByText(/Nothing priced in this scope - no dollar flow to draw\./),
+    ).toBeTruthy();
+    expect(screen.getByText('No per-model usage in this scope.')).toBeTruthy();
+    expect(screen.getByText('No daily usage in this scope.')).toBeTruthy();
+    expect(screen.getByTestId('top-sessions-empty').textContent).toBe(
+      'No session has usage in this scope.',
+    );
+  });
+
+  it('names the scoped total when it cannot be reconciled with the diagram', async () => {
+    routeFetch((query) =>
+      jsonResponse(
+        200,
+        echoScope(query, { totals: { tokens: 50_000, costUsd: Number.NaN, unpricedTokens: 0 } }),
+      ),
+    );
+    renderView();
+    await ready();
+    expect(screen.getByTestId('flow-balance').textContent).toContain(
+      'The served all-time total is not a readable amount',
+    );
+    choosePeriod('today');
+    apply();
+    await screen.findByTestId('cost-scope');
+    expect(screen.getByTestId('flow-balance').textContent).toContain(
+      'The served total in this scope is not a readable amount',
+    );
+  });
+
+  it('resolves a relative period again at each read, not once at apply', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await screen.findByTestId('cost-scope');
+    // The tab stays open past UTC midnight; nothing re-reads on its own...
+    vi.spyOn(Date, 'now').mockReturnValue(NOON + 86_400_000);
+    expect(summaryQueries()).toHaveLength(2);
+    // ...and the captions keep naming the day the figures are for.
+    expect(screen.getByTestId('cost-scope').textContent).toContain('on 2026-12-19 UTC');
+    // An explicit re-read asks for the new today.
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh costs' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain('on 2026-12-20 UTC'),
+    );
+    expect(summaryQueries()[2]).toBe('?topN=5&from=2026-12-20&to=2026-12-20');
+  });
+});
+
+describe('cost scope: custom days', () => {
+  it('shows the two day inputs only for a custom period', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    expect(scopeForm().queryByLabelText('First day (UTC)')).toBeNull();
+    choosePeriod('custom');
+    expect(scopeForm().getByLabelText('First day (UTC)')).toBeTruthy();
+    expect(scopeForm().getByLabelText('Last day (UTC)')).toBeTruthy();
+    choosePeriod('last7');
+    expect(scopeForm().queryByLabelText('Last day (UTC)')).toBeNull();
+  });
+
+  it('asks for the days typed, leaving an empty bound open', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('custom');
+    fireEvent.change(scopeForm().getByLabelText('First day (UTC)'), {
+      target: { value: '2026-12-01' },
+    });
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain('Scope: from 2026-12-01 UTC.'),
+    );
+    fireEvent.change(scopeForm().getByLabelText('Last day (UTC)'), {
+      target: { value: '2026-12-10' },
+    });
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain(
+        'Scope: 2026-12-01 to 2026-12-10 UTC.',
+      ),
+    );
+    fireEvent.change(scopeForm().getByLabelText('First day (UTC)'), { target: { value: '' } });
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain(
+        'Scope: up to 2026-12-10 UTC.',
+      ),
+    );
+    expect(summaryQueries().slice(1)).toEqual([
+      '?topN=5&from=2026-12-01',
+      '?topN=5&from=2026-12-01&to=2026-12-10',
+      '?topN=5&to=2026-12-10',
+    ]);
+  });
+
+  it('refuses an inside-out period in the form and issues no read', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('custom');
+    fireEvent.change(scopeForm().getByLabelText('First day (UTC)'), {
+      target: { value: '2026-12-10' },
+    });
+    fireEvent.change(scopeForm().getByLabelText('Last day (UTC)'), {
+      target: { value: '2026-12-01' },
+    });
+    apply();
+    expect(screen.getByRole('alert').textContent).toBe('The first day is after the last day.');
+    expect(summaryQueries()).toEqual(['?topN=5']);
+    // Corrected, the message goes and the read is issued.
+    fireEvent.change(scopeForm().getByLabelText('Last day (UTC)'), {
+      target: { value: '2026-12-12' },
+    });
+    apply();
+    await screen.findByTestId('cost-scope');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(summaryQueries()[1]).toBe('?topN=5&from=2026-12-10&to=2026-12-12');
+  });
+
+  it('files a custom period with no bound as "all time"', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('custom');
+    apply();
+    await waitFor(() => expect(summaryQueries()).toHaveLength(2));
+    // No bound is no window: the same read as the whole corpus, and the form
+    // says what is applied rather than "custom" with two empty inputs.
+    expect(summaryQueries()[1]).toBe('?topN=5');
+    await waitFor(() =>
+      expect((scopeForm().getByLabelText('Period') as HTMLSelectElement).value).toBe('all'),
+    );
+    expect(scopeForm().queryByRole('button', { name: 'Clear scope' })).toBeNull();
+    expect(screen.queryByTestId('cost-scope')).toBeNull();
+  });
+});
+
+describe('cost scope: one project', () => {
+  it('narrows the page from the form, keeping the UTC day tiles', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    const note = (await screen.findByTestId('cost-scope')).textContent;
+    expect(summaryQueries()[1]).toBe('?topN=5&project=kiko');
+    expect(note).toContain('Scope: all time · kiko.');
+    expect(note).toContain(
+      'The totals, the UTC day tiles, the cost flow and the per-model, per-day and top-session tables are computed in this scope.',
+    );
+    expect(note).not.toContain('Days are UTC calendar days');
+    // A project keeps every day, so the today / last-7-days tiles still hold.
+    expect(screen.getByRole('group', { name: 'recent windows' })).toBeTruthy();
+    const totals = within(screen.getByRole('group', { name: 'totals' }));
+    expect(totals.getAllByText('all time · kiko')).toHaveLength(2);
+    expect(screen.getByTestId('savings-unscoped')).toBeTruthy();
+  });
+
+  it('goes back to every project from the form as well', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    choosePeriod('last7');
+    apply();
+    await screen.findByTestId('cost-scope');
+    chooseProject('');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain(
+        'Scope: 2026-12-13 to 2026-12-19 UTC.',
+      ),
+    );
+    // "All projects" sends no project at all - not an empty one, which the
+    // server would refuse.
+    expect(summaryQueries()[2]).toBe('?topN=5&from=2026-12-13&to=2026-12-19');
+  });
+
+  it('narrows the page from the per-project table, and back again', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    const row = (name: string) =>
+      within(
+        within(screen.getByRole('table', { name: 'cost per project' }))
+          .getByText(name)
+          .closest('tr')!,
+      );
+    fireEvent.click(row('kiko').getByRole('button', { name: 'Show only this' }));
+    await screen.findByTestId('cost-scope');
+    expect(summaryQueries()[1]).toBe('?topN=5&project=kiko');
+    // The form shows what the table applied.
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).value).toBe('kiko');
+    // The list still names the other projects; only the chosen row can undo.
+    expect(row('agenthropic').getByRole('button', { name: 'Show only this' })).toBeTruthy();
+    fireEvent.click(row('kiko').getByRole('button', { name: 'Show all projects' }));
+    await waitFor(() => expect(screen.queryByTestId('cost-scope')).toBeNull());
+    expect(summaryQueries()[2]).toBe('?topN=5');
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).value).toBe('');
+  });
+
+  it('keeps the window when a project is picked from the table', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('last7');
+    apply();
+    await screen.findByTestId('cost-scope');
+    fireEvent.click(
+      within(
+        within(screen.getByRole('table', { name: 'cost per project' }))
+          .getByText('agenthropic')
+          .closest('tr')!,
+      ).getByRole('button', { name: 'Show only this' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('cost-scope').textContent).toContain(
+        'Scope: 2026-12-13 to 2026-12-19 UTC · agenthropic.',
+      ),
+    );
+    expect(summaryQueries()[2]).toBe('?topN=5&from=2026-12-13&to=2026-12-19&project=agenthropic');
+    expect((scopeForm().getByLabelText('Period') as HTMLSelectElement).value).toBe('last7');
+  });
+
+  it('keeps offering the chosen project when the read found no usage for it', async () => {
+    // A window with nothing for kiko: the per-project list no longer names it.
+    routeFetch((query) =>
+      jsonResponse(
+        200,
+        echoScope(query, { perProject: query.has('from') ? PROJECTS.slice(0, 1) : PROJECTS }),
+      ),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    choosePeriod('today');
+    apply();
+    await screen.findByTestId('cost-scope');
+    const project = scopeForm().getByLabelText('Project') as HTMLSelectElement;
+    expect(project.value).toBe('kiko');
+    expect([...project.options].map((option) => option.textContent)).toEqual([
+      'All projects',
+      'agenthropic - $1.00',
+      'kiko - no usage in the last read',
+    ]);
+  });
+});
+
+describe('cost scope: clearing, loading and failing', () => {
+  it('clears the scope with one button and resets the form', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('custom');
+    fireEvent.change(scopeForm().getByLabelText('First day (UTC)'), {
+      target: { value: '2026-12-01' },
+    });
+    chooseProject('kiko');
+    apply();
+    await screen.findByTestId('cost-scope');
+    fireEvent.click(scopeForm().getByRole('button', { name: 'Clear scope' }));
+    await waitFor(() => expect(screen.queryByTestId('cost-scope')).toBeNull());
+    expect(summaryQueries()[2]).toBe('?topN=5');
+    expect((scopeForm().getByLabelText('Period') as HTMLSelectElement).value).toBe('all');
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).value).toBe('');
+    expect(scopeForm().queryByLabelText('First day (UTC)')).toBeNull();
+    expect(scopeForm().queryByRole('button', { name: 'Clear scope' })).toBeNull();
+  });
+
+  it('drops a validation message when the scope is cleared', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await screen.findByTestId('cost-scope');
+    choosePeriod('custom');
+    fireEvent.change(scopeForm().getByLabelText('First day (UTC)'), {
+      target: { value: '2026-12-10' },
+    });
+    fireEvent.change(scopeForm().getByLabelText('Last day (UTC)'), {
+      target: { value: '2026-12-01' },
+    });
+    apply();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(scopeForm().getByRole('button', { name: 'Clear scope' }));
+    await waitFor(() => expect(screen.queryByTestId('cost-scope')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the form while the first read is in flight', async () => {
+    const gate = deferred<Response>();
+    routeFetch(() => gate.promise);
+    renderView();
+    expect(screen.getByText('Loading cost summary…')).toBeTruthy();
+    // Usable before any project is known: the period needs no list.
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).options).toHaveLength(1);
+    gate.resolve(jsonResponse(200, wholeSummary()));
+    await ready();
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).options).toHaveLength(3);
+  });
+
+  it('captions the figures on screen with their own scope while a new one loads', async () => {
+    const gate = deferred<Response>();
+    routeFetch((query) => (query.has('from') ? gate.promise : jsonResponse(200, echoScope(query))));
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await waitFor(() => expect(summaryQueries()).toHaveLength(2));
+    // The form says "today"; the figures are still the whole corpus's, and
+    // nothing on the page may call them today's.
+    expect((scopeForm().getByLabelText('Period') as HTMLSelectElement).value).toBe('today');
+    expect(screen.queryByTestId('cost-scope')).toBeNull();
+    expect(
+      within(screen.getByRole('group', { name: 'totals' })).getAllByText('all time'),
+    ).toHaveLength(2);
+    gate.resolve(
+      jsonResponse(
+        200,
+        wholeSummary({ scope: costScope({ from: '2026-12-19', to: '2026-12-19' }) }),
+      ),
+    );
+    await screen.findByTestId('cost-scope');
+    expect(
+      within(screen.getByRole('group', { name: 'totals' })).getAllByText('on 2026-12-19 UTC'),
+    ).toHaveLength(2);
+  });
+
+  it('keeps the form, the project list and a way out when a scoped read fails', async () => {
+    routeFetch((query) =>
+      query.has('project')
+        ? jsonResponse(500, { error: 'boom' })
+        : jsonResponse(200, echoScope(query)),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await screen.findByText(/Could not load cost summary/);
+    // The projects of the last good read are still on offer, and the scope
+    // that failed can be cleared without retrying it.
+    expect((scopeForm().getByLabelText('Project') as HTMLSelectElement).options).toHaveLength(3);
+    fireEvent.click(scopeForm().getByRole('button', { name: 'Clear scope' }));
+    await ready();
+    expect(summaryQueries()).toEqual(['?topN=5', '?topN=5&project=kiko', '?topN=5']);
+    expect(screen.queryByTestId('cost-scope')).toBeNull();
+  });
+});

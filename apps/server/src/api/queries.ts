@@ -31,9 +31,11 @@ export {
   type SessionListFilter,
 } from './read-models/sessions';
 export {
+  type CostSummaryFilter,
   type CostSummaryProbe,
   getCostSummary,
   getSessionProjectSlug,
+  isUtcDay,
   listSessionCostsAtLeast,
   type SessionCostRow,
   sessionExists,

@@ -133,16 +133,83 @@ export const CostCoverageSchema = Type.Object(
 
 export type CostCoverageDto = Static<typeof CostCoverageSchema>;
 
-/** `GET /api/cost/summary` response. */
+/**
+ * The scope a cost summary was asked for and answered in (2026-12-19).
+ *
+ * Echoed, never implied: a payload that names its own window cannot be read as
+ * "all time" when it is one week, or as "every project" when it is one.
+ */
+export const CostScopeSchema = Type.Object(
+  {
+    /**
+     * First and last UTC calendar day of the window (`YYYY-MM-DD`), both
+     * inclusive, exactly as asked; null is "no bound on that side". The day is
+     * the usage rows' UTC day, the same basis as {@link DailyCostSchema} - never
+     * the viewer's local day.
+     */
+    from: nullable(Type.String()),
+    to: nullable(Type.String()),
+    /** The exact project slug the figures are limited to; null is every project. */
+    project: nullable(Type.String()),
+    /**
+     * What a day window cannot see: usage with no timestamp (`day: 'unknown'`)
+     * belongs to no day, so a window leaves it out of every figure. This is how
+     * much, inside the project scope. All zeros when no window was asked - that
+     * usage is then in the figures, as the `unknown` row of `perDay`.
+     */
+    undatedExcluded: CostTotalsSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type CostScopeDto = Static<typeof CostScopeSchema>;
+
+/** One project's usage inside the day window - see `perProject`. */
+export const ProjectCostSchema = Type.Object(
+  {
+    /**
+     * `sessions.project_slug`. Null gathers usage whose session carries no slug
+     * or has no `sessions` row at all - a group the `project` filter cannot
+     * select, and shown so that the rows add up to the window's total.
+     */
+    projectSlug: nullable(Type.String()),
+    /** Sessions of the project with at least one usage row in the window. */
+    sessions: Type.Integer({ minimum: 0 }),
+    tokens: Type.Integer({ minimum: 0 }),
+    costUsd: Type.Number({ minimum: 0 }),
+    unpricedTokens: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+export type ProjectCostDto = Static<typeof ProjectCostSchema>;
+
+/**
+ * `GET /api/cost/summary` response.
+ *
+ * Amended 2026-12-19: the route takes an optional day window (`from`, `to`) and
+ * an optional `project`. `totals`, `perModel`, `perDay`, `topSessions`,
+ * `sessionCount` and `hasMore` are all computed inside that scope, which the
+ * payload echoes in `scope`. With no filter the scope is the whole corpus and
+ * every figure is what it was before the amendment.
+ */
 export const CostSummaryResponseSchema = Type.Object(
   {
+    scope: CostScopeSchema,
     totals: CostTotalsSchema,
     perModel: Type.Array(ModelCostSchema),
     perDay: Type.Array(DailyCostSchema),
-    /** The `topN` costliest sessions - a slice of the corpus, ordered by cost. */
+    /**
+     * Usage by project inside the day window, costliest first - and
+     * deliberately NOT narrowed by the `project` filter. It is the list a
+     * reader picks a project from, so it has to keep naming the others while
+     * one is selected; with no `project` its rows add up to `totals`.
+     */
+    perProject: Type.Array(ProjectCostSchema),
+    /** The `topN` costliest sessions in scope - a slice, ordered by cost. */
     topSessions: Type.Array(SessionCostSchema),
     /**
-     * How many sessions the corpus holds with any priced or unpriced usage - the
+     * How many sessions in scope hold any priced or unpriced usage - the
      * population `topSessions` was cut from, not the length of the slice. With
      * this the client can state "5 of 51" instead of hedging that five might
      * be all there is; before it, the payload could not tell a corpus of exactly
@@ -152,11 +219,17 @@ export const CostSummaryResponseSchema = Type.Object(
     /** `true` when `sessionCount` exceeds the slice - the table is truncated. */
     hasMore: Type.Boolean(),
     /**
-     * Sessions marked partial (see {@link SessionPartialSchema}) anywhere in
-     * the corpus. Non-zero means `totals` is a lower bound.
+     * Sessions marked partial (see {@link SessionPartialSchema}). Non-zero
+     * means `totals` is a lower bound.
+     *
+     * SCOPE of this and the three counts below: narrowed by `project`, never
+     * by the day window. What a partial session, a dropped record or a skipped
+     * line is missing cannot be dated, so it cannot be shown to fall outside a
+     * window; counting it for every window overstates the doubt at worst, and
+     * never understates it.
      */
     partialSessions: Type.Integer({ minimum: 0 }),
-    /** Usage records excluded corpus-wide because they had no `message.id`. */
+    /** Usage records excluded because they had no `message.id` (same scope). */
     usageRecordsDropped: Type.Integer({ minimum: 0 }),
     /**
      * Sessions whose latest parse skipped at least one non-JSON transcript line
@@ -167,6 +240,11 @@ export const CostSummaryResponseSchema = Type.Object(
      */
     sessionsWithMalformedLines: Type.Integer({ minimum: 0 }),
     malformedLinesSkipped: Type.Integer({ minimum: 0 }),
+    /**
+     * Always corpus-wide, whatever the scope: the ingest seam counts sessions
+     * it could not read, and a session that never ingested has no project and
+     * no day to filter on.
+     */
     coverage: Type.Optional(CostCoverageSchema),
   },
   { additionalProperties: false },

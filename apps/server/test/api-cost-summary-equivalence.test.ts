@@ -37,7 +37,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { PricingEntry } from '@agenthropic/core';
 import { getFixture, type Fixture } from '@agenthropic/test-fixtures';
 import type { CostSummaryDto } from '@agenthropic/shared';
-import { getCostSummary, type CostSummaryProbe } from '../src/api/queries';
+import { getCostSummary, type CostSummaryFilter, type CostSummaryProbe } from '../src/api/queries';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import { runCorpusIngest } from '../src/corpus/ingest-corpus';
 import { buildServer } from '../src/server';
@@ -200,7 +200,11 @@ function addInto(into: Map<string, OracleTotals>, key: string, delta: OracleTota
  * separately, by the test that drops the canonicalizing trigger and asserts
  * `readRateTable` throws rather than silently picking a winner.
  */
-function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
+function ledgerOracle(
+  db: SqliteDatabase,
+  topN = TOP_N,
+  scope: CostSummaryFilter = {},
+): CostSummaryDto {
   const usage = db
     .prepare('SELECT session_id, model, bucket, tokens, occurred_at FROM token_usage')
     .all() as LedgerUsageRow[];
@@ -259,6 +263,20 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
       byText(a.rateEffectiveFrom, b.rateEffectiveFrom),
   );
 
+  // THE SCOPE (2026-12-19), re-derived here from its definition rather than
+  // from the production loop: a group is in the WINDOW when it has a day and
+  // that day lies inside the inclusive bounds; it is in the PROJECT when its
+  // session's slug is the one asked for. `perProject` counts the window and
+  // ignores the project; everything else needs both; and a windowed read sets
+  // the undated groups of the project aside instead of losing them. Skipping
+  // a group never reorders the ones that remain, so the sums stay exact.
+  const projectOf = db.prepare('SELECT project_slug FROM sessions WHERE id = ?');
+  const slugOf = (sessionId: string): string | null =>
+    (projectOf.get(sessionId) as { project_slug: string | null } | undefined)?.project_slug ?? null;
+  const windowed = scope.from !== undefined || scope.to !== undefined;
+  const undatedExcluded: OracleTotals = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  const byProject = new Map<string | null, OracleTotals & { readonly ids: Set<string> }>();
+
   const totals: OracleTotals = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
   const byModel = new Map<string, OracleTotals>();
   const byDay = new Map<string, OracleTotals>();
@@ -272,6 +290,36 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
             costUsd: (group.tokens * group.rate) / 1_000_000,
             unpricedTokens: 0,
           };
+    const slug = slugOf(group.sessionId);
+    const inProject = scope.project === undefined || slug === scope.project;
+    const dated = group.day !== 'unknown';
+    const inWindow =
+      !windowed ||
+      (dated &&
+        (scope.from === undefined || group.day >= scope.from) &&
+        (scope.to === undefined || group.day <= scope.to));
+    if (windowed && !dated && inProject) {
+      undatedExcluded.tokens += delta.tokens;
+      undatedExcluded.costUsd += delta.costUsd;
+      undatedExcluded.unpricedTokens += delta.unpricedTokens;
+    }
+    if (!inWindow) {
+      continue;
+    }
+    const project = byProject.get(slug) ?? {
+      tokens: 0,
+      costUsd: 0,
+      unpricedTokens: 0,
+      ids: new Set<string>(),
+    };
+    project.tokens += delta.tokens;
+    project.costUsd += delta.costUsd;
+    project.unpricedTokens += delta.unpricedTokens;
+    project.ids.add(group.sessionId);
+    byProject.set(slug, project);
+    if (!inProject) {
+      continue;
+    }
     totals.tokens += delta.tokens;
     totals.costUsd += delta.costUsd;
     totals.unpricedTokens += delta.unpricedTokens;
@@ -289,6 +337,22 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
         Number(aKey === 'unknown') - Number(bKey === 'unknown') || byText(bKey, aKey),
     )
     .map(([day, bucket]) => ({ day, ...bucket }));
+  // Costliest first; on equal cost the named projects before the "no project"
+  // group, and two named ones by slug.
+  const perProject = [...byProject]
+    .sort(([aKey, a], [bKey, b]) => {
+      if (a.costUsd !== b.costUsd) return b.costUsd - a.costUsd;
+      if (aKey === null) return 1;
+      if (bKey === null) return -1;
+      return byText(aKey, bKey);
+    })
+    .map(([projectSlug, bucket]) => ({
+      projectSlug,
+      sessions: bucket.ids.size,
+      tokens: bucket.tokens,
+      costUsd: bucket.costUsd,
+      unpricedTokens: bucket.unpricedTokens,
+    }));
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
     .slice(0, topN);
@@ -296,18 +360,27 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
     `SELECT title, project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
        FROM sessions WHERE id = ?`,
   );
-  const honesty = db
-    .prepare(
-      `SELECT
-         (SELECT COUNT(*) FROM sessions WHERE partial_reason IS NOT NULL) AS p,
-         (SELECT COALESCE(SUM(usage_records_dropped), 0) FROM sessions) AS d`,
-    )
-    .get() as { p: number; d: number };
-  // OPS-14, read in JS rather than with json_extract, so the oracle does not
-  // share the query's SQL: a non-negative integer counts, anything else is 0.
-  const malformedPerSession = (
-    db.prepare('SELECT format_census FROM sessions').all() as { format_census: string | null }[]
-  ).map(({ format_census }) => {
+  // The lower-bound counts follow the PROJECT and never the window: what a
+  // partial session is missing has no date. Filtered in JS, so the oracle
+  // shares neither the query's WHERE nor its json_extract.
+  const honestyRows = (
+    db
+      .prepare(
+        'SELECT project_slug, partial_reason, usage_records_dropped, format_census FROM sessions',
+      )
+      .all() as {
+      project_slug: string | null;
+      partial_reason: string | null;
+      usage_records_dropped: number;
+      format_census: string | null;
+    }[]
+  ).filter((row) => scope.project === undefined || row.project_slug === scope.project);
+  const honesty = {
+    p: honestyRows.filter((row) => row.partial_reason !== null).length,
+    d: honestyRows.reduce((sum, row) => sum + row.usage_records_dropped, 0),
+  };
+  // OPS-14: a non-negative integer counts, anything else is 0.
+  const malformedPerSession = honestyRows.map(({ format_census }) => {
     const census: unknown = format_census === null ? null : JSON.parse(format_census);
     const lines =
       census !== null && typeof census === 'object'
@@ -316,9 +389,16 @@ function ledgerOracle(db: SqliteDatabase, topN = TOP_N): CostSummaryDto {
     return Number.isInteger(lines) && (lines as number) > 0 ? (lines as number) : 0;
   });
   return {
+    scope: {
+      from: scope.from ?? null,
+      to: scope.to ?? null,
+      project: scope.project ?? null,
+      undatedExcluded,
+    },
     totals,
     perModel,
     perDay,
+    perProject,
     topSessions: top.map(([sessionId, bucket]) => {
       // A session in `token_usage` with no `sessions` row keeps a null slug,
       // and reads as whole with nothing dropped.
@@ -941,9 +1021,16 @@ describe('cost summary equals an uncached scan (M-19)', () => {
 
     const summary = getCostSummary(temp.db, TOP_N);
     expect(summary).toEqual({
+      scope: {
+        from: null,
+        to: null,
+        project: null,
+        undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      },
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
       perModel: [],
       perDay: [],
+      perProject: [],
       topSessions: [],
       sessionCount: 0,
       hasMore: false,
@@ -1139,6 +1226,97 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       'sc-span',
       'sc-edge',
     ]);
+  });
+
+  it('serves every scope of the scenario matrix exactly as the ledger says', async () => {
+    // The scope (2026-12-19) is applied on top of the same pinned scan, so it
+    // gets the same proof: for each window and project, the bytes served and
+    // the read-model value both equal a summary re-derived from the ledger
+    // with the scope applied from its definition. Exact `toEqual` - skipping
+    // a group must not reorder the sum of the ones that stay.
+    const temp = seedScenarioDatabase();
+    const dayOne = DAY_ONE.slice(0, 10);
+    const dayTwo = DAY_TWO.slice(0, 10);
+    const scopes: CostSummaryFilter[] = [
+      { from: dayOne, to: dayOne },
+      { from: dayTwo },
+      { to: '2025-12-31' },
+      { from: '2025-12-31', to: dayTwo },
+      { from: '2030-01-01' },
+      { project: 'proj-buckets' },
+      { project: 'proj-span', from: dayTwo, to: dayTwo },
+      { project: 'proj-buckets', to: dayOne },
+      { project: 'no-such-project' },
+    ];
+    const app = buildServer({ token: TEST_TOKEN, schemaVersion: 7, db: temp.db });
+    try {
+      for (const scope of scopes) {
+        const oracle = ledgerOracle(temp.db, TOP_N, scope);
+        expect(getCostSummary(temp.db, TOP_N, undefined, scope), JSON.stringify(scope)).toEqual(
+          oracle,
+        );
+        const query = new URLSearchParams({ topN: String(TOP_N), ...scope });
+        const response = await app.inject({
+          method: 'GET',
+          url: `/api/cost/summary?${query.toString()}`,
+          headers: { authorization: `Bearer ${TEST_TOKEN}` },
+        });
+        expect(response.statusCode, JSON.stringify(scope)).toBe(200);
+        expect(response.json(), JSON.stringify(scope)).toEqual(oracle);
+      }
+    } finally {
+      await app.close();
+    }
+
+    // Guard the guard: the scopes must cut the matrix, not all answer alike.
+    const whole = ledgerOracle(temp.db);
+    const oneDay = ledgerOracle(temp.db, TOP_N, { from: dayOne, to: dayOne });
+    expect(oneDay.totals.tokens).toBeGreaterThan(0);
+    expect(oneDay.totals.tokens).toBeLessThan(whole.totals.tokens);
+    expect(oneDay.perDay.map((entry) => entry.day)).toEqual([dayOne]);
+    // The 300 undated tokens of `sc-buckets` are set aside, not dropped.
+    expect(oneDay.scope.undatedExcluded.tokens).toBe(300);
+    const oneProject = ledgerOracle(temp.db, TOP_N, { project: 'proj-buckets' });
+    expect(oneProject.sessionCount).toBe(1);
+    // The project filter leaves the per-project list whole.
+    expect(oneProject.perProject).toEqual(whole.perProject);
+    expect(whole.perProject.map((entry) => entry.projectSlug)).toEqual([
+      'proj-buckets',
+      'proj-span',
+      null,
+    ]);
+    expect(ledgerOracle(temp.db, TOP_N, { from: '2030-01-01' }).perProject).toEqual([]);
+  });
+
+  it('serves every scope of the ingested corpus exactly as the ledger says', () => {
+    // The same proof over rows that came through the real ingest: fixture
+    // sessions under one project, plus a usage-only session with no `sessions`
+    // row, which belongs to the "no project" group.
+    const { temp } = seedRichDatabase();
+    const scopes: CostSummaryFilter[] = [
+      { from: '2026-05-05', to: '2026-05-05' },
+      { from: '2026-05-06' },
+      { to: '2019-12-31' },
+      { project: SLUG },
+      { project: SLUG, from: '2026-05-05' },
+    ];
+    for (const scope of scopes) {
+      expect(getCostSummary(temp.db, TOP_N, undefined, scope), JSON.stringify(scope)).toEqual(
+        ledgerOracle(temp.db, TOP_N, scope),
+      );
+    }
+    const whole = getCostSummary(temp.db, TOP_N);
+    expect(whole.perProject.map((entry) => entry.projectSlug).sort()).toEqual([SLUG, null].sort());
+    // Every dollar of the totals lands in exactly one project group. The two
+    // sums add the same terms in different orders, so they are compared the
+    // way the pre-cutover scan is: closely, not bit for bit.
+    expect(whole.perProject.reduce((sum, entry) => sum + entry.costUsd, 0)).toBeCloseTo(
+      whole.totals.costUsd,
+      9,
+    );
+    expect(whole.perProject.reduce((sum, entry) => sum + entry.tokens, 0)).toBe(
+      whole.totals.tokens,
+    );
   });
 
   it('prices a row landing exactly on the rate instant at the NEW rate', async () => {

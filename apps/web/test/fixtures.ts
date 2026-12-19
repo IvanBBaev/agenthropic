@@ -12,9 +12,11 @@ import type {
   ChangesDto,
   CompactionSegmentDto,
   CostAnalysisDto,
+  CostScopeDto,
   CostSummaryDto,
   GlobalDagDto,
   OrchestrationEdgeDto,
+  ProjectCostDto,
   SessionCostDto,
   SessionListDto,
   SessionPartialDto,
@@ -184,9 +186,13 @@ export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummar
   const topSessions = overrides.topSessions ?? [];
   const sessionCount = overrides.sessionCount ?? topSessions.length;
   return {
+    // The whole corpus by default: a fixture that defaulted to a window would
+    // caption every total in every test with a scope nobody asked for.
+    scope: costScope(),
     totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
     perModel: [],
     perDay: [],
+    perProject: [],
     partialSessions: 0,
     usageRecordsDropped: 0,
     sessionsWithMalformedLines: 0,
@@ -195,6 +201,29 @@ export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummar
     topSessions,
     sessionCount,
     hasMore: overrides.hasMore ?? sessionCount > topSessions.length,
+  };
+}
+
+/** The scope of a cost summary - no window, no project, nothing left out. */
+export function costScope(overrides: Partial<CostScopeDto> = {}): CostScopeDto {
+  return {
+    from: null,
+    to: null,
+    project: null,
+    undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    ...overrides,
+  };
+}
+
+/** One `perProject` row of the cost summary. */
+export function projectCost(overrides: Partial<ProjectCostDto> = {}): ProjectCostDto {
+  return {
+    projectSlug: 'agenthropic',
+    sessions: 1,
+    tokens: 1000,
+    costUsd: 1,
+    unpricedTokens: 0,
+    ...overrides,
   };
 }
 

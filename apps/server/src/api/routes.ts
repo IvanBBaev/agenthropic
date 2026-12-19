@@ -47,6 +47,7 @@ import { getCostReconciliation } from './cost-reconciliation';
 import { MAX_ID_LENGTH } from '../limits';
 import {
   ISO_INSTANT_PATTERN,
+  type CostSummaryFilter,
   countSessions,
   getAggregateDelegationSavings,
   getChanges,
@@ -55,6 +56,7 @@ import {
   getSessionDetail,
   getSessionEvents,
   getSessionTree,
+  isUtcDay,
   listSessions,
   normalizeSinceInstant,
   sessionExists,
@@ -124,12 +126,60 @@ const SessionParamsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * The shape of a UTC calendar day in a query string. The pattern only fixes
+ * the spelling; the handler then refuses a day the calendar does not have
+ * (`2026-02-30`), which the pattern cannot see.
+ */
+const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
+
+/**
+ * `/api/cost/summary` (amended 2026-12-19): besides `topN`, an optional day
+ * window and an optional project. `from` and `to` are UTC calendar days, both
+ * inclusive, either one alone leaving the other side open; `project` is an
+ * exact `project_slug`, matched literally. All three absent is the whole
+ * corpus, the answer this route always gave.
+ */
 const CostQuerySchema = Type.Object(
   {
     topN: Type.Integer({ minimum: 1, maximum: MAX_COST_TOP_N, default: DEFAULT_COST_TOP_N }),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
   },
   { additionalProperties: false },
 );
+
+/**
+ * The cost filter a request asked for, or the sentence that refuses it. The
+ * two checks the schema cannot make: that each bound is a day the calendar
+ * has, and that the window is not inside out. An inverted window is refused
+ * rather than answered as empty - "nothing was spent" and "you asked for no
+ * days" are different answers, and the second is the caller's mistake.
+ */
+function costFilterOf(query: {
+  readonly from?: string;
+  readonly to?: string;
+  readonly project?: string;
+}): CostSummaryFilter | { readonly error: string } {
+  const { from, to, project } = query;
+  for (const [name, value] of [
+    ['from', from],
+    ['to', to],
+  ] as const) {
+    if (value !== undefined && !isUtcDay(value)) {
+      return { error: `The \`${name}\` parameter must be a UTC calendar day, YYYY-MM-DD.` };
+    }
+  }
+  if (from !== undefined && to !== undefined && from > to) {
+    return { error: 'The `from` day must not be after the `to` day.' };
+  }
+  return {
+    ...(from === undefined ? {} : { from }),
+    ...(to === undefined ? {} : { to }),
+    ...(project === undefined ? {} : { project }),
+  };
+}
 
 const DagQuerySchema = Type.Object(
   {
@@ -488,8 +538,12 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         },
       },
     },
-    async (request) => {
-      const summary = getCostSummary(db, request.query.topN);
+    async (request, reply) => {
+      const filter = costFilterOf(request.query);
+      if ('error' in filter) {
+        return reply.code(400).send({ error: filter.error });
+      }
+      const summary = getCostSummary(db, request.query.topN, undefined, filter);
       // Attached here rather than inside getCostSummary: the query answers
       // "what do the stored rows say", and what ingest could NOT store is not
       // knowable from those rows. Keeping the seam at the route means the
@@ -520,6 +574,11 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       // are absent from it. The watcher asks the database on every call, so
       // the split is as fresh as the rows. `totals` remains a lower bound
       // whenever `sessionsExcluded` is non-zero, and the UI copy says so.
+      //
+      // AMENDED 2026-12-19 (the scope filter). These counts stay corpus-wide
+      // under any filter: a session that never ingested has no project and no
+      // day to filter on, so the seam cannot say which scope it would have
+      // been in. A filtered total is a lower bound for the same reason.
       const exclusions = options.ingestExclusions?.();
       return exclusions === undefined
         ? summary

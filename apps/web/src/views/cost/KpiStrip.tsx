@@ -11,6 +11,7 @@ import { computeCostWindows, costWindowsClockMs } from '../cost-windows';
 import type { WindowTotals } from '../cost-windows';
 import { DroppedUsageNote, MalformedLinesNote, PartialAggregateNote } from '../session-honesty';
 import { UnpricedModelsBanner } from '../unpriced';
+import { isScoped, scopeNote } from './scope';
 import { COST_HONESTY_ID, plural, REFRESH_LABEL } from './shared';
 
 /**
@@ -126,7 +127,11 @@ function staleClause(coverage: {
   return ` ${String(sessionsStale)} of those ${sessionsStale === 1 ? 'is' : 'are'} in these totals at an older extent, from an earlier pass that succeeded; ${absentText} absent from them entirely.`;
 }
 
-/** The all-time totals row, the coverage banners and the honesty note. */
+/**
+ * The totals row, the coverage banners and the honesty note. The totals are
+ * all-time unless the summary was asked for a scope; each tile is captioned
+ * with the scope the summary itself reports (2026-12-19).
+ */
 export function TotalsKpis({
   summary,
   hasCostHonesty,
@@ -153,7 +158,7 @@ export function TotalsKpis({
         <div className="kpi">
           <span className="kpi-label">Total cost</span>
           <span className="kpi-value">{formatUsd(summary.totals.costUsd)}</span>
-          <span className="muted kpi-note">all time</span>
+          <span className="muted kpi-note">{scopeNote(summary.scope)}</span>
           {/*
             AMENDED 2026-09-08 (CV-4). `> 0` treated an unpriced count that
             arrived unreadable exactly as it treats a measured zero: the note
@@ -176,7 +181,7 @@ export function TotalsKpis({
         <div className="kpi">
           <span className="kpi-label">Total tokens</span>
           <span className="kpi-value">{formatTokens(summary.totals.tokens)}</span>
-          <span className="muted kpi-note">all time</span>
+          <span className="muted kpi-note">{scopeNote(summary.scope)}</span>
         </div>
         <div className="kpi" data-testid="kpi-unpriced">
           <span className="kpi-label">Unpriced tokens</span>
@@ -189,7 +194,11 @@ export function TotalsKpis({
         </div>
         {nothingRecorded && (
           <p className="empty-state" data-testid="no-usage-note">
-            No usage recorded yet - these zeros are an empty database, not a measured $0.00.
+            {/* 2026-12-19: an empty SCOPE is not an empty database, and the
+                sentence must not say the second while meaning the first. */}
+            {isScoped(summary.scope)
+              ? 'No usage in this scope - these zeros describe the scope chosen above, not the whole corpus.'
+              : 'No usage recorded yet - these zeros are an empty database, not a measured $0.00.'}
           </p>
         )}
       </div>

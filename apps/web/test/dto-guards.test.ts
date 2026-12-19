@@ -32,8 +32,10 @@ import {
   agentSavings,
   compactionSegment,
   costAnalysis,
+  costScope,
   costSummary,
   globalDag,
+  projectCost,
   sessionList,
   sessionSummary,
   sessionTree,
@@ -286,6 +288,82 @@ describe('isCostSummary', () => {
   it.each(['perModel', 'perDay', 'topSessions'] as const)('refuses a missing `%s` array', (key) => {
     expect(isCostSummary(omit(costSummary(), key))).toBe(false);
   });
+
+  it('refuses a summary with no `scope`, which would be captioned "all time"', () => {
+    // The shape a server from before the filter sends. Its figures may well
+    // be all-time, but nothing in the payload says so, and the page captions
+    // every total from this block.
+    expect(isCostSummary(omit(costSummary(), 'scope'))).toBe(false);
+    expect(isCostSummary(body({ ...costSummary(), scope: null }))).toBe(false);
+    expect(isCostSummary(body({ ...costSummary(), scope: 'all time' }))).toBe(false);
+  });
+
+  it('accepts a scope with a window and a project', () => {
+    expect(
+      isCostSummary(
+        body(
+          costSummary({
+            scope: costScope({
+              from: '2026-12-13',
+              to: '2026-12-19',
+              project: 'agenthropic',
+              undatedExcluded: { tokens: 800, costUsd: 0, unpricedTokens: 800 },
+            }),
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['from', 'to', 'project'] as const)(
+    'refuses a scope whose `%s` is absent or not text',
+    (key) => {
+      const summary = costSummary();
+      expect(isCostSummary(body({ ...summary, scope: omit(summary.scope, key) }))).toBe(false);
+      expect(isCostSummary(body({ ...summary, scope: { ...summary.scope, [key]: 7 } }))).toBe(
+        false,
+      );
+    },
+  );
+
+  it('refuses a scope with no `undatedExcluded`, or one missing a figure', () => {
+    const summary = costSummary();
+    expect(isCostSummary(body({ ...summary, scope: omit(summary.scope, 'undatedExcluded') }))).toBe(
+      false,
+    );
+    expect(
+      isCostSummary(
+        body({
+          ...summary,
+          scope: {
+            ...summary.scope,
+            undatedExcluded: omit(summary.scope.undatedExcluded, 'tokens'),
+          },
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('refuses a missing `perProject` array', () => {
+    expect(isCostSummary(omit(costSummary(), 'perProject'))).toBe(false);
+  });
+
+  it('accepts per-project rows, the no-project group included', () => {
+    expect(
+      isCostSummary(
+        body(costSummary({ perProject: [projectCost(), projectCost({ projectSlug: null })] })),
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['sessions', 'tokens', 'costUsd', 'unpricedTokens'] as const)(
+    'refuses a per-project row with no `%s`',
+    (key) => {
+      expect(
+        isCostSummary(body(costSummary({ perProject: [omit(projectCost(), key) as never] }))),
+      ).toBe(false);
+    },
+  );
 
   it('refuses a per-model row with no `costUsd`', () => {
     expect(

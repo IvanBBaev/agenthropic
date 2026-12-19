@@ -34,9 +34,11 @@ import {
   ChangesResponseSchema,
   CompactionSegmentSchema,
   CostAnalysisSchema,
+  CostScopeSchema,
   CostSummaryResponseSchema,
   GlobalDagResponseSchema,
   OrchestrationEdgeDtoSchema,
+  ProjectCostSchema,
   SessionCostSchema,
   SessionListResponseSchema,
   SessionOutcomeCauseCountsSchema,
@@ -128,7 +130,24 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [
       fixtures.costSummary(),
       fixtures.costSummary({ topSessions: [fixtures.sessionCost()] }),
+      fixtures.costSummary({
+        scope: fixtures.costScope({ from: '2026-07-10', project: 'agenthropic' }),
+        perProject: [fixtures.projectCost(), fixtures.projectCost({ projectSlug: null })],
+      }),
     ],
+  },
+  {
+    name: 'costScope',
+    schema: CostScopeSchema,
+    samples: () => [
+      fixtures.costScope(),
+      fixtures.costScope({ from: '2026-07-10', to: '2026-07-12', project: 'agenthropic' }),
+    ],
+  },
+  {
+    name: 'projectCost',
+    schema: ProjectCostSchema,
+    samples: () => [fixtures.projectCost(), fixtures.projectCost({ projectSlug: null })],
   },
   {
     name: 'sessionCost',
@@ -308,7 +327,10 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   },
   {
     label: 'fixture costSummary',
-    body: fixtures.costSummary({ topSessions: [fixtures.sessionCost()] }),
+    body: fixtures.costSummary({
+      topSessions: [fixtures.sessionCost()],
+      perProject: [fixtures.projectCost()],
+    }),
   },
   { label: 'fixture aggregateSavings', body: fixtures.aggregateSavings() },
   {

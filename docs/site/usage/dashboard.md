@@ -611,6 +611,44 @@ The Last 7 days tile is deliberately weaker in the same situation: six of its da
 whatever happened to the seventh, so it prints its figure with a note rather than withholding
 it.
 
+### The scope: a period and a project
+
+*(Added 2026-12-19.)* Above the totals is a small form with two controls. **Period** is
+All time, Today, Last 7 days, Last 30 days or Custom days; **Project** lists every
+project with usage and what it cost. **Apply** re-reads the summary for that scope, and
+**Clear scope** goes back to the whole corpus.
+
+- **Days are UTC calendar days**, the server's day basis, and the form says so on every
+  option. Both ends of a window are included. "Last 7 days" is today and the six days
+  before it. A custom period can leave either end open.
+- **A relative period is resolved when the read is issued.** A tab left open past UTC
+  midnight keeps the window it asked for until you press *Refresh costs*; the captions
+  keep naming the days the figures are for.
+- **Every caption comes from the answer, not from the form.** The server returns the
+  scope it applied, and the totals tiles, the top-sessions sentence and the scope line
+  are written from that. While a new scope is loading, the figures still on screen keep
+  the caption of the scope they were computed in.
+- **What the scope narrows:** the totals, the cost flow, and the per-model, per-day and
+  top-session tables. Inside a day window the *Today (UTC)* and *Last 7 days (UTC)* tiles
+  are left out: they are cut from the per-day rows, which are then the window's own, so
+  a "last 7 days" tile over a one-day window would print one day under a week's label.
+  With only a project chosen they stay, and are that project's.
+- **What it does not narrow:** the local-time strip at the top, the delegation savings
+  and the agent burners. They are read from other endpoints that take no such filter, so
+  they stay whole-corpus, and each says so under its heading while a scope is applied.
+- **Undated usage** has no day. Inside a day window it is left out of the totals and the
+  scope line reports how much, instead of dropping it without a word.
+- **The lower-bound caveats do not shrink with a window.** Partial sessions, dropped
+  usage records and skipped lines are counted for the chosen project, never for the
+  window: what they are missing cannot be dated.
+
+The **Per project** table lists usage per project inside the chosen window, costliest
+first, with the number of sessions behind each row. *Show only this* narrows the page to
+that project; on the chosen row the button becomes *Show all projects*. The table is not
+narrowed by the project filter, so the other projects stay listed while one is selected.
+Usage whose session carries no project is gathered in one "project unknown" row, which
+cannot be selected.
+
 ### Top agent burners — ranked by tokens, not by dollars
 
 Q2 asks which agent burned the most. The sankey answers it in SVG `<title>` tooltips,

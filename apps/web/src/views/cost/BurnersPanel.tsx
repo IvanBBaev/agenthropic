@@ -2,6 +2,7 @@
  * The cost view's "top agent burners" table (M-8). Split out of CostView.tsx
  * in UX-16 (2026-11-19).
  */
+import type { ReactNode } from 'react';
 import type { GlobalDagDto } from '../../dto';
 import {
   agentDescription,
@@ -139,10 +140,18 @@ function BurnersPanel({ dag }: { readonly dag: GlobalDagDto }) {
 }
 
 /** The "Top agent burners" section, in each state of its read. */
-export function BurnersSection({ burners }: { readonly burners: BurnersState }) {
+export function BurnersSection({
+  burners,
+  note = null,
+}: {
+  readonly burners: BurnersState;
+  /** Rendered under the heading - the page's "not in the chosen scope" marker. */
+  readonly note?: ReactNode;
+}) {
   return (
     <>
       <h2>Top agent burners</h2>
+      {note}
       {burners.kind === 'loading' && <p className="muted">Loading agent burners…</p>}
       {burners.kind === 'error' && (
         <p className="empty-state">

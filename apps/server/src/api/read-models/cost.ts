@@ -5,7 +5,7 @@
  * entry point and re-exports this module. The cost and honesty rules that
  * govern every read here are documented at the top of that file.
  */
-import { type CostSummaryDto } from '@agenthropic/shared';
+import { type CostSummaryDto, type ProjectCostDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { COST_USD, pricedCte } from './shared';
 import { type HonestyRow, toHonesty } from './sessions';
@@ -210,10 +210,62 @@ interface PricingFingerprintRow {
   readonly effective_from: string;
 }
 
+/**
+ * The scope of one cost-summary read (2026-12-19). All three absent is the
+ * whole corpus, which is what every caller asked for before the filter existed.
+ *
+ * The caller owns validation: `from` and `to` must be real UTC calendar days
+ * spelled `YYYY-MM-DD` with `from <= to` ({@link isUtcDay}; the route answers
+ * 400 otherwise). They are compared as text against the rollup's `day` key,
+ * which is that exact spelling by construction (migration 16), so text order
+ * is day order and no date is re-interpreted here.
+ */
+export interface CostSummaryFilter {
+  /** First UTC day of the window, inclusive. */
+  readonly from?: string;
+  /** Last UTC day of the window, inclusive. */
+  readonly to?: string;
+  /** Exact `sessions.project_slug`; a slug no session carries yields zeros. */
+  readonly project?: string;
+}
+
+const WHOLE_CORPUS: CostSummaryFilter = {};
+
+/**
+ * Is `value` a UTC calendar day spelled the way the rollup spells one?
+ *
+ * The round-trip is the test, and it is stricter than parsing on purpose:
+ * `Date.parse` rolls `2026-02-30` into March, and a window bound that names a
+ * day the calendar does not have would silently select a different window
+ * than the one asked for. Same predicate as the web's `isReadableDay`.
+ */
+export function isUtcDay(value: string): boolean {
+  const ms = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+/** The rollup's `day` key for usage that carries no timestamp (migration 16). */
+const UNDATED_DAY = 'unknown';
+
 interface CostSummaryCacheEntry {
   readonly stateKey: string;
   readonly topN: number;
+  /** The filter the summary was computed under, serialized (see `filterKey`). */
+  readonly filterKey: string;
   readonly summary: CostSummaryDto;
+}
+
+/**
+ * The cache's view of a filter. JSON over a fixed-order array, so an absent
+ * bound and an empty-string project can never serialize alike.
+ */
+function filterKey(filter: CostSummaryFilter): string {
+  return JSON.stringify([filter.from ?? null, filter.to ?? null, filter.project ?? null]);
+}
+
+/** One project's accumulator: its usage and the sessions that produced it. */
+interface ProjectBucket extends CostBucket {
+  readonly sessionIds: Set<string>;
 }
 
 /**
@@ -222,7 +274,8 @@ interface CostSummaryCacheEntry {
  * never bleed cached dollars into each other, and entries die with their
  * connection. One entry — not an LRU over topN values — is a PROVISIONAL
  * policy: the dashboard issues one topN per view, so a second slot has no
- * known consumer yet.
+ * known consumer yet. Since 2026-12-19 the entry is also keyed by the filter,
+ * so the one slot holds the most recent scope a reader asked for.
  */
 /**
  * OPS-14: a session's skipped non-JSON line count, from the format census the
@@ -347,6 +400,7 @@ export function getCostSummary(
   db: SqliteDatabase,
   topN: number,
   probe?: CostSummaryProbe,
+  filter: CostSummaryFilter = WHOLE_CORPUS,
 ): CostSummaryDto {
   // M-19 — THE CUTOVER. This read is bounded by the persisted rollup.
   //
@@ -419,8 +473,14 @@ export function getCostSummary(
   // scan that merely feels slow, and would make the equivalence proof
   // unfalsifiable in production — the one place it matters.
   const stateKey = costSummaryStateKey(db);
+  const scopeKey = filterKey(filter);
   const cached = costSummaryCache.get(db);
-  if (cached !== undefined && cached.stateKey === stateKey && cached.topN === topN) {
+  if (
+    cached !== undefined &&
+    cached.stateKey === stateKey &&
+    cached.topN === topN &&
+    cached.filterKey === scopeKey
+  ) {
     return cached.summary;
   }
   // THE FATE OF THE MEMO (M-19, decided): it stays, demoted. It is no longer
@@ -446,10 +506,36 @@ export function getCostSummary(
     )
     .all() as CostRollupRow[];
 
+  // THE SCOPE (2026-12-19). The scan above is deliberately NOT narrowed in
+  // SQL: it stays the one statement in the one pinned order, and the day
+  // window and the project are applied here, row by row. Three things follow
+  // from that. With no filter no row is skipped, so every sum below adds the
+  // same terms in the same order as before the filter existed and the
+  // equivalence suite still holds to the bit. The torn-rollup tripwire in
+  // `rateFor` keeps firing for the whole table, not just for the slice a
+  // reader happens to look at. And a filtered read costs what an unfiltered
+  // one does - a bounded scan of the rollup - never more.
+  //
+  // Each session's project, for the whole table: the per-project rollup below
+  // needs it for every session in the window, not only for the top slice. A
+  // session_id with usage and no `sessions` row has no entry and reads as
+  // "no project", exactly as its slug does in `topSessions`.
+  const slugBySession = new Map(
+    (
+      db.prepare('SELECT id, project_slug FROM sessions').all() as Array<{
+        id: string;
+        project_slug: string | null;
+      }>
+    ).map((row) => [row.id, row.project_slug]),
+  );
+  const windowed = filter.from !== undefined || filter.to !== undefined;
+
   const totals: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  const undatedExcluded: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
   const byModel = new Map<string, CostBucket>();
   const byDay = new Map<string, CostBucket>();
   const bySession = new Map<string, CostBucket>();
+  const byProject = new Map<string | null, ProjectBucket>();
   for (const row of rollup) {
     // '' is the rollup's encoding of "no rate was in force" — the priced CTE's
     // NULL rate. Those tokens are surfaced as unpriced and contribute $0; they
@@ -459,6 +545,42 @@ export function getCostSummary(
       rate === null
         ? { tokens: row.tokens, costUsd: 0, unpricedTokens: row.tokens }
         : { tokens: row.tokens, costUsd: (row.tokens * rate) / 1000000, unpricedTokens: 0 };
+    const slug = slugBySession.get(row.session_id) ?? null;
+    const inProject = filter.project === undefined || slug === filter.project;
+    if (windowed) {
+      // Usage with no timestamp belongs to no day. A window cannot include it,
+      // and must not lose it either: inside the project scope it is summed
+      // apart and served as `scope.undatedExcluded`. Routed before the bounds
+      // because 'unknown' sorts after every date and would pass a bare `from`.
+      if (row.day === UNDATED_DAY) {
+        if (inProject) {
+          undatedExcluded.tokens += add.tokens;
+          undatedExcluded.costUsd += add.costUsd;
+          undatedExcluded.unpricedTokens += add.unpricedTokens;
+        }
+        continue;
+      }
+      if (
+        (filter.from !== undefined && row.day < filter.from) ||
+        (filter.to !== undefined && row.day > filter.to)
+      ) {
+        continue;
+      }
+    }
+    // Per project BEFORE the project filter: this is the list a reader picks
+    // a project from, so it keeps naming the others while one is selected.
+    const project = byProject.get(slug);
+    if (project === undefined) {
+      byProject.set(slug, { ...add, sessionIds: new Set([row.session_id]) });
+    } else {
+      project.tokens += add.tokens;
+      project.costUsd += add.costUsd;
+      project.unpricedTokens += add.unpricedTokens;
+      project.sessionIds.add(row.session_id);
+    }
+    if (!inProject) {
+      continue;
+    }
     totals.tokens += add.tokens;
     totals.costUsd += add.costUsd;
     totals.unpricedTokens += add.unpricedTokens;
@@ -478,6 +600,24 @@ export function getCostSummary(
         Number(aKey === 'unknown') - Number(bKey === 'unknown') || byBinary(bKey, aKey),
     )
     .map(([day, bucket]) => ({ day, ...bucket }));
+  // Costliest first; equal cost falls back to the slug, and the "no project"
+  // group goes after every named one - it is the residue, not a project.
+  const perProject: ProjectCostDto[] = [...byProject]
+    .sort(
+      ([aKey, a], [bKey, b]) =>
+        b.costUsd - a.costUsd ||
+        Number(aKey === null) - Number(bKey === null) ||
+        // Reached only for two NAMED slugs: Map keys are unique, so at most
+        // one of the pair is the null group, and the term above settled it.
+        byBinary(aKey as string, bKey as string),
+    )
+    .map(([projectSlug, bucket]) => ({
+      projectSlug,
+      sessions: bucket.sessionIds.size,
+      tokens: bucket.tokens,
+      costUsd: bucket.costUsd,
+      unpricedTokens: bucket.unpricedTokens,
+    }));
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byBinary(aKey, bKey))
     .slice(0, topN);
@@ -499,10 +639,16 @@ export function getCostSummary(
           HonestyRow & { id: string; title: string | null; project_slug: string | null }
         >);
   const sessionRows = new Map(slugRows.map((row) => [row.id, row]));
-  // Owner decisions 1 and 2, corpus-wide: how many sessions' totals are a lower
-  // bound, and how many usage records could not be deduplicated. Counted over
-  // every session row, not just the top slice - the totals above cover every
-  // session, so their caveat has to as well.
+  // Owner decisions 1 and 2: how many sessions' totals are a lower bound, and
+  // how many usage records could not be deduplicated. Counted over every
+  // session row in scope, not just the top slice - the totals above cover every
+  // such session, so their caveat has to as well.
+  //
+  // IN SCOPE means the project, never the day window. What a partial session,
+  // a dropped record or a skipped line is missing carries no date, so nothing
+  // can show it fell outside a window; counting it for every window can only
+  // overstate the doubt, and a caveat that errs must err that way.
+  const honestyScope = filter.project === undefined ? '' : 'WHERE project_slug = ?';
   const honestyTotals = db
     .prepare(
       `SELECT COUNT(partial_reason) AS partial_sessions,
@@ -511,9 +657,9 @@ export function getCostSummary(
               COALESCE(SUM(malformed_lines), 0) AS malformed_lines
          FROM (SELECT partial_reason, usage_records_dropped,
                       ${MALFORMED_LINES_SQL} AS malformed_lines
-                 FROM sessions)`,
+                 FROM sessions ${honestyScope})`,
     )
-    .get() as {
+    .get(...(filter.project === undefined ? [] : [filter.project])) as {
     partial_sessions: number;
     usage_records_dropped: number;
     malformed_sessions: number;
@@ -521,9 +667,16 @@ export function getCostSummary(
   };
 
   const summary: CostSummaryDto = {
+    scope: {
+      from: filter.from ?? null,
+      to: filter.to ?? null,
+      project: filter.project ?? null,
+      undatedExcluded,
+    },
     totals,
     perModel,
     perDay,
+    perProject,
     topSessions: top.map(([sessionId, bucket]) => {
       // A usage-only session (token_usage rows, no sessions row) has no
       // honesty facts recorded: it reads as whole with nothing dropped, the
@@ -541,8 +694,8 @@ export function getCostSummary(
     }),
     // The population the slice was cut from, so the client can say "N of M"
     // rather than hedge (closing-plan L1). `bySession` holds every session with
-    // a rollup row - priced or unpriced - which is exactly what a longer
-    // `topN` would have listed; sessions with no usage at all are not
+    // a rollup row in scope - priced or unpriced - which is exactly what a
+    // longer `topN` would have listed; sessions with no usage at all are not
     // "sessions with cost" and are not counted here.
     sessionCount: bySession.size,
     hasMore: bySession.size > top.length,
@@ -553,6 +706,6 @@ export function getCostSummary(
   };
   // Stored under the key OBSERVED BEFORE the scan — safe because better-sqlite3
   // is synchronous: nothing on this connection can write between the two.
-  costSummaryCache.set(db, { stateKey, topN, summary });
+  costSummaryCache.set(db, { stateKey, topN, filterKey: scopeKey, summary });
   return summary;
 }

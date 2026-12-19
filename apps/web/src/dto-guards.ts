@@ -413,6 +413,32 @@ function isTopSession(row: Record<string, unknown>): boolean {
   return hasCostRowNumbers(row) && hasHonesty(row);
 }
 
+/** A `perProject` row prints a session count beside its three figures. */
+function isProjectCost(row: Record<string, unknown>): boolean {
+  return hasCostRowNumbers(row) && hasNumbers(row, ['sessions']);
+}
+
+/**
+ * `scope` - what the summary was computed in. It captions every total on the
+ * page ("all time", or the window and project it names), so an absent one is
+ * not a blank: it would be read as "all time" over figures that may be a
+ * week's. Each bound and the project must be a string or null - the caption
+ * is built from them - and `undatedExcluded` carries the three figures the
+ * "outside this window" sentence prints.
+ */
+function hasCostScope(body: Record<string, unknown>): boolean {
+  const scope = recordAt(body, 'scope');
+  if (scope === null) return false;
+  const undated = recordAt(scope, 'undatedExcluded');
+  return (
+    ['from', 'to', 'project'].every(
+      (key) => scope[key] === null || typeof scope[key] === 'string',
+    ) &&
+    undated !== null &&
+    hasCostRowNumbers(undated)
+  );
+}
+
 /**
  * `GET /api/cost/summary` - the KPI row, the day windows and the cost flow.
  *
@@ -430,6 +456,11 @@ export function isCostSummary(body: Record<string, unknown>): boolean {
     hasCostRowNumbers(totals) &&
     isArrayOfRecords(body['perModel'], hasCostRowNumbers) &&
     isArrayOfRecords(body['perDay'], hasCostRowNumbers) &&
+    // 2026-12-19: the scope the figures were computed in, and the per-project
+    // rows the scope form lists - a server older than the pair is refused
+    // whole rather than captioned "all time" by default.
+    hasCostScope(body) &&
+    isArrayOfRecords(body['perProject'], isProjectCost) &&
     isArrayOfRecords(body['topSessions'], isTopSession) &&
     // The population the slice above was cut from, printed raw as a
     // denominator: an absent counter reaches the reader as itself.

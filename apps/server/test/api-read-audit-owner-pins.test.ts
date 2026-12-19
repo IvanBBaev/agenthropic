@@ -7,8 +7,16 @@
  * SA-Z3: an unknown query parameter is silently dropped (Fastify's default
  * ajv `removeAdditional` runs against the `additionalProperties: false`
  * querystring schemas) and the request answers 200 as if it were never sent.
- * A client that believes `/api/cost/summary?from=...` filters gets all-time
+ * A client that believes `/api/cost/summary?model=...` filters gets all-time
  * figures with nothing in the response to say the filter was ignored.
+ *
+ * AMENDED 2026-12-19. The example this pin used was `?from=...`, which is no
+ * longer unknown: `from`, `to` and `project` are real parameters of the cost
+ * summary now, and the answer echoes what it applied in `scope`. The DECISION
+ * the pin is waiting on is untouched - a parameter the route does not know is
+ * still dropped without a word - so the pin moved to a parameter that is still
+ * unknown, and gained the misspelt-scope case, where the echo is the only
+ * thing that tells the client its filter was not applied.
  *
  * SA-Z4: the global DAG's `counts.totalEdges` counts every stored edge, while
  * `edges` keeps only those whose BOTH endpoints are returned agents. An edge
@@ -69,9 +77,26 @@ describe('SA-Z3 (pins current behaviour, owner decision): unknown query params a
   it('a filter-looking param on the cost summary is dropped and all-time figures are served', async () => {
     const server = await serve(seedTwoDays);
     const plain = await get(server, '/api/cost/summary');
-    const filtered = await get(server, '/api/cost/summary?from=2026-07-11');
+    const filtered = await get(server, '/api/cost/summary?model=m-x&since=2026-07-11');
     expect(filtered.status).toBe(200);
     expect(filtered.body).toBe(plain.body);
+  });
+
+  it('a misspelt scope param is dropped too, and only the echoed scope says so', async () => {
+    const server = await serve(seedTwoDays);
+    const plain = await get(server, '/api/cost/summary');
+    // `form` for `from`: the window is not applied and the answer is 200.
+    const misspelt = await get(server, '/api/cost/summary?form=2026-07-11');
+    expect(misspelt.status).toBe(200);
+    expect(misspelt.body).toBe(plain.body);
+    expect((JSON.parse(misspelt.body) as { scope: { from: unknown } }).scope.from).toBeNull();
+    // Spelled right, the same day narrows the figures and is echoed back.
+    const scoped = JSON.parse((await get(server, '/api/cost/summary?from=2026-07-11')).body) as {
+      scope: { from: unknown };
+      totals: { tokens: number };
+    };
+    expect(scoped.scope.from).toBe('2026-07-11');
+    expect(scoped.totals.tokens).toBe(900);
   });
 
   it('a misspelt paging param answers 200 with the default page', async () => {
