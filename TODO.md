@@ -92,8 +92,10 @@ default.
 
 - [ ] **R2b** — a `model_pricing` tier dimension, so tier-2 prompts are priced instead of
   refused.
-- [ ] **R21 remainder** — a persisted session label (the first prompt) needs a schema
-  change; delegation savings are all-time only.
+- [ ] **R21 remainder** — delegation savings are all-time only: the Cost page's period
+  and project scope (2026-12-19) narrows the cost summary and not the savings estimate.
+  _(The other half is done: a session has a persisted label since 2026-12-09, the Claude
+  Code title, migration 31.)_
 - [ ] **Dependabot #11, #10, #7, #5** — `@eslint/js` 9.39.5 (never tested together with
   eslint 10), vite 8, TypeScript 6 and `@vitejs/plugin-react` 6. The last three fail for real.
 - [ ] **WP-IN11** contingent outbox — **deliberately deferred** per the probe (JSONL
