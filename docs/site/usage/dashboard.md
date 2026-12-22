@@ -713,6 +713,48 @@ Unlike the per-project table it is narrowed by both the window and the project.
   does not happen in a healthy database; if you see it, the database needs attention.
 - The table cannot be filtered or clicked: there is no branch filter yet.
 
+### Downloading the figures: CSV and JSON
+
+*(Added 2026-12-22.)* Each table on the page has a **Download … CSV** button under it
+(per model, per project, per branch, per day, sessions). Under the scope line there is one
+**Download summary JSON** button. The files are built in the browser from the summary
+already on screen. Nothing else is read, so a file holds exactly what the page shows.
+
+- **The JSON file is the whole summary as the server served it**, pretty-printed: the
+  scope, the totals, every table, the populations behind the slices and the honesty counts
+  (partial sessions, dropped records, skipped lines, coverage). Use it when you need the
+  qualifiers as well as the rows.
+- **A CSV file is one table**: a header row, RFC 4180 quoting, CRLF line ends, UTF-8
+  without a byte order mark.
+- **Numbers are plain numbers.** `cost_usd` is decimal US dollars as served (`0.0043`, not
+  `<$0.01`), counts are integers, and no figure is written with an exponent.
+  `unpriced_tokens` sits beside every `cost_usd`: the dollars do not include those tokens.
+  A figure the page calls impossible is written as served (a negative stays negative), and
+  one that is not a number at all is the word `unreadable`, never `0` or an empty cell.
+- **An empty cell is a null.** Where the page names one, the file has a column that says
+  so: `project_recorded` (*project unknown*), `branch_recorded` (*no branch recorded*),
+  `day_kind` (`utc-day`, `undated` for usage with no timestamp, or `unreadable` for a day
+  the page cannot read, which is then written as served), and the session badges
+  `partial` and `usage_records_dropped`.
+- **Formula injection is guarded.** Titles, branch names, model names and project slugs
+  are free text. A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage
+  return gets a leading `'`, so a spreadsheet shows it instead of running it. Claude Code
+  names project directories `-Users-…`, so every real project slug reads `'-Users-…` in a
+  CSV. Numbers never get the prefix.
+- **The file name carries the scope**, for example
+  `agenthropic-cost-per-day-2026-12-01_2026-12-22-myproject.csv`: the UTC day window
+  (`all-time`, one day, `from-…` or `to-…` for an open end) and the chosen project. The
+  per-project file names the window only, because that table is not narrowed by the
+  project filter.
+- **A slice says so in its name and on its button.** The sessions table and the per-branch
+  table hold the costliest rows only. When there are more, the file is named
+  `…-sessions-top-5-of-51-…` and the button reads *(top 5 of 51)*. There is no note row
+  and no notes column: a note row breaks parsers and moves when you sort, and a notes
+  column repeats one sentence on every row as if it were data.
+- **No table, no file.** A table the page does not show (no rows in this scope) has no
+  button, and neither does a withheld per-branch breakdown. The sentence in its place says
+  why.
+
 ### Top agent burners — ranked by tokens, not by dollars
 
 Q2 asks which agent burned the most. The sankey answers it in SVG `<title>` tooltips,

@@ -16,6 +16,8 @@
 import type { BranchCostDto, CostSummaryDto } from '../../dto';
 import { branchLabel, formatTokens, formatUsd, projectLabel } from '../../format';
 import { UsdCell } from '../UsdCell';
+import { branchesCsv } from './export';
+import { CsvExportControl } from './ExportControls';
 import { isScoped, scopeNote, totalPhrase } from './scope';
 import { UnpricedCell, USD_EPSILON } from './shared';
 
@@ -55,6 +57,9 @@ export function PerBranchTable({
     );
   }
   const { top, count, hasMore, withoutBranch } = branches;
+  // A withheld breakdown (above) has no file and so no control: the sentence
+  // is the reason. See `perBranchCsv` in export.ts.
+  const csv = branchesCsv(scope, branches);
   const shownUsd = top.reduce(
     (sum, row) => (Number.isFinite(row.costUsd) ? sum + row.costUsd : sum),
     0,
@@ -120,6 +125,7 @@ export function PerBranchTable({
               ))}
             </tbody>
           </table>
+          <CsvExportControl table="per-branch" file={csv} testId="export-per-branch" />
         </>
       )}
     </>

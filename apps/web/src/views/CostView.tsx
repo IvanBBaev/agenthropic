@@ -53,6 +53,7 @@ import { PerProjectTable } from './cost/ProjectsPanel';
 import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
 import { costQueryOf, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
 import type { CostScopeChoice } from './cost/scope';
+import { SummaryExportControl } from './cost/ExportControls';
 import { CostScopeForm, CostScopeNote, UnscopedNote } from './cost/ScopeBar';
 import { COST_HONESTY_ID, COST_TOP_N, REFRESH_LABEL, TOP_BURNERS_NODE_LIMIT } from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
@@ -222,6 +223,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
           the two sections that say otherwise under their own headings. */}
       {scopeForm}
       <CostScopeNote summary={summary} hasCostHonesty={hasCostHonesty} />
+      <SummaryExportControl summary={summary} />
       <TotalsKpis
         summary={summary}
         hasCostHonesty={hasCostHonesty}

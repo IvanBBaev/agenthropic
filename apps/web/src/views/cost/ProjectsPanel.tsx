@@ -9,6 +9,8 @@
 import type { CostSummaryDto } from '../../dto';
 import { formatTokens, projectLabel } from '../../format';
 import { UsdCell } from '../UsdCell';
+import { perProjectCsv } from './export';
+import { CsvExportControl } from './ExportControls';
 import { isWindowed, windowText } from './scope';
 import { UnpricedCell, plural } from './shared';
 
@@ -88,6 +90,11 @@ export function PerProjectTable({
               })}
             </tbody>
           </table>
+          <CsvExportControl
+            table="per-project"
+            file={perProjectCsv(summary)}
+            testId="export-per-project"
+          />
         </>
       )}
     </>

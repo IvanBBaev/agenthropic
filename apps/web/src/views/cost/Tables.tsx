@@ -9,6 +9,8 @@ import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { NO_FIGURE_META } from '../status';
 import { SessionName } from '../SessionName';
 import { UsdCell } from '../UsdCell';
+import { perDayCsv, perModelCsv, topSessionsCsv } from './export';
+import { CsvExportControl } from './ExportControls';
 import { isScoped, totalPhrase } from './scope';
 import { plural, UnpricedCell, USD_EPSILON } from './shared';
 
@@ -166,6 +168,9 @@ export function PerModelTable({
           </tbody>
         </table>
       )}
+      {summary.perModel.length > 0 && (
+        <CsvExportControl table="per-model" file={perModelCsv(summary)} testId="export-per-model" />
+      )}
     </>
   );
 }
@@ -260,6 +265,9 @@ export function PerDayTable({
             })}
           </tbody>
         </table>
+      )}
+      {summary.perDay.length > 0 && (
+        <CsvExportControl table="per-day" file={perDayCsv(summary)} testId="export-per-day" />
       )}
     </>
   );
@@ -463,6 +471,13 @@ export function TopSessionsTable({
             ))}
           </tbody>
         </table>
+      )}
+      {listedSessionCount > 0 && (
+        <CsvExportControl
+          table="sessions"
+          file={topSessionsCsv(summary)}
+          testId="export-sessions"
+        />
       )}
     </>
   );

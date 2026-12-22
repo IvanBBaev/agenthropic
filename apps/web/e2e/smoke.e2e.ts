@@ -19,6 +19,7 @@
  * serve-fixtures.ts: `depth-2-sync` writes 1,675 tokens, i.e. $0.001675.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
@@ -241,6 +242,33 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(perBranch.getByRole('row')).toHaveCount(2);
   await expect(perBranch).toContainText('no branch recorded');
   await expect(cost.getByTestId('perbranch-withheld')).toHaveCount(0);
+
+  // 5d. Downloads, built in the page from the summary on screen: the per-branch
+  //     CSV (its one row, the project slug behind the formula guard) and the
+  //     summary JSON. Neither carries the token.
+  const [csvDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    cost.getByTestId('export-per-branch').click(),
+  ]);
+  expect(csvDownload.suggestedFilename()).toBe('agenthropic-cost-per-branch-all-time.csv');
+  const csvText = await readFile(await csvDownload.path(), 'utf8');
+  const csvLines = csvText.split('\r\n');
+  expect(csvLines[0]).toBe(
+    'project_slug,project_recorded,git_branch,branch_recorded,sessions,tokens,cost_usd,unpriced_tokens',
+  );
+  expect(csvLines[1]).toMatch(new RegExp(`^'${E2E_SLUG},true,,false,\\d+,\\d+,[0-9.]+,\\d+$`));
+  expect(csvLines.slice(2)).toEqual(['']);
+  const [jsonDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    cost.getByTestId('export-summary-json').click(),
+  ]);
+  expect(jsonDownload.suggestedFilename()).toBe('agenthropic-cost-summary-all-time.json');
+  const jsonText = await readFile(await jsonDownload.path(), 'utf8');
+  expect(jsonText.split('\n').slice(0, 2)).toEqual(['{', '  "scope": {']);
+  const served = JSON.parse(jsonText) as { scope: unknown; sessionCount: unknown };
+  expect(served.scope).toMatchObject({ from: null, to: null, project: null });
+  expect(typeof served.sessionCount).toBe('number');
+  for (const text of [csvText, jsonText]) expect(text).not.toContain(requireEnv('E2E_TOKEN'));
 
   // SSE: back on Live, write a new session and watch it arrive without a reload.
   await openRoute(page, 'live');

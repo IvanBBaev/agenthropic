@@ -62,6 +62,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   running; a note above the picture and the prose description under it state the totals.
   Folding changes what is drawn, never what is counted: the banners and the status tally
   are of the read. Fold and zoom survive a refresh. No API change.
+- **Cost export.** Each table on the Cost page (per model, per project, per branch, per
+  day, sessions) can be downloaded as CSV, and the whole served summary as JSON. The
+  files are built in the browser from the summary on screen. Numbers are plain, a null is
+  an empty cell with an explicit qualifier column, and text cells are guarded against
+  spreadsheet formula injection. A top-N slice says so in its file name and on its button.
 
 ### Changed
 
