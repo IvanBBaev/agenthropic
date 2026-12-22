@@ -51,8 +51,12 @@ function malformedLinesLead(partialSessions: number, usageRecordsDropped: number
  * unreadable; it now says how many of this window's days are missing from EVERY
  * figure on the tile - the dollar value and the token count included, which is
  * where the confident rendering actually did its damage.
+ *
+ * AMENDED 2026-12-22: exported, unchanged, for the calendar-month tiles
+ * (MonthKpis.tsx). A month is a window of days, and the two kinds of tile must
+ * disclose a missing day and an unpriced token in the same words.
  */
-function WindowCoverageNote({
+export function WindowCoverageNote({
   totals,
   testId,
 }: {

@@ -67,6 +67,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files are built in the browser from the summary on screen. Numbers are plain, a null is
   an empty cell with an explicit qualifier column, and text cells are guarded against
   spreadsheet formula injection. A top-N slice says so in its file name and on its button.
+- **Month run rate.** The Cost page shows this UTC month so far, a straight-line
+  projection of the month and last month's total. The projection uses the time elapsed
+  when the page was read, is withheld in the first 24 hours of a month and is labelled as
+  not a forecast. A month that the day window or the recorded data does not cover is not
+  shown as a month. No API change.
 
 ### Changed
 

@@ -49,6 +49,7 @@ import { PerBranchTable } from './cost/BranchesPanel';
 import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
+import { MonthKpis } from './cost/MonthKpis';
 import { PerProjectTable } from './cost/ProjectsPanel';
 import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
 import { costQueryOf, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
@@ -243,6 +244,14 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
           costHonestyDescribedBy={costHonestyDescribedBy}
         />
       )}
+      {/* 2026-12-22: the calendar-month tiles judge a day window themselves -
+          a window can cover a whole month - so they are not gated above. */}
+      <MonthKpis
+        summary={summary}
+        observedAtMs={state.observedAtMs}
+        nowMs={nowMs}
+        costHonestyDescribedBy={costHonestyDescribedBy}
+      />
       <SavingsSection
         savings={savings}
         note={<UnscopedNote summary={summary} testId="savings-unscoped" />}

@@ -319,5 +319,14 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(branchRow).toHaveCount(1);
   await expect(branchRow).toContainText('$0.05');
 
+  // The fresh transcript is dated now, and every fixture transcript in an
+  // earlier month: this month's tile holds exactly its $0.05. The projection
+  // depends on the day the suite runs, so either answer is accepted - in the
+  // first 24 h of a month it refuses to project.
+  await expect(page.getByTestId('kpi-month')).toContainText('$0.05');
+  await expect(page.getByTestId('kpi-projection')).toContainText(
+    /too early to project|\$\d+\.\d{2}/,
+  );
+
   expect(consoleProblems).toEqual([]);
 });

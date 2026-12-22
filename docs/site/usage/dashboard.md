@@ -649,6 +649,54 @@ The Last 7 days tile is deliberately weaker in the same situation: six of its da
 whatever happened to the seventh, so it prints its figure with a note rather than withholding
 it.
 
+### This month, its straight-line projection, and last month
+
+*(Added 2026-12-22.)* Below the recent-window tiles is a second row of three, cut from the
+same per-day rows and on the same UTC day basis:
+
+- **This month (UTC)** is the sum of the current UTC calendar month's days up to and
+  including today.
+- **Straight-line projection (UTC)** is this month so far divided by the share of the
+  month that had elapsed when the page was read. It assumes the rest of the month runs at
+  the rate so far. It is a straight line, not a forecast, and the tile says so.
+- **Last month (UTC)** is the previous UTC calendar month's total, for comparison.
+
+How the projection is worked out:
+
+- **The elapsed share is counted in hours, not whole days.** Counting today as a whole
+  day would keep the projection low all day and drop it again at midnight; leaving today
+  out would push it up. Elapsed time grows as the day's spend does, so the line moves
+  smoothly across midnight.
+- **It is measured at the read, not at the clock.** The figures hold nothing recorded
+  after the page was read, so dividing them by a later share would lower the projection
+  every minute the tab stays open. When the read was on an earlier day, the tile names
+  the day it was read on.
+- **No projection in the first 24 hours of a month.** An hour of usage multiplied by
+  roughly 720 says whether you happened to be working that hour, not what the month will
+  cost. The tile reads *too early to project* until a full day has passed.
+
+What the tiles refuse to show, and why:
+
+- **Last month is shown only when the rows reach back before it.** The rows cannot tell a
+  quiet month from a month before recording began. When no usage is dated before last
+  month's first day, the tile reads *not covered* and says where the recorded usage
+  starts.
+- **Inside a day window**, each tile is computed only when the window covers it: this
+  month from its first day through the day of the read, last month in full. *Last 30
+  days* usually covers this month but not last month. A tile the window does not cover
+  reads *not computed* and names the window. When neither month is covered, the row is
+  replaced by one sentence saying so.
+- **With a project chosen**, the tiles are that project's, and they say so.
+- **A tab left open into a new month** shows *not measured* for this month rather than
+  `$0.00`, does not project, and marks last month as a lower bound.
+- **Gaps are disclosed as on the other tiles.** Unpriced tokens show as `~ n unpriced`,
+  and the projection then says *priced tokens only*. A day with a negative or unreadable
+  figure is left out of every sum and counted, and the tile says its figures are a lower
+  bound. Undated usage, usage dated after today and days the page cannot read belong to
+  no month. The sentence under the tiles gives their amount.
+- **Dollars are notional on a subscription plan.** Every figure is the recorded tokens at
+  the dated price table, not what you are billed. The sentence under the tiles says this.
+
 ### The scope: a period and a project
 
 *(Added 2026-12-19.)* Above the totals is a small form with two controls. **Period** is
@@ -670,7 +718,8 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   top-session tables. Inside a day window the *Today (UTC)* and *Last 7 days (UTC)* tiles
   are left out: they are cut from the per-day rows, which are then the window's own, so
   a "last 7 days" tile over a one-day window would print one day under a week's label.
-  With only a project chosen they stay, and are that project's.
+  With only a project chosen they stay, and are that project's. The calendar-month tiles
+  check the window themselves, as described above.
 - **What it does not narrow:** the local-time strip at the top, the delegation savings
   and the agent burners. They are read from other endpoints that take no such filter, so
   they stay whole-corpus, and each says so under its heading while a scope is applied.
