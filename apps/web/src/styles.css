@@ -738,6 +738,62 @@ button:disabled {
   padding: 0.5rem;
 }
 
+/* The zoomable variant (global DAG, 2026-12-22). The SVG is drawn at the
+   chosen scale and this box scrolls it, so panning is native scrolling; the
+   height is capped so the controls above stay within reach of a tall picture.
+   No padding: "fit width" divides this box's inner width by the picture's. */
+.chart-zoom {
+  overflow: auto;
+  max-height: 75vh;
+  padding: 0;
+  cursor: grab;
+}
+
+.chart-zoom:active {
+  cursor: grabbing;
+}
+
+.chart-zoom svg {
+  display: block;
+  user-select: none;
+}
+
+.chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.25rem;
+}
+
+.chart-toolbar button {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.chart-toolbar .toolbar-gap {
+  width: 0.6rem;
+}
+
+.chart-help {
+  margin: 0.25rem 0;
+  font-size: 0.75rem;
+}
+
+/* A quiet note about the picture, the size of the warning banner it turns
+   into when it has something urgent to say. */
+.chart-note {
+  margin: 0.4rem 0;
+  font-size: 0.85rem;
+}
+
+.fold-list {
+  margin: 0.3rem 0;
+  padding-left: 1.2rem;
+  max-height: 14rem;
+  overflow: auto;
+}
+
 .edge {
   stroke-width: 2;
 }
@@ -771,6 +827,30 @@ button:disabled {
 .node-label {
   fill: var(--text);
   font-size: 11px;
+}
+
+/* An agent with something below it can be folded by clicking it. The hit
+   circle is wider than the drawn one (a 14 px dot is a small target) and is
+   painted transparent rather than not painted, so it still takes the click. */
+g[data-fold] {
+  cursor: pointer;
+}
+
+.node-hit {
+  fill: transparent;
+}
+
+/* A folded agent: a ring around the dot, so the state is a shape as well as
+   the count beside it. */
+.node-fold-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+
+.node-fold {
+  fill: var(--text);
+  font-size: 10px;
 }
 
 .node-figures {

@@ -8,6 +8,7 @@ import { describeAgentGraph } from '../src/views/chart-summary';
 import {
   computeLayeredLayout,
   fallbackLayerNotice,
+  type LayeredLayout,
   type LayoutEdge,
 } from '../src/views/layout/layered';
 
@@ -173,6 +174,80 @@ describe('computeLayeredLayout', () => {
 });
 
 /**
+ * ADDED 2026-12-22. A layer may wrap onto further rows (`maxPerRow`), because
+ * one row per layer puts a session's 230 subagents on a row 30,000 px wide.
+ * Every other test in this file runs without the option and pins that the
+ * default output did not move; these pin what the option does. The figures
+ * are the module's defaults written out: 130 between columns, 90 between
+ * layers, margins of 70 and 40, 48 between the rows of one layer.
+ */
+describe('computeLayeredLayout - a wrapped layer (maxPerRow)', () => {
+  const positionsOf = (layout: LayeredLayout<Node, unknown>) =>
+    Object.fromEntries(layout.nodes.map((placed) => [placed.node.id, [placed.x, placed.y]]));
+  const fan = [edge('r', 'c1'), edge('r', 'c2'), edge('r', 'c3'), edge('r', 'c4'), edge('r', 'c5')];
+
+  it('continues a layer on further rows and reports the size of what it drew', () => {
+    const layout = computeLayeredLayout(nodes('r', 'c1', 'c2', 'c3', 'c4', 'c5'), fan, {
+      maxPerRow: 2,
+    });
+
+    expect(positionsOf(layout)).toEqual({
+      r: [70, 40],
+      c1: [70, 130],
+      c2: [200, 130],
+      c3: [70, 178],
+      c4: [200, 178],
+      c5: [70, 226],
+    });
+    // Two columns wide, not five; and as tall as the last row plus the margin.
+    expect(layout.width).toBe(270);
+    expect(layout.height).toBe(266);
+    // Wrapping moves nodes, it does not re-rank them: all five are still depth 1.
+    expect(layout.nodes.filter((placed) => placed.depth === 1)).toHaveLength(5);
+    expect(layout.edges).toHaveLength(5);
+  });
+
+  it('starts the next layer a full layer gap below the LAST row of a wrapped one', () => {
+    const layout = computeLayeredLayout(
+      nodes('r', 'c1', 'c2', 'c3', 'c4', 'c5', 'g'),
+      [...fan, edge('c5', 'g')],
+      { maxPerRow: 2 },
+    );
+
+    // c5 is on the third row of its layer (y 226); its child is 90 below that,
+    // not 90 below the layer's first row - depth still only grows downward.
+    expect(positionsOf(layout)['g']).toEqual([70, 316]);
+    expect(layout.height).toBe(356);
+    expect(layout.edges.at(-1)).toEqual({ payload: 'c5->g', x1: 70, y1: 226, x2: 70, y2: 316 });
+  });
+
+  it('adds no row for a layer that exactly fills one', () => {
+    const layout = computeLayeredLayout(nodes('a', 'b'), [], { maxPerRow: 2 });
+
+    expect(positionsOf(layout)).toEqual({ a: [70, 40], b: [200, 40] });
+    expect(layout.width).toBe(270);
+    expect(layout.height).toBe(80);
+  });
+
+  it('honours a row gap of its own', () => {
+    const layout = computeLayeredLayout(nodes('a', 'b', 'c'), [], { maxPerRow: 1, rowGap: 20 });
+
+    expect(positionsOf(layout)).toEqual({ a: [70, 40], b: [70, 60], c: [70, 80] });
+    expect(layout.width).toBe(140);
+    expect(layout.height).toBe(120);
+  });
+
+  it('reads a limit that is not a positive whole number as the nearest one that is', () => {
+    // Zero would divide by zero and a fraction would put 2.7 nodes on a row.
+    const none = computeLayeredLayout(nodes('a', 'b'), [], { maxPerRow: 0 });
+    expect(positionsOf(none)).toEqual({ a: [70, 40], b: [70, 88] });
+
+    const fraction = computeLayeredLayout(nodes('a', 'b', 'c'), [], { maxPerRow: 2.7 });
+    expect(positionsOf(fraction)).toEqual({ a: [70, 40], b: [200, 40], c: [70, 88] });
+  });
+});
+
+/**
  * ADDED 2026-09-07 (CS-1, CS-2). `describeAgentGraph` is the screen-reader half
  * of the picture `computeLayeredLayout` draws, so its census is tested here,
  * against that layout's own drop rule, rather than in isolation - the two must
@@ -217,6 +292,46 @@ function graphEdge(overrides: Partial<OrchestrationEdgeDto> = {}): Orchestration
 }
 
 describe('describeAgentGraph', () => {
+  it('says what a fold took out of the picture, after the other gaps and before the price', () => {
+    // ADDED 2026-12-22. The tally and the edge census are of the payload; the
+    // clause names the part of them that is not there to be seen.
+    const agents = [
+      agent({ id: 'a', status: 'working', unpricedTokens: 4000 }),
+      agent({ id: 'b', status: 'working' }),
+    ];
+    const edges = [graphEdge({ id: 1, parentAgentId: 'a', childAgentId: 'b' })];
+
+    const text = describeAgentGraph(agents, edges, {
+      unreturnedEdges: { returnedEdges: 1, totalEdges: 3 },
+      folded: { agents: 1, edges: 1, running: 1 },
+      sliceOf: { returnedAgents: 2, totalAgents: 9 },
+    });
+
+    // Still both agents in the tally: the fold did not change what was read.
+    expect(text).toContain('Agents by status: 2 working.');
+    const folded =
+      ' Folded away and not drawn, though counted above: 1 agent and 1 edge, 1 of those agents recorded as running.';
+    expect(text).toContain(folded);
+    expect(text.indexOf(' Not returned: ')).toBeLessThan(text.indexOf(folded));
+    expect(text.indexOf(folded)).toBeLessThan(text.indexOf(' carry no price'));
+    expect(text.indexOf(folded)).toBeLessThan(text.indexOf(' This counts the returned slice'));
+  });
+
+  it('counts folded agents and edges in the plural, and names no running agent when there is none', () => {
+    const text = describeAgentGraph([agent({ id: 'a' })], [], {
+      folded: { agents: 2, edges: 3, running: 0 },
+    });
+
+    expect(text).toContain(
+      ' Folded away and not drawn, though counted above: 2 agents and 3 edges.',
+    );
+    expect(text).not.toContain('recorded as running');
+  });
+
+  it('says nothing about folding when the caller folded nothing', () => {
+    expect(describeAgentGraph([agent({ id: 'a' })], [])).not.toContain('Folded');
+  });
+
   it('does not count edges the layout cannot draw as part of the picture', () => {
     const agents = [agent({ id: 'a' }), agent({ id: 'b' })];
     const edges = [

@@ -82,6 +82,22 @@ export interface AgentGraphContext {
     readonly returnedEdges: number;
     readonly totalEdges: number;
   };
+  /**
+   * Set when the reader has folded part of the graph away: how many of the
+   * agents and edges this paragraph has just tallied are not in the picture,
+   * and how many of those agents are recorded as running. Absent means "every
+   * agent counted here is drawn" (the dropped and unreturned edges above are
+   * said separately), so a caller that folds must set it.
+   *
+   * Added 2026-12-22. The tallies stay tallies of the payload: a fold is the
+   * reader's own choice about the picture, and a status count that changed
+   * with it would make "2 working" mean two different things on one page.
+   */
+  readonly folded?: {
+    readonly agents: number;
+    readonly edges: number;
+    readonly running: number;
+  };
 }
 
 /**
@@ -229,7 +245,16 @@ export function describeAgentGraph(
         ? ` Not returned: ${String(context.unreturnedEdges.totalEdges - context.unreturnedEdges.returnedEdges)} of the ${String(context.unreturnedEdges.totalEdges)} edges this same read counts were not in the answer, so they are neither drawn nor described here.`
         : ` The answer carried ${String(context.unreturnedEdges.returnedEdges)} edges while the same read counts only ${String(context.unreturnedEdges.totalEdges)} - the two disagree, and this page cannot say which is right.`;
 
-  return `${statusPart} ${edgePart}${undrawnPart}${unreturnedPart}${unpricedPart}${slicePart}${asOfPart}`;
+  // 2026-12-22. With the other "not in the picture" clauses, and last of them:
+  // those two are gaps in what was served, this one is the reader's own doing.
+  // It names the running agents because that is the one thing a fold must not
+  // put out of sight quietly.
+  const foldedPart =
+    context.folded === undefined
+      ? ''
+      : ` Folded away and not drawn, though counted above: ${String(context.folded.agents)} agent${context.folded.agents === 1 ? '' : 's'} and ${String(context.folded.edges)} edge${context.folded.edges === 1 ? '' : 's'}${context.folded.running > 0 ? `, ${String(context.folded.running)} of those agents recorded as running` : ''}.`;
+
+  return `${statusPart} ${edgePart}${undrawnPart}${unreturnedPart}${foldedPart}${unpricedPart}${slicePart}${asOfPart}`;
 }
 
 /**

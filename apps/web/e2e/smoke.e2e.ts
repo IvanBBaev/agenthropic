@@ -140,6 +140,75 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   expect(announced).toBeGreaterThan(0);
   await expect(dag.locator('line')).toHaveCount(announced);
 
+  // 4b. Zoom, pan and fold (2026-12-22). jsdom lays nothing out, so the box
+  //     that scrolls, the wheel and the pointer's own path are only real here.
+  const dagRegion = page.getByRole('region', { name: 'global dag' });
+  const viewport = dagRegion.getByRole('group', { name: 'global dag viewport' });
+  const zoomLevel = dagRegion.getByTestId('dag-zoom-level');
+  const agentsDrawn = await dag.locator('g').count();
+  const fullWidth = Number(await dag.getAttribute('width'));
+  await expect(zoomLevel).toHaveText('100%');
+
+  //     The buttons: the same picture, drawn larger.
+  await dagRegion.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(zoomLevel).toHaveText('125%');
+  expect((await dag.boundingBox())?.width).toBeCloseTo(Math.round(fullWidth * 1.25), 0);
+
+  //     Ctrl + wheel zooms the picture. (That it also stops the browser
+  //     zooming the page is pinned in the jsdom suite, on `preventDefault`.)
+  await viewport.hover();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Control');
+  await expect(zoomLevel).not.toHaveText('125%');
+
+  //     Dragging pans, once the picture is larger than its box - and a drag
+  //     that starts on an agent does not fold it.
+  await dagRegion.getByRole('button', { name: 'Actual size' }).click();
+  while (
+    (await viewport.evaluate((el) => el.scrollWidth <= el.clientWidth)) &&
+    (await dagRegion.getByRole('button', { name: 'Zoom in' }).isEnabled())
+  ) {
+    await dagRegion.getByRole('button', { name: 'Zoom in' }).click();
+  }
+  expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  const firstFoldable = dag.locator('g[data-fold="open"]').first();
+  const grip = (await firstFoldable.locator('circle').first().boundingBox())!;
+  const viewportBox = (await viewport.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(viewportBox.x + 5, grip.y + grip.height / 2, { steps: 6 });
+  await page.mouse.up();
+  expect(await viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(dag.locator('g')).toHaveCount(agentsDrawn);
+
+  //     Fit width: the picture is no wider than the box that shows it.
+  await dagRegion.getByRole('button', { name: 'Fit width' }).click();
+  expect(Number(await dag.getAttribute('width'))).toBeLessThanOrEqual(
+    await viewport.evaluate((el) => el.clientWidth),
+  );
+  await dagRegion.getByRole('button', { name: 'Actual size' }).click();
+
+  //     Fold all: fewer agents drawn, and the note accounts for every one
+  //     that is not.
+  await dagRegion.getByRole('button', { name: 'Fold all', exact: true }).click();
+  const foldNote = dagRegion.getByTestId('dag-fold-note');
+  await expect(foldNote).toContainText('folded away and not drawn');
+  const [, hiddenText, totalText] = /^(\d+) of the (\d+) agents/.exec(await foldNote.innerText())!;
+  expect(Number(totalText)).toBe(agentsDrawn);
+  await expect(dag.locator('g')).toHaveCount(agentsDrawn - Number(hiddenText));
+
+  //     A real click on a folded agent in the picture opens one step.
+  const beforeUnfold = await dag.locator('g').count();
+  await dag.locator('g[data-fold="folded"]').first().click();
+  expect(await dag.locator('g').count()).toBeGreaterThan(beforeUnfold);
+
+  //     Unfold all: the whole read is drawn again, edge for edge.
+  await dagRegion.getByRole('button', { name: 'Unfold all' }).click();
+  await expect(foldNote).toHaveCount(0);
+  await expect(dag.locator('g')).toHaveCount(agentsDrawn);
+  await expect(dag.locator('line')).toHaveCount(announced);
+
   // 5. Cost: an all-time dollar figure in the summary.
   await openRoute(page, 'cost');
   const cost = page.getByRole('region', { name: 'cost summary' }).first();

@@ -66,9 +66,26 @@ export interface LayeredOptions {
   readonly gapY?: number;
   readonly marginX?: number;
   readonly marginY?: number;
+  /**
+   * A layer holding more nodes than this continues on further rows of its own,
+   * `rowGap` apart, and the layers below it move down to make room. Unset, a
+   * layer is one row however wide - the layout every caller had before
+   * 2026-12-22, unchanged. Depth still only ever grows downward: a wrapped
+   * layer's last row is above the next layer's first.
+   */
+  readonly maxPerRow?: number;
+  /** Distance between two rows of one wrapped layer. Read only with `maxPerRow`. */
+  readonly rowGap?: number;
 }
 
-const DEFAULTS: Required<LayeredOptions> = { gapX: 130, gapY: 90, marginX: 70, marginY: 40 };
+const DEFAULTS: Required<LayeredOptions> = {
+  gapX: 130,
+  gapY: 90,
+  marginX: 70,
+  marginY: 40,
+  maxPerRow: Number.POSITIVE_INFINITY,
+  rowGap: 48,
+};
 
 /**
  * The one placeability rule, exported so the chart's prose text alternative
@@ -149,13 +166,19 @@ export function fallbackLayerNotice(cyclicNodes: number, belowCycleNodes: number
  * by the mean x of already-placed parents (stable on ties by input order) so
  * children cluster under their parent. Coordinates are a fixed grid - the
  * result is identical for identical input.
+ *
+ * AMENDED 2026-12-22. A layer may now wrap (`maxPerRow`), because one row per
+ * layer does not survive a real corpus: 230 subagents directly under one
+ * parent are 230 nodes on one row, 29,900 px from the first to the last.
+ * Wrapping is opt-in and the default output is byte for byte what it was.
  */
 export function computeLayeredLayout<N extends { readonly id: string }, E>(
   nodes: readonly N[],
   edges: readonly LayoutEdge<E>[],
   options: LayeredOptions = {},
 ): LayeredLayout<N, E> {
-  const { gapX, gapY, marginX, marginY } = { ...DEFAULTS, ...options };
+  const { gapX, gapY, marginX, marginY, maxPerRow, rowGap } = { ...DEFAULTS, ...options };
+  const perRow = Math.max(1, Math.floor(maxPerRow));
   if (nodes.length === 0) {
     return {
       nodes: [],
@@ -230,7 +253,11 @@ export function computeLayeredLayout<N extends { readonly id: string }, E>(
 
   const position = new Map<string, { x: number; y: number }>();
   const sortedDepths = [...layers.keys()].sort((a, b) => a - b);
-  let maxLayerSize = 0;
+  let widestRow = 0;
+  // Depths are consecutive from zero, so without wrapping `layerTop` is the
+  // `marginY + d * gapY` this loop used to compute from the depth itself.
+  let layerTop = marginY;
+  let lastRowY = marginY;
   for (const d of sortedDepths) {
     const layer = layers.get(d)!;
     const keyed = layer.map((node) => {
@@ -245,9 +272,14 @@ export function computeLayeredLayout<N extends { readonly id: string }, E>(
     });
     keyed.sort((a, b) => a.barycenter - b.barycenter || a.tiebreak - b.tiebreak);
     keyed.forEach((entry, index) => {
-      position.set(entry.node.id, { x: marginX + index * gapX, y: marginY + d * gapY });
+      position.set(entry.node.id, {
+        x: marginX + (index % perRow) * gapX,
+        y: layerTop + Math.floor(index / perRow) * rowGap,
+      });
     });
-    maxLayerSize = Math.max(maxLayerSize, layer.length);
+    lastRowY = layerTop + Math.floor((layer.length - 1) / perRow) * rowGap;
+    layerTop = lastRowY + gapY;
+    widestRow = Math.max(widestRow, Math.min(layer.length, perRow));
   }
 
   const placedNodes: PlacedNode<N>[] = nodes.map((node) => {
@@ -259,7 +291,6 @@ export function computeLayeredLayout<N extends { readonly id: string }, E>(
     const to = position.get(edge.childId)!;
     return { payload: edge.payload, x1: from.x, y1: from.y, x2: to.x, y2: to.y };
   });
-  const maxDepth = Math.max(...sortedDepths);
 
   return {
     nodes: placedNodes,
@@ -267,7 +298,7 @@ export function computeLayeredLayout<N extends { readonly id: string }, E>(
     droppedEdges,
     cyclicNodes: cyclicIds.size,
     belowCycleNodes: unranked.length - cyclicIds.size,
-    width: marginX * 2 + (maxLayerSize - 1) * gapX,
-    height: marginY * 2 + maxDepth * gapY,
+    width: marginX * 2 + (widestRow - 1) * gapX,
+    height: lastRowY + marginY,
   };
 }

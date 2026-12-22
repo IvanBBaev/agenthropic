@@ -462,6 +462,44 @@ layout upgrade is separately deferred).
 > picture. The slice the server returns is the **most recently active** agents, so a
 > truncated graph is a recency window and the banner says so rather than letting it
 > read as "everything there is." The ELK/Graphviz layout upgrade is still not built.
+>
+> **Amended 2026-12-22.** "Shares `SessionsView`'s layered layout" is no longer the whole
+> of it. The DAG is laid out as **one block per connected part** — in practice one per
+> session — by that same layered module, and the blocks are set in rows, the most recently
+> active first (`apps/web/src/views/layout/forest.ts`). A layer of more than ten agents
+> wraps onto further rows. The reason is size: as one layered picture every session's
+> subagents shared one row. Counted on the author's corpus (file names only), the 1000
+> most recently modified transcript files belong to 88 sessions, one of them with 231; a
+> synthetic graph with those session sizes came out 105,830 px wide and 260 px tall the
+> old way, and 4,600 by 4,740 px the new way. The session tree (§2) still uses the layered
+> layout alone, unwrapped.
+
+**Moving around in it** (2026-12-22). The picture sits in a box that scrolls, with a row of
+controls above it:
+
+- **Zoom** — the `−` and `+` buttons, **Actual size** and **Fit width**; Ctrl or Cmd + wheel
+  (a trackpad pinch) zooms around the pointer; with the picture focused, `+`, `-` and `0`
+  do the same. The range is 10% to 200%. A bare wheel is left alone, so it scrolls.
+- **Pan** — scroll the box (scrollbars, trackpad, touch, the arrow keys once it has the
+  focus), or drag the picture with the mouse.
+- **Fold** — click an agent that has something below it: the agent stays, and everything
+  that can only be reached through it is left out. Click it again to unfold. **Fold all**
+  leaves only the agents nothing points at (normally one per block) and then opens one
+  level per click; **Fold all but running** keeps
+  open every path that leads to an agent recorded as `working` or `waiting`; **Unfold all**
+  draws the whole read again. The same toggles are listed as buttons under *Fold or unfold
+  one agent*, because the picture is an image to assistive technology and a click on it
+  cannot be the only way.
+
+A fold changes what is drawn, never what is counted. The folded agent carries a ring and
+the number it hides — `+12`, or `+12 (2 running)` — and a note above the picture gives the
+totals; when a running agent is among them the note is shown as a warning. The agent and
+edge figures at the top of the page, the truncation banner and the status tally in the
+prose description are all of the read, folded or not, and the description says how many
+of the agents it has just counted are not drawn. An agent with two parents stays drawn
+while either parent is open, so folding one of them can hide nothing; the page then says
+"folded, hiding nothing" instead of a count of zero. Fold and zoom survive **Refresh DAG**
+(by agent id) and are forgotten when the page is left.
 
 ## (d) Cost / Sankey / delegation-savings
 
@@ -890,7 +928,9 @@ resolution inline.)*
   edges" — `DESIGN.md` §6 names ELK/Graphviz as the first extension "when needed," with
   no committed timing or library choice. *(As built: **still open.** The DAG ships on a
   hand-written deterministic layered layout; ELK/Graphviz was not adopted and has no
-  committed timing.)*
+  committed timing.)* *(Amended 2026-12-22: still hand-written and deterministic, and no
+  longer one layered picture — one block per connected part, packed in rows, with zoom,
+  pan and fold. See §(c).)*
 - **Stack and repo structure** — React/Vite/D3, a pnpm monorepo, and the exact package
   names implied by paths like `apps/web` throughout this page are leanings per
   `DESIGN.md` §10, not locked decisions. *(As built: **locked.** pnpm monorepo with

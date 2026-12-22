@@ -35,45 +35,45 @@
  * page reload. The view still does NOT subscribe to SSE - whether the
  * fetch-once views should consume the stream is an open owner decision, and
  * this wave only makes their staleness visible and actionable.
+ *
+ * AMENDED 2026-12-22. "Laid out by the pure layered module" as ONE picture did
+ * not survive a real corpus: every session's subagents shared one row, which
+ * for a graph shaped like the author's newest 1000 agents is over 100,000 px
+ * wide (the count is in `layout/forest.ts`). The picture is now one block per
+ * connected part -
+ * in practice per session - packed in rows, most recently active first, and
+ * it can be zoomed, panned and folded (`dag/DagCanvas.tsx`). The hierarchy
+ * drawn is still exactly the edge set the API served; a fold leaves agents out
+ * of the picture and says how many, and what this view counts in its banners
+ * and tallies is the payload, folded or not. Fold and zoom are kept here, above
+ * the loading and error branches, so a failed refresh does not reset them.
  */
 import { useEffect, useState } from 'react';
 import { fetchGlobalDag } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import type { GlobalDagDto } from '../dto';
-import {
-  agentDescriptionTitlePart,
-  agentModelsTitlePart,
-  agentTypeLabel,
-  formatTokens,
-  formatUsd,
-  shortId,
-} from '../format';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { describeAgentGraph } from './chart-summary';
-import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
+import { DagCanvas } from './dag/DagCanvas';
+import { buildDagPicture, foldGraphOfDag } from './dag/picture';
+import { fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
-import { edgeProvenance, EDGE_PROVENANCE_LEGEND } from './provenance';
+import { EDGE_PROVENANCE_LEGEND } from './provenance';
 import { snapshotAge } from './snapshot';
-import { statusMeta } from './status';
 import type { ViewProps } from './types';
-import { unpricedTitleSuffix } from './unpriced';
 
 /** Node cap requested from the server (its own max is higher). */
 export const DAG_NODE_LIMIT = 1000;
 
 /**
- * UX-17: laid out once per read. The view re-renders on every clock tick to
- * age its provenance label, and the tick does not move a node.
+ * UX-17: laid out once per read and per set of folds. The view re-renders on
+ * every clock tick to age its provenance label, and the tick does not move a
+ * node. A fold is a new set (it is never edited in place), so it is a key in
+ * its own right; the fold graph depends on the payload alone.
  */
-const layoutOfDag = memoizeOnPayload((dag: GlobalDagDto) =>
-  computeLayeredLayout(
-    dag.nodes,
-    dag.edges.map((edge) => ({
-      parentId: edge.parentAgentId,
-      childId: edge.childAgentId,
-      payload: edge,
-    })),
-  ),
+const foldGraphOf = memoizeOnPayload(foldGraphOfDag);
+const pictureOf = memoizeOnPayload((dag: GlobalDagDto) =>
+  memoizeOnPayload((folded: ReadonlySet<string>) => buildDagPicture(dag, foldGraphOf(dag), folded)),
 );
 
 /**
@@ -109,6 +109,10 @@ type DagState =
 export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<DagState>({ kind: 'loading' });
   const [reload, setReload] = useState(0);
+  // Ids, not nodes: a refresh brings a new payload and the same agents keep
+  // their folds. An id the new payload does not carry folds nothing.
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [scale, setScale] = useState(1);
   // The shared app clock (see clock.ts): the age label must keep moving while
   // nothing else re-renders, which is exactly this view's condition.
   const nowMs = useNowMs();
@@ -216,7 +220,9 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     );
   }
 
-  const layout = layoutOfDag(dag);
+  const graph = foldGraphOf(dag);
+  const picture = pictureOf(dag)(folded);
+  const { layout } = picture;
   // Appended to each node's hover text only once the snapshot is aged: a node
   // read a second ago needs no qualifier, and a qualifier on every node in
   // every state is the kind of uniform caveat that stops being read.
@@ -275,6 +281,17 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
       ? { returnedEdges: dag.counts.returnedEdges, totalEdges: dag.counts.totalEdges }
       : undefined,
     asOf: age.aged ? age.label : undefined,
+    // The tallies in this paragraph are of the payload. A fold takes agents out
+    // of the picture and not out of the tally, so the paragraph says which of
+    // the agents it has just counted are not there to be seen.
+    folded:
+      picture.hiddenAgents > 0
+        ? {
+            agents: picture.hiddenAgents,
+            edges: picture.hiddenEdges,
+            running: picture.hiddenRunning,
+          }
+        : undefined,
   });
   // DG-3 (2026-09-08): the summary was the WHOLE accessible description of the
   // diagram, and it says nothing about cycles - so a reader who cannot see the
@@ -388,50 +405,17 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
           )}
         </CaveatDetails>
       )}
-      <div className="chart-scroll">
-        <svg
-          role="img"
-          aria-label="global orchestration dag"
-          aria-describedby={chartDescribedBy}
-          width={layout.width}
-          height={layout.height}
-          viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`}
-        >
-          {layout.edges.map((edge) => {
-            const sourceProvenance = edgeProvenance(edge.payload.source);
-            return (
-              <line
-                key={edge.payload.id}
-                className={sourceProvenance.className}
-                x1={edge.x1}
-                y1={edge.y1}
-                x2={edge.x2}
-                y2={edge.y2}
-              >
-                <title>{sourceProvenance.title}</title>
-              </line>
-            );
-          })}
-          {layout.nodes.map((placed) => {
-            const agent = placed.node;
-            const meta = statusMeta(agent.status);
-            return (
-              <g key={agent.id} className={meta.className} data-testid={`dag-node-${agent.id}`}>
-                <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}`}
-                </title>
-                <circle cx={placed.x} cy={placed.y} r={7} fill="currentColor" />
-                <text className="node-symbol" x={placed.x} y={placed.y + 3.5} textAnchor="middle">
-                  {meta.symbol}
-                </text>
-                <text className="node-label" x={placed.x} y={placed.y + 22} textAnchor="middle">
-                  {shortId(agent.sessionId)}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      <DagCanvas
+        dag={dag}
+        graph={graph}
+        picture={picture}
+        folded={folded}
+        onFoldedChange={setFolded}
+        scale={scale}
+        onScaleChange={setScale}
+        describedBy={chartDescribedBy}
+        asOf={asOf}
+      />
       <p className="chart-summary" id={DAG_SUMMARY_ID}>
         {summary}
       </p>

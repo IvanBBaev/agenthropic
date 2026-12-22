@@ -53,6 +53,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The first start after the upgrade re-reads the whole corpus once to fill the branches
   in; until a session has been re-read its usage is listed under "no branch recorded".
   The list cannot be filtered by branch, and the scope form has no branch field.
+- **Global DAG: zoom, pan and fold.** The picture can be drawn larger or smaller (buttons,
+  Ctrl or Cmd + wheel, `+` / `-` / `0` with the picture focused, "Fit width"), panned by
+  scrolling or by dragging, and folded: clicking an agent keeps it and leaves out what is
+  below it. "Fold all", "Fold all but running" and "Unfold all" act on the whole read, and
+  every fold is also offered as a button in a list, for a reader who cannot click the
+  picture. A folded agent shows how many agents it hides and how many of those are
+  running; a note above the picture and the prose description under it state the totals.
+  Folding changes what is drawn, never what is counted: the banners and the status tally
+  are of the read. Fold and zoom survive a refresh. No API change.
+
+### Changed
+
+- **Global DAG layout.** The DAG is drawn as one block per connected part - in practice
+  one per session - set in rows, the most recently active first, and a layer of more than
+  ten agents wraps onto further rows. Before, the whole read was one layered picture, with
+  every session's subagents on one shared row. Counted on the author's corpus (file names
+  only), the 1000 most recently modified transcript files belong to 88 sessions, one of
+  them with 231. A synthetic graph with those session sizes is 105,830 px wide and 260 px
+  tall laid out the old way, and 4,600 by 4,740 px the new way. The session tree is
+  unchanged.
 
 ## [1.0.0] - 2026-12-04
 
