@@ -334,6 +334,28 @@ describe('rows computeCostWindows cannot read (M1)', () => {
     expect(windows.today.unreadableRows).toBe(1);
   });
 
+  it('counts a negative figure as unreadable instead of letting it cancel real spend', () => {
+    const windows = computeCostWindows(
+      [
+        { day: '2026-08-15', tokens: 1000, costUsd: 5, unpricedTokens: 40 },
+        { day: '2026-08-14', tokens: 2000, costUsd: -4, unpricedTokens: 0 },
+        { day: '2026-08-13', tokens: -900, costUsd: 1, unpricedTokens: 0 },
+        { day: '2026-08-12', tokens: 10, costUsd: 0, unpricedTokens: -30 },
+      ],
+      NOW_MS,
+      OBSERVED_MS,
+    );
+    // Each bad figure is left out on its own; the good ones beside it count.
+    expect(windows.last7Days).toEqual({
+      tokens: 3010,
+      costUsd: 6,
+      unpricedTokens: 40,
+      rows: 4,
+      unreadableRows: 3,
+    });
+    expect(windows.today.unreadableRows).toBe(0);
+  });
+
   it('carries the same count on the undated and future-dated buckets', () => {
     // Every bucket is a total, so every bucket owes the same disclosure - the
     // two that sit OUTSIDE the windows included, since they exist precisely to

@@ -710,6 +710,10 @@ per-day table's literal `unknown` row, sits outside every window, and is disclos
 that same note when it is non-zero. Neither is dropped, and neither is folded into a
 window to make the tiles add up.
 
+A figure that is not a finite number, or is negative, is never summed: tokens and dollars cannot
+be below zero, and a negative one would cancel real spend from another day. The tile counts the
+days it affects and says that its figures are a lower bound.
+
 One staleness caveat, on record as review item M-10: the view has no clock tick and no
 SSE-driven refetch, so on a tab left open across UTC midnight the "today" boundary is
 only as fresh as the last render.

@@ -67,6 +67,11 @@
  * of what it leaves out travel together - and these buckets follow it. A sum
  * with `unreadableRows > 0` is a LOWER BOUND, and the caller is expected to
  * render it as one.
+ *
+ * AMENDED 2026-12-23: a NEGATIVE figure is one of those unreadable figures.
+ * Tokens and dollars cannot be below zero, so such a value is a broken read,
+ * and summing it is worse than skipping it: it cancels real spend recorded on
+ * other days and leaves a smaller total with nothing beside it to say so.
  */
 import type { DailyCostDto } from '../dto';
 
@@ -81,8 +86,8 @@ export interface WindowTotals {
   /** How many `perDay` rows were filed into this bucket. */
   readonly rows: number;
   /**
-   * How many of those rows carried at least one figure that was not a finite
-   * number, and so contributed nothing to the sums above.
+   * How many of those rows carried at least one figure that was not a finite,
+   * non-negative number. That figure is in none of the sums above.
    *
    * Non-zero makes every figure in this bucket a lower bound. It is the count,
    * not a flag, because "some usage is missing" and "one day of seven is
@@ -176,18 +181,19 @@ export function isReadableDay(day: string): boolean {
   return Number.isFinite(ms) && utcDay(ms) === day;
 }
 
-/** Add `value` to a running total, or leave the total alone if it is unreadable. */
-function addFigure(total: number, value: number): number {
-  return Number.isFinite(value) ? total + value : total;
+/** A figure a sum may take: finite and not negative. */
+function isCountable(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
 }
 
-/** True when all three figures on the row are finite and so all three counted. */
-function isRowReadable(row: DailyCostDto): boolean {
-  return (
-    Number.isFinite(row.tokens) &&
-    Number.isFinite(row.costUsd) &&
-    Number.isFinite(row.unpricedTokens)
-  );
+/** Add `value` to a running total, or leave the total alone if it is unreadable. */
+function addFigure(total: number, value: number): number {
+  return isCountable(value) ? total + value : total;
+}
+
+/** True when all three figures on the row are countable, so all three counted. */
+export function isRowReadable(row: DailyCostDto): boolean {
+  return isCountable(row.tokens) && isCountable(row.costUsd) && isCountable(row.unpricedTokens);
 }
 
 function add(totals: WindowTotals, row: DailyCostDto): WindowTotals {

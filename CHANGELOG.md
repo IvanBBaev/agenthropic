@@ -103,6 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Replay checkpoint revision 9.** Finished sessions are read once more after the upgrade,
   so that their past API errors and tool calls appear.
 
+### Fixed
+
+- **Today and Last 7 days tiles.** A negative token or dollar figure in a day row is no longer
+  added to the sum, where it cancelled real spend from other days. It is counted as a day that
+  could not be read and named on the tile, as the month tiles already did.
+
 ## [1.0.0] - 2026-12-04
 
 The v1.0 release: the persisted subagent DAG and the dollar-accurate cost cockpit,

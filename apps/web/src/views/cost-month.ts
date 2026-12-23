@@ -36,12 +36,11 @@
  * working rhythm. It is still a small sample, which is why the tile says
  * "straight line" on its face.
  *
- * A figure the month cannot read is counted, never summed. Like cost-windows,
- * a row with a non-finite figure adds nothing and is counted in
- * `unreadableRows`. Here a NEGATIVE figure is treated the same way: tokens and
- * dollars cannot be negative, and the projection multiplies whatever it is
- * given by up to ~30, so a quietly summed negative would come back as a much
- * bigger wrong number.
+ * A figure the month cannot read is counted, never summed. A row
+ * with a non-finite or negative figure (`isRowReadable`, shared with
+ * cost-windows) is counted in `unreadableRows`, and here the whole row adds
+ * nothing: the projection multiplies whatever it is given by up to ~30, so a
+ * quietly summed bad figure would come back as a much bigger wrong number.
  *
  * SCOPE. Inside a day window the rows are the window's own. A month is only
  * computed when the window covers all of it that the read could see; otherwise
@@ -56,7 +55,7 @@
  * one every other total on the page rests on.
  */
 import type { CostScopeDto, DailyCostDto } from '../dto';
-import { isReadableDay, type WindowTotals } from './cost-windows';
+import { isReadableDay, isRowReadable, type WindowTotals } from './cost-windows';
 
 const DAY_MS = 86_400_000;
 
@@ -161,20 +160,13 @@ function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-/** A figure a sum may take: finite and not negative. */
-function isCountable(value: number): boolean {
-  return Number.isFinite(value) && value >= 0;
-}
-
 /**
  * Add a row to a bucket. A row with any figure that is not countable adds
  * nothing to any sum and is counted instead: per row, because one row is one
  * day of the month that is missing from every figure on the tile.
  */
 function add(totals: WindowTotals, row: DailyCostDto): WindowTotals {
-  const readable =
-    isCountable(row.tokens) && isCountable(row.costUsd) && isCountable(row.unpricedTokens);
-  if (!readable) {
+  if (!isRowReadable(row)) {
     return { ...totals, rows: totals.rows + 1, unreadableRows: totals.unreadableRows + 1 };
   }
   return {
