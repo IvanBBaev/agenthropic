@@ -22,7 +22,7 @@
  * `chart-summary.ts`). Nothing here changes what the server returned or what
  * the banners count.
  */
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
 import type { GlobalDagDto } from '../../dto';
 import {
   agentDescriptionTitlePart,
@@ -152,7 +152,9 @@ export function DagCanvas({
   // bare wheel is left alone so it keeps scrolling the box and then the page.
   // Attached by hand because React registers `wheel` as a passive listener,
   // and a passive listener cannot stop the browser zooming the whole page.
-  useEffect(() => {
+  // A layout effect, so the listener is there as soon as the picture is, and a
+  // fast second wheel event never works from the scale before the first.
+  useLayoutEffect(() => {
     const box = boxRef.current!;
     const onWheel = (event: WheelEvent): void => {
       if (!event.ctrlKey && !event.metaKey) return;

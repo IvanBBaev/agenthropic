@@ -239,6 +239,10 @@ describe('DagView - zoom', () => {
 
     expect(allowed).toBe(true);
     expect(zoomLevel()).toBe('100%');
+
+    // The listener was there and chose to do nothing: the same wheel with Ctrl zooms.
+    fireEvent.wheel(box(), { ctrlKey: true, deltaY: -100 });
+    expect(zoomLevel()).toBe('116%');
   });
 });
 
