@@ -343,6 +343,14 @@ enforces it. Two honest departures from the CD-4 sketch:
   would be wrong, so storing it would be a confident wrong dollar, not a visible gap. That
   halt stays until a tier dimension lands (R2b).
 
+- **Migration 36 (2026-12-24) added `claude-fable-5-2`**, whose usage the dashboard had been
+  reporting as unpriced: input 8, output 40, cache read 0.20 (0.025× input), 5m write 10, 1h
+  write 16, copied from the pricing page fetched that day. Eleven models, 55 rows, the same
+  floor, the same PROVISIONAL label. Standard rates only: fast mode, batch and US-only
+  inference have no dimension in `model_pricing`. Unlike the earlier pricing migrations it
+  does not replace a row that already exists at that instant, because an operator may have
+  set the rate with the CLI below; it fills only the buckets that are missing.
+
 **What is genuinely undecided:** the *authoritative dated source* for these rates and
 the *refresh cadence* that keeps the staleness-fails-CI test honest as the model lineup
 churns is an open Phase-0 input, not yet answered (concept-analysis-v2 §7, question 7:

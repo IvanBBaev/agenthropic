@@ -248,7 +248,7 @@ describe('migration runner (WP-D3)', () => {
           .run(),
       ).toThrow(/CHECK/);
 
-      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31, 32, 33, 34, 35]);
+      expect(runMigrations(db).appliedIds).toEqual([28, 29, 30, 31, 32, 33, 34, 35, 36]);
 
       expect(
         db.prepare(`SELECT * FROM orchestration_edges WHERE child_agent_id = 'child-a'`).get(),
@@ -1275,7 +1275,7 @@ describe('migration runner (WP-D3)', () => {
       // The fresh database is at the latest schema; migration 20 touches only
       // claude-sonnet-5, so the opus-5-5 rows read exactly as 19 wrote them.
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(35);
+      expect(currentSchemaVersion(temp.db)).toBe(36);
       expect(opus55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1421,7 +1421,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('prices claude-sonnet-5 at the official per-bucket rates on a fresh database', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(35);
+      expect(currentSchemaVersion(temp.db)).toBe(36);
       expect(sonnet5Rows(temp.db)).toEqual(at(OFFICIAL_RATES));
     });
 
@@ -1536,7 +1536,7 @@ describe('migration runner (WP-D3)', () => {
         insertSession(db, 'sess-c');
 
         expect(runMigrations(db, migrations).appliedIds).toEqual([
-          22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35,
+          22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
         ]);
 
         expect(stamps(db)).toEqual([
@@ -1647,7 +1647,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-sonnet-5-5 with the official per-bucket rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(35);
+      expect(currentSchemaVersion(temp.db)).toBe(36);
       expect(sonnet55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1713,7 +1713,7 @@ describe('migration runner (WP-D3)', () => {
 
     it('seeds claude-haiku-5-5 with the official base-tier rates at the canonical floor', () => {
       temp = createMigratedTempDb();
-      expect(currentSchemaVersion(temp.db)).toBe(35);
+      expect(currentSchemaVersion(temp.db)).toBe(36);
       expect(haiku55Rows(temp.db)).toEqual(
         OFFICIAL_RATES.map((row) => ({ ...row, effective_from: FLOOR })),
       );
@@ -1738,14 +1738,99 @@ describe('migration runner (WP-D3)', () => {
             .all();
         const before = otherRows();
 
-        expect(runMigrations(db).appliedIds).toEqual([25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
+        // Bounded at 25: an unbounded run would also apply migration 36.
+        const throughMigration25 = migrations.filter((m) => m.id <= 25);
+        expect(runMigrations(db, throughMigration25).appliedIds).toEqual([25]);
         expect(haiku55Rows(db)).toHaveLength(OFFICIAL_RATES.length);
         expect(otherRows()).toEqual(before);
-        expect(runMigrations(db).appliedIds).toEqual([]);
+        expect(runMigrations(db, throughMigration25).appliedIds).toEqual([]);
       } finally {
         db.close();
         rmSync(dir, { recursive: true, force: true });
       }
+    });
+  });
+  /**
+   * Migration 36: `claude-fable-5-2`. The first pricing migration written after
+   * the operator CLI, so it must not replace a rate an operator already set.
+   */
+  describe('migration 36 (model-pricing-fable-5-2)', () => {
+    const FLOOR = '2026-01-01T00:00:00.000Z';
+    const MODEL = 'claude-fable-5-2';
+    // https://platform.claude.com/docs/en/about-claude/pricing, fetched 2026-12-24.
+    const OFFICIAL_RATES = [
+      { bucket: 'cache_read', usd_per_mtok: 0.2, effective_from: FLOOR },
+      { bucket: 'cache_write_1h', usd_per_mtok: 16, effective_from: FLOOR },
+      { bucket: 'cache_write_5m', usd_per_mtok: 10, effective_from: FLOOR },
+      { bucket: 'input', usd_per_mtok: 8, effective_from: FLOOR },
+      { bucket: 'output', usd_per_mtok: 40, effective_from: FLOOR },
+    ];
+    const throughMigration36 = migrations.filter((m) => m.id <= 36);
+
+    const fable52Rows = (db: SqliteDatabase): unknown[] =>
+      db
+        .prepare(
+          `SELECT bucket, usd_per_mtok, effective_from FROM model_pricing
+            WHERE model = ? ORDER BY bucket, effective_from`,
+        )
+        .all(MODEL);
+    const otherRows = (db: SqliteDatabase): unknown[] =>
+      db.prepare('SELECT * FROM model_pricing WHERE model <> ? ORDER BY model, bucket').all(MODEL);
+
+    function withSchema35(run: (db: SqliteDatabase) => void): void {
+      const dir = mkdtempSync(join(tmpdir(), 'agenthropic-mig36-'));
+      const db = openDatabase(join(dir, 'v35.db'));
+      try {
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 35),
+        );
+        run(db);
+      } finally {
+        db.close();
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+
+    it('adds the official rates on a schema-35 database and touches no other model', () => {
+      withSchema35((db) => {
+        expect(fable52Rows(db)).toEqual([]);
+        const before = otherRows(db);
+        expect(runMigrations(db, throughMigration36).appliedIds).toEqual([36]);
+        expect(fable52Rows(db)).toEqual(OFFICIAL_RATES);
+        expect(otherRows(db)).toEqual(before);
+        expect(runMigrations(db, throughMigration36).appliedIds).toEqual([]);
+      });
+    });
+
+    it('prices usage stored before the migration, with no re-ingest', () => {
+      withSchema35((db) => {
+        insertSession(db, 'sess-a');
+        db.prepare(
+          `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, occurred_at)
+           VALUES ('sess-a', NULL, 'msg-1', ?, 'output', 1000, '2026-12-20T00:00:00.000Z')`,
+        ).run(MODEL);
+        const ratedFrom = (): unknown[] =>
+          db
+            .prepare('SELECT tokens, rate_effective_from FROM token_usage_rollup WHERE model = ?')
+            .all(MODEL);
+        expect(ratedFrom()).toEqual([{ tokens: 1000, rate_effective_from: '' }]);
+        runMigrations(db, throughMigration36);
+        expect(ratedFrom()).toEqual([{ tokens: 1000, rate_effective_from: FLOOR }]);
+      });
+    });
+
+    it('keeps a rate an operator already set and fills only the missing buckets', () => {
+      withSchema35((db) => {
+        db.prepare(
+          `INSERT INTO model_pricing (model, bucket, usd_per_mtok, effective_from)
+           VALUES (?, 'input', 7, ?)`,
+        ).run(MODEL, FLOOR);
+        runMigrations(db, throughMigration36);
+        expect(fable52Rows(db)).toEqual(
+          OFFICIAL_RATES.map((row) => (row.bucket === 'input' ? { ...row, usd_per_mtok: 7 } : row)),
+        );
+      });
     });
   });
   /**
@@ -1767,7 +1852,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31, 32, 33, 34, 35]);
+        expect(runMigrations(db).appliedIds).toEqual([26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36]);
         expect(columns(db)).toEqual([{ claude_code_versions: null, format_census: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1814,7 +1899,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31, 32, 33, 34, 35]);
+        expect(runMigrations(db).appliedIds).toEqual([29, 30, 31, 32, 33, 34, 35, 36]);
         expect(costState(db)).toEqual([{ cost_state: null }]);
         expect(runMigrations(db).appliedIds).toEqual([]);
       } finally {
@@ -1863,7 +1948,7 @@ describe('migration runner (WP-D3)', () => {
         );
         insertSession(db, 'sess-a');
 
-        expect(runMigrations(db).appliedIds).toEqual([30, 31, 32, 33, 34, 35]);
+        expect(runMigrations(db).appliedIds).toEqual([30, 31, 32, 33, 34, 35, 36]);
         expect(db.prepare('SELECT COUNT(*) AS n FROM ingest_failures').get()).toEqual({ n: 0 });
         expect(db.prepare('SELECT id FROM sessions').all()).toEqual([{ id: 'sess-a' }]);
         expect(runMigrations(db).appliedIds).toEqual([]);

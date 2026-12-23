@@ -122,6 +122,7 @@ leaves the schema byte-identical.
 | 33 | `usage-git-branch` | `ALTER TABLE token_usage ADD COLUMN git_branch` — the branch Claude Code wrote on the usage record's transcript line, under the same rule and bound as `sessions.title` — plus `token_usage_branch_rollup` (`WITHOUT ROWID`), seeded from `token_usage`, and three triggers that keep it exact under every mutation of `token_usage` |
 | 34 | `api-errors` | `api_errors` (`WITHOUT ROWID`), one row per failed API attempt recorded in a transcript, with an index on `occurred_at` and one on `(session_id, occurred_at)` |
 | 35 | `tool-calls` | `tool_calls` (`WITHOUT ROWID`), one row per tool call keyed by the call's own id, with an index on `(session_id, agent_id)` |
+| 36 | `model-pricing-fable-5-2` | Five explicit rate rows for `claude-fable-5-2`, a model id the real corpus showed as unpriced (2026-12-24); a rate an operator already set at the same instant is kept |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -936,10 +937,11 @@ CREATE TABLE model_pricing (
 
 ### What the seed actually contains
 
-Ten models at one `effective_from` floor of `2026-01-01` — five from the original seed
+Eleven models at one `effective_from` floor of `2026-01-01` — five from the original seed
 (migrations 7 and 11), each expanded into all five buckets, two added explicitly by
 migration 18 on 2026-09-10, one by migration 19 on 2026-09-26, one by migration 24 on
-2026-10-28 and one by migration 25 on 2026-10-30. Migration 20 (2026-09-26)
+2026-10-28, one by migration 25 on 2026-10-30 and one by migration 36 on 2026-12-24.
+Migration 20 (2026-09-26)
 adds no model; it corrects the seeded Sonnet 5 rows in place:
 
 | `model` | input $/Mtok | output $/Mtok |
@@ -954,6 +956,7 @@ adds no model; it corrects the seeded Sonnet 5 rows in place:
 | `claude-opus-5-5` (migration 19) | 4 | 20 |
 | `claude-sonnet-5-5` (migration 24) | 2 | 10 |
 | `claude-haiku-5-5` (migration 25, ≤100k-token prompts only) | 0.10 | 0.50 |
+| `claude-fable-5-2` (migration 36) | 8 | 40 |
 
 For the four other seed models the three cache buckets are **derived** from the input rate rather
 than listed separately: `cache_read` at 0.1×, `cache_write_5m` at 1.25×, `cache_write_1h`
@@ -971,7 +974,9 @@ copied from the page fetched 2026-10-28. Migration 25's Haiku 5.5 rows are its b
 (prompts up to 100,000 tokens): cache read 0.01, writes 0.125 / 0.20, copied from the page
 fetched 2026-10-30. Its over-100k tier is not a row — `model_pricing` has no tier
 dimension — so `computeCostUsd` halts such a request instead
-([cost model](cost-model.md)). All 50 rows carry the same PROVISIONAL label.
+([cost model](cost-model.md)). Migration 36's Fable 5.2 reads cache at 0.20 — 0.025× input,
+like Fable 5.1 — and writes it at 10 / 16, copied from the page fetched 2026-12-24. All 55
+rows carry the same PROVISIONAL label.
 
 Two details in that table are load-bearing rather than cosmetic. The keys are the **exact
 `message.model` byte-strings** emitted in the corpus, verified 2026-07-13 against

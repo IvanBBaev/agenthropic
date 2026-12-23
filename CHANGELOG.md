@@ -89,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   migration 35 (`tool_calls`): the tool's name, the time and the outcome flags only, never
   an input, an output or an error text. Expect the database to grow by about 260 bytes per
   tool call.
+- **Rates for `claude-fable-5-2`.** Its usage was reported as unpriced, so every total that
+  contained it was too low. Migration 36 adds the published standard rates (USD per million
+  tokens: input 8, output 40, cache read 0.20, cache write 10 for 5 minutes and 16 for 1
+  hour). Stored usage is priced on the first start after the upgrade, with no re-read of
+  the corpus. A rate already set with the `pricing` CLI from 2026-01-01 is kept.
 
 ### Changed
 

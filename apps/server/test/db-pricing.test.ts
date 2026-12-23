@@ -11,10 +11,10 @@ describe('loadPricing (WP-C1 seed read path)', () => {
     temp = undefined;
   });
 
-  it('returns the full 50-row table (5 seed models + 2 from migration 18 + 1 each from migrations 19, 24 and 25, x 5 buckets)', () => {
+  it('returns the full 55-row table (5 seed models + 2 from migration 18 + 1 each from migrations 19, 24, 25 and 36, x 5 buckets)', () => {
     temp = createMigratedTempDb();
     const pricing = loadPricing(temp.db);
-    expect(pricing).toHaveLength(50);
+    expect(pricing).toHaveLength(55);
   });
 
   it('prices a claude-haiku-5-5 message up to 100k prompt tokens and halts one over (migration 25, D1)', () => {

@@ -79,7 +79,7 @@ describe('setPricingRates', () => {
     const result = setPricingRates(
       db,
       {
-        model: 'claude-fable-5-2',
+        model: 'claude-example-1',
         effectiveFrom: '2026-01-01',
         rates: ALL_FIVE,
         note: 'pricing page 2026-11-14',
@@ -90,14 +90,14 @@ describe('setPricingRates', () => {
     expect(result.written).toHaveLength(5);
     expect(result.unchanged).toEqual([]);
     expect(result.written.every((change) => change.previousUsdPerMtok === null)).toBe(true);
-    const priced = loadPricing(db).filter((entry) => entry.model === 'claude-fable-5-2');
+    const priced = loadPricing(db).filter((entry) => entry.model === 'claude-example-1');
     expect(priced).toHaveLength(5);
     const audit = listPricingAudit(db);
     expect(audit).toHaveLength(5);
     expect(audit[0]).toMatchObject({
       recordedAt: '2026-11-14T10:00:00.000Z',
       source: 'cli',
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'cache_write_1h',
       effectiveFrom: '2026-01-01T00:00:00.000Z',
       usdPerMtok: 6,
@@ -166,12 +166,12 @@ describe('setPricingRates', () => {
     const db = migrated();
     expect(() =>
       setPricingRates(db, {
-        model: 'claude-fable-5-2',
+        model: 'claude-example-1',
         effectiveFrom: '2026-01-01',
         rates: { ...ALL_FIVE, cache_write_1h: Number.NaN },
       }),
     ).toThrow(/not a finite, non-negative number/);
-    expect(listPricing(db, 'claude-fable-5-2')).toEqual([]);
+    expect(listPricing(db, 'claude-example-1')).toEqual([]);
     expect(auditCount(db)).toBe(0);
   });
 
@@ -227,7 +227,7 @@ describe('pricing_audit is append-only', () => {
   it('refuses UPDATE and DELETE', () => {
     const db = migrated();
     setPricingRates(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       effectiveFrom: '2026-01-01',
       rates: ALL_FIVE,
     });
@@ -251,7 +251,7 @@ describe('listPricingAudit', () => {
   it('filters by model and honours the limit, newest first', () => {
     const db = migrated();
     setPricingRates(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       effectiveFrom: '2026-01-01',
       rates: ALL_FIVE,
     });
@@ -264,7 +264,7 @@ describe('listPricingAudit', () => {
       'input',
     ]);
     const lastTwo = listPricingAudit(db, { limit: 2 });
-    expect(lastTwo.map((row) => row.model)).toEqual(['claude-sonnet-5-5', 'claude-fable-5-2']);
+    expect(lastTwo.map((row) => row.model)).toEqual(['claude-sonnet-5-5', 'claude-example-1']);
     expect(lastTwo[0]?.id).toBeGreaterThan(lastTwo[1]?.id as number);
   });
 });
@@ -273,20 +273,20 @@ describe('findUnpricedUsage', () => {
   it('reports a model with no rate, its sessions and its dated span', () => {
     const db = migrated();
     insertUsage(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'input',
       tokens: 100,
       occurredAt: '2026-11-02T09:00:00.000Z',
     });
     insertUsage(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'output',
       tokens: 40,
       occurredAt: '2026-11-10T09:00:00.000Z',
       session: 's-2',
     });
     insertUsage(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'input',
       tokens: 7,
       occurredAt: null,
@@ -300,7 +300,7 @@ describe('findUnpricedUsage', () => {
     });
     expect(findUnpricedUsage(db)).toEqual([
       {
-        model: 'claude-fable-5-2',
+        model: 'claude-example-1',
         tokens: { input: 107, output: 40 },
         sessions: 3,
         firstDay: '2026-11-02',
@@ -312,20 +312,20 @@ describe('findUnpricedUsage', () => {
   it('clears once a rate reaching back far enough is set', () => {
     const db = migrated();
     insertUsage(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'input',
       tokens: 100,
       occurredAt: '2026-11-02T09:00:00.000Z',
     });
     setPricingRates(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       effectiveFrom: '2026-11-05',
       rates: ALL_FIVE,
     });
     // Usage older than the first effective_from stays unpriced, and says so.
     expect(findUnpricedUsage(db).map((row) => row.firstDay)).toEqual(['2026-11-02']);
     setPricingRates(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       effectiveFrom: '2026-11-01',
       rates: ALL_FIVE,
     });
@@ -334,7 +334,7 @@ describe('findUnpricedUsage', () => {
 
   it('reports a span of unknown when no unpriced token is dated', () => {
     const db = migrated();
-    insertUsage(db, { model: 'claude-fable-5-2', bucket: 'input', tokens: 5, occurredAt: null });
+    insertUsage(db, { model: 'claude-example-1', bucket: 'input', tokens: 5, occurredAt: null });
     expect(findUnpricedUsage(db)[0]).toMatchObject({ firstDay: null, lastDay: null, sessions: 1 });
   });
 });
@@ -381,7 +381,7 @@ describe('runPricingCli', () => {
     const lines = await runPricingCli(
       [
         'set',
-        'claude-fable-5-2',
+        'claude-example-1',
         '--effective-from',
         '2026-01-01',
         '--input',
@@ -405,12 +405,12 @@ describe('runPricingCli', () => {
       'cache_read: (new) -> 0.3',
       'cache_write_5m: (new) -> 3.75',
       'cache_write_1h: (new) -> 6',
-      'pricing OK: claude-fable-5-2 from 2026-01-01T00:00:00.000Z, 5 rate(s) written',
+      'pricing OK: claude-example-1 from 2026-01-01T00:00:00.000Z, 5 rate(s) written',
     ]);
     const again = await runPricingCli(
       [
         'set',
-        'claude-fable-5-2',
+        'claude-example-1',
         '--effective-from',
         '2026-01-01',
         '--input',
@@ -423,15 +423,15 @@ describe('runPricingCli', () => {
     expect(again).toEqual([
       'output: 15 -> 16',
       'unchanged: input',
-      'pricing OK: claude-fable-5-2 from 2026-01-01T00:00:00.000Z, 1 rate(s) written',
+      'pricing OK: claude-example-1 from 2026-01-01T00:00:00.000Z, 1 rate(s) written',
     ]);
     const audit = await runPricingCli(
-      ['audit', '--model', 'claude-fable-5-2', '--limit', '2'],
+      ['audit', '--model', 'claude-example-1', '--limit', '2'],
       options,
     );
     expect(audit).toEqual([
-      '#6 2026-11-14T10:00:00.000Z cli  claude-fable-5-2 output from 2026-01-01T00:00:00.000Z: 15 -> 16',
-      '#5 2026-11-14T10:00:00.000Z cli  claude-fable-5-2 cache_write_1h from 2026-01-01T00:00:00.000Z: (new) -> 6  "pricing page"',
+      '#6 2026-11-14T10:00:00.000Z cli  claude-example-1 output from 2026-01-01T00:00:00.000Z: 15 -> 16',
+      '#5 2026-11-14T10:00:00.000Z cli  claude-example-1 cache_write_1h from 2026-01-01T00:00:00.000Z: (new) -> 6  "pricing page"',
     ]);
   });
 
@@ -480,7 +480,7 @@ describe('runPricingCli', () => {
     ]);
     const db = openDatabase(dbPath);
     insertUsage(db, {
-      model: 'claude-fable-5-2',
+      model: 'claude-example-1',
       bucket: 'output',
       tokens: 9,
       occurredAt: '2026-11-03T00:00:00.000Z',
@@ -488,7 +488,7 @@ describe('runPricingCli', () => {
     insertUsage(db, { model: 'claude-fable-5-3', bucket: 'output', tokens: 4, occurredAt: null });
     db.close();
     expect(await runPricingCli(['unpriced'], options)).toEqual([
-      'claude-fable-5-2  1 session(s)  days 2026-11-03..2026-11-03  tokens input=- output=9 cache_read=- cache_write_5m=- cache_write_1h=-',
+      'claude-example-1  1 session(s)  days 2026-11-03..2026-11-03  tokens input=- output=9 cache_read=- cache_write_5m=- cache_write_1h=-',
       'claude-fable-5-3  1 session(s)  days unknown..unknown  tokens input=- output=4 cache_read=- cache_write_5m=- cache_write_1h=-',
     ]);
   });
