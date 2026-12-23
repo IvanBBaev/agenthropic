@@ -607,6 +607,14 @@ distinct words was seen; nothing guarantees that, so both go through the same ru
 same 120-character bound. The message text of the same record can quote a URL or a server's
 answer. It is never read into the database.
 
+**Amended 2026-12-23.** Migration 35 adds `tool_calls.tool_name`, the name of each tool an
+agent called. An MCP tool's name carries its server's name, which a person chose, so the
+table can reveal which services a session was connected to. The name follows a stricter rule
+than the labels above: it is stored exactly as written or not at all, only letters, digits
+and `_ . : -`, at most 128 characters, and never when it is shaped like a known credential.
+The call's input, its output, file paths, commands and error text sit beside it in the
+transcript. None of them is read into the database.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

@@ -296,13 +296,17 @@ const PARTIAL_REASONS: readonly unknown[] = ['main-transcript-oversize'];
  * only its type is held.
  */
 function hasHonesty(row: Record<string, unknown>): boolean {
-  const partial = row['partial'];
-  const partialOk =
+  return isPartialOrNull(row['partial']) && typeof row['usageRecordsDropped'] === 'number';
+}
+
+/** `partial` as {@link hasHonesty} holds it: null, or a reason the view can name. */
+function isPartialOrNull(partial: unknown): boolean {
+  return (
     partial === null ||
     (isRecord(partial) &&
       PARTIAL_REASONS.includes(partial['reason']) &&
-      (partial['skippedBytes'] === null || typeof partial['skippedBytes'] === 'number'));
-  return partialOk && typeof row['usageRecordsDropped'] === 'number';
+      (partial['skippedBytes'] === null || typeof partial['skippedBytes'] === 'number'))
+  );
 }
 
 // --- per-endpoint predicates -------------------------------------------------
@@ -802,5 +806,58 @@ export function isSessionThroughput(body: Record<string, unknown>): boolean {
     typeof untimed['rows'] === 'number' &&
     hasThroughputTokens(recordAt(untimed, 'tokens')) &&
     hasHonesty(body)
+  );
+}
+
+/** The eight counters of a tool, an agent and the session alike. */
+const TOOL_CALL_NUMBERS = [
+  'calls',
+  'noResult',
+  'errors',
+  'errorFlagMissing',
+  'interrupted',
+  'interruptFlagRecorded',
+  'timedOut',
+  'detailMissing',
+] as const;
+
+function hasToolCallNumbers(row: Record<string, unknown>): boolean {
+  return hasNumbers(row, TOOL_CALL_NUMBERS);
+}
+
+function isAgentTools(row: Record<string, unknown>): boolean {
+  const totals = recordAt(row, 'totals');
+  return (
+    totals !== null &&
+    hasToolCallNumbers(totals) &&
+    isArrayOfRecords(row['tools'], hasToolCallNumbers)
+  );
+}
+
+/**
+ * 2026-12-23. `GET /api/sessions/:id/tools` - the session's "Tools" panel.
+ * The same two categories as every predicate above:
+ *
+ * - every counter the panel prints is checked, on the session, on each agent
+ *   and on each tool row, and so is `toolCount`;
+ * - the three coverage notes each GATE a sentence, so each is held: `partial`
+ *   as the honesty predicate holds it, `unnamedCalls` as a number, and
+ *   `latestIngestFailed` as a boolean when it is present (absent is the
+ *   honest "this server has no ingest to ask"). Strings (ids, names, labels)
+ *   are left to the renderer under rule 1.
+ */
+export function isSessionTools(body: Record<string, unknown>): boolean {
+  const totals = recordAt(body, 'totals');
+  const coverage = recordAt(body, 'coverage');
+  return (
+    totals !== null &&
+    hasToolCallNumbers(totals) &&
+    typeof body['toolCount'] === 'number' &&
+    isArrayOfRecords(body['agents'], isAgentTools) &&
+    coverage !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    typeof coverage['unnamedCalls'] === 'number' &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
   );
 }

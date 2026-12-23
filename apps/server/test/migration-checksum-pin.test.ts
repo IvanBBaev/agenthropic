@@ -34,9 +34,9 @@
  *
  *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for TWENTY-NINE of the thirty-four migrations - ids 1-6, 8, 9,
+ *   checksum for THIRTY of the thirty-five migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33 and 34. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   33, 34 and 35. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -123,6 +123,11 @@
  * template literal - one table and its two indexes, every CHECK bound inside
  * the SQL text - and was measured identical under tsx and vitest
  * (623ad8bc28aa04642918448e9a24e622f9945ee32bb392452425488591477c28) on the
+ * day it was written.
+ * Migration 35 (`tool-calls`, appended 2026-12-23) is the same shape - one
+ * `db.exec` of a single template literal, a table and its index - and was
+ * measured identical under tsx and vitest
+ * (3378b927bed197a4d42ad6dbaadc501cefc7203b55170e5fc584d15145d5f18b) on the
  * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
@@ -420,6 +425,11 @@ const PINNED: readonly PinnedChecksum[] = [
     name: 'api-errors',
     checksum: '623ad8bc28aa04642918448e9a24e622f9945ee32bb392452425488591477c28',
   },
+  {
+    id: 35,
+    name: 'tool-calls',
+    checksum: '3378b927bed197a4d42ad6dbaadc501cefc7203b55170e5fc584d15145d5f18b',
+  },
 ];
 
 /** The literal whitespace normalisation `migrationChecksum` applies. */
@@ -501,7 +511,7 @@ describe('migration checksum pin', () => {
     // One `toEqual` over the whole table rather than a loop of assertions: the
     // failure output then shows every literal that moved at once, which
     // separates "someone edited migration 11" from "the transform changed" at a
-    // glance - one row versus twenty-nine.
+    // glance - one row versus thirty.
     expect(computed).toEqual(PINNED);
   });
 

@@ -44,6 +44,7 @@ export {
 export { getGlobalDag, type GlobalDagProbe } from './read-models/dag';
 export { getApiErrorReport } from './read-models/api-errors';
 export { getSessionThroughput, type ThroughputProbe } from './read-models/throughput';
+export { getSessionTools } from './read-models/session-tools';
 export {
   type AggregateDelegationSavingsOptions,
   type DelegationSavingsProbe,

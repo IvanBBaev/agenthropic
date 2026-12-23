@@ -21,6 +21,7 @@ import { migration as migration031 } from './031-sessions-title';
 import { migration as migration032 } from './032-agents-description';
 import { migration as migration033 } from './033-usage-git-branch';
 import { migration as migration034 } from './034-api-errors';
+import { migration as migration035 } from './035-tool-calls';
 
 export const fileMigrations: readonly Migration[] = [
   migration030,
@@ -28,4 +29,5 @@ export const fileMigrations: readonly Migration[] = [
   migration032,
   migration033,
   migration034,
+  migration035,
 ];

@@ -422,9 +422,35 @@ existed when it was written:
   different sessions. (Until this change every row carried its own "analyse" button with a
   selection separate from the tree's.)
 
+### Tools: what each agent called
+
+*Added 2026-12-23.* Under the tree, the selected session gets a **Tools** panel - the
+browser side of `GET /api/sessions/:id/tools`
+([API reference](api.md#response-payloads-field-by-field)). One table per agent, the main
+agent first, one row per tool, most calls first, with an **All tools** row when there is
+more than one. It is read once when a session is selected, has its own **Refresh tools**
+button and age line, and does not follow the stream.
+
+- **Calls** counts each tool use once, under the agent whose transcript holds it.
+- **Errors** counts results flagged as errors. `3 (2 unflagged)` means three flagged errors
+  and two results that carried no flag, which are neither errors nor successes.
+- **Interrupted** and **Timed out** come from a detail that many results do not carry, so
+  they are printed against the calls that recorded it: `0 of 12 recorded`, or
+  **not recorded** when none did. A bare `0` appears only when every answered call could
+  have said otherwise. A call that timed out is usually not flagged as an error, so look
+  at both columns.
+- **No result** is a call nothing has answered: still running, or the session ended
+  mid-call. It is not a failure. A row with no answered call at all reads
+  **no result yet** in the outcome columns.
+- **Names and counters only.** No input, output, command, file path or error text is
+  stored, so the panel cannot say why a call failed; the transcript can. A name that could
+  not be stored as written is counted as **unnamed tool**, and a note says how many.
+- **After an upgrade** the table fills as the first start re-reads the corpus. Until a
+  session has been re-read, the panel says no tool call is recorded for it.
+
 ### Throughput: tokens over time, per agent
 
-*Added 2026-12-22.* Between the tree and the cost analysis, the selected session gets a
+*Added 2026-12-22.* Between the Tools panel and the cost analysis, the selected session gets a
 **Throughput** panel - the browser side of `GET /api/sessions/:id/throughput`
 ([API reference](api.md#response-payloads-field-by-field)). It is read from stored usage
 rows, so unlike the cost analysis it is fetched as soon as a session is selected, and it

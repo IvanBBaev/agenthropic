@@ -62,6 +62,7 @@ function normalizedWith(agents: readonly AgentUpsert[]): NormalizedSession {
     edges: [],
     usage: [],
     apiErrors: [],
+    toolCalls: [],
   };
 }
 

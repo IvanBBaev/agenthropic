@@ -141,6 +141,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/dag/global' },
   { method: 'GET' as const, url: '/api/changes?since=2026-01-01' },
   { method: 'GET' as const, url: '/api/errors' },
+  { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/tools` },
   { method: 'POST' as const, url: HOOK_EVENT_PATH },
 ];
 
@@ -1134,6 +1135,9 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'changes', url: '/api/changes?since=2026-01-01' },
       { name: 'api-errors', url: '/api/errors' },
       { name: 'session-throughput', url: `/api/sessions/${LIVE_SESSION}/throughput` },
+      // The session whose spawns came back as errors, so the recording
+      // carries answered and flagged calls, not only unanswered ones.
+      { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

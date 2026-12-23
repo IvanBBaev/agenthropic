@@ -29,11 +29,15 @@ import { Value } from '@sinclair/typebox/value';
 import {
   AgentDelegationSavingsSchema,
   AgentNodeSchema,
+  AgentToolSchema,
+  AgentToolsSchema,
   AggregateDelegationSavingsSchema,
   ApiErrorEventSchema,
   ApiErrorHourSchema,
   ApiErrorKindSchema,
   ApiErrorReportSchema,
+  SessionToolsResponseSchema,
+  ToolCallCountsSchema,
   BranchBreakdownSchema,
   BranchCostSchema,
   ChangedSessionSchema,
@@ -64,6 +68,7 @@ import {
   isGlobalDag,
   isSessionList,
   isSessionThroughput,
+  isSessionTools,
   isSessionTree,
 } from '../src/dto-guards';
 import * as fixtures from './fixtures';
@@ -304,10 +309,53 @@ const BUILDERS: ReadonlyArray<{
       }),
     ],
   },
+  {
+    name: 'toolCallCounts',
+    schema: ToolCallCountsSchema,
+    samples: () => [fixtures.toolCallCounts()],
+  },
+  {
+    name: 'agentTool',
+    schema: AgentToolSchema,
+    samples: () => [fixtures.agentTool(), fixtures.agentTool({ tool: null })],
+  },
+  {
+    name: 'agentTools',
+    schema: AgentToolsSchema,
+    samples: () => [
+      fixtures.agentTools(),
+      fixtures.agentTools({ agentType: null, subagentType: 'Explore', agentDescription: 'x' }),
+    ],
+  },
+  {
+    name: 'sessionTools',
+    schema: SessionToolsResponseSchema,
+    samples: () => [
+      fixtures.sessionTools(),
+      fixtures.sessionTools({
+        coverage: {
+          partial: { reason: 'main-transcript-oversize', skippedBytes: null },
+          unnamedCalls: 0,
+          latestIngestFailed: true,
+        },
+      }),
+    ],
+  },
+  {
+    name: 'sessionToolsWith',
+    schema: SessionToolsResponseSchema,
+    samples: () => [fixtures.sessionToolsWith()],
+  },
 ];
 
 /** Exports of `fixtures.ts` that are test plumbing, not DTOs. */
-const NOT_A_DTO = new Set(['jsonResponse', 'textResponse', 'deferred', 'withQuietApiErrors']);
+const NOT_A_DTO = new Set([
+  'jsonResponse',
+  'textResponse',
+  'deferred',
+  'withQuietApiErrors',
+  'withQuietSessionTools',
+]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
   it('covers every DTO builder fixtures.ts exports, so a new one cannot skip the check', () => {
@@ -347,6 +395,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: SessionThroughputSchema,
     guard: isSessionThroughput,
   },
+  { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -450,6 +499,17 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     },
   },
   { label: 'fixture sessionThroughput', body: fixtures.sessionThroughput() },
+  {
+    label: 'fixture sessionTools',
+    body: {
+      ...fixtures.sessionToolsWith(),
+      coverage: {
+        partial: { reason: 'main-transcript-oversize', skippedBytes: 10 },
+        unnamedCalls: 0,
+        latestIngestFailed: false,
+      },
+    },
+  },
 ];
 
 describe('the web guards are never stricter than the shared schemas (ARC-10)', () => {

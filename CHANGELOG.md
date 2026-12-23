@@ -82,6 +82,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the most agents that used tokens in one minute. It is served by the new
   `GET /api/sessions/:id/throughput`. Usage without a timestamp or without a known agent
   is reported as such. No migration.
+- **Session tools.** The session detail has a Tools panel: for each agent, the tools it
+  called, how often, and how many calls were flagged as errors, were interrupted, timed out
+  or have no result. An outcome the transcript does not record is shown as not recorded,
+  never as zero. It is served by the new `GET /api/sessions/:id/tools` and stored by
+  migration 35 (`tool_calls`): the tool's name, the time and the outcome flags only, never
+  an input, an output or an error text. Expect the database to grow by about 260 bytes per
+  tool call.
 
 ### Changed
 
@@ -93,8 +100,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them with 231. A synthetic graph with those session sizes is 105,830 px wide and 260 px
   tall laid out the old way, and 4,600 by 4,740 px the new way. The session tree is
   unchanged.
-- **Replay checkpoint revision 8.** Finished sessions are read once more after the upgrade,
-  so that their past API errors appear.
+- **Replay checkpoint revision 9.** Finished sessions are read once more after the upgrade,
+  so that their past API errors and tool calls appear.
 
 ## [1.0.0] - 2026-12-04
 

@@ -43,6 +43,7 @@ import { classifyAgentOutcomeCause } from './agent-outcome';
 import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
+import { extractToolCalls } from './tool-calls';
 import { censusFormat } from './format-census';
 import { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './types';
 import type {
@@ -1241,6 +1242,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const extracted = extractUsageRows(transcripts, forkParents);
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
   const apiErrors = extractApiErrors(transcripts, forkParents);
+  const toolCalls = extractToolCalls(transcripts, forkParents);
 
   return {
     sessionId,
@@ -1261,6 +1263,8 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     title: extractSessionTitle(mainRecords),
     apiErrors: apiErrors.errors,
     apiErrorRecordsUnreadable: apiErrors.unreadable,
+    toolCalls: toolCalls.calls,
+    toolUseBlocksUnreadable: toolCalls.unreadable,
   };
 }
 

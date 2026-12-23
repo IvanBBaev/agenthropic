@@ -168,6 +168,13 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(page.getByTestId('throughput-peak-fresh')).toContainText('260');
   await expect(page.getByTestId('throughput-peak-agents')).toContainText('3');
 
+  // 3c. Tools (2026-12-23): the main agent and its child each made one `Agent`
+  //     call that the synthetic transcripts never answer.
+  await expect(page.getByTestId('session-tools-summary')).toContainText(
+    '2 calls to 1 tool by 2 agents, 0 flagged errors, 2 calls with no result recorded.',
+  );
+  await expect(page.getByTestId('session-tools').getByRole('table')).toHaveCount(2);
+
   // 4. DAG: edges are drawn, exactly as many as the summary announces.
   await openRoute(page, 'dag');
   const dag = page.getByRole('img', { name: 'global orchestration dag' });

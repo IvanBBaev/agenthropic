@@ -97,8 +97,11 @@ import type { SqliteDatabase } from './connection';
  *  - 8: migration 34 added the `api_errors` table and the parser began
  *    reading Claude Code's `api_error` records. A revision-7 checkpoint would
  *    leave every finished session with no recorded API error at all.
+ *  - 9: migration 35 added the `tool_calls` table and the parser began
+ *    reading the `tool_use` / `tool_result` blocks. A revision-8 checkpoint
+ *    would leave every finished session with no recorded tool call at all.
  */
-export const REPLAY_CHECKPOINT_REVISION = 8;
+export const REPLAY_CHECKPOINT_REVISION = 9;
 
 export interface ReplayCheckpointStore {
   /**

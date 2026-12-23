@@ -34,7 +34,9 @@ import type { AgentUpsert } from '../db/agents';
 import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
 import type { SessionUpsert } from '../db/sessions';
+import type { ToolCallRow } from '../db/tool-calls';
 import { storedLabel } from './label';
+import { storedToolName } from './tool-name';
 
 /**
  * The only status ingest asserts from reading alone (an observed ERROR_CAUSES
@@ -132,6 +134,12 @@ export interface NormalizedSession {
    * writer resolves it, and both words under the label storage rule.
    */
   readonly apiErrors: readonly ApiErrorRow[];
+  /**
+   * The session's tool calls (migration 35), attributed and shaped for
+   * storage: the main agent resolved to the session id, as for usage, and the
+   * name under the tool-name storage rule.
+   */
+  readonly toolCalls: readonly ToolCallRow[];
 }
 
 /** The per-ingest facts the normalizer cannot derive from the substrate. */
@@ -361,6 +369,18 @@ export function normalizeSession(
       retryAttempt: error.retryAttempt,
       maxRetries: error.maxRetries,
       retryInMs: error.retryInMs,
+    })),
+    toolCalls: (parsed.toolCalls ?? []).map((call) => ({
+      toolUseId: call.toolUseId,
+      agentId: call.agentId ?? parsed.sessionId,
+      // The one place a tool name is shaped: stored as written or not at all.
+      toolName: storedToolName(call.name),
+      calledAt: call.calledAt,
+      resultRecorded: call.resultRecorded,
+      isError: call.isError,
+      detailRecorded: call.detailRecorded,
+      interrupted: call.interrupted,
+      timedOutAfterMs: call.timedOutAfterMs,
     })),
   };
 }

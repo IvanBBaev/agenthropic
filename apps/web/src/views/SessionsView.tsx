@@ -102,6 +102,7 @@ import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { sessionRejectionText, type SessionRejectionText } from './session-rejection';
 import { SessionName } from './SessionName';
+import { SessionToolsPanel } from './session/SessionToolsPanel';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
 
 /** Page size for the selectable session list. */
@@ -1096,6 +1097,15 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
               livePatches={treeState.livePatches}
               nowMs={nowMs}
               onRefresh={refreshTree}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionToolsPanel
+              key={selectedId}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
             />
           )}
           {selectedId !== null && (

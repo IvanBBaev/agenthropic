@@ -23,6 +23,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isSessionList,
+  isSessionTools,
   isSessionTree,
 } from '../src/dto-guards';
 import {
@@ -47,6 +48,10 @@ import {
   sessionList,
   sessionSummary,
   sessionTree,
+  agentTool,
+  agentTools,
+  sessionTools,
+  sessionToolsWith,
 } from './fixtures';
 
 /**
@@ -1002,5 +1007,82 @@ describe('isApiErrorReport', () => {
     expect(isApiErrorReport(body({ ...apiErrorReport(), coverage: { sessionsExcluded: 1 } }))).toBe(
       false,
     );
+  });
+});
+
+describe('isSessionTools', () => {
+  const COUNTERS = [
+    'calls',
+    'noResult',
+    'errors',
+    'errorFlagMissing',
+    'interrupted',
+    'interruptFlagRecorded',
+    'timedOut',
+    'detailMissing',
+  ] as const;
+
+  it('accepts an empty and a populated profile, with and without the ingest note', () => {
+    expect(isSessionTools(body(sessionTools()))).toBe(true);
+    expect(isSessionTools(body(sessionToolsWith()))).toBe(true);
+    for (const latestIngestFailed of [true, false]) {
+      expect(
+        isSessionTools(
+          body(sessionTools({ coverage: { partial: null, unnamedCalls: 0, latestIngestFailed } })),
+        ),
+      ).toBe(true);
+    }
+    expect(
+      isSessionTools(
+        body(
+          sessionTools({
+            coverage: {
+              partial: { reason: 'main-transcript-oversize', skippedBytes: null },
+              unnamedCalls: 0,
+            },
+          }),
+        ),
+      ),
+    ).toBe(true);
+  });
+
+  it.each(['totals', 'toolCount', 'agents', 'coverage'] as const)(
+    'refuses a body with no `%s`',
+    (key) => {
+      expect(isSessionTools(omit(sessionToolsWith(), key))).toBe(false);
+    },
+  );
+
+  it.each(COUNTERS)('refuses `%s` missing at the session, agent or tool level', (key) => {
+    const profile = sessionToolsWith();
+    expect(isSessionTools(body({ ...profile, totals: omit(profile.totals, key) }))).toBe(false);
+    const agent = agentTools();
+    expect(
+      isSessionTools(body({ ...profile, agents: [{ ...agent, totals: omit(agent.totals, key) }] })),
+    ).toBe(false);
+    expect(
+      isSessionTools(body({ ...profile, agents: [{ ...agent, tools: [omit(agentTool(), key)] }] })),
+    ).toBe(false);
+  });
+
+  it('refuses an agent with no tool list or no totals, and an agent that is not a record', () => {
+    const profile = sessionToolsWith();
+    expect(isSessionTools(body({ ...profile, agents: [omit(agentTools(), 'tools')] }))).toBe(false);
+    expect(isSessionTools(body({ ...profile, agents: [omit(agentTools(), 'totals')] }))).toBe(
+      false,
+    );
+    expect(isSessionTools(body({ ...profile, agents: ['agent'] }))).toBe(false);
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    const profile = sessionToolsWith();
+    for (const coverage of [
+      { unnamedCalls: 0 },
+      { partial: { reason: 'something-new', skippedBytes: null }, unnamedCalls: 0 },
+      { partial: null },
+      { partial: null, unnamedCalls: 0, latestIngestFailed: 'yes' },
+    ]) {
+      expect(isSessionTools(body({ ...profile, coverage })), JSON.stringify(coverage)).toBe(false);
+    }
   });
 });

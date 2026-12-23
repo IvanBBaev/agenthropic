@@ -8,6 +8,7 @@ import type { DedupedUsage } from '../types';
 import type { ParsedApiError } from './api-errors';
 import type { ParsedCostState } from './cost-state';
 import type { FormatCensus } from './format-census';
+import type { ParsedToolCall } from './tool-calls';
 
 export type ParsedAgentType = 'main' | 'subagent';
 
@@ -221,4 +222,18 @@ export interface ParsedSession {
    * present on `parseSession`'s output; `0` means nothing was left out.
    */
   apiErrorRecordsUnreadable?: number;
+  /**
+   * The session's tool calls, from the `tool_use` blocks of every transcript
+   * and the `tool_result` blocks that answer them (see `tool-calls.ts`):
+   * attributed like usage, deduplicated by `tool_use` id, names and outcome
+   * flags only - no input, no output. Optional on the type, always present on
+   * `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  toolCalls?: ParsedToolCall[];
+  /**
+   * `tool_use` blocks left out of {@link toolCalls} because they carried no
+   * usable `id`. Optional on the type, always present on `parseSession`'s
+   * output; `0` means nothing was left out.
+   */
+  toolUseBlocksUnreadable?: number;
 }

@@ -25,6 +25,7 @@ import {
   sessionList,
   sessionSummary,
   sessionTree,
+  withQuietSessionTools,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -36,7 +37,9 @@ beforeEach(() => {
   MockEventSource.reset();
   fetchMock.mockReset();
   onAuthRejected.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  // The Tools panel reads its own route; answered quietly here so every
+  // response and call count below stays the list's and the tree's.
+  vi.stubGlobal('fetch', withQuietSessionTools(fetchMock));
   vi.stubGlobal('EventSource', MockEventSource);
   sse = createSseClient('secret-token');
 });
@@ -353,6 +356,19 @@ describe('SessionsView', () => {
     await screen.findByText(/ingest quarantined this session: line 3 is not JSON/);
     expect(screen.queryByText(/not found/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('opens the Tools panel for the selected session, under the tree', async () => {
+    routeFetch();
+    renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    expect(screen.queryByRole('region', { name: 'session tools' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /agenthropic/ }));
+
+    const panel = await screen.findByRole('region', { name: 'session tools' });
+    await waitFor(() =>
+      expect(panel.textContent).toContain('No tool call recorded for this session'),
+    );
   });
 
   it('names a session ingest is retrying, and keeps Retry for the tree', async () => {

@@ -41,6 +41,7 @@ import type {
   GlobalDagDto,
   SessionListDto,
   SessionThroughputDto,
+  SessionToolsDto,
   SessionTreeDto,
 } from './dto';
 import {
@@ -52,6 +53,7 @@ import {
   isGlobalDag,
   isSessionList,
   isSessionThroughput,
+  isSessionTools,
   isSessionTree,
 } from './dto-guards';
 import { hasVisibleText } from './format';
@@ -597,4 +599,22 @@ export function fetchApiErrors(
   if (scope.recentN !== undefined) params.set('recentN', String(scope.recentN));
   const query = params.size === 0 ? '' : `?${params.toString()}`;
   return getJson<ApiErrorReportDto>(`/api/errors${query}`, token, isApiErrorReport, signal);
+}
+
+/**
+ * GET /api/sessions/:id/tools (2026-12-23) - the tool profile of one session:
+ * per agent and per tool, calls and how they ended. A 404 / 409 arrives as the
+ * error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionTools(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionToolsDto>> {
+  return getJson<SessionToolsDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/tools`,
+    token,
+    isSessionTools,
+    signal,
+  );
 }

@@ -15,11 +15,12 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Fifteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-22). Fourteen `GET`
+> - **Sixteen routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-23). Fifteen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
->   `/api/sessions/:id/throughput`, `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
+>   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
+>   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
 >   `/api/changes`, and since 2026-12-22 `/api/errors`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
@@ -359,8 +360,9 @@ so a new route is gated by construction rather than by remembering.)*
   value that is not a number, not an integer, or out of range is a `400`.
   *(Amended 2026-09-25 (OO).)*
 
-- **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on all four
-  per-session reads - `GET /api/sessions/:id`, `/tree`, `/events` and `/cost-analysis`.
+- **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
+  per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`
+  and `/cost-analysis`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -394,7 +396,7 @@ other — and it answers each one differently, on purpose:
 | `503` | `no corpus root is present on this machine, so nothing can be analysed` | The provider exists but there is no corpus root here. Retryable: the root is re-resolved per call, so a corpus that appears later fixes this without a restart. |
 | `503` | `the corpus root exists but could not be read; retry shortly` | The root is there; this process could not read it on this attempt. Also retryable, and deliberately a different sentence from the one above. |
 | `404` | `Session not found.` | The corpus was read and this session id is genuinely not in it. |
-| `409` | `The corpus holds this session, but ...` | Since 2026-10-01: ingest rejected the session (`code` `quarantined` or `ingest-failing`, plus a path-free `reason`). Shared with the other three per-session reads - see above. Decided **before** the corpus is read, so it takes precedence over every row below for a session the database does not hold. *(Amended 2026-10-05: until then the check ran only after the corpus said "not found", which a rejected session - still on disk - never does; the route answered `422`, or analysed a session every other read refused.)* |
+| `409` | `The corpus holds this session, but ...` | Since 2026-10-01: ingest rejected the session (`code` `quarantined` or `ingest-failing`, plus a path-free `reason`). Shared with the other per-session reads - see above. Decided **before** the corpus is read, so it takes precedence over every row below for a session the database does not hold. *(Amended 2026-10-05: until then the check ran only after the corpus said "not found", which a rejected session - still on disk - never does; the route answered `422`, or analysed a session every other read refused.)* |
 | `422` | `Session transcripts could not be parsed.` | A poisoned transcript — a data problem, not a server bug. |
 | `422` | `the session transcript holds no analysable records` | The session was found and read, and holds nothing to analyse. |
 
@@ -517,6 +519,44 @@ ingest rejected, like the tree.
   changed since the last read, 57 ms from the cache, and a 783 kB payload. These are CPU
   times, because the machine was swapping during the measurement and its wall-clock times
   say nothing about the query; the session tree cost 2.1 s of CPU in the same run.
+
+**`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
+
+*(Added 2026-12-23.)* Which tools each agent of the session called, how often, and how the
+calls ended. Counters only: no input, output, command, file path, error text or call id is
+stored, so none can be served. The refusals are those of the session tree: `404` for a
+session the server does not know, `409` for one ingest refused.
+
+- **`agents`** is one entry per agent with at least one recorded call: `{ agentId,
+  agentType, subagentType, agentDescription, totals, tools }`. The main agent comes first
+  (its id is the session id), then subagents by their first call. **`tools`** lists
+  `{ tool, …counters }`, most calls first. `tool` is the name as the transcript wrote it
+  (`mcp__<server>__<tool>` for an MCP tool); `null` groups the calls whose name could not
+  be stored as written, and comes last.
+- **A call** is one `tool_use` block, counted once under the agent whose transcript holds
+  it, however often the transcript repeats it.
+- **The counters** are the same eight on a tool, an agent's `totals` and the session's
+  `totals`. A missing flag is not `false`, so each outcome comes with what is needed to
+  read it:
+
+  | Field | Counts |
+  |---|---|
+  | `calls` | Distinct calls |
+  | `noResult` | Calls nothing answers: still running, or the session ended mid-call. Not a failure |
+  | `errors` | Answered calls flagged `is_error: true` |
+  | `errorFlagMissing` | Answered calls with no `is_error` flag: neither an error nor a success |
+  | `interrupted` | Answered calls whose result detail said `interrupted: true` |
+  | `interruptFlagRecorded` | Answered calls whose detail carried that flag, true or false |
+  | `timedOut` | Answered calls whose detail recorded a timeout |
+  | `detailMissing` | Answered calls with no detail of their own, so a timeout or an interrupt would not show |
+
+- **A timeout is not an error here.** Claude Code records the two separately, and a call
+  that timed out is usually not flagged as an error, so `errors` does not include it.
+- **`toolCount`** is the number of distinct names over the session; the unnamed group is
+  not one. **`coverage`** is `{ partial, unnamedCalls, latestIngestFailed? }`: why the
+  session was read only in part (then the main agent's calls are missing), the size of the
+  unnamed group, and whether the latest ingest failed, so the counts are from an earlier
+  read.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

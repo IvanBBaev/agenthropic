@@ -126,6 +126,9 @@ const ENDPOINTS = [
   '/api/sessions/SID/events',
   '/api/sessions/SID/throughput',
   '/api/sessions/SID/cost-analysis',
+  // Appended 2026-12-23 (migration 35): after cost-analysis, so the
+  // `slice(0, 3)` below still names the three database-only reads it did.
+  '/api/sessions/SID/tools',
 ] as const;
 
 const notFoundProvider: SubstrateProvider = {

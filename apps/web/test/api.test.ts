@@ -9,6 +9,7 @@ import {
   fetchSessionThroughput,
   fetchCostAnalysis,
   fetchCostSummary,
+  fetchSessionTools,
   fetchGlobalDag,
   fetchSessions,
   fetchSessionTree,
@@ -27,6 +28,7 @@ import {
   sessionSummary,
   sessionThroughput,
   sessionTree,
+  sessionToolsWith,
   textResponse,
 } from './fixtures';
 
@@ -459,6 +461,20 @@ describe('fetchApiErrors', () => {
   });
 });
 
+describe('fetchSessionTools', () => {
+  it('URL-encodes the session id and returns the profile unchanged', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionToolsWith()));
+    const result = await fetchSessionTools('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/tools');
+    expect(result).toEqual({ kind: 'ok', data: sessionToolsWith() });
+  });
+
+  it('refuses a body whose counters are missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionToolsWith(), totals: {} }));
+    expect((await fetchSessionTools('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -583,6 +599,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],
     ['fetchAggregateSavings', (token) => fetchAggregateSavings(token)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
+    ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],

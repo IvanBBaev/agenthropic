@@ -22,6 +22,7 @@ import { insertApiErrors } from '../db/api-errors';
 import type { SqliteDatabase } from '../db/connection';
 import { insertOrchestrationEdge } from '../db/edges';
 import { upsertSession } from '../db/sessions';
+import { insertToolCalls } from '../db/tool-calls';
 import { insertTokenUsageRows } from '../db/token-usage';
 import { reconcilePendingSubagentStops } from '../hooks/liveness-status';
 import type { AgentStatusChangedEvent } from './ingest-events';
@@ -41,6 +42,8 @@ export interface ProjectionCounts {
   readonly crossSessionUsageMessageIds: readonly string[];
   /** `api_errors` rows genuinely inserted (migration 34); 0 on an unchanged replay. */
   readonly apiErrorsInserted: number;
+  /** `tool_calls` rows genuinely inserted (migration 35); 0 on an unchanged replay. */
+  readonly toolCallsInserted: number;
   /**
    * Status transitions produced by replaying stored SubagentStop hooks onto
    * agents FIRST INSERTED by this projection (M-13). Returned rather than
@@ -66,6 +69,7 @@ export function projectSession(
   let crossSessionUsageCollisions = 0;
   let crossSessionUsageMessageIds: readonly string[] = [];
   let apiErrorsInserted = 0;
+  let toolCallsInserted = 0;
   let statusReconciliations: readonly AgentStatusChangedEvent[] = [];
 
   db.transaction((): void => {
@@ -102,6 +106,7 @@ export function projectSession(
     // Written where the usage rows are, in the same transaction, after the
     // session row the ownership rule reads its start from.
     apiErrorsInserted = insertApiErrors(db, normalized.sessionId, normalized.apiErrors).inserted;
+    toolCallsInserted = insertToolCalls(db, normalized.sessionId, normalized.toolCalls).inserted;
   })();
 
   return {
@@ -111,6 +116,7 @@ export function projectSession(
     crossSessionUsageCollisions,
     crossSessionUsageMessageIds,
     apiErrorsInserted,
+    toolCallsInserted,
     statusReconciliations,
   };
 }

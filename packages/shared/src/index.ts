@@ -89,6 +89,18 @@ export type {
   ApiErrorScopeDto,
   ApiErrorTotalsDto,
 } from './schemas/api-errors';
+export {
+  AgentToolSchema,
+  AgentToolsSchema,
+  SessionToolsResponseSchema,
+  ToolCallCountsSchema,
+} from './schemas/session-tools';
+export type {
+  AgentToolDto,
+  AgentToolsDto,
+  SessionToolsDto,
+  ToolCallCountsDto,
+} from './schemas/session-tools';
 export { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './schemas/graph';
 export type { AgentNodeDto, OrchestrationEdgeDto } from './schemas/graph';
 export {

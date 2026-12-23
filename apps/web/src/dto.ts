@@ -16,6 +16,8 @@ export type {
   AgentNodeDto,
   AgentStatus,
   AgentStatusChangedEvent,
+  AgentToolDto,
+  AgentToolsDto,
   ApiErrorClassCountsDto,
   ApiErrorEventDto,
   ApiErrorHourDto,
@@ -53,4 +55,6 @@ export type {
   ThroughputCellDto,
   ThroughputPeakDto,
   ThroughputTokensDto,
+  SessionToolsDto,
+  ToolCallCountsDto,
 } from '../../../packages/shared/src/index';

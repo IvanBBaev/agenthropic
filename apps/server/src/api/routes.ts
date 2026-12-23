@@ -35,6 +35,7 @@ import {
   SessionListResponseSchema,
   SessionRejectedErrorSchema,
   SessionThroughputSchema,
+  SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   type SessionRejectedErrorDto,
 } from '@agenthropic/shared';
@@ -62,6 +63,7 @@ import {
   getSessionDetail,
   getSessionEvents,
   getSessionThroughput,
+  getSessionTools,
   getSessionTree,
   isUtcDay,
   listSessions,
@@ -695,6 +697,47 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
               sessionsExcluded: exclusions.failing,
               sessionsQuarantined: exclusions.quarantined,
               sessionsStale: exclusions.stale,
+            },
+          };
+    },
+  );
+
+  // The tool profile of one session (migration 35): per agent and per tool,
+  // calls and how they ended - counters only, from stored rows. Unknown and
+  // rejected sessions answer like the tree route: 404, or 409 when ingest
+  // refused the session. `latestIngestFailed` is attached here for the reason
+  // `coverage` is on /api/errors: what ingest could not read is not knowable
+  // from the stored rows. Bearer-gated by the app scope's onRequest hook.
+  typed.get(
+    '/api/sessions/:id/tools',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionToolsResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const tools = getSessionTools(db, request.params.id);
+      if (tools === undefined) {
+        const rejected = rejectedSession(request.params.id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? tools
+        : {
+            ...tools,
+            coverage: {
+              ...tools.coverage,
+              latestIngestFailed: options.ingestRejection(request.params.id) !== undefined,
             },
           };
     },

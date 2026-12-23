@@ -1,0 +1,49 @@
+{
+  "sessionId": "a9c0de00-1111-4222-8333-444444444444",
+  "totals": {
+    "calls": 2,
+    "noResult": 0,
+    "errors": 2,
+    "errorFlagMissing": 0,
+    "interrupted": 0,
+    "interruptFlagRecorded": 0,
+    "timedOut": 0,
+    "detailMissing": 2
+  },
+  "toolCount": 1,
+  "agents": [
+    {
+      "agentId": "a9c0de00-1111-4222-8333-444444444444",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null,
+      "totals": {
+        "calls": 2,
+        "noResult": 0,
+        "errors": 2,
+        "errorFlagMissing": 0,
+        "interrupted": 0,
+        "interruptFlagRecorded": 0,
+        "timedOut": 0,
+        "detailMissing": 2
+      },
+      "tools": [
+        {
+          "tool": "Agent",
+          "calls": 2,
+          "noResult": 0,
+          "errors": 2,
+          "errorFlagMissing": 0,
+          "interrupted": 0,
+          "interruptFlagRecorded": 0,
+          "timedOut": 0,
+          "detailMissing": 2
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "partial": null,
+    "unnamedCalls": 0
+  }
+}

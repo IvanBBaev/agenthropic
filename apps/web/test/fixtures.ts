@@ -8,6 +8,8 @@ import type {
   AggregateDelegationSavingsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,
+  AgentToolDto,
+  AgentToolsDto,
   ApiErrorEventDto,
   ApiErrorHourDto,
   ApiErrorKindDto,
@@ -30,8 +32,10 @@ import type {
   SessionStatusCountsDto,
   SessionSummaryDto,
   SessionThroughputDto,
+  SessionToolsDto,
   SessionTreeDto,
   ThroughputAgentDto,
+  ToolCallCountsDto,
 } from '../src/dto';
 
 export function statusCounts(
@@ -702,5 +706,78 @@ export function sessionThroughput(
     partial: null,
     usageRecordsDropped: 0,
     ...overrides,
+  };
+}
+
+/** 2026-12-23: the eight counters of the tools route; by default one answered, clean call. */
+export function toolCallCounts(overrides: Partial<ToolCallCountsDto> = {}): ToolCallCountsDto {
+  return {
+    calls: 1,
+    noResult: 0,
+    errors: 0,
+    errorFlagMissing: 0,
+    interrupted: 0,
+    interruptFlagRecorded: 1,
+    timedOut: 0,
+    detailMissing: 0,
+    ...overrides,
+  };
+}
+
+/** One tool row of one agent; by default a single clean `Bash` call. */
+export function agentTool(overrides: Partial<AgentToolDto> = {}): AgentToolDto {
+  return { tool: 'Bash', ...toolCallCounts(), ...overrides };
+}
+
+/** One agent's tool table; by default the main agent of the default session with one call. */
+export function agentTools(overrides: Partial<AgentToolsDto> = {}): AgentToolsDto {
+  return {
+    agentId: 'sess-1111-2222-3333-444444444444',
+    agentType: 'main',
+    subagentType: null,
+    agentDescription: null,
+    totals: toolCallCounts(),
+    tools: [agentTool()],
+    ...overrides,
+  };
+}
+
+/**
+ * A `/api/sessions/:id/tools` answer. By default empty - no call recorded - so
+ * a view test that is not about tools renders the quiet sentence and nothing
+ * else; `sessionToolsWith` below builds a populated one.
+ */
+export function sessionTools(overrides: Partial<SessionToolsDto> = {}): SessionToolsDto {
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    totals: toolCallCounts({ calls: 0, interruptFlagRecorded: 0 }),
+    toolCount: 0,
+    agents: [],
+    coverage: { partial: null, unnamedCalls: 0 },
+    ...overrides,
+  };
+}
+
+/** A consistent one-call profile: the default agent with its one `Bash` call. */
+export function sessionToolsWith(): SessionToolsDto {
+  return sessionTools({ totals: toolCallCounts(), toolCount: 1, agents: [agentTools()] });
+}
+
+/**
+ * A fetch stub for a SessionsView test that is NOT about the Tools panel (the
+ * `withQuietApiErrors` pattern): the panel's own request is answered with an
+ * empty profile of the session it names, and every other request goes to
+ * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
+ */
+export function withQuietSessionTools(
+  inner: (input: unknown, init?: unknown) => unknown,
+): (input: unknown, init?: unknown) => unknown {
+  return (input, init) => {
+    const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
+    return match === null
+      ? inner(input, init)
+      : Promise.resolve(
+          jsonResponse(200, sessionTools({ sessionId: decodeURIComponent(match[1]!) })),
+        );
   };
 }

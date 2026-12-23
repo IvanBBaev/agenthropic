@@ -50,6 +50,7 @@ constraint, and invariant named in the tables is sourced.
 | `token_usage_rollup` | Derived (work already done) | **Built** (migration 16) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, rate_effective_from)` — tokens and the resolved pricing row, never dollars — kept exact by triggers on both `token_usage` and `model_pricing`; the table `GET /api/cost/summary` reads; equal to a direct grouped scan by construction and pinned to it by an equivalence suite | review M-19, `WP-U4` |
 | `token_usage_branch_rollup` | Derived (work already done) | **Built** (migration 33) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, git_branch)` — tokens only, no rate — kept exact by triggers on `token_usage`; what the per-branch part of `GET /api/cost/summary` reads, priced at read time from `token_usage_rollup`; equal to a direct grouped scan by construction | cost by git branch (2026-12-19) |
 | `api_errors` | Projection | **Built** (migration 34) | One row per failed API attempt Claude Code recorded in a transcript: status, connection error word, retry counters — never the message text. What `GET /api/errors` reads | API errors over time (2026-12-22) |
+| `tool_calls` | Projection | **Built** (migration 35) | One row per tool call an agent made: the tool's name, the instant and the outcome flags — never an input, an output or an error text. What `GET /api/sessions/:id/tools` reads | Tool profile per agent (2026-12-23) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -120,6 +121,7 @@ leaves the schema byte-identical.
 | 32 | `agents-description` | `ALTER TABLE agents ADD COLUMN description` — the short description the spawner gave a subagent (sidecar `description`), under the same rule and bound as `sessions.title` |
 | 33 | `usage-git-branch` | `ALTER TABLE token_usage ADD COLUMN git_branch` — the branch Claude Code wrote on the usage record's transcript line, under the same rule and bound as `sessions.title` — plus `token_usage_branch_rollup` (`WITHOUT ROWID`), seeded from `token_usage`, and three triggers that keep it exact under every mutation of `token_usage` |
 | 34 | `api-errors` | `api_errors` (`WITHOUT ROWID`), one row per failed API attempt recorded in a transcript, with an index on `occurred_at` and one on `(session_id, occurred_at)` |
+| 35 | `tool-calls` | `tool_calls` (`WITHOUT ROWID`), one row per tool call keyed by the call's own id, with an index on `(session_id, agent_id)` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -1095,7 +1097,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `8`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `9`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still
@@ -1159,6 +1161,64 @@ CREATE INDEX idx_api_errors_session ON api_errors (session_id, occurred_at);
   observation.
 - **Not in the `ingest_seq` trigger** (migration 22), for the reason `sessions.title` is
   not. Retention has no rule for this table, so its rows do not expire.
+
+## `tool_calls` — one row per tool call
+
+Added 2026-12-23 by migration 35 (`tool-calls`). Every tool call is a `tool_use` block in the
+calling agent's transcript, and its outcome is the `tool_result` block that answers it. This
+table keeps the name and the outcome flags, so an agent that retried a failing command forty
+times can be told apart from one that did not.
+
+```sql
+CREATE TABLE tool_calls (
+  tool_use_id        TEXT    PRIMARY KEY,  -- CHECK: 1-128 characters
+  session_id         TEXT    NOT NULL,
+  agent_id           TEXT    NOT NULL,
+  tool_name          TEXT,                 -- CHECK: NULL or 1-128 of A-Z a-z 0-9 _ . : -
+  called_at          TEXT,                 -- CHECK: NULL or canonical YYYY-MM-DDTHH:mm:ss.sssZ
+  result_recorded    INTEGER NOT NULL,     -- CHECK: 0 or 1
+  is_error           INTEGER,              -- CHECK: NULL, 0 or 1
+  detail_recorded    INTEGER NOT NULL,     -- CHECK: 0 or 1
+  interrupted        INTEGER,              -- CHECK: NULL, 0 or 1
+  timed_out_after_ms INTEGER               -- CHECK: NULL or >= 0
+  -- CHECK: no is_error and no detail without a result;
+  -- CHECK: no interrupted and no timed_out_after_ms without a detail
+) WITHOUT ROWID;
+CREATE INDEX idx_tool_calls_session ON tool_calls (session_id, agent_id);
+```
+
+- **One row per call, not one counter per tool.** A call is written before its result, often
+  in a different ingest pass. The row is inserted unanswered and updated in place when the
+  answer arrives, and reading a line again changes nothing. A counter could do neither.
+- **`tool_use_id` is the block's own id.** A resumed or forked session copies history into a
+  new file; such a call is stored once, under the session the `token_usage` ownership rule
+  picks. Inside a session, a call copied into a fork's transcript stays with the parent.
+- **`tool_name` is stored as written or not at all.** It is the grouping key, so a cut or
+  masked name would merge or split tools. A name outside the alphabet, too long or shaped
+  like a credential is `NULL` (`apps/server/src/ingest/tool-name.ts`), and the call is still
+  counted.
+- **`NULL` is "not recorded", never "no".** `interrupted` and `timed_out_after_ms` are read
+  only from an object `toolUseResult` on a record that answers exactly one call; otherwise
+  `detail_recorded` is `0`.
+- **`agent_id` follows the usage ledger**: the transcript the block sits in owns the call,
+  and the main agent's id is the session id.
+- **A block without a usable id is not stored.** The parser counts those, but the count is
+  not persisted. None was seen in the measurement below.
+- **What the corpus holds.** On the author's corpus (2026-12-23, names, flags and counts
+  only): 427,396 distinct calls in 4,880 transcripts of 527 sessions, about two thirds of
+  them made by subagents, to 27 tool names plus MCP tools (3,114 calls). The longest
+  name is 46 characters and every name fits the alphabet. 40 ids repeat inside one
+  transcript and 286 sit in more than one transcript of their session. 82 calls have no
+  result. Of the result blocks, 6,958 are flagged as errors, 358,090 as not, and 63,187 carry
+  no flag. 603 results record a timeout, and none of those is flagged as an error. 111,817
+  carry an `interrupted` flag, and it is `false` on every one. These are `PROVISIONAL`
+  single-corpus observations.
+- **Size.** A table with this schema less its `CHECK`s, filled with 427,396 synthetic rows
+  (random ids of the real length, one short tool name), takes 112 MB: 65 MB for the rows and
+  47 MB for the index, about 260 bytes per call. `PROVISIONAL`: real names and flags vary, so
+  the real table will differ somewhat.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `api_errors` is not.
+  Retention has no rule for this table, so its rows do not expire.
 
 ## `ingest_failures` — the retry budget across restarts
 

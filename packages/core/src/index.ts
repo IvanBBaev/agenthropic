@@ -24,6 +24,8 @@ export { extractCostState } from './parser/cost-state';
 export { AI_TITLE_RECORD_TYPE, extractSessionTitle } from './parser/session-title';
 export { API_ERROR_SUBTYPE, extractApiErrors } from './parser/api-errors';
 export type { ApiErrorTranscript, ParsedApiError, ParsedApiErrors } from './parser/api-errors';
+export { extractToolCalls, MAX_TOOL_USE_ID_LENGTH } from './parser/tool-calls';
+export type { ParsedToolCall, ParsedToolCalls, ToolCallTranscript } from './parser/tool-calls';
 export type { CostStateModelUsage, CostStateSnapshot, ParsedCostState } from './parser/cost-state';
 export { computeCompactionAwareCost } from './cost/compaction-repricing';
 export type { CompactionSegment, CompactionRepricingResult } from './cost/compaction-repricing';
