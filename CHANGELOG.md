@@ -105,6 +105,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Wide agent trees no longer stretch the session page.** In a session with hundreds of
+  agents the tree widened the whole right-hand column, so the throughput chart and the
+  tools tables grew to tens of thousands of pixels. The tree now scrolls in its own box, and so
+  does a tools table wider than its column.
 - **Today and Last 7 days tiles.** A negative token or dollar figure in a day row is no longer
   added to the sum, where it cancelled real spend from other days. It is counted as a day that
   could not be read and named on the tile, as the month tiles already did.

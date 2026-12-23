@@ -616,9 +616,14 @@ button:disabled {
 
 .split {
   display: grid;
-  grid-template-columns: minmax(16rem, 24rem) 1fr;
+  /* `minmax(0, 1fr)`, not `1fr`: a bare `1fr` never gets narrower than its
+     content, so a wide agent tree would stretch every panel in the column
+     instead of scrolling in its own box. */
+  grid-template-columns: minmax(16rem, 24rem) minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
+  /* Agent descriptions carry paths and other words with no break in them. */
+  overflow-wrap: break-word;
 }
 
 /* UX-12: list filter and "Load older". */
@@ -946,6 +951,11 @@ g[data-fold] {
   color: var(--hazard);
 }
 
+/* The measure names are long; the control shrinks to its column. */
+.throughput-measure {
+  max-width: 100%;
+}
+
 .throughput-axis {
   stroke: var(--border);
 }
@@ -969,6 +979,11 @@ g[data-fold] {
   border-collapse: collapse;
   margin-bottom: 1.1rem;
   font-size: 0.85rem;
+}
+
+/* A table that may be wider than its column scrolls here, not the page. */
+.table-scroll {
+  overflow-x: auto;
 }
 
 .data-table th,

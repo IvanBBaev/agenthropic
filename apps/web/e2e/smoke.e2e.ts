@@ -175,6 +175,21 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   );
   await expect(page.getByTestId('session-tools').getByRole('table')).toHaveCount(2);
 
+  // 3d. A tree wider than the window scrolls in its own box (2026-12-24). A
+  //     session with hundreds of agents draws one tens of thousands of pixels
+  //     wide; the fixture tree is small, so its drawing is widened here.
+  await tree.evaluate((svg) => svg.setAttribute('width', '20000'));
+  expect((await tree.boundingBox())?.width).toBeCloseTo(20_000, 0);
+  const desktop = page.viewportSize() ?? { width: 1280, height: 720 };
+  for (const width of [desktop.width, 820]) {
+    await page.setViewportSize({ width, height: desktop.height });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      `page overflow at ${String(width)} px`,
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize(desktop);
+
   // 4. DAG: edges are drawn, exactly as many as the summary announces.
   await openRoute(page, 'dag');
   const dag = page.getByRole('img', { name: 'global orchestration dag' });

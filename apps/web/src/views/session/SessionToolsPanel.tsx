@@ -71,40 +71,42 @@ function AgentTable({
   return (
     <>
       <h4>{heading}</h4>
-      <table className="data-table" aria-label={`tool calls of ${heading}`}>
-        <thead>
-          <tr>
-            <th>Tool</th>
-            <th className="num">Calls</th>
-            <th className="num">Errors</th>
-            <th className="num">Interrupted</th>
-            <th className="num">Timed out</th>
-            <th className="num">No result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {agent.tools.map((row) => (
-            <tr key={JSON.stringify(row.tool)}>
-              <td>
-                {row.tool === null ? (
-                  <span className="muted">{toolLabel(null)}</span>
-                ) : (
-                  <code>{toolLabel(row.tool)}</code>
-                )}
-              </td>
-              <OutcomeCells counts={row} />
-            </tr>
-          ))}
-        </tbody>
-        {agent.tools.length > 1 && (
-          <tfoot>
+      <div className="table-scroll">
+        <table className="data-table" aria-label={`tool calls of ${heading}`}>
+          <thead>
             <tr>
-              <th scope="row">All tools</th>
-              <OutcomeCells counts={agent.totals} />
+              <th>Tool</th>
+              <th className="num">Calls</th>
+              <th className="num">Errors</th>
+              <th className="num">Interrupted</th>
+              <th className="num">Timed out</th>
+              <th className="num">No result</th>
             </tr>
-          </tfoot>
-        )}
-      </table>
+          </thead>
+          <tbody>
+            {agent.tools.map((row) => (
+              <tr key={JSON.stringify(row.tool)}>
+                <td>
+                  {row.tool === null ? (
+                    <span className="muted">{toolLabel(null)}</span>
+                  ) : (
+                    <code>{toolLabel(row.tool)}</code>
+                  )}
+                </td>
+                <OutcomeCells counts={row} />
+              </tr>
+            ))}
+          </tbody>
+          {agent.tools.length > 1 && (
+            <tfoot>
+              <tr>
+                <th scope="row">All tools</th>
+                <OutcomeCells counts={agent.totals} />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
     </>
   );
 }

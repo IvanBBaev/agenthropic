@@ -255,6 +255,7 @@ export function ThroughputPanel({ token, sessionId, onAuthRejected }: Throughput
           <label>
             Draw{' '}
             <select
+              className="throughput-measure"
               value={measure}
               onChange={(event) => setMeasure(event.target.value as ThroughputMeasure)}
             >
