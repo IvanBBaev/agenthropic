@@ -40,6 +40,7 @@ import type {
   CostSummaryDto,
   GlobalDagDto,
   SessionListDto,
+  SessionThroughputDto,
   SessionTreeDto,
 } from './dto';
 import {
@@ -50,6 +51,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isSessionList,
+  isSessionThroughput,
   isSessionTree,
 } from './dto-guards';
 import { hasVisibleText } from './format';
@@ -459,6 +461,24 @@ export function fetchSessionTree(
     `/api/sessions/${encodeURIComponent(sessionId)}/tree`,
     token,
     isSessionTree,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/throughput (2026-12-22) - one session's tokens over
+ * time per agent, with the per-minute peaks. Database-backed like the tree:
+ * 404 for an unknown session, 409 for one ingest rejected.
+ */
+export function fetchSessionThroughput(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionThroughputDto>> {
+  return getJson<SessionThroughputDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/throughput`,
+    token,
+    isSessionThroughput,
     signal,
   );
 }

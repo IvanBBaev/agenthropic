@@ -940,6 +940,21 @@ g[data-fold] {
   color: var(--text-muted);
 }
 
+/* Session throughput (2026-12-22): unattributed usage is an honest gap, so it
+   wears the gap amber rather than a series slot. */
+.throughput-unattributed {
+  color: var(--hazard);
+}
+
+.throughput-axis {
+  stroke: var(--border);
+}
+
+.throughput-chart {
+  max-width: 48rem;
+  display: block;
+}
+
 .chart-legend {
   list-style: none;
   margin: 0.4rem 0 1rem;

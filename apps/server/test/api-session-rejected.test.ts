@@ -124,6 +124,7 @@ const ENDPOINTS = [
   '/api/sessions/SID',
   '/api/sessions/SID/tree',
   '/api/sessions/SID/events',
+  '/api/sessions/SID/throughput',
   '/api/sessions/SID/cost-analysis',
 ] as const;
 
@@ -217,7 +218,7 @@ describe('per-session reads: rejected (409) vs unknown (404)', () => {
     }
   });
 
-  it.each(ENDPOINTS.slice(0, 3))(
+  it.each(ENDPOINTS.slice(0, 4))(
     '%s keeps serving the last good pass of a session quarantined after it',
     async (path) => {
       // A session can be quarantined at the pricing gate AFTER a clean ingest;

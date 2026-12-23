@@ -967,6 +967,8 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       });
       const treeReads = (): number =>
         fetchMock.mock.calls.filter(([url]) => String(url).includes('/tree')).length;
+      const throughputReads = (): number =>
+        fetchMock.mock.calls.filter(([url]) => String(url).includes('/throughput')).length;
       render(
         <Shell token="secret-token" onLock={vi.fn()} onAuthRejected={vi.fn()} replayPollMs={5} />,
       );
@@ -978,9 +980,11 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       replayDone = true;
       await waitFor(() => expect(screen.queryByTestId('replaying-notice')).toBeNull());
       // The list did re-read: one list read at mount, one for the epoch.
-      await waitFor(() => expect(reads('/api/sessions') - treeReads()).toBe(2));
+      await waitFor(() => expect(reads('/api/sessions') - treeReads() - throughputReads()).toBe(2));
       await settle(30);
       expect(treeReads()).toBe(1);
+      // The throughput panel beside the tree is read once per selection too.
+      expect(throughputReads()).toBe(1);
       expect(screen.getByTestId('tree-provenance')).toBeDefined();
     });
 

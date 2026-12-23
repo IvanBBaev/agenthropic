@@ -1,0 +1,106 @@
+{
+  "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+  "bucketSeconds": 60,
+  "buckets": [
+    {
+      "at": "2026-04-02T00:00:00.000Z",
+      "agents": 3,
+      "cells": [
+        {
+          "agent": 0,
+          "input": 30,
+          "cacheWrite": 0,
+          "output": 60,
+          "cacheRead": 800
+        },
+        {
+          "agent": 1,
+          "input": 20,
+          "cacheWrite": 200,
+          "output": 40,
+          "cacheRead": 500
+        },
+        {
+          "agent": 2,
+          "input": 10,
+          "cacheWrite": 0,
+          "output": 15,
+          "cacheRead": 0
+        }
+      ]
+    }
+  ],
+  "agents": [
+    {
+      "agentId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "tokens": {
+        "input": 30,
+        "cacheWrite": 0,
+        "output": 60,
+        "cacheRead": 800
+      }
+    },
+    {
+      "agentId": "d1d1a001",
+      "type": "subagent",
+      "subagentType": "depth1-agent",
+      "description": "depth-1 dispatch",
+      "tokens": {
+        "input": 20,
+        "cacheWrite": 200,
+        "output": 40,
+        "cacheRead": 500
+      }
+    },
+    {
+      "agentId": "d2d2b002",
+      "type": "subagent",
+      "subagentType": "grandchild-agent",
+      "description": "depth-2 grandchild",
+      "tokens": {
+        "input": 10,
+        "cacheWrite": 0,
+        "output": 15,
+        "cacheRead": 0
+      }
+    }
+  ],
+  "peakMinute": {
+    "freshInput": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 260
+    },
+    "output": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 115
+    },
+    "cacheRead": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 1300
+    }
+  },
+  "peakConcurrency": {
+    "at": "2026-04-02T00:00:00.000Z",
+    "agents": 3
+  },
+  "timed": {
+    "input": 60,
+    "cacheWrite": 200,
+    "output": 115,
+    "cacheRead": 1300
+  },
+  "untimed": {
+    "rows": 0,
+    "tokens": {
+      "input": 0,
+      "cacheWrite": 0,
+      "output": 0,
+      "cacheRead": 0
+    }
+  },
+  "partial": null,
+  "usageRecordsDropped": 0
+}

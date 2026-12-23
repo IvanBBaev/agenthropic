@@ -656,8 +656,9 @@ describe('SessionsView - snapshot provenance (F-3)', () => {
       expect(screen.getByTestId('tree-node-agent-main').getAttribute('class')).toBe(
         'status-working',
       );
-      // Two fetches in total - the list and the one tree. Ageing costs nothing.
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      // Three fetches in total - the list, the one tree and the one throughput
+      // read of the selected session (2026-12-22). Ageing costs nothing.
+      expect(fetchMock).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
     }

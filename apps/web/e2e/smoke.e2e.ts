@@ -158,6 +158,16 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   const tree = page.getByRole('img', { name: `agent tree for session ${KNOWN_SESSION}` });
   await expect(tree.locator('line')).toHaveCount(2);
 
+  // 3b. Throughput (2026-12-22): the same session's panel draws its one minute
+  //     (depth-2-sync: all three agents consume in 2026-04-02 00:00 UTC; fresh
+  //     input is 30 + 220 + 10 = 260 tokens).
+  const throughput = page.getByRole('img', {
+    name: `token throughput for session ${KNOWN_SESSION}`,
+  });
+  await expect(throughput.locator('rect')).toHaveCount(3);
+  await expect(page.getByTestId('throughput-peak-fresh')).toContainText('260');
+  await expect(page.getByTestId('throughput-peak-agents')).toContainText('3');
+
   // 4. DAG: edges are drawn, exactly as many as the summary announces.
   await openRoute(page, 'dag');
   const dag = page.getByRole('img', { name: 'global orchestration dag' });

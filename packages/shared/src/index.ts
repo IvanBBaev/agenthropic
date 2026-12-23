@@ -171,6 +171,23 @@ export {
   SessionEventsResponseSchema,
 } from './schemas/events';
 export type { HookEventTimeSource, SessionHookEventDto, SessionEventsDto } from './schemas/events';
+export {
+  MAX_THROUGHPUT_BUCKETS,
+  ThroughputTokensSchema,
+  ThroughputAgentSchema,
+  ThroughputCellSchema,
+  ThroughputBucketSchema,
+  ThroughputPeakSchema,
+  SessionThroughputSchema,
+} from './schemas/throughput';
+export type {
+  ThroughputTokensDto,
+  ThroughputAgentDto,
+  ThroughputCellDto,
+  ThroughputBucketDto,
+  ThroughputPeakDto,
+  SessionThroughputDto,
+} from './schemas/throughput';
 export { DagCountsSchema, GlobalDagResponseSchema } from './schemas/dag';
 export type { DagCountsDto, GlobalDagDto } from './schemas/dag';
 export {

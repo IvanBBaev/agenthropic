@@ -46,5 +46,11 @@ export type {
   SessionStatusCountsDto,
   SessionOutcomeCauseCountsDto,
   SessionSummaryDto,
+  SessionThroughputDto,
   SessionTreeDto,
+  ThroughputAgentDto,
+  ThroughputBucketDto,
+  ThroughputCellDto,
+  ThroughputPeakDto,
+  ThroughputTokensDto,
 } from '../../../packages/shared/src/index';

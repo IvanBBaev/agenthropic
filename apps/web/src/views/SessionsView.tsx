@@ -94,6 +94,7 @@ import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
 import { edgeProvenance, EDGE_PROVENANCE_LEGEND } from './provenance';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
+import { ThroughputPanel } from './session/ThroughputPanel';
 import { snapshotAge } from './snapshot';
 import { statusMeta, UNRECOGNISED_STATUS_LABEL } from './status';
 import type { ViewProps } from './types';
@@ -1096,6 +1097,17 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
               nowMs={nowMs}
               onRefresh={refreshTree}
             />
+          )}
+          {selectedId !== null && (
+            <>
+              <h2>Throughput</h2>
+              <ThroughputPanel
+                key={selectedId}
+                token={token}
+                sessionId={selectedId}
+                onAuthRejected={onAuthRejected}
+              />
+            </>
           )}
           {selectedId !== null && (
             <>

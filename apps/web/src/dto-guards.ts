@@ -747,3 +747,60 @@ export function isApiErrorReport(body: Record<string, unknown>): boolean {
     hasOptionalCoverage(body)
   );
 }
+
+/** The four token kinds every throughput figure is split into. */
+const THROUGHPUT_TOKEN_NUMBERS = ['input', 'cacheWrite', 'output', 'cacheRead'] as const;
+
+function hasThroughputTokens(row: Record<string, unknown> | null): boolean {
+  return row !== null && hasNumbers(row, THROUGHPUT_TOKEN_NUMBERS);
+}
+
+/** A peak is null (nothing of that kind) or carries the figure it names. */
+function isThroughputPeak(value: unknown, key: string): boolean {
+  return value === null || (isRecord(value) && typeof value[key] === 'number');
+}
+
+/**
+ * 2026-12-22. `GET /api/sessions/:id/throughput` - the session's token
+ * throughput panel. The same two categories as above, nothing new decided:
+ *
+ * - every token figure is summed into a bar height, a legend total or a peak,
+ *   and an absent one would draw as zero - so each cell's four kinds, each
+ *   series' four kinds, `timed` and `untimed.tokens` are checked;
+ * - `bucketSeconds`, each bucket's `agents` and the two peaks' figures are
+ *   printed raw; `untimed.rows` gates the "not on the chart" notice;
+ * - a peak is null when nothing of its kind was timed, which the panel says in
+ *   words, so null passes and only a present peak is held to its number;
+ * - the `at` instants and agent labels are strings that are only rendered
+ *   (positions come from the bucket's index, never from `at`), so they are
+ *   left to the renderer like every other string here. A cell's `agent` index
+ *   is a number the panel looks up, and one naming no series is drawn under
+ *   "other" rather than refused.
+ */
+export function isSessionThroughput(body: Record<string, unknown>): boolean {
+  const peakMinute = recordAt(body, 'peakMinute');
+  const untimed = recordAt(body, 'untimed');
+  return (
+    typeof body['bucketSeconds'] === 'number' &&
+    isArrayOfRecords(
+      body['buckets'],
+      (bucket) =>
+        typeof bucket['agents'] === 'number' &&
+        isArrayOfRecords(
+          bucket['cells'],
+          (cell) => typeof cell['agent'] === 'number' && hasThroughputTokens(cell),
+        ),
+    ) &&
+    isArrayOfRecords(body['agents'], (agent) => hasThroughputTokens(recordAt(agent, 'tokens'))) &&
+    peakMinute !== null &&
+    isThroughputPeak(peakMinute['freshInput'], 'tokens') &&
+    isThroughputPeak(peakMinute['output'], 'tokens') &&
+    isThroughputPeak(peakMinute['cacheRead'], 'tokens') &&
+    isThroughputPeak(body['peakConcurrency'], 'agents') &&
+    hasThroughputTokens(recordAt(body, 'timed')) &&
+    untimed !== null &&
+    typeof untimed['rows'] === 'number' &&
+    hasThroughputTokens(recordAt(untimed, 'tokens')) &&
+    hasHonesty(body)
+  );
+}

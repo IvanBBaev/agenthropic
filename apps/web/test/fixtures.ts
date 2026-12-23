@@ -29,7 +29,9 @@ import type {
   SessionOutcomeCauseCountsDto,
   SessionStatusCountsDto,
   SessionSummaryDto,
+  SessionThroughputDto,
   SessionTreeDto,
+  ThroughputAgentDto,
 } from '../src/dto';
 
 export function statusCounts(
@@ -640,4 +642,65 @@ export function withQuietApiErrors(
     String(input).startsWith('/api/errors')
       ? Promise.resolve(jsonResponse(200, apiErrorReport()))
       : inner(input, init);
+}
+
+/** One throughput series; `tokens` defaults to 100 of each kind. */
+export function throughputAgent(overrides: Partial<ThroughputAgentDto> = {}): ThroughputAgentDto {
+  return {
+    agentId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    type: 'main',
+    subagentType: null,
+    description: null,
+    tokens: { input: 100, cacheWrite: 100, output: 100, cacheRead: 100 },
+    ...overrides,
+  };
+}
+
+/**
+ * A two-minute session: the main agent in both minutes, one subagent in the
+ * second. Figures are small and hand-summed so view tests can assert them.
+ */
+export function sessionThroughput(
+  overrides: Partial<SessionThroughputDto> = {},
+): SessionThroughputDto {
+  return {
+    sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    bucketSeconds: 60,
+    agents: [
+      throughputAgent({ tokens: { input: 30, cacheWrite: 200, output: 60, cacheRead: 800 } }),
+      throughputAgent({
+        agentId: 'agent-child',
+        type: 'subagent',
+        subagentType: 'Explore',
+        description: 'Scan the repo',
+        tokens: { input: 20, cacheWrite: 0, output: 40, cacheRead: 500 },
+      }),
+    ],
+    buckets: [
+      {
+        at: '2026-04-02T00:00:00.000Z',
+        agents: 1,
+        cells: [{ agent: 0, input: 10, cacheWrite: 200, output: 20, cacheRead: 300 }],
+      },
+      {
+        at: '2026-04-02T00:01:00.000Z',
+        agents: 2,
+        cells: [
+          { agent: 0, input: 20, cacheWrite: 0, output: 40, cacheRead: 500 },
+          { agent: 1, input: 20, cacheWrite: 0, output: 40, cacheRead: 500 },
+        ],
+      },
+    ],
+    peakMinute: {
+      freshInput: { at: '2026-04-02T00:00:00.000Z', tokens: 210 },
+      output: { at: '2026-04-02T00:01:00.000Z', tokens: 80 },
+      cacheRead: { at: '2026-04-02T00:01:00.000Z', tokens: 1000 },
+    },
+    peakConcurrency: { at: '2026-04-02T00:01:00.000Z', agents: 2 },
+    timed: { input: 50, cacheWrite: 200, output: 100, cacheRead: 1300 },
+    untimed: { rows: 0, tokens: { input: 0, cacheWrite: 0, output: 0, cacheRead: 0 } },
+    partial: null,
+    usageRecordsDropped: 0,
+    ...overrides,
+  };
 }

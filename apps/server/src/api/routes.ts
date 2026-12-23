@@ -34,6 +34,7 @@ import {
   SessionEventsResponseSchema,
   SessionListResponseSchema,
   SessionRejectedErrorSchema,
+  SessionThroughputSchema,
   SessionTreeResponseSchema,
   type SessionRejectedErrorDto,
 } from '@agenthropic/shared';
@@ -60,6 +61,7 @@ import {
   getGlobalDag,
   getSessionDetail,
   getSessionEvents,
+  getSessionThroughput,
   getSessionTree,
   isUtcDay,
   listSessions,
@@ -372,6 +374,37 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         return reply.code(404).send({ error: 'Session not found.' });
       }
       return tree;
+    },
+  );
+
+  // 2026-12-22 - one session's token throughput over time, per agent, with
+  // the per-minute peaks and how many agents consumed at once. A pure read of
+  // stored usage rows (see read-models/throughput.ts for the bucket rule and
+  // the token split); the same 404 / 409 arms as the tree beside it.
+  typed.get(
+    '/api/sessions/:id/throughput',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionThroughputSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const throughput = getSessionThroughput(db, request.params.id);
+      if (throughput === undefined) {
+        const rejected = rejectedSession(request.params.id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return throughput;
     },
   );
 

@@ -77,6 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a table by kind and the most recent attempts. They are stored by migration 34
   (`api_errors`) and served by `GET /api/errors`, which takes `from`, `to` and `project`.
   Counts are attempts, not requests. The error message text is never stored.
+- **Session throughput.** The session detail has a Throughput panel: tokens per agent over
+  time, with fresh input, output and cache reads kept apart, the busiest minute of each,
+  and the most agents that used tokens in one minute. It is served by the new
+  `GET /api/sessions/:id/throughput`. Usage without a timestamp or without a known agent
+  is reported as such. No migration.
 
 ### Changed
 

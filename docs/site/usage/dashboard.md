@@ -422,6 +422,44 @@ existed when it was written:
   different sessions. (Until this change every row carried its own "analyse" button with a
   selection separate from the tree's.)
 
+### Throughput: tokens over time, per agent
+
+*Added 2026-12-22.* Between the tree and the cost analysis, the selected session gets a
+**Throughput** panel - the browser side of `GET /api/sessions/:id/throughput`
+([API reference](api.md#response-payloads-field-by-field)). It is read from stored usage
+rows, so unlike the cost analysis it is fetched as soon as a session is selected, and it
+has its own **Refresh throughput** button and age line: once the read is older than the
+app's "just now" it says it is remembered, not observed, and usage recorded since is not
+in it. It does not follow the stream.
+
+- **Four figures at the top, all per UTC minute:** the busiest minute of fresh input, of
+  output and of cache reads, and the most agents that consumed tokens in one minute. Each
+  names its minute. A kind with no timed tokens reads **none**, never `0`.
+- **The chart is a stacked bar per bucket**, one band per agent, for **one** token kind
+  at a time - picked in the **Draw** list: *fresh input* (uncached input plus cache
+  writes, the default), *output* or *cache reads*. They are never summed: cache reads are
+  usually most of a session's tokens, and a single total would hide the other two under
+  them. The panel does not know any rate limit or how a provider counts each kind against
+  one; keeping them apart is what lets you line them up with yours.
+- **Bucket width** follows the session's length: one minute for a session of up to six
+  hours, wider for longer ones (up to a day, then whole days), so the chart stays at most
+  360 bars. The width is printed beside the **Draw** list. The peaks stay per minute
+  whatever the width.
+- **Agents are named as the tree names them:** the spawn's description when one was
+  recorded, else the type, then the short id. The seven agents with the most of the drawn
+  kind keep a colour each; the rest are one grey band labelled **other N series**, so a
+  session with 230 agents still draws every token. Usage no agent of the session claims is
+  its own amber band, **unattributed usage**, and is never counted as an agent.
+- **"Agents in a minute" counts agents with tokens recorded in that minute.** An agent
+  waiting on a long tool call made no API call and is not in it - the figure is exact for
+  consumption and a lower bound on how many agents were alive.
+- **What is not on the chart is said under it.** Usage rows with no timestamp are on no
+  bar and in no peak; their count and tokens are printed below the chart. A partial
+  session or dropped usage records carry the same notes as everywhere else (see
+  [Partial sessions](#partial-sessions-and-excluded-usage-records)). The chart is
+  `role="img"` with a prose summary under it that says every figure the bars show, and the
+  summary and both notes are its accessible description.
+
 ## (c) Global, persistent, per-instance orchestration DAG
 
 **Answers:** no single one of the five questions by name — it is the cross-cutting moat

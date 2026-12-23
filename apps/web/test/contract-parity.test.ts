@@ -51,7 +51,9 @@ import {
   SessionPartialSchema,
   SessionStatusCountsSchema,
   SessionSummarySchema,
+  SessionThroughputSchema,
   SessionTreeResponseSchema,
+  ThroughputAgentSchema,
 } from '../../../packages/shared/src/index';
 import {
   isAggregateSavings,
@@ -61,6 +63,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isSessionList,
+  isSessionThroughput,
   isSessionTree,
 } from '../src/dto-guards';
 import * as fixtures from './fixtures';
@@ -278,6 +281,29 @@ const BUILDERS: ReadonlyArray<{
     schema: ApiErrorReportSchema,
     samples: () => [fixtures.apiErrorReportWith()],
   },
+  {
+    name: 'throughputAgent',
+    schema: ThroughputAgentSchema,
+    samples: () => [
+      fixtures.throughputAgent(),
+      fixtures.throughputAgent({ agentId: null, type: null }),
+    ],
+  },
+  {
+    name: 'sessionThroughput',
+    schema: SessionThroughputSchema,
+    samples: () => [
+      fixtures.sessionThroughput(),
+      fixtures.sessionThroughput({
+        buckets: [],
+        agents: [],
+        peakMinute: { freshInput: null, output: null, cacheRead: null },
+        peakConcurrency: null,
+        untimed: { rows: 2, tokens: { input: 5, cacheWrite: 0, output: 0, cacheRead: 0 } },
+        partial: fixtures.OVERSIZE_PARTIAL,
+      }),
+    ],
+  },
 ];
 
 /** Exports of `fixtures.ts` that are test plumbing, not DTOs. */
@@ -316,6 +342,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
   { recording: 'dag-global', schema: GlobalDagResponseSchema, guard: isGlobalDag },
   { recording: 'changes', schema: ChangesResponseSchema, guard: isChanges },
   { recording: 'api-errors', schema: ApiErrorReportSchema, guard: isApiErrorReport },
+  {
+    recording: 'session-throughput',
+    schema: SessionThroughputSchema,
+    guard: isSessionThroughput,
+  },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -418,6 +449,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
       coverage: { sessionsExcluded: 1, sessionsQuarantined: 0, sessionsStale: 1 },
     },
   },
+  { label: 'fixture sessionThroughput', body: fixtures.sessionThroughput() },
 ];
 
 describe('the web guards are never stricter than the shared schemas (ARC-10)', () => {

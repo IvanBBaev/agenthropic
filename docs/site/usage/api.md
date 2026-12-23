@@ -15,11 +15,11 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Fourteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-22). Thirteen `GET`
+> - **Fifteen routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-22). Fourteen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
->   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
+>   `/api/sessions/:id/throughput`, `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
 >   `/api/changes`, and since 2026-12-22 `/api/errors`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
@@ -300,7 +300,7 @@ column names the route that actually shipped.)*
 | Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
 | Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
 | Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
-| Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No dedicated endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows or per-bucket breakdowns |
+| Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No raw-row endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows. *(Amended 2026-12-22: `GET /api/sessions/:id/throughput` serves one session's usage over time, split into four token kinds per agent - see below.)* |
 | Events _(planned shape)_ | Read access to normalized `events` (and, where exposed, `events_raw`) for a session/agent | `events`, `events_raw` | Implied by `WP-U2`'s Read API foundation over the projection; no dedicated WP names an events-listing endpoint explicitly | `GET /api/sessions/:id/events?limit&offset` (WP-D5). Serves the normalized `events` table only — `events_raw` is never exposed |
 
 Every route in this table — fixed or planned — is TypeBox-contract-validated and shares
@@ -463,6 +463,60 @@ spawn requested — and it is `[]` when no usage is attributed to the node. Each
 `{ totalTokens, costUsd, unpricedTokens }` for usage that resolves to no materialized
 agent row. It is rendered even when it is all zeros, because the alternative is tokens
 that exist in the database and appear nowhere in the tree.
+
+**`GET /api/sessions/:id/throughput`** *(added 2026-12-22)* → `{ sessionId,
+bucketSeconds, buckets, agents, peakMinute, peakConcurrency, timed, untimed, partial,
+usageRecordsDropped }`. How fast one session consumed tokens over time, per agent - the
+shape of a run of parallel agents that runs into per-minute limits. Read from the stored
+usage rows only (no transcript is opened); `404` for an unknown session and `409` for one
+ingest rejected, like the tree.
+
+- **Four token kinds, never one total.** Every figure is `{ input, cacheWrite, output,
+  cacheRead }`: `input` is uncached input, `cacheWrite` is both cache-write buckets
+  (`cache_write_5m` + `cache_write_1h`), `output` is generated tokens and `cacheRead` is
+  input served from the prompt cache. Cache reads are usually most of a session's tokens
+  by a wide margin, so one tokens-per-minute total would be a cache-read curve with
+  everything else as rounding. The API does not say how a provider counts each kind
+  against its limits; it keeps them apart so a reader can line them up with whatever
+  limits apply.
+- **`agents`** is the list of series, ordered by first active minute (then id), with the
+  unattributed series - usage whose agent is null or names no agent of this session, the
+  same bucket as the tree's `unattributed` - last as `agentId: null`. Each carries the
+  agent row's `type`, `subagentType` and `description` (for labels) and its timed
+  `tokens`. An agent with no timed tokens is not a series.
+- **`buckets`** is dense and oldest first: `{ at, agents, cells }`, where `at` is the
+  bucket's UTC start, `cells` holds one `{ agent, input, cacheWrite, output, cacheRead }`
+  per series with tokens in it (`agent` indexes `agents`), and `agents` counts the
+  attributed agents with tokens in the bucket. The unattributed series is never counted
+  as an agent.
+- **The bucket rule.** Buckets are UTC-aligned windows of `bucketSeconds`: the smallest of
+  1, 2, 5, 10, 15, 30, 60, 120, 180, 360 and 720 minutes or 1 day that keeps the series
+  at or under 360 buckets (`MAX_THROUGHPUT_BUCKETS`), measured over the first and last
+  timed minute with tokens; a session too long for a day-wide bucket gets a whole number
+  of days that fits. So a session up to six hours long is served minute by minute.
+- **`peakMinute`** is always per UTC minute, whatever the bucket width:
+  `{ freshInput, output, cacheRead }`, each `{ at, tokens }` or `null` when no timed
+  minute has any. `freshInput` is `input + cacheWrite` - everything that did not come from
+  the cache. Ties go to the earliest minute. **`peakConcurrency`** is the minute with the
+  most attributed agents consuming tokens, `{ at, agents }`, or `null`.
+- **What "agents in a minute" means.** It is read from usage rows: an agent counts in a
+  minute when tokens were recorded for it in that minute. An agent waiting on a long tool
+  call made no API call and is not counted, so it is an exact count of agents consuming
+  and a lower bound on agents alive. With buckets wider than a minute, a bucket's
+  `agents` is agents active at some point in it, not necessarily together - the per-minute
+  `peakConcurrency` is the figure for "at once".
+- **Rows with no timestamp** cannot be placed in time. They are counted in
+  `untimed: { rows, tokens }` and appear in no bucket and no peak; `timed` is the sum of
+  every cell. A usage row that carries zero tokens (a message's empty buckets) moves
+  nothing: it does not extend the span or make an agent count as active.
+- **Read cost.** The per-minute grouping of the session's ledger is cached per session
+  under the same never-stale key as the DAG's usage cache (`sessions.ingest_seq`, plus
+  `PRAGMA data_version` and the ledger epoch for deletes); agent labels are read fresh on
+  every call. Measured on a synthetic session the size of a large real one (230 agents,
+  300,000 usage rows, 359 buckets, 9,395 cells): 1.1-1.3 s of CPU when the ledger has
+  changed since the last read, 57 ms from the cache, and a 783 kB payload. These are CPU
+  times, because the machine was swapping during the measurement and its wall-clock times
+  say nothing about the query; the session tree cost 2.1 s of CPU in the same run.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

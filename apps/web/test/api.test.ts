@@ -6,6 +6,7 @@ import {
   fetchAggregateSavings,
   fetchApiErrors,
   fetchChanges,
+  fetchSessionThroughput,
   fetchCostAnalysis,
   fetchCostSummary,
   fetchGlobalDag,
@@ -24,6 +25,7 @@ import {
   jsonResponse,
   sessionList,
   sessionSummary,
+  sessionThroughput,
   sessionTree,
   textResponse,
 } from './fixtures';
@@ -357,6 +359,25 @@ describe('fetchSessionTree', () => {
   });
 });
 
+describe('fetchSessionThroughput', () => {
+  it('URL-encodes the session id and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
+    const result = await fetchSessionThroughput('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/throughput');
+    expect(result.kind).toBe('ok');
+  });
+
+  it('refuses a body with no `timed` totals', async () => {
+    const read: Partial<ReturnType<typeof sessionThroughput>> = sessionThroughput();
+    delete read.timed;
+    fetchMock.mockResolvedValue(jsonResponse(200, read));
+    expect(await fetchSessionThroughput('secret-token', 'session-1')).toMatchObject({
+      kind: 'error',
+      reason: 'malformed-body',
+    });
+  });
+});
+
 describe('fetchGlobalDag', () => {
   it('appends the limit param only when given', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, globalDag()));
@@ -564,6 +585,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
+    ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],
   ];
 
