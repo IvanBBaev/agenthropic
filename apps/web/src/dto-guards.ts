@@ -681,3 +681,69 @@ export function isChanges(body: Record<string, unknown>): boolean {
     isArrayOfRecords(body['sessions'], (row) => hasNumbers(row, CHANGED_SESSION_NUMBERS))
   );
 }
+
+/** The five class counts, on the report and on every hour of its series. */
+const API_ERROR_CLASS_NUMBERS = [
+  'http429',
+  'http529',
+  'httpOther',
+  'connection',
+  'unclassified',
+] as const;
+
+const API_ERROR_HOUR_NUMBERS = ['attempts', ...API_ERROR_CLASS_NUMBERS] as const;
+
+const API_ERROR_TOTALS_NUMBERS = ['attempts', 'sessions'] as const;
+
+const API_ERROR_KIND_NUMBERS = ['attempts', 'networkDown'] as const;
+
+/** Each is printed raw beside a failed attempt, and each may honestly be null. */
+const API_ERROR_EVENT_NULLABLE_NUMBERS = [
+  'status',
+  'retryAttempt',
+  'maxRetries',
+  'retryInMs',
+] as const;
+
+/** Every key holds a number or an explicit null - never an absent value. */
+function hasNullableNumbers(record: Record<string, unknown>, keys: readonly string[]): boolean {
+  for (const key of keys) {
+    if (record[key] !== null && typeof record[key] !== 'number') return false;
+  }
+  return true;
+}
+
+/**
+ * 2026-12-22. `GET /api/errors` - the "API errors" section on the Live page.
+ * Nothing new is decided; the same two categories as every predicate above:
+ *
+ * - every count the section prints or gates on is checked: the totals, the
+ *   class split (summed and compared with the total), each kind's two counts,
+ *   `kindCount` (the "N of M kinds" slice notice), each hour's six counts (the
+ *   bars and their text alternative), `perHourTruncated` (the cut-series
+ *   notice) and `coverage` when present;
+ * - each recent row's status and retry counters are printed raw, so each must
+ *   be a number or an explicit null. Strings (ids, words, instants) are left
+ *   to the renderer under rule 1, which names a blank or unreadable one.
+ * - `scope` is the window the page says it shows, so it must be there; its
+ *   values are strings the page only prints.
+ */
+export function isApiErrorReport(body: Record<string, unknown>): boolean {
+  const totals = recordAt(body, 'totals');
+  const classes = recordAt(body, 'classes');
+  return (
+    recordAt(body, 'scope') !== null &&
+    totals !== null &&
+    hasNumbers(totals, API_ERROR_TOTALS_NUMBERS) &&
+    classes !== null &&
+    hasNumbers(classes, API_ERROR_CLASS_NUMBERS) &&
+    typeof body['kindCount'] === 'number' &&
+    isArrayOfRecords(body['kinds'], (row) => hasNumbers(row, API_ERROR_KIND_NUMBERS)) &&
+    typeof body['perHourTruncated'] === 'boolean' &&
+    isArrayOfRecords(body['perHour'], (row) => hasNumbers(row, API_ERROR_HOUR_NUMBERS)) &&
+    isArrayOfRecords(body['recent'], (row) =>
+      hasNullableNumbers(row, API_ERROR_EVENT_NULLABLE_NUMBERS),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}

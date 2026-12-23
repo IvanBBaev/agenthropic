@@ -4,6 +4,7 @@ import {
   UNREADABLE_BODY_MESSAGE,
   checkHealth,
   fetchAggregateSavings,
+  fetchApiErrors,
   fetchChanges,
   fetchCostAnalysis,
   fetchCostSummary,
@@ -17,6 +18,7 @@ import {
   changes,
   compactionSegment,
   costAnalysis,
+  apiErrorReport,
   costSummary,
   globalDag,
   jsonResponse,
@@ -407,6 +409,35 @@ describe('fetchCostSummary', () => {
   });
 });
 
+describe('fetchApiErrors', () => {
+  it('sends each part of the scope that was given, and none that was not', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, apiErrorReport()));
+    expect(await fetchApiErrors('secret-token')).toEqual({ kind: 'ok', data: apiErrorReport() });
+    expect(lastRequest().url).toBe('/api/errors');
+
+    await fetchApiErrors('secret-token', {
+      from: '2026-12-15',
+      to: '2026-12-22',
+      project: 'a&recentN=50 #x',
+      recentN: 20,
+    });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect(url.pathname).toBe('/api/errors');
+    expect(url.hash).toBe('');
+    expect([...url.searchParams]).toEqual([
+      ['from', '2026-12-15'],
+      ['to', '2026-12-22'],
+      ['project', 'a&recentN=50 #x'],
+      ['recentN', '20'],
+    ]);
+  });
+
+  it('refuses a body whose counts are missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...apiErrorReport(), totals: {} }));
+    expect((await fetchApiErrors('secret-token')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -531,6 +562,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],
     ['fetchAggregateSavings', (token) => fetchAggregateSavings(token)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
+    ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['checkHealth', (token) => checkHealth(token)],
   ];

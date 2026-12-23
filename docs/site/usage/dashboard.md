@@ -267,6 +267,30 @@ endpoint has no default lower bound and the page does not invent one. It renders
 state the board is in, because a board that failed to load says nothing about the delta
 endpoint.
 
+### "API errors" — was it me, or was it the API?
+
+*(Added 2026-12-22.)* The section reads `GET /api/errors` and shows the failed API attempts
+Claude Code recorded in the transcripts: rate limits, overload, and connections that got no
+answer.
+
+- **Two timelines**, the last 24 hours by UTC hour and the last 7 days in 6-hour bins. Each
+  bar is split by what was recorded: HTTP 429 (rate limited), HTTP 529 (overloaded), another
+  HTTP status, no HTTP answer, or nothing. A sentence under each one says the same in words.
+- **By kind**: each recorded status or connection error word, how many attempts, how many
+  of them Claude Code flagged as "network down", and the latest one.
+- **Most recent**: the 20 newest attempts with their retry counters, the agent, and a link to
+  the session.
+
+Read the numbers as **attempts, not requests**. Claude Code logs one record each time a try
+fails, before it retries, so a request that went through on the fourth try is counted three
+times here. The message text of an error is never stored or shown.
+
+The section reads once, when the page opens, and again when a startup replay ends or when
+you press "Refresh API errors". It does not follow the live stream; the age of the read is
+printed beside the button and stands out once it is no longer fresh. Sessions that could not
+be ingested, and attempts dated after your browser's clock, are counted in a note instead of
+being left out silently.
+
 ## (b) Session-scoped subagent tree
 
 **Answers:** Q1 (the tree shape of "what is the subagent tree of this session").

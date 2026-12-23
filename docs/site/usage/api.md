@@ -15,13 +15,13 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-11-19). Twelve `GET`
+> - **Fourteen routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-22). Thirteen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
->   `/api/changes`) and one
+>   `/api/changes`, and since 2026-12-22 `/api/errors`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -641,6 +641,45 @@ includes `tokensAddedOutsideChangedSessions`, the residue that explains why the
 per-session rows may not sum to `tokensAdded`; `coverage` counts the rows no window can
 ever contain (`undatedSessions`, `undatedAgents`, `undatedUsageRows`). `limit`/`offset`
 reuse the house caps (default 50 / max 200; offset max 1000000).
+
+**`GET /api/errors?from&to&project&recentN`** → `{ basis, scope, totals, classes, kinds,
+kindCount, perHour, perHourTruncated, recent, coverage? }`.
+
+*(Added 2026-12-22.)* The failed API attempts Claude Code recorded in the transcripts
+(`type: "system"`, `subtype: "api_error"`), from the
+[`api_errors`](../architecture/data-model.md#api_errors--failed-api-attempts) table. It is
+about failures of the model API, not of this server: the `{ error }` body of this server's own
+non-2xx answers is unrelated.
+
+| Parameter | Meaning |
+|---|---|
+| `from`, `to`, `project` | The scope of `GET /api/cost/summary`, with the same rules: UTC days, both inclusive, an exact project slug, and a `400` for a malformed or inverted window. |
+| `recentN` | How many of the newest attempts `recent` lists. Default 20, maximum 100. |
+
+- **Every figure counts attempts, not requests.** Claude Code writes one record per failed
+  attempt, before it retries, so one request that failed three times and then went through
+  is three. `basis` is the literal `"failed-attempts"`.
+- `totals` is `{ attempts, sessions, firstAt, lastAt }`. The two instants are `null` when
+  the scope holds no attempt.
+- `classes` splits the attempts by what was recorded: `http429` (the status the API gives a
+  rate limit), `http529` (overloaded), `httpOther`, `connection` (no status, a connection
+  error word instead) and `unclassified` (neither). The five add up to `totals.attempts`.
+- `kinds` is one row per recorded pair of status and connection word, `{ status,
+  connectionCode, attempts, networkDown, lastAt }`, most frequent first and at most 50;
+  `kindCount` is how many there are. `networkDown` counts the attempts Claude Code itself
+  flagged that way.
+- `perHour` lists the UTC hours that have an attempt, oldest first, with the same class
+  split. An hour with none is not listed. At most 2,232 hours are served, the newest ones,
+  and `perHourTruncated` says when older ones were cut.
+- `recent` rows carry the session (`sessionId`, `sessionTitle`, `projectSlug`), the agent
+  (`agentId`, `agentType`, `subagentType`, `agentDescription`), the recorded `status`,
+  `connectionCode`, `networkDown` and `source`, and the retry counters `retryAttempt`,
+  `maxRetries` and `retryInMs`. A field the record did not carry is `null`. The message of
+  the error is never stored, so it is never served.
+- `coverage` is the cost summary's: corpus-wide, and omitted when the server has no ingest
+  seam. The attempts of a session that failed to ingest are missing here or out of date.
+  A record without an id or a readable time is not stored, and this endpoint does not count
+  those.
 
 **`GET /api/sessions/:id/cost-analysis`** → `{ compaction, delegationSavings, partial,
 usageRecordsDropped }` (the last two are the session's honesty fields, as on the summary).

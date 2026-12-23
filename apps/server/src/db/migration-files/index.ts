@@ -20,10 +20,12 @@ import { migration as migration030 } from './030-ingest-failures';
 import { migration as migration031 } from './031-sessions-title';
 import { migration as migration032 } from './032-agents-description';
 import { migration as migration033 } from './033-usage-git-branch';
+import { migration as migration034 } from './034-api-errors';
 
 export const fileMigrations: readonly Migration[] = [
   migration030,
   migration031,
   migration032,
   migration033,
+  migration034,
 ];

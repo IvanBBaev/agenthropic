@@ -600,6 +600,13 @@ a credential. It goes through the same rule and the same 120-character bound, an
 copy in `token_usage_branch_rollup` is that stored value, never the raw one. The same
 caveat applies: the masks recognise known credential shapes and nothing else.
 
+**Amended 2026-12-22.** Migration 34 adds two more, `api_errors.connection_code` and
+`api_errors.source` — the connection error word (such as `ECONNRESET`) and the retry source
+word of a failed API attempt. Claude Code writes both, not a person, and only a handful of
+distinct words was seen; nothing guarantees that, so both go through the same rule and the
+same 120-character bound. The message text of the same record can quote a URL or a server's
+answer. It is never read into the database.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

@@ -8,6 +8,10 @@ import type {
   AggregateDelegationSavingsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,
+  ApiErrorEventDto,
+  ApiErrorHourDto,
+  ApiErrorKindDto,
+  ApiErrorReportDto,
   BranchBreakdownDto,
   BranchCostDto,
   ChangedSessionDto,
@@ -532,4 +536,108 @@ export function changes(overrides: Partial<ChangesDto> = {}): ChangesDto {
     offset: 0,
     ...overrides,
   };
+}
+
+/**
+ * 2026-12-22: one failed API attempt of `/api/errors`'s `recent` list - an
+ * HTTP 529 on the main agent of the default session, the second of ten tries.
+ */
+export function apiErrorEvent(overrides: Partial<ApiErrorEventDto> = {}): ApiErrorEventDto {
+  return {
+    id: 'err-0001',
+    occurredAt: '2026-12-22T09:30:00.000Z',
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    sessionTitle: null,
+    projectSlug: 'agenthropic',
+    agentId: 'sess-1111-2222-3333-444444444444',
+    agentType: 'main',
+    subagentType: null,
+    agentDescription: null,
+    status: 529,
+    connectionCode: null,
+    networkDown: false,
+    source: 'request_retry',
+    retryAttempt: 2,
+    maxRetries: 10,
+    retryInMs: 1200,
+    ...overrides,
+  };
+}
+
+/** One served UTC hour; by default one HTTP 529 attempt. */
+export function apiErrorHour(overrides: Partial<ApiErrorHourDto> = {}): ApiErrorHourDto {
+  return {
+    hour: '2026-12-22T09:00:00.000Z',
+    attempts: 1,
+    http429: 0,
+    http529: 1,
+    httpOther: 0,
+    connection: 0,
+    unclassified: 0,
+    ...overrides,
+  };
+}
+
+/** One kind row; by default the HTTP 529 of the default event. */
+export function apiErrorKind(overrides: Partial<ApiErrorKindDto> = {}): ApiErrorKindDto {
+  return {
+    status: 529,
+    connectionCode: null,
+    attempts: 1,
+    networkDown: 0,
+    lastAt: '2026-12-22T09:30:00.000Z',
+    ...overrides,
+  };
+}
+
+/**
+ * A `/api/errors` answer. By default empty - no failed attempt in the window -
+ * so a view test that is not about API errors renders the quiet sentence and
+ * nothing else; `apiErrorReportWith` below builds a populated one.
+ */
+export function apiErrorReport(overrides: Partial<ApiErrorReportDto> = {}): ApiErrorReportDto {
+  return {
+    basis: 'failed-attempts',
+    scope: { from: '2026-12-15', to: null, project: null },
+    totals: { attempts: 0, sessions: 0, firstAt: null, lastAt: null },
+    classes: { http429: 0, http529: 0, httpOther: 0, connection: 0, unclassified: 0 },
+    kinds: [],
+    kindCount: 0,
+    perHour: [],
+    perHourTruncated: false,
+    recent: [],
+    ...overrides,
+  };
+}
+
+/** A consistent one-attempt report: the default event, its hour and its kind. */
+export function apiErrorReportWith(): ApiErrorReportDto {
+  return apiErrorReport({
+    totals: {
+      attempts: 1,
+      sessions: 1,
+      firstAt: '2026-12-22T09:30:00.000Z',
+      lastAt: '2026-12-22T09:30:00.000Z',
+    },
+    classes: { http429: 0, http529: 1, httpOther: 0, connection: 0, unclassified: 0 },
+    kinds: [apiErrorKind()],
+    kindCount: 1,
+    perHour: [apiErrorHour()],
+    recent: [apiErrorEvent()],
+  });
+}
+
+/**
+ * A fetch stub for a view test that is NOT about the API errors section: the
+ * section's own request is answered with an empty report, and every other
+ * request goes to `inner` - so a response a test queued for the board is
+ * never consumed by the section, and `inner`'s call log is the board's alone.
+ */
+export function withQuietApiErrors(
+  inner: (input: unknown, init?: unknown) => unknown,
+): (input: unknown, init?: unknown) => unknown {
+  return (input, init) =>
+    String(input).startsWith('/api/errors')
+      ? Promise.resolve(jsonResponse(200, apiErrorReport()))
+      : inner(input, init);
 }

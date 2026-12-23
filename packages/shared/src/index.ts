@@ -67,6 +67,28 @@ export type {
   AgentOutcomeCause,
   OrchestrationEdgeSource,
 } from './schemas/common';
+export {
+  ApiErrorClassCountsSchema,
+  ApiErrorEventSchema,
+  ApiErrorHourSchema,
+  ApiErrorKindSchema,
+  ApiErrorReportSchema,
+  ApiErrorScopeSchema,
+  ApiErrorTotalsSchema,
+  DEFAULT_API_ERROR_RECENT_N,
+  MAX_API_ERROR_HOURS,
+  MAX_API_ERROR_KINDS,
+  MAX_API_ERROR_RECENT_N,
+} from './schemas/api-errors';
+export type {
+  ApiErrorClassCountsDto,
+  ApiErrorEventDto,
+  ApiErrorHourDto,
+  ApiErrorKindDto,
+  ApiErrorReportDto,
+  ApiErrorScopeDto,
+  ApiErrorTotalsDto,
+} from './schemas/api-errors';
 export { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './schemas/graph';
 export type { AgentNodeDto, OrchestrationEdgeDto } from './schemas/graph';
 export {

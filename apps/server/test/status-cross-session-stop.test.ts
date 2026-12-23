@@ -39,6 +39,7 @@ function normalizedFor(sessionId: string, agents: readonly AgentUpsert[]): Norma
     agents,
     edges: [],
     usage: [],
+    apiErrors: [],
   };
 }
 

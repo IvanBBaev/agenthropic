@@ -1,0 +1,88 @@
+{
+  "basis": "failed-attempts",
+  "scope": {
+    "from": null,
+    "to": null,
+    "project": null
+  },
+  "totals": {
+    "attempts": 2,
+    "sessions": 1,
+    "firstAt": "2026-01-15T10:00:02.000Z",
+    "lastAt": "2026-01-15T10:00:03.000Z"
+  },
+  "classes": {
+    "http429": 0,
+    "http529": 1,
+    "httpOther": 0,
+    "connection": 1,
+    "unclassified": 0
+  },
+  "kinds": [
+    {
+      "status": null,
+      "connectionCode": "ECONNRESET",
+      "attempts": 1,
+      "networkDown": 0,
+      "lastAt": "2026-01-15T10:00:03.000Z"
+    },
+    {
+      "status": 529,
+      "connectionCode": null,
+      "attempts": 1,
+      "networkDown": 0,
+      "lastAt": "2026-01-15T10:00:02.000Z"
+    }
+  ],
+  "kindCount": 2,
+  "perHour": [
+    {
+      "hour": "2026-01-15T10:00:00.000Z",
+      "attempts": 2,
+      "http429": 0,
+      "http529": 1,
+      "httpOther": 0,
+      "connection": 1,
+      "unclassified": 0
+    }
+  ],
+  "perHourTruncated": false,
+  "recent": [
+    {
+      "id": "aaaaaaaa-0000-4000-8000-0000000000e2",
+      "occurredAt": "2026-01-15T10:00:03.000Z",
+      "sessionId": "11111111-2222-4333-8444-555555555555",
+      "sessionTitle": null,
+      "projectSlug": "-Users-synthetic-p0-project",
+      "agentId": "11111111-2222-4333-8444-555555555555",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null,
+      "status": null,
+      "connectionCode": "ECONNRESET",
+      "networkDown": false,
+      "source": "connection_retry",
+      "retryAttempt": 2,
+      "maxRetries": 10,
+      "retryInMs": 2300
+    },
+    {
+      "id": "aaaaaaaa-0000-4000-8000-0000000000e1",
+      "occurredAt": "2026-01-15T10:00:02.000Z",
+      "sessionId": "11111111-2222-4333-8444-555555555555",
+      "sessionTitle": null,
+      "projectSlug": "-Users-synthetic-p0-project",
+      "agentId": "11111111-2222-4333-8444-555555555555",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null,
+      "status": 529,
+      "connectionCode": null,
+      "networkDown": false,
+      "source": "request_retry",
+      "retryAttempt": 1,
+      "maxRetries": 10,
+      "retryInMs": 1100
+    }
+  ]
+}

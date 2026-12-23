@@ -34,6 +34,7 @@
  */
 import type {
   AggregateDelegationSavingsDto,
+  ApiErrorReportDto,
   ChangesDto,
   CostAnalysisDto,
   CostSummaryDto,
@@ -43,6 +44,7 @@ import type {
 } from './dto';
 import {
   isAggregateSavings,
+  isApiErrorReport,
   isChanges,
   isCostAnalysis,
   isCostSummary,
@@ -551,4 +553,28 @@ export function fetchChanges(
   const params = new URLSearchParams({ since });
   if (options.limit !== undefined) params.set('limit', String(options.limit));
   return getJson<ChangesDto>(`/api/changes?${params.toString()}`, token, isChanges, signal);
+}
+
+/**
+ * GET /api/errors (2026-12-22) - the failed API attempts Claude Code recorded,
+ * in the cost summary's scope: an optional window of UTC days and one project.
+ * Like `fetchCostSummary`, an absent bound or project is simply not sent.
+ */
+export function fetchApiErrors(
+  token: string,
+  scope: {
+    readonly from?: string;
+    readonly to?: string;
+    readonly project?: string;
+    readonly recentN?: number;
+  } = {},
+  signal?: AbortSignal,
+): Promise<ApiResult<ApiErrorReportDto>> {
+  const params = new URLSearchParams();
+  if (scope.from !== undefined) params.set('from', scope.from);
+  if (scope.to !== undefined) params.set('to', scope.to);
+  if (scope.project !== undefined) params.set('project', scope.project);
+  if (scope.recentN !== undefined) params.set('recentN', String(scope.recentN));
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
+  return getJson<ApiErrorReportDto>(`/api/errors${query}`, token, isApiErrorReport, signal);
 }

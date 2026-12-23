@@ -30,6 +30,10 @@ import {
   AgentDelegationSavingsSchema,
   AgentNodeSchema,
   AggregateDelegationSavingsSchema,
+  ApiErrorEventSchema,
+  ApiErrorHourSchema,
+  ApiErrorKindSchema,
+  ApiErrorReportSchema,
   BranchBreakdownSchema,
   BranchCostSchema,
   ChangedSessionSchema,
@@ -51,6 +55,7 @@ import {
 } from '../../../packages/shared/src/index';
 import {
   isAggregateSavings,
+  isApiErrorReport,
   isChanges,
   isCostAnalysis,
   isCostSummary,
@@ -239,10 +244,44 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.changedSession()],
   },
   { name: 'changes', schema: ChangesResponseSchema, samples: () => [fixtures.changes()] },
+  {
+    name: 'apiErrorEvent',
+    schema: ApiErrorEventSchema,
+    samples: () => [
+      fixtures.apiErrorEvent(),
+      fixtures.apiErrorEvent({
+        status: null,
+        connectionCode: 'ECONNRESET',
+        networkDown: null,
+        source: null,
+        retryAttempt: null,
+        maxRetries: null,
+        retryInMs: null,
+        agentType: null,
+      }),
+    ],
+  },
+  { name: 'apiErrorHour', schema: ApiErrorHourSchema, samples: () => [fixtures.apiErrorHour()] },
+  { name: 'apiErrorKind', schema: ApiErrorKindSchema, samples: () => [fixtures.apiErrorKind()] },
+  {
+    name: 'apiErrorReport',
+    schema: ApiErrorReportSchema,
+    samples: () => [
+      fixtures.apiErrorReport(),
+      fixtures.apiErrorReport({
+        coverage: { sessionsExcluded: 1, sessionsQuarantined: 0, sessionsStale: 1 },
+      }),
+    ],
+  },
+  {
+    name: 'apiErrorReportWith',
+    schema: ApiErrorReportSchema,
+    samples: () => [fixtures.apiErrorReportWith()],
+  },
 ];
 
 /** Exports of `fixtures.ts` that are test plumbing, not DTOs. */
-const NOT_A_DTO = new Set(['jsonResponse', 'textResponse', 'deferred']);
+const NOT_A_DTO = new Set(['jsonResponse', 'textResponse', 'deferred', 'withQuietApiErrors']);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
   it('covers every DTO builder fixtures.ts exports, so a new one cannot skip the check', () => {
@@ -276,6 +315,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
   },
   { recording: 'dag-global', schema: GlobalDagResponseSchema, guard: isGlobalDag },
   { recording: 'changes', schema: ChangesResponseSchema, guard: isChanges },
+  { recording: 'api-errors', schema: ApiErrorReportSchema, guard: isApiErrorReport },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -371,6 +411,13 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     }),
   },
   { label: 'fixture changes', body: fixtures.changes() },
+  {
+    label: 'fixture apiErrorReport',
+    body: {
+      ...fixtures.apiErrorReportWith(),
+      coverage: { sessionsExcluded: 1, sessionsQuarantined: 0, sessionsStale: 1 },
+    },
+  },
 ];
 
 describe('the web guards are never stricter than the shared schemas (ARC-10)', () => {

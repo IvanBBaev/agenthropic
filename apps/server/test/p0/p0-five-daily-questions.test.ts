@@ -139,6 +139,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/cost/summary' },
   { method: 'GET' as const, url: '/api/dag/global' },
   { method: 'GET' as const, url: '/api/changes?since=2026-01-01' },
+  { method: 'GET' as const, url: '/api/errors' },
   { method: 'POST' as const, url: HOOK_EVENT_PATH },
 ];
 
@@ -1130,6 +1131,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'delegation-savings', url: '/api/cost/delegation-savings' },
       { name: 'dag-global', url: '/api/dag/global' },
       { name: 'changes', url: '/api/changes?since=2026-01-01' },
+      { name: 'api-errors', url: '/api/errors' },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

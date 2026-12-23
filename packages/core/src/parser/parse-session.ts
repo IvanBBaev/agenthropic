@@ -40,6 +40,7 @@ import type { DedupedUsage, TokenBuckets, UsageRow } from '../types';
 import { parseTimestampMs } from '../time';
 import { dedupeUsageByMessageId } from '../usage/dedupe';
 import { classifyAgentOutcomeCause } from './agent-outcome';
+import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
 import { censusFormat } from './format-census';
@@ -1239,6 +1240,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
 
   const extracted = extractUsageRows(transcripts, forkParents);
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
+  const apiErrors = extractApiErrors(transcripts, forkParents);
 
   return {
     sessionId,
@@ -1257,6 +1259,8 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     ),
     costState: extractCostState(mainRecords),
     title: extractSessionTitle(mainRecords),
+    apiErrors: apiErrors.errors,
+    apiErrorRecordsUnreadable: apiErrors.unreadable,
   };
 }
 

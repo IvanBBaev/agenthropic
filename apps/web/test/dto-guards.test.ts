@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAggregateSavings,
+  isApiErrorReport,
   isChanges,
   isCostAnalysis,
   isCostSummary,
@@ -27,6 +28,11 @@ import {
 import {
   aggregateSavings,
   agentNode,
+  apiErrorEvent,
+  apiErrorHour,
+  apiErrorKind,
+  apiErrorReport,
+  apiErrorReportWith,
   changedSession,
   changes,
   agentSavings,
@@ -939,5 +945,62 @@ describe('isChanges (D11(a))', () => {
     expect(
       isChanges(body(changes({ sessions: [changedSession({ change: 'renamed' as never })] }))),
     ).toBe(true);
+  });
+});
+
+describe('isApiErrorReport', () => {
+  it('accepts an empty and a populated report', () => {
+    expect(isApiErrorReport(body(apiErrorReport()))).toBe(true);
+    expect(isApiErrorReport(body(apiErrorReportWith()))).toBe(true);
+  });
+
+  it.each([
+    'scope',
+    'totals',
+    'classes',
+    'kinds',
+    'kindCount',
+    'perHour',
+    'perHourTruncated',
+    'recent',
+  ] as const)('refuses a report with no `%s`', (key) => {
+    expect(isApiErrorReport(omit(apiErrorReport(), key))).toBe(false);
+  });
+
+  it.each(['attempts', 'sessions'] as const)('refuses totals with no `%s`', (key) => {
+    const report = apiErrorReport();
+    expect(isApiErrorReport(body({ ...report, totals: omit(report.totals, key) }))).toBe(false);
+  });
+
+  it.each(['http429', 'http529', 'httpOther', 'connection', 'unclassified'] as const)(
+    'refuses a split, or an hour, with no `%s`',
+    (key) => {
+      const report = apiErrorReport();
+      expect(isApiErrorReport(body({ ...report, classes: omit(report.classes, key) }))).toBe(false);
+      expect(isApiErrorReport(body({ ...report, perHour: [omit(apiErrorHour(), key)] }))).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each(['attempts', 'networkDown'] as const)('refuses a kind with no `%s`', (key) => {
+    expect(
+      isApiErrorReport(body({ ...apiErrorReport(), kinds: [omit(apiErrorKind(), key)] })),
+    ).toBe(false);
+  });
+
+  it.each(['status', 'retryAttempt', 'maxRetries', 'retryInMs'] as const)(
+    'accepts a recent row whose `%s` is null, and refuses one that leaves it out',
+    (key) => {
+      const answer = (row: unknown) => body({ ...apiErrorReport(), recent: [row] });
+      expect(isApiErrorReport(answer(apiErrorEvent({ [key]: null })))).toBe(true);
+      expect(isApiErrorReport(answer(omit(apiErrorEvent(), key)))).toBe(false);
+    },
+  );
+
+  it('refuses a `coverage` block with a missing count', () => {
+    expect(isApiErrorReport(body({ ...apiErrorReport(), coverage: { sessionsExcluded: 1 } }))).toBe(
+      false,
+    );
   });
 });

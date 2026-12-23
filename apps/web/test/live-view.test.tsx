@@ -23,6 +23,7 @@ import {
   sessionList,
   sessionSummary,
   statusCounts,
+  withQuietApiErrors,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -34,7 +35,9 @@ beforeEach(() => {
   MockEventSource.reset();
   fetchMock.mockReset();
   onAuthRejected.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  // The board's tests are about /api/sessions: the API errors section
+  // (2026-12-22) is answered on its own, see `withQuietApiErrors`.
+  vi.stubGlobal('fetch', withQuietApiErrors(fetchMock));
   vi.stubGlobal('EventSource', MockEventSource);
   sse = createSseClient('secret-token');
 });

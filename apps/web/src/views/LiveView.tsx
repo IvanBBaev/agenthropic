@@ -74,6 +74,7 @@ import {
 import { sessionHash } from '../router';
 import { CaveatDetails } from './caveats';
 import { ChangesPanel } from './ChangesPanel';
+import { ApiErrorsPanel } from './live/ApiErrorsPanel';
 import type { BoardBand, BoardSession } from './live-model';
 import {
   applyAgentStatusChange,
@@ -203,7 +204,7 @@ function refetchClause(board: BoardState, observation: number): string {
   return 'A refetch was requested.';
 }
 
-export function LiveView({ token, sse, onAuthRejected }: ViewProps) {
+export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps) {
   const [board, setBoard] = useState<BoardState>({ kind: 'loading' });
   const [reload, setReload] = useState(0);
   // One banner per failed session (a retry replaces its predecessor), kept
@@ -524,8 +525,20 @@ export function LiveView({ token, sse, onAuthRejected }: ViewProps) {
   // and is opt-in (nothing is fetched until a day is submitted), so it renders
   // in every board state - a board that failed to load says nothing about
   // whether the delta endpoint can answer.
+  //
+  // 2026-12-22: the "API errors" section renders beside it, under the same
+  // reasoning - it owns its own request and says nothing about the board, nor
+  // the board about it. Unlike the changes panel it reads once on mount (and
+  // on Refresh, and when a startup replay ends), like the DAG view.
   const changes = (
     <>
+      <h2>API errors</h2>
+      <ApiErrorsPanel
+        token={token}
+        nowMs={nowMs}
+        onAuthRejected={onAuthRejected}
+        replayEpoch={replayEpoch}
+      />
       <h2>Changed since</h2>
       <ChangesPanel token={token} nowMs={nowMs} onAuthRejected={onAuthRejected} />
     </>

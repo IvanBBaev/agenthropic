@@ -67,6 +67,59 @@ const mainTranscript = [
     uuid: 'aaaaaaaa-0000-4000-8000-000000000002',
     timestamp: '2026-01-15T10:00:05.000Z',
   }),
+  // Two failed API attempts before the reply above (2026-12-22), in the shape
+  // Claude Code writes them: `type: 'system'`, `subtype: 'api_error'`, one
+  // record per failed attempt. One got an HTTP answer (529, overloaded), one
+  // got none (a reset connection). Appended after the reply but dated before
+  // it, so the transcript's span is unchanged. The message fields are
+  // synthetic filler: the parser reads only the enumerated fields.
+  jsonLine({
+    parentUuid: 'aaaaaaaa-0000-4000-8000-000000000001',
+    isSidechain: false,
+    type: 'system',
+    subtype: 'api_error',
+    level: 'error',
+    error: {
+      message: 'Synthetic API error text.',
+      formatted: 'Synthetic API error text.',
+      status: 529,
+      connection: null,
+      isNetworkDown: false,
+      noResponse: null,
+      rateLimits: null,
+    },
+    retryInMs: 1100,
+    retryAttempt: 1,
+    maxRetries: 10,
+    source: 'request_retry',
+    timestamp: '2026-01-15T10:00:02.000Z',
+    uuid: 'aaaaaaaa-0000-4000-8000-0000000000e1',
+    sessionId: SESSION_ID,
+    version: '2.0.0',
+  }),
+  jsonLine({
+    parentUuid: 'aaaaaaaa-0000-4000-8000-000000000001',
+    isSidechain: false,
+    type: 'system',
+    subtype: 'api_error',
+    level: 'error',
+    error: {
+      message: 'Synthetic connection error text.',
+      formatted: 'Synthetic connection error text.',
+      connection: { code: 'ECONNRESET', isSSLError: false, message: 'Synthetic.' },
+      isNetworkDown: false,
+      noResponse: null,
+      rateLimits: null,
+    },
+    retryInMs: 2300,
+    retryAttempt: 2,
+    maxRetries: 10,
+    source: 'connection_retry',
+    timestamp: '2026-01-15T10:00:03.000Z',
+    uuid: 'aaaaaaaa-0000-4000-8000-0000000000e2',
+    sessionId: SESSION_ID,
+    version: '2.0.0',
+  }),
 ];
 
 const childFirstLines = [
@@ -124,7 +177,8 @@ export const flatToolUse: Fixture = {
   description:
     'Flat layout, base join path 1: parent-side Agent tool_use block in the main transcript, ' +
     'anchored by tool_use.id to the child agent-<hex>.meta.json sidecar toolUseId. ' +
-    'Includes a prose mention of the anchor id to guard against substring joins (gate #5).',
+    'Includes a prose mention of the anchor id to guard against substring joins (gate #5), ' +
+    'and two api_error records (one HTTP 529, one reset connection).',
   files: [
     { relativePath: `${SESSION_ID}.jsonl`, lines: mainTranscript },
     { relativePath: `subagents/agent-${AGENT_HEX}.jsonl`, lines: childFirstLines },

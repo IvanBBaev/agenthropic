@@ -94,8 +94,11 @@ import type { SqliteDatabase } from './connection';
  *  - 7: migration 33 added `token_usage.git_branch` and the parser began
  *    reading the `gitBranch` of each usage line. A revision-6 checkpoint would
  *    leave every usage row of a finished session under "no branch recorded".
+ *  - 8: migration 34 added the `api_errors` table and the parser began
+ *    reading Claude Code's `api_error` records. A revision-7 checkpoint would
+ *    leave every finished session with no recorded API error at all.
  */
-export const REPLAY_CHECKPOINT_REVISION = 7;
+export const REPLAY_CHECKPOINT_REVISION = 8;
 
 export interface ReplayCheckpointStore {
   /**

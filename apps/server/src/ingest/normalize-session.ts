@@ -31,6 +31,7 @@ import { canonicalizeTimestamp } from '@agenthropic/core';
 import type { ParsedAgent, ParsedSession, DedupedUsage } from '@agenthropic/core';
 import type { AgentOutcomeCause, AgentStatus, SessionPartialDto } from '@agenthropic/shared';
 import type { AgentUpsert } from '../db/agents';
+import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
 import type { SessionUpsert } from '../db/sessions';
 import { storedLabel } from './label';
@@ -125,6 +126,12 @@ export interface NormalizedSession {
   readonly edges: readonly NormalizedEdge[];
   /** Deduped usage, passed through untouched — the fan-out is WP-D8's rule. */
   readonly usage: readonly DedupedUsage[];
+  /**
+   * The session's failed API attempts (migration 34), attributed and shaped
+   * for storage: the main agent resolved to the session id, as the usage
+   * writer resolves it, and both words under the label storage rule.
+   */
+  readonly apiErrors: readonly ApiErrorRow[];
 }
 
 /** The per-ingest facts the normalizer cannot derive from the substrate. */
@@ -341,5 +348,19 @@ export function normalizeSession(
       hostId: options.hostId,
     })),
     usage: parsed.usage,
+    apiErrors: (parsed.apiErrors ?? []).map((error) => ({
+      uuid: error.uuid,
+      agentId: error.agentId ?? parsed.sessionId,
+      occurredAt: error.occurredAt,
+      status: error.status,
+      // The label storage rule, at the one place these words are shaped: the
+      // parser hands them over verbatim, and the columns' CHECKs hold the bound.
+      connectionCode: storedLabel(error.connectionCode),
+      networkDown: error.networkDown,
+      source: storedLabel(error.source),
+      retryAttempt: error.retryAttempt,
+      maxRetries: error.maxRetries,
+      retryInMs: error.retryInMs,
+    })),
   };
 }

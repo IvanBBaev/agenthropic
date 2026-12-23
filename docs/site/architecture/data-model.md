@@ -49,6 +49,7 @@ constraint, and invariant named in the tables is sourced.
 | `token_usage` | Projection | **Built** (migration 6; attribution repaired by 8, indexed by 10, `occurred_at` canonicalized and guarded by 15) | Ground-truth token rows — as built one row per `(message_id, bucket)` over five priced buckets; never pruned | DESIGN §4, CD-3/CD-4, `WP-D8` |
 | `token_usage_rollup` | Derived (work already done) | **Built** (migration 16) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, rate_effective_from)` — tokens and the resolved pricing row, never dollars — kept exact by triggers on both `token_usage` and `model_pricing`; the table `GET /api/cost/summary` reads; equal to a direct grouped scan by construction and pinned to it by an equivalence suite | review M-19, `WP-U4` |
 | `token_usage_branch_rollup` | Derived (work already done) | **Built** (migration 33) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, git_branch)` — tokens only, no rate — kept exact by triggers on `token_usage`; what the per-branch part of `GET /api/cost/summary` reads, priced at read time from `token_usage_rollup`; equal to a direct grouped scan by construction | cost by git branch (2026-12-19) |
+| `api_errors` | Projection | **Built** (migration 34) | One row per failed API attempt Claude Code recorded in a transcript: status, connection error word, retry counters — never the message text. What `GET /api/errors` reads | API errors over time (2026-12-22) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -118,6 +119,7 @@ leaves the schema byte-identical.
 | 31 | `sessions-title` | `ALTER TABLE sessions ADD COLUMN title` — the session title Claude Code generated (`ai-title`), masked, one line, `CHECK`ed to 1–120 characters |
 | 32 | `agents-description` | `ALTER TABLE agents ADD COLUMN description` — the short description the spawner gave a subagent (sidecar `description`), under the same rule and bound as `sessions.title` |
 | 33 | `usage-git-branch` | `ALTER TABLE token_usage ADD COLUMN git_branch` — the branch Claude Code wrote on the usage record's transcript line, under the same rule and bound as `sessions.title` — plus `token_usage_branch_rollup` (`WITHOUT ROWID`), seeded from `token_usage`, and three triggers that keep it exact under every mutation of `token_usage` |
+| 34 | `api-errors` | `api_errors` (`WITHOUT ROWID`), one row per failed API attempt recorded in a transcript, with an index on `occurred_at` and one on `(session_id, occurred_at)` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -1093,7 +1095,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `6`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `8`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still
@@ -1108,6 +1110,55 @@ believed. A checkpoint may never be the reason a session is invisible.
 
 The fingerprint itself, and the in-memory tier that backs this table, are described in
 [ingest & reconciliation](../architecture/ingest-reconciliation.md).
+
+## `api_errors` — failed API attempts
+
+Added 2026-12-22 by migration 34 (`api-errors`). When a request to the model API fails,
+Claude Code appends a `type: "system"`, `subtype: "api_error"` record to the transcript before
+it retries. This table keeps those records, so a slow hour can be told apart from an hour
+of retries.
+
+```sql
+CREATE TABLE api_errors (
+  uuid            TEXT    PRIMARY KEY,
+  session_id      TEXT    NOT NULL,
+  agent_id        TEXT    NOT NULL,
+  occurred_at     TEXT    NOT NULL,  -- CHECK: canonical YYYY-MM-DDTHH:mm:ss.sssZ
+  status          INTEGER,           -- CHECK: NULL or 100-599
+  connection_code TEXT,              -- CHECK: NULL or 1-120 characters
+  network_down    INTEGER,           -- CHECK: NULL, 0 or 1
+  source          TEXT,              -- CHECK: NULL or 1-120 characters
+  retry_attempt   INTEGER,           -- CHECK: NULL or >= 0
+  max_retries     INTEGER,           -- CHECK: NULL or >= 0
+  retry_in_ms     INTEGER            -- CHECK: NULL or >= 0
+) WITHOUT ROWID;
+CREATE INDEX idx_api_errors_occurred_at ON api_errors (occurred_at);
+CREATE INDEX idx_api_errors_session ON api_errors (session_id, occurred_at);
+```
+
+- **One row is one failed attempt**, not one request. A request that failed three times and
+  then went through is three rows.
+- **`uuid` is the record's own id**, so reading a line again finds its row and changes
+  nothing. A resumed or forked session copies history lines into a new file; such a record is
+  stored once, under the session the `token_usage` ownership rule picks.
+- **The message text is not stored.** The record carries it in several fields; the parser
+  reads none of them. `connection_code` and `source` are short words from the record, and
+  they pass the label storage rule (`apps/server/src/ingest/label.ts`) like every other
+  label.
+- **`NULL` means the record did not carry the field in the expected shape.** Nothing is
+  derived from another field: an attempt with no status and no connection word stays
+  unclassified.
+- **`agent_id` follows the usage ledger**: the transcript the line sits in owns it, and the
+  main agent's id is the session id.
+- **A record without a `uuid` or a readable `timestamp` is not stored.** The parser counts
+  those, but the count is not persisted, so no page can show it. None was seen in the
+  measurement below.
+- **What the corpus holds.** On the author's corpus (2026-12-22): 3,004 records in 117 main
+  transcripts and none in a subagent transcript. 29 carried an HTTP status (529, 401 or
+  408; no 429) and 2,961 a connection error word. That is a `PROVISIONAL` single-corpus
+  observation.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `sessions.title` is
+  not. Retention has no rule for this table, so its rows do not expire.
 
 ## `ingest_failures` — the retry budget across restarts
 

@@ -1097,3 +1097,47 @@ div.truncation-banner {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* --- Live view: API errors (2026-12-22) ---
+   Stacked bars by what the API said. Colour is one channel of three: the
+   legend names each class with its count and every bar has a <title>. */
+
+.err-timeline {
+  margin: 0.4rem 0 0.9rem;
+}
+
+.err-timeline svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.err-axis {
+  stroke: var(--border);
+}
+
+.err-bar-429 {
+  fill: var(--error);
+}
+
+.err-bar-529 {
+  fill: var(--cat-1);
+}
+
+.err-bar-http {
+  fill: var(--hazard);
+}
+
+.err-bar-connection {
+  fill: var(--text-muted);
+}
+
+.err-bar-unclassified {
+  fill: var(--bg-control-muted);
+}
+
+.err-recent {
+  margin: 0 0 1.1rem;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}

@@ -41,6 +41,7 @@ export {
   sessionExists,
 } from './read-models/cost';
 export { getGlobalDag, type GlobalDagProbe } from './read-models/dag';
+export { getApiErrorReport } from './read-models/api-errors';
 export {
   type AggregateDelegationSavingsOptions,
   type DelegationSavingsProbe,

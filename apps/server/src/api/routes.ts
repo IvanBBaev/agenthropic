@@ -13,16 +13,19 @@ import type { FastifyBaseLogger, FastifyError, FastifyPluginAsync } from 'fastif
 import { Type, type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
   AggregateDelegationSavingsSchema,
+  ApiErrorReportSchema,
   ApiErrorSchema,
   ChangesResponseSchema,
   CostAnalysisSchema,
   CostReconciliationSchema,
   CostSummaryResponseSchema,
+  DEFAULT_API_ERROR_RECENT_N,
   DEFAULT_COST_TOP_BRANCHES,
   DEFAULT_COST_TOP_N,
   DEFAULT_DAG_NODE_LIMIT,
   DEFAULT_PAGE_LIMIT,
   GlobalDagResponseSchema,
+  MAX_API_ERROR_RECENT_N,
   MAX_COST_TOP_N,
   MAX_DAG_NODE_LIMIT,
   MAX_PAGE_LIMIT,
@@ -51,6 +54,7 @@ import {
   type CostSummaryFilter,
   countSessions,
   getAggregateDelegationSavings,
+  getApiErrorReport,
   getChanges,
   getCostSummary,
   getGlobalDag,
@@ -187,6 +191,25 @@ function costFilterOf(query: {
     ...(project === undefined ? {} : { project }),
   };
 }
+
+/**
+ * `/api/errors` (2026-12-22): the cost summary's scope - an optional day window
+ * and an optional project, validated by the same `costFilterOf` - plus
+ * `recentN`, the length of the newest-first list.
+ */
+const ApiErrorsQuerySchema = Type.Object(
+  {
+    recentN: Type.Integer({
+      minimum: 1,
+      maximum: MAX_API_ERROR_RECENT_N,
+      default: DEFAULT_API_ERROR_RECENT_N,
+    }),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+  },
+  { additionalProperties: false },
+);
 
 const DagQuerySchema = Type.Object(
   {
@@ -597,6 +620,44 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         ? summary
         : {
             ...summary,
+            coverage: {
+              sessionsExcluded: exclusions.failing,
+              sessionsQuarantined: exclusions.quarantined,
+              sessionsStale: exclusions.stale,
+            },
+          };
+    },
+  );
+
+  // The failed API attempts Claude Code recorded (migration 34): totals, kinds,
+  // an hourly series and the newest attempts, in the cost summary's scope.
+  // `coverage` is attached here for the reason it is on the cost summary: what
+  // ingest could not read is not knowable from the stored rows, and a session
+  // that never ingested left none of its failed attempts behind either.
+  // Bearer-gated by the app scope's global onRequest hook like its neighbours.
+  typed.get(
+    '/api/errors',
+    {
+      schema: {
+        querystring: ApiErrorsQuerySchema,
+        response: {
+          200: ApiErrorReportSchema,
+          400: ApiErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const filter = costFilterOf(request.query);
+      if ('error' in filter) {
+        return reply.code(400).send({ error: filter.error });
+      }
+      const report = getApiErrorReport(db, filter, request.query.recentN);
+      const exclusions = options.ingestExclusions?.();
+      return exclusions === undefined
+        ? report
+        : {
+            ...report,
             coverage: {
               sessionsExcluded: exclusions.failing,
               sessionsQuarantined: exclusions.quarantined,

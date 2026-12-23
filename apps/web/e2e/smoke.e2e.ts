@@ -81,6 +81,32 @@ function writeFreshSession(sessionId: string): void {
       uuid: randomUUID(),
       timestamp: now,
     },
+    // One failed API attempt (2026-12-22), in the shape Claude Code writes it.
+    // It carries no usage, so the session's $0.05 is untouched.
+    {
+      parentUuid: null,
+      isSidechain: false,
+      gitBranch: FRESH_BRANCH,
+      sessionId,
+      type: 'system',
+      subtype: 'api_error',
+      level: 'error',
+      error: {
+        message: 'Synthetic API error text.',
+        formatted: 'Synthetic API error text.',
+        status: 529,
+        connection: null,
+        isNetworkDown: false,
+        noResponse: null,
+        rateLimits: null,
+      },
+      retryInMs: 1500,
+      retryAttempt: 1,
+      maxRetries: 10,
+      source: 'request_retry',
+      uuid: randomUUID(),
+      timestamp: now,
+    },
   ];
   const dir = join(corpusRoot(), E2E_SLUG);
   mkdirSync(dir, { recursive: true });
@@ -308,6 +334,17 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(board).toContainText(`${freshSession.slice(0, 8)}…`);
   await expect(board).toContainText('$0.05');
   expect(navigations).toEqual([]);
+
+  // The Live page's "API errors" section (2026-12-22): the fresh transcript
+  // also recorded one failed attempt. The section reads once and does not
+  // follow the stream, so it is refreshed by hand; then the attempt is in the
+  // list, linked to its session, and drawn in the 24-hour timeline.
+  await page.getByRole('button', { name: 'Refresh API errors' }).click();
+  const recentErrors = page.getByRole('list', { name: 'most recent API errors' });
+  await expect(recentErrors).toContainText('HTTP 529 overloaded');
+  await expect(recentErrors).not.toContainText('Synthetic API error text.');
+  await expect(recentErrors.locator(`a[href="#/sessions/${freshSession}"]`)).toHaveCount(1);
+  await expect(page.getByTestId('api-errors-day').locator('rect.err-bar-529')).toHaveCount(1);
 
   // The fresh transcript names a branch on its lines: read by the real
   // parser, stored on the usage rows, rolled up and priced - one more row.

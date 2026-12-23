@@ -34,9 +34,9 @@
  *
  *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for TWENTY-EIGHT of the thirty-three migrations - ids 1-6, 8, 9,
- *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32
- *   and 33. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   checksum for TWENTY-NINE of the thirty-four migrations - ids 1-6, 8, 9,
+ *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+ *   33 and 34. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -118,6 +118,11 @@
  * `db.exec` calls of one template literal each, precisely so that it would not
  * join 16 in the residual set. Measured identical under tsx and vitest
  * (f3427390ce90f2a8ce5015c605513eaa7973e1a78c3c3a4a238f3c4ce720f99f) on the
+ * day it was written.
+ * Migration 34 (`api-errors`, appended 2026-12-22) is one `db.exec` of a single
+ * template literal - one table and its two indexes, every CHECK bound inside
+ * the SQL text - and was measured identical under tsx and vitest
+ * (623ad8bc28aa04642918448e9a24e622f9945ee32bb392452425488591477c28) on the
  * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
@@ -410,6 +415,11 @@ const PINNED: readonly PinnedChecksum[] = [
     name: 'usage-git-branch',
     checksum: 'f3427390ce90f2a8ce5015c605513eaa7973e1a78c3c3a4a238f3c4ce720f99f',
   },
+  {
+    id: 34,
+    name: 'api-errors',
+    checksum: '623ad8bc28aa04642918448e9a24e622f9945ee32bb392452425488591477c28',
+  },
 ];
 
 /** The literal whitespace normalisation `migrationChecksum` applies. */
@@ -491,7 +501,7 @@ describe('migration checksum pin', () => {
     // One `toEqual` over the whole table rather than a loop of assertions: the
     // failure output then shows every literal that moved at once, which
     // separates "someone edited migration 11" from "the transform changed" at a
-    // glance - one row versus twenty-eight.
+    // glance - one row versus twenty-nine.
     expect(computed).toEqual(PINNED);
   });
 

@@ -5,6 +5,7 @@
  */
 import type { AgentOutcomeCause, OrchestrationEdgeSource } from '@agenthropic/shared';
 import type { DedupedUsage } from '../types';
+import type { ParsedApiError } from './api-errors';
 import type { ParsedCostState } from './cost-state';
 import type { FormatCensus } from './format-census';
 
@@ -206,4 +207,18 @@ export interface ParsedSession {
    * `parseSession`'s output, for the same additive reason as `outcomes`.
    */
   title?: string | null;
+  /**
+   * The session's failed API attempts, from the `type: 'system'`,
+   * `subtype: 'api_error'` records of every transcript (see `api-errors.ts`):
+   * attributed like usage, deduplicated by record `uuid`, enumerated fields
+   * only - no message text. Optional on the type, always present on
+   * `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  apiErrors?: ParsedApiError[];
+  /**
+   * `api_error` records left out of {@link apiErrors} because they carried no
+   * usable `uuid` or no readable `timestamp`. Optional on the type, always
+   * present on `parseSession`'s output; `0` means nothing was left out.
+   */
+  apiErrorRecordsUnreadable?: number;
 }

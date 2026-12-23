@@ -72,6 +72,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when the page was read, is withheld in the first 24 hours of a month and is labelled as
   not a forecast. A month that the day window or the recorded data does not cover is not
   shown as a month. No API change.
+- **API errors.** The Live page charts the failed API attempts Claude Code records in its
+  transcripts (rate limits, overload, lost connections) over the last 24 hours and 7 days,
+  with a table by kind and the most recent attempts. They are stored by migration 34
+  (`api_errors`) and served by `GET /api/errors`, which takes `from`, `to` and `project`.
+  Counts are attempts, not requests. The error message text is never stored.
 
 ### Changed
 
@@ -83,6 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them with 231. A synthetic graph with those session sizes is 105,830 px wide and 260 px
   tall laid out the old way, and 4,600 by 4,740 px the new way. The session tree is
   unchanged.
+- **Replay checkpoint revision 8.** Finished sessions are read once more after the upgrade,
+  so that their past API errors appear.
 
 ## [1.0.0] - 2026-12-04
 
