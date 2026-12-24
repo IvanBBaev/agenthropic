@@ -60,6 +60,15 @@ export interface DelegationSavingsOptions {
    * derivation. Use it to measure a specific routing alternative.
    */
   topTierModel?: string;
+  /**
+   * Which usage rows enter the sums (2026-12-24, the cost page's day window).
+   * A row it refuses is neither priced nor counted in any figure, but it
+   * still informs the top-tier derivation: the routing alternative is a fact
+   * about the session's tree, not about where a caller cut the calendar, so a
+   * subagent prices against the same model in every window and in none.
+   * Absent, every row enters the sums - the formula as it always was.
+   */
+  pricedUsage?: (row: DedupedUsage) => boolean;
 }
 
 /** Per-subagent breakdown of the delegation-savings estimate. */
@@ -180,7 +189,8 @@ export function computeDelegationSavings(
       continue;
     }
 
-    const rows = usageByAgent.get(agent.id) ?? [];
+    const allRows = usageByAgent.get(agent.id) ?? [];
+    const rows = options.pricedUsage === undefined ? allRows : allRows.filter(options.pricedUsage);
     const agentActualUsd = computeCostUsd(rows, pricing);
     const repricedRows = rows.map((row) =>
       row.model === SYNTHETIC_MODEL_ID ? row : { ...row, model: topTierModel },

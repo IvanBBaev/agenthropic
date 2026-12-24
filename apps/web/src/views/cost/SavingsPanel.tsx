@@ -2,10 +2,10 @@
  * The cost view's corpus-wide delegation-savings estimate (M-9, aggregate
  * half). Split out of CostView.tsx in UX-16 (2026-11-19).
  */
-import type { ReactNode } from 'react';
 import type { AggregateDelegationSavingsDto, AggregateSavingsSkipDto } from '../../dto';
-import { formatUsd, quoteRawValue, shortId } from '../../format';
+import { formatTokens, formatUsd, quoteRawValue, shortId } from '../../format';
 import { NO_FIGURE_META } from '../status';
+import { isScoped, isWindowed, scopeNote } from './scope';
 import { plural, USD_EPSILON } from './shared';
 
 // Same reasoning for the M-9 aggregate: a third endpoint, a third state
@@ -54,9 +54,38 @@ function skipReasonLabel(reason: string): string {
 }
 
 /**
+ * The scope the estimate was computed in, in words, written from the scope the
+ * server ECHOED - never from the form - so the figures beside it can only be
+ * captioned with the scope they were computed in (2026-12-24). Inside a day
+ * window it states the rule the server applies, and how much undated subagent
+ * usage the window could not see.
+ */
+function SavingsScopeNote({ aggregate }: { readonly aggregate: AggregateDelegationSavingsDto }) {
+  const { scope } = aggregate;
+  if (!isScoped(scope)) {
+    return (
+      <p className="muted" data-testid="aggregate-savings-in-scope">
+        Every project, all time.
+      </p>
+    );
+  }
+  const undated = scope.undatedExcluded.tokens;
+  return (
+    <p className="truncation-banner" data-testid="aggregate-savings-in-scope">
+      Scope: {scopeNote(scope)}.
+      {isWindowed(scope) &&
+        ' Days are UTC calendar days, both ends included. Only subagent usage dated inside the window is counted - what it cost, and what the same tokens would have cost on the top-tier model, each at the price of its own date - and a session counts as delegating only when some of its subagents worked inside the window.'}
+      {isWindowed(scope) &&
+        undated > 0 &&
+        ` ${formatTokens(undated)} subagent tokens carry no timestamp, belong to no day and are left out of this window - unpriced, not counted as $0.`}
+    </p>
+  );
+}
+
+/**
  * M-9 (aggregate half): the delegation-savings counterfactual summed across the
  * corpus, so the "was delegating worth it?" question has an answer that is not
- * one session at a time.
+ * one session at a time. Since 2026-12-24 it follows the page's scope.
  *
  * Three honesty rules, all of them visible on screen rather than only in the
  * payload:
@@ -88,8 +117,11 @@ function AggregateSavingsPanel({
   // overspend is detected from the three served figures rather than counted.
   const flooredOverspend =
     aggregate.savingsUsd - (aggregate.hypotheticalUsd - aggregate.actualUsd) > USD_EPSILON;
+  const scoped = isScoped(aggregate.scope);
+  const windowed = isWindowed(aggregate.scope);
   return (
     <>
+      <SavingsScopeNote aggregate={aggregate} />
       <p className="muted" data-testid="aggregate-savings-basis">
         Rebuilt from the stored usage rows, not from a re-read of the transcripts - so it moves with
         the database, exactly like every other figure on this page.
@@ -138,13 +170,15 @@ function AggregateSavingsPanel({
       )}
       <p className="muted" data-testid="aggregate-savings-scope">
         Scope: {plural(aggregate.sessionsPriced, 'session')} priced of{' '}
-        {plural(aggregate.sessionsWithSubagents, 'session')} that recorded a subagent, out of{' '}
-        {plural(aggregate.sessionsTotal, 'session')} in the database. A session with no subagent had
-        nothing to delegate and contributes a measured zero, not a gap.{' '}
+        {plural(aggregate.sessionsWithSubagents, 'session')}{' '}
+        {windowed ? 'with subagent usage in this window' : 'that recorded a subagent'}, out of{' '}
+        {plural(aggregate.sessionsTotal, 'session')}{' '}
+        {windowed ? 'with usage in this scope' : scoped ? 'in this project' : 'in the database'}. A
+        session with no subagent had nothing to delegate and contributes a measured zero, not a gap.{' '}
         {aggregate.subagentsSkipped > 0 &&
           `${plural(aggregate.subagentsSkipped, 'subagent')} of ${String(subagentsSeen)} inside the priced sessions had no resolvable top-tier model and ${aggregate.subagentsSkipped === 1 ? 'is' : 'are'} left out - never guessed at. `}
         {aggregate.untypedAgents > 0 &&
-          `${plural(aggregate.untypedAgents, 'agent row')} in the database carry no recorded type and count as neither main agent nor subagent here.`}
+          `${plural(aggregate.untypedAgents, 'agent row')} ${scoped ? 'in these sessions' : 'in the database'} carry no recorded type and count as neither main agent nor subagent here.`}
       </p>
       {aggregate.skippedSessionCount > 0 && (
         <>
@@ -193,24 +227,20 @@ function AggregateSavingsPanel({
   );
 }
 
-/** The "Delegation savings, whole corpus" section, in each state of its read. */
-export function SavingsSection({
-  savings,
-  note = null,
-}: {
-  readonly savings: SavingsState;
-  /** Rendered under the heading - the page's "not in the chosen scope" marker. */
-  readonly note?: ReactNode;
-}) {
+/**
+ * The "Delegation savings" section, in each state of its read. The heading no
+ * longer says "whole corpus" (2026-12-24): the estimate follows the page's
+ * scope, and the line under the heading names the one it was computed in.
+ */
+export function SavingsSection({ savings }: { readonly savings: SavingsState }) {
   return (
     <>
       <h2>
-        Delegation savings, whole corpus{' '}
+        Delegation savings{' '}
         <span className="badge-estimate" data-testid="aggregate-estimate-badge">
           estimate
         </span>
       </h2>
-      {note}
       {savings.kind === 'loading' && <p className="muted">Loading delegation savings…</p>}
       {savings.kind === 'error' && (
         <p className="empty-state">

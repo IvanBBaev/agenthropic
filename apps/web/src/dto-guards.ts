@@ -463,7 +463,8 @@ function hasBranchBreakdown(body: Record<string, unknown>): boolean {
  * not a blank: it would be read as "all time" over figures that may be a
  * week's. Each bound and the project must be a string or null - the caption
  * is built from them - and `undatedExcluded` carries the three figures the
- * "outside this window" sentence prints.
+ * "outside this window" sentence prints. The delegation-savings estimate
+ * echoes the same shape since 2026-12-24 and is held to the same check.
  */
 function hasCostScope(body: Record<string, unknown>): boolean {
   const scope = recordAt(body, 'scope');
@@ -531,13 +532,15 @@ const AGGREGATE_NUMBERS = [
  * same force as the dollar figures on purpose: the schema calls them mandatory
  * because an aggregate quietly computed over a subset is a lie, and every one of
  * them is either summed into a printed denominator or used as a `> 0` gate on a
- * disclosure.
+ * disclosure. So is the echoed `scope` (2026-12-24): the section's caption is
+ * written from it, and an absent one would caption a week's estimate "all time".
  */
 export function isAggregateSavings(body: Record<string, unknown>): boolean {
   return (
     hasNumbers(body, AGGREGATE_NUMBERS) &&
     Array.isArray(body['skippedSessions']) &&
-    Array.isArray(body['hypotheticalModels'])
+    Array.isArray(body['hypotheticalModels']) &&
+    hasCostScope(body)
   );
 }
 

@@ -14,9 +14,12 @@
  * What these tiles do not claim:
  *   - completeness past the read. The window ends at `until`, the newest event
  *     the database holds, and the basis note prints it;
- *   - a windowed delegation saving. The savings endpoint is corpus-wide only,
- *     so the Saved tile says "all time" rather than sitting beside two windowed
- *     figures as if it were one of them;
+ *   - a windowed delegation saving. The savings endpoint takes a window of
+ *     UTC days (2026-12-24), not of local ones, so it cannot answer "today"
+ *     in the reader's timezone. The Saved tile therefore stays the all-time
+ *     estimate - whatever scope the page below is in - and says "all time"
+ *     rather than sitting beside two windowed figures as if it were one of
+ *     them;
  *   - anything about rows with no timestamp. They fall in no window, so when
  *     the server counts any, the note says how many.
  *
@@ -180,7 +183,7 @@ export function LocalWindowsStrip({
             <>
               <span className="kpi-value">~ {formatUsd(savings.aggregate.savingsUsd)}</span>
               <span className="muted kpi-note">
-                all time, estimated - no daily or weekly saving is served yet
+                all time, estimated - savings are counted by UTC day, not by local day
               </span>
             </>
           )}

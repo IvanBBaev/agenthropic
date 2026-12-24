@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CostView } from '../src/views/CostView';
 import { createSseClient, type SseClient } from '../src/sse';
-import type { CostSummaryDto } from '../src/dto';
+import type { AggregateDelegationSavingsDto, CostSummaryDto } from '../src/dto';
 import {
   aggregateSavings,
   changes,
@@ -77,15 +77,43 @@ function wholeSummary(overrides: Partial<CostSummaryDto> = {}): CostSummaryDto {
 function routeFetch(
   summaryFor: (query: URLSearchParams) => Response | Promise<Response> = (query) =>
     jsonResponse(200, echoScope(query)),
+  savingsFor: (query: URLSearchParams) => Response | Promise<Response> = (query) =>
+    jsonResponse(200, echoSavingsScope(query)),
 ) {
   fetchMock.mockImplementation((url: string) => {
     if (url.startsWith('/api/changes')) return Promise.resolve(jsonResponse(200, changes()));
     if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
-    if (url.includes('/api/cost/delegation-savings')) {
-      return Promise.resolve(jsonResponse(200, aggregateSavings()));
-    }
-    return Promise.resolve(summaryFor(new URL(url, 'http://localhost').searchParams));
+    const query = new URL(url, 'http://localhost').searchParams;
+    if (url.includes('/api/cost/delegation-savings')) return Promise.resolve(savingsFor(query));
+    return Promise.resolve(summaryFor(query));
   });
+}
+
+/** The savings estimate as the server answers it: the scope in the URL, echoed. */
+function echoSavingsScope(
+  query: URLSearchParams,
+  overrides: Partial<AggregateDelegationSavingsDto> = {},
+): AggregateDelegationSavingsDto {
+  return aggregateSavings({
+    savingsUsd: 2,
+    sessionsTotal: 9,
+    sessionsWithSubagents: 3,
+    sessionsPriced: 3,
+    scope: costScope({
+      from: query.get('from'),
+      to: query.get('to'),
+      project: query.get('project'),
+    }),
+    ...overrides,
+  });
+}
+
+/** The query strings of every savings read so far, in order. */
+function savingsQueries(): string[] {
+  return fetchMock.mock.calls
+    .map(([url]) => url as string)
+    .filter((url) => url.startsWith('/api/cost/delegation-savings'))
+    .map((url) => url.slice('/api/cost/delegation-savings'.length));
 }
 
 function echoScope(
@@ -143,7 +171,6 @@ describe('cost scope: the whole corpus', () => {
     const totals = within(screen.getByRole('group', { name: 'totals' }));
     expect(totals.getAllByText('all time')).toHaveLength(2);
     expect(screen.queryByTestId('cost-scope')).toBeNull();
-    expect(screen.queryByTestId('savings-unscoped')).toBeNull();
     expect(screen.queryByTestId('burners-unscoped')).toBeNull();
     expect(screen.getByRole('group', { name: 'recent windows' })).toBeTruthy();
     expect(scopeForm().queryByRole('button', { name: 'Clear scope' })).toBeNull();
@@ -262,19 +289,18 @@ describe('cost scope: a day window', () => {
     expect(note).toContain('Days are UTC calendar days, and both ends of the window are included.');
     expect(note).toContain('the today and last-7-days tiles are left out');
     expect(note).toContain(
-      'The local-time strip, the delegation savings and the agent burners are not: they cover every project and all time.',
+      'The delegation savings are too, by the rule stated under their heading. The local-time strip and the agent burners are not: they cover every project and all time.',
     );
     const totals = within(screen.getByRole('group', { name: 'totals' }));
     expect(totals.getAllByText('2026-12-13 to 2026-12-19 UTC')).toHaveLength(2);
     expect(totals.queryByText('all time')).toBeNull();
     // The tiles cut from `perDay` would relabel the window's rows: left out.
     expect(screen.queryByRole('group', { name: 'recent windows' })).toBeNull();
-    // Each section the scope does not reach says so under its own heading.
-    for (const testId of ['savings-unscoped', 'burners-unscoped']) {
-      expect(screen.getByTestId(testId).textContent).toBe(
-        'Not narrowed by the scope chosen above - this section covers every project and all time.',
-      );
-    }
+    // The section the scope does not reach says so under its own heading.
+    expect(screen.getByTestId('burners-unscoped').textContent).toBe(
+      'Not narrowed by the scope chosen above - this section covers every project and all time.',
+    );
+    expect(screen.queryByTestId('savings-unscoped')).toBeNull();
     expect(screen.getByTestId('perproject-scope').textContent).toContain(
       '3 projects with usage, 2026-12-13 to 2026-12-19 UTC, costliest first.',
     );
@@ -522,7 +548,12 @@ describe('cost scope: one project', () => {
     expect(screen.getByRole('group', { name: 'recent windows' })).toBeTruthy();
     const totals = within(screen.getByRole('group', { name: 'totals' }));
     expect(totals.getAllByText('all time · kiko')).toHaveLength(2);
-    expect(screen.getByTestId('savings-unscoped')).toBeTruthy();
+    // The delegation savings follow the scope, and say which one they are in.
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+        'Scope: all time · kiko.',
+      ),
+    );
   });
 
   it('goes back to every project from the form as well', async () => {
@@ -714,5 +745,201 @@ describe('cost scope: clearing, loading and failing', () => {
     await ready();
     expect(summaryQueries()).toEqual(['?topN=5', '?topN=5&project=kiko', '?topN=5']);
     expect(screen.queryByTestId('cost-scope')).toBeNull();
+  });
+});
+
+describe('cost scope: the delegation savings', () => {
+  function savingsSection() {
+    return screen.getByRole('heading', { name: /Delegation savings/ }).parentElement!;
+  }
+
+  it('reads the savings once, with no scope, for the whole corpus', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    await screen.findByTestId('aggregate-savings-in-scope');
+    expect(savingsQueries()).toEqual(['']);
+    expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+      'Every project, all time.',
+    );
+    expect(screen.getByTestId('aggregate-savings-scope').textContent).toContain(
+      '3 sessions priced of 3 sessions that recorded a subagent, out of 9 sessions in the database.',
+    );
+  });
+
+  it('sends the applied scope and captions the estimate from the scope it echoes', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    choosePeriod('last7');
+    chooseProject('kiko');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toContain(
+        'Scope: 2026-12-13 to 2026-12-19 UTC · kiko.',
+      ),
+    );
+    // The all-time read stays (the local-time strip needs it); one scoped read joins it.
+    expect(savingsQueries()).toEqual(['', '?from=2026-12-13&to=2026-12-19&project=kiko']);
+    const note = screen.getByTestId('aggregate-savings-in-scope').textContent;
+    expect(note).toContain('Days are UTC calendar days, both ends included.');
+    expect(note).toContain(
+      'a session counts as delegating only when some of its subagents worked inside the window.',
+    );
+    expect(note).not.toContain('no timestamp');
+    expect(screen.getByTestId('aggregate-savings-scope').textContent).toContain(
+      '3 sessions priced of 3 sessions with subagent usage in this window, out of 9 sessions with usage in this scope.',
+    );
+  });
+
+  it('names the project, and no window rule, for a project-only scope', async () => {
+    routeFetch(undefined, (query) =>
+      jsonResponse(200, echoSavingsScope(query, { untypedAgents: 2 })),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+        'Scope: all time · kiko.',
+      ),
+    );
+    const scope = screen.getByTestId('aggregate-savings-scope').textContent;
+    expect(scope).toContain('out of 9 sessions in this project.');
+    expect(scope).toContain('2 agent rows in these sessions carry no recorded type');
+  });
+
+  it('says how much undated subagent usage a window leaves out, never as a dollar figure', async () => {
+    routeFetch(undefined, (query) =>
+      jsonResponse(
+        200,
+        echoSavingsScope(query, {
+          scope: costScope({
+            from: query.get('from'),
+            to: query.get('to'),
+            undatedExcluded: { tokens: 1_500, costUsd: 0, unpricedTokens: 1_500 },
+          }),
+        }),
+      ),
+    );
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toContain(
+        'subagent tokens carry no timestamp, belong to no day and are left out of this window - unpriced, not counted as $0.',
+      ),
+    );
+  });
+
+  it('shows loading for a new scope, never the previous estimate, and re-reads on each change', async () => {
+    const gate = deferred<Response>();
+    routeFetch(undefined, (query) =>
+      query.get('project') === 'kiko' ? gate.promise : jsonResponse(200, echoSavingsScope(query)),
+    );
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toContain(
+        'Scope: on 2026-12-19 UTC.',
+      ),
+    );
+    chooseProject('kiko');
+    apply();
+    await waitFor(() => expect(savingsQueries()).toHaveLength(3));
+    expect(savingsQueries()[2]).toBe('?from=2026-12-19&to=2026-12-19&project=kiko');
+    expect(within(savingsSection()).getByText('Loading delegation savings…')).toBeTruthy();
+    expect(screen.queryByTestId('aggregate-savings-in-scope')).toBeNull();
+    gate.resolve(
+      jsonResponse(
+        200,
+        echoSavingsScope(new URLSearchParams('project=kiko&from=2026-12-19&to=2026-12-19')),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toContain(
+        'Scope: on 2026-12-19 UTC · kiko.',
+      ),
+    );
+  });
+
+  it('ignores a scoped reply that lands after the scope moved on', async () => {
+    const late = deferred<Response>();
+    routeFetch(undefined, (query) =>
+      query.get('project') === 'kiko' ? late.promise : jsonResponse(200, echoSavingsScope(query)),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await waitFor(() => expect(savingsQueries()).toHaveLength(2));
+    chooseProject('agenthropic');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+        'Scope: all time · agenthropic.',
+      ),
+    );
+    late.resolve(jsonResponse(200, echoSavingsScope(new URLSearchParams('project=kiko'))));
+    await late.promise;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+      'Scope: all time · agenthropic.',
+    );
+  });
+
+  it('reports a failed scoped read in the section and keeps the all-time tile', async () => {
+    routeFetch(undefined, (query) =>
+      query.has('project')
+        ? jsonResponse(500, { error: 'boom' })
+        : jsonResponse(200, echoSavingsScope(query, { savingsUsd: 7 })),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await within(savingsSection()).findByText(/Could not load delegation savings/);
+    // The local-time strip is not scoped: its tile is still the all-time estimate.
+    expect(screen.getByTestId('kpi-local-saved').textContent).toContain('$7.00');
+    expect(screen.getByTestId('kpi-local-saved').textContent).toContain(
+      'all time, estimated - savings are counted by UTC day, not by local day',
+    );
+  });
+
+  it('goes back to the all-time read when the scope is cleared, with no new request', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+        'Scope: all time · kiko.',
+      ),
+    );
+    fireEvent.click(scopeForm().getByRole('button', { name: 'Clear scope' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('aggregate-savings-in-scope').textContent).toBe(
+        'Every project, all time.',
+      ),
+    );
+    expect(savingsQueries()).toEqual(['', '?project=kiko']);
+  });
+
+  it('hands an unauthorized scoped read to the auth handler', async () => {
+    routeFetch(undefined, (query) =>
+      query.has('project')
+        ? jsonResponse(401, { error: 'Unauthorized.' })
+        : jsonResponse(200, echoSavingsScope(query)),
+    );
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await waitFor(() => expect(onAuthRejected).toHaveBeenCalled());
   });
 });

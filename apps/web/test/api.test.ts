@@ -432,6 +432,33 @@ describe('fetchCostSummary', () => {
   });
 });
 
+describe('fetchAggregateSavings', () => {
+  it('sends each part of the scope that was given, and none that was not', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, aggregateSavings()));
+    expect(await fetchAggregateSavings('secret-token')).toEqual({
+      kind: 'ok',
+      data: aggregateSavings(),
+    });
+    expect(lastRequest().url).toBe('/api/cost/delegation-savings');
+
+    await fetchAggregateSavings('secret-token', undefined, { from: '2026-12-13' });
+    expect(lastRequest().url).toBe('/api/cost/delegation-savings?from=2026-12-13');
+
+    await fetchAggregateSavings('secret-token', undefined, { to: '2026-12-19' });
+    expect(lastRequest().url).toBe('/api/cost/delegation-savings?to=2026-12-19');
+
+    await fetchAggregateSavings('secret-token', undefined, {
+      from: '2026-12-13',
+      to: '2026-12-19',
+      project: 'a&from=1 #x/y',
+    });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect([...url.searchParams.keys()]).toEqual(['from', 'to', 'project']);
+    expect(url.searchParams.get('project')).toBe('a&from=1 #x/y');
+    expect(url.hash).toBe('');
+  });
+});
+
 describe('fetchApiErrors', () => {
   it('sends each part of the scope that was given, and none that was not', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, apiErrorReport()));
@@ -802,6 +829,13 @@ describe('CA-8/AU-10 - a body that arrived intact and still cannot be read', () 
 
     it('refuses an aggregate estimate with no `skippedSessions` sample', async () => {
       fetchMock.mockResolvedValue(jsonResponse(200, omit(aggregateSavings(), 'skippedSessions')));
+      expect(await fetchAggregateSavings('secret-token')).toEqual(unreadable());
+    });
+
+    it('refuses an aggregate estimate that does not echo its scope', async () => {
+      // The section's caption is written from it: absent, a week's estimate
+      // would read as all time.
+      fetchMock.mockResolvedValue(jsonResponse(200, omit(aggregateSavings(), 'scope')));
       expect(await fetchAggregateSavings('secret-token')).toEqual(unreadable());
     });
 

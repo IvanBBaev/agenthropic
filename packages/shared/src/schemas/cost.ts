@@ -470,10 +470,55 @@ export const AggregateSavingsSkipSchema = Type.Object(
 export type AggregateSavingsSkipDto = Static<typeof AggregateSavingsSkipSchema>;
 
 /**
+ * The scope a delegation-savings estimate was asked for and answered in
+ * (2026-12-24) - the cost page's scope, on the same parameters as
+ * `/api/cost/summary` and echoed under the same names.
+ *
+ * THE RULE, the same in every figure of the estimate:
+ *   - `project` keeps only the sessions whose `project_slug` is exactly that
+ *     slug;
+ *   - a day window keeps only the usage MESSAGES whose timestamp falls on one
+ *     of its UTC days, both ends included - for what the subagents cost AND
+ *     for what the same tokens would have cost on the top-tier model, each at
+ *     the price in force on the message's own date. The top-tier model itself
+ *     is still derived from the whole session, so where the calendar is cut
+ *     never changes which model a subagent is compared against;
+ *   - inside a window a session counts as delegating only when some of its
+ *     subagents' usage falls in the window, and a subagent counts (priced or
+ *     skipped) only when some of its own usage does.
+ */
+export const AggregateSavingsScopeSchema = Type.Object(
+  {
+    /**
+     * First and last UTC calendar day of the window (`YYYY-MM-DD`), both
+     * inclusive, exactly as asked; null is "no bound on that side".
+     */
+    from: nullable(Type.String()),
+    to: nullable(Type.String()),
+    /** The exact project slug the estimate is limited to; null is every project. */
+    project: nullable(Type.String()),
+    /**
+     * Subagent usage with no timestamp, inside the project scope. It belongs to
+     * no day, so a window leaves it out of every figure, and this says how
+     * much. No dated price applies to it, so it is all `unpricedTokens` and
+     * `costUsd` is 0 - never a price. All zeros when no window was asked: such
+     * a session is then excluded whole and named in `skippedSessions`
+     * (`undated-usage`), as it always was.
+     */
+    undatedExcluded: CostTotalsSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type AggregateSavingsScopeDto = Static<typeof AggregateSavingsScopeSchema>;
+
+/**
  * `GET /api/cost/delegation-savings` - the M-9 corpus-wide delegation-savings
  * estimate. Same counterfactual as `DelegationSavingsSchema` (and the same
  * `isEstimate: true` label), summed across every session that recorded a
- * subagent.
+ * subagent - or, since 2026-12-24, across those inside the optional `scope`
+ * (see `AggregateSavingsScopeSchema` for the rule). With no scope parameter
+ * every figure is the whole-corpus, all-time one it always was.
  *
  * Two honesty rules are encoded in the shape rather than left to the caller:
  *
@@ -506,9 +551,16 @@ export const AggregateDelegationSavingsSchema = Type.Object(
     savingsUsd: Type.Number({ minimum: 0 }),
     isEstimate: Type.Literal(true),
     basis: Type.Literal('stored-usage-rows'),
-    /** Every session row in the database, delegating or not. */
+    /**
+     * Every session row in the database, delegating or not. In a scope: the
+     * session rows of the project, and inside a day window only those with
+     * some usage in the window.
+     */
     sessionsTotal: Type.Integer({ minimum: 0 }),
-    /** Sessions with at least one persisted subagent - the estimate's universe. */
+    /**
+     * Sessions with at least one persisted subagent - the estimate's universe.
+     * Inside a day window, only those whose subagents' usage falls in it.
+     */
     sessionsWithSubagents: Type.Integer({ minimum: 0 }),
     /** Of those, the ones actually summed into the figures above. */
     sessionsPriced: Type.Integer({ minimum: 0 }),
@@ -519,10 +571,19 @@ export const AggregateDelegationSavingsSchema = Type.Object(
     subagentsPriced: Type.Integer({ minimum: 0 }),
     /** Subagents excluded for want of a top-tier model - never guessed. */
     subagentsSkipped: Type.Integer({ minimum: 0 }),
-    /** Agent rows with a NULL `type`: outside the estimate, counted out loud. */
+    /**
+     * Agent rows with a NULL `type`: outside the estimate, counted out loud.
+     * In a scope: those of the sessions `sessionsTotal` counts.
+     */
     untypedAgents: Type.Integer({ minimum: 0 }),
     /** Distinct models the counterfactual was priced against, sorted. */
     hypotheticalModels: Type.Array(Type.String()),
+    /**
+     * The scope the figures above were computed in (2026-12-24). Last in the
+     * shape on purpose: the fields before it serialize exactly as they did
+     * before the scope existed.
+     */
+    scope: AggregateSavingsScopeSchema,
   },
   { additionalProperties: false },
 );

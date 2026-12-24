@@ -812,9 +812,19 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   a "last 7 days" tile over a one-day window would print one day under a week's label.
   With only a project chosen they stay, and are that project's. The calendar-month tiles
   check the window themselves, as described above.
-- **What it does not narrow:** the local-time strip at the top, the delegation savings
-  and the agent burners. They are read from other endpoints that take no such filter, so
-  they stay whole-corpus, and each says so under its heading while a scope is applied.
+- **The delegation savings follow the scope too** *(added 2026-12-24)*. A project keeps
+  only that project's sessions. A day window counts only the subagent usage dated inside
+  it, both for what it cost and for what the same tokens would have cost on the top-tier
+  model, each at the price of its own date. The top-tier model is still taken from the
+  whole session, so where the calendar is cut never changes what a subagent is compared
+  against. A session counts as delegating in a window only when some of its subagents
+  worked in it. The line under the section heading names the scope the estimate was
+  computed in, from the server's answer, and inside a window it says how many subagent
+  tokens carry no timestamp and are left out.
+- **What it does not narrow:** the local-time strip at the top and the agent burners.
+  They stay whole-corpus, and the burners say so under their heading while a scope is
+  applied. The strip's *Saved by delegation* tile stays the all-time estimate: the
+  savings are counted by UTC day, and the strip is in local time.
 - **Undated usage** has no day. Inside a day window it is left out of the totals and the
   scope line reports how much, instead of dropping it without a word.
 - **The lower-bound caveats do not shrink with a window.** Partial sessions, dropped

@@ -299,7 +299,7 @@ column names the route that actually shipped.)*
 |---|---|---|---|---|
 | `GET /sessions/:id/tree` | The session-scoped subagent tree (daily Q1/Q3/Q5) | Query over `orchestration_edges`, joined to `agents` | `WP-U3` — fixed path: "`GET /sessions/:id/tree` built from a query over `orchestration_edges` (proven, not reconstruction)" | `GET /api/sessions/:id/tree` — note the `/api` prefix |
 | Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
-| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
+| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel&from&to&project` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows, optionally inside the summary's scope) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
 | Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
 | Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No raw-row endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows. *(Amended 2026-12-22: `GET /api/sessions/:id/throughput` serves one session's usage over time, split into four token kinds per agent - see below.)* |
 | Events _(planned shape)_ | Read access to normalized `events` (and, where exposed, `events_raw`) for a session/agent | `events`, `events_raw` | Implied by `WP-U2`'s Read API foundation over the projection; no dedicated WP names an events-listing endpoint explicitly | `GET /api/sessions/:id/events?limit&offset` (WP-D5). Serves the normalized `events` table only — `events_raw` is never exposed |
@@ -681,10 +681,10 @@ not say which, and a restart reset both counts to zero.)* It is **omitted, not z
 server has no ingest seam wired (a DB-only deployment): "we did not ask" and "we asked
 and the answer is none" are different facts.
 
-**`GET /api/cost/delegation-savings?topTierModel`** → `{ actualUsd, hypotheticalUsd,
-savingsUsd, isEstimate, basis, sessionsTotal, sessionsWithSubagents, sessionsPriced,
-skippedSessionCount, skippedSessions, subagentsPriced, subagentsSkipped, untypedAgents,
-hypotheticalModels }` — the corpus-wide counterpart of the per-session
+**`GET /api/cost/delegation-savings?topTierModel&from&to&project`** → `{ actualUsd,
+hypotheticalUsd, savingsUsd, isEstimate, basis, sessionsTotal, sessionsWithSubagents,
+sessionsPriced, skippedSessionCount, skippedSessions, subagentsPriced, subagentsSkipped,
+untypedAgents, hypotheticalModels, scope }` — the corpus-wide counterpart of the per-session
 `delegationSavings` block, summed across every session that recorded a subagent.
 `savingsUsd` is **not** `hypotheticalUsd − actualUsd`: it is the sum over subagents of
 `max(0, hypothetical − actual)`, so a subagent that would have been *cheaper* on the
@@ -700,6 +700,28 @@ extras: every excluded session is counted in `skippedSessionCount` (with a bound
 in `skippedSessions`), every subagent without a resolvable top-tier model in
 `subagentsSkipped`, and agent rows with a `NULL` type in `untypedAgents` — an aggregate
 quietly computed over a subset would be a lie.
+
+*(Added 2026-12-24.)* It takes the cost summary's **scope**: the same `from`, `to` and
+`project` parameters, validated the same way and refused with the same `400` sentences,
+and echoed in `scope` as `{ from, to, project, undatedExcluded }`. With none of them every
+figure is the whole-corpus, all-time one it always was; `scope` is the only addition. The
+rule inside a scope:
+
+- `project` keeps only the sessions whose `project_slug` is exactly that slug.
+- A day window keeps only the usage messages dated on one of its UTC days, both ends
+  included, for the actual cost **and** the hypothetical one, each at the price in force
+  on the message's own date. The top-tier model is still derived from the whole session,
+  so a subagent is compared against the same model in every window; actual and
+  hypothetical cost therefore add up over disjoint windows.
+- Inside a window a session counts in `sessionsWithSubagents` only when some of its
+  subagents' usage falls in the window, and a subagent counts in `subagentsPriced` /
+  `subagentsSkipped` only when some of its own usage does. `sessionsTotal` is the
+  project's sessions with any usage in the window; `untypedAgents` counts over those same
+  sessions.
+- Undated subagent usage belongs to no day. A window leaves it out of every figure and
+  reports it in `scope.undatedExcluded` (all of it `unpricedTokens`, `costUsd` 0: no dated
+  price applies). Without a window such a session is excluded whole with the
+  `undated-usage` reason, as before.
 
 **`GET /api/changes?since&after&limit&offset`** → `{ since, until, interval, basis,
 ingestCursor, lateIngested, sessions, totals, coverage, total, limit, offset }` — the "what changed across sessions" answer

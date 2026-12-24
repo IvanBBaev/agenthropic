@@ -40,6 +40,13 @@
  * agent burners come from other endpoints that take no such filter, so they
  * stay whole-corpus and say so while a scope is applied. Every caption is
  * written from the scope the served summary reports, never from the form.
+ *
+ * AMENDED 2026-12-24: the delegation savings take the scope too. They are read
+ * twice when a scope is applied: once in it, for their own section, captioned
+ * from the scope that read echoes; and once whole, for the local-time strip,
+ * whose "all time" tile does not follow the scope. With no scope the one
+ * all-time read serves both. The local-time strip and the agent burners stay
+ * whole-corpus.
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchGlobalDag } from '../api';
@@ -52,7 +59,7 @@ import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
 import { MonthKpis } from './cost/MonthKpis';
 import { PerProjectTable } from './cost/ProjectsPanel';
 import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
-import { costQueryOf, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
+import { costQueryOf, isWholeQuery, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
 import type { CostScopeChoice } from './cost/scope';
 import { SummaryExportControl } from './cost/ExportControls';
 import { CostScopeForm, CostScopeNote, UnscopedNote } from './cost/ScopeBar';
@@ -77,6 +84,13 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<CostState>({ kind: 'loading' });
   const [burners, setBurners] = useState<BurnersState>({ kind: 'loading' });
   const [savings, setSavings] = useState<SavingsState>({ kind: 'loading' });
+  // The savings read IN the applied scope, keyed by the choice it answers so a
+  // previous scope's estimate is never shown under a newer choice, and a reply
+  // that lands after the choice moved on is never stored (its read is aborted).
+  const [scopedSavings, setScopedSavings] = useState<{
+    readonly choice: CostScopeChoice;
+    readonly state: SavingsState;
+  } | null>(null);
   // Per-session analysis (WP-C4/C5) reads transcripts off disk, so it is opt-in
   // per session rather than fetched for every row of the summary.
   const [analysedSessionId, setAnalysedSessionId] = useState<string | null>(null);
@@ -153,6 +167,33 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     });
     return () => controller.abort();
   }, [token, reload, onAuthRejected, replayEpoch]);
+
+  useEffect(() => {
+    // Concrete days at the moment of the read, as for the summary above. The
+    // whole corpus is the all-time read's to answer: no second request.
+    const query = costQueryOf(choice, utcDayOf(readNowMs()));
+    if (isWholeQuery(query)) return;
+    const controller = new AbortController();
+    void fetchAggregateSavings(token, controller.signal, query).then((result) => {
+      if (controller.signal.aborted) return;
+      if (result.kind === 'unauthorized') {
+        onAuthRejected();
+      } else if (result.kind === 'error') {
+        setScopedSavings({ choice, state: { kind: 'error', message: result.message } });
+      } else {
+        setScopedSavings({ choice, state: { kind: 'ready', aggregate: result.data } });
+      }
+    });
+    return () => controller.abort();
+  }, [token, reload, onAuthRejected, replayEpoch, choice]);
+
+  // What the savings section shows: the all-time read for the whole corpus,
+  // else the read of THIS choice - loading until it has answered.
+  const sectionSavings: SavingsState = isWholeQuery(costQueryOf(choice, utcDayOf(nowMs)))
+    ? savings
+    : scopedSavings?.choice === choice
+      ? scopedSavings.state
+      : { kind: 'loading' };
 
   const scopeForm = <CostScopeForm applied={choice} projects={projects} onApply={setChoice} />;
 
@@ -252,10 +293,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         nowMs={nowMs}
         costHonestyDescribedBy={costHonestyDescribedBy}
       />
-      <SavingsSection
-        savings={savings}
-        note={<UnscopedNote summary={summary} testId="savings-unscoped" />}
-      />
+      <SavingsSection savings={sectionSavings} />
       <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
       <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
       <PerProjectTable

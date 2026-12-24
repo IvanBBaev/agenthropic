@@ -387,6 +387,41 @@ describe('computeDelegationSavings — honesty guarantees', () => {
   });
 });
 
+describe('computeDelegationSavings — pricedUsage narrows the sums, not the derivation', () => {
+  const LATER = '2026-03-02T10:00:00.000Z';
+  // The parent's only usage-bearing turn falls OUTSIDE the priced set, and so
+  // does the child's first row. The child still prices against `top`.
+  const rows = [
+    usage('m1', null, 'top', { output: 1_000 }, TS),
+    usage('c1', 'beef0001', 'cheap', { input: 1_000_000 }, TS),
+    usage('c2', 'beef0001', 'cheap', { output: 100_000 }, LATER),
+    usage('c3', 'beef0001', 'model-unknown', { input: 1 }, TS),
+  ];
+  const onlyLater = (row: DedupedUsage): boolean => row.timestamp === LATER;
+
+  it('prices only the admitted rows, at the model derived from every row', () => {
+    const result = computeDelegationSavings(
+      session([mainAgent(), agent('beef0001')], rows),
+      pricing(),
+      { pricedUsage: onlyLater },
+    );
+    // 0.1 MTok output: $0.50 on cheap, $2.50 on top. The refused rows -
+    // including the unpriceable one - never reach the pricer.
+    expect(result.actualUsd).toBeCloseTo(0.5, 12);
+    expect(result.hypotheticalUsd).toBeCloseTo(2.5, 12);
+    expect(result.savingsUsd).toBeCloseTo(2, 12);
+    expect(result.perAgent[0]?.hypotheticalModel).toBe('top');
+  });
+
+  it('admitting every row is the formula without the option', () => {
+    const priceable = rows.slice(0, 3);
+    const s = session([mainAgent(), agent('beef0001')], priceable);
+    expect(computeDelegationSavings(s, pricing(), { pricedUsage: () => true })).toEqual(
+      computeDelegationSavings(s, pricing()),
+    );
+  });
+});
+
 describe('computeDelegationSavings — loud failures', () => {
   it('throws PricingError when a child model is unknown — never a silent $0', () => {
     const rows = [

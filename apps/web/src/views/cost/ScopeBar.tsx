@@ -172,8 +172,8 @@ export function CostScopeNote({
       {windowed
         ? ' Days are UTC calendar days, and both ends of the window are included. The totals, the cost flow and the per-model, per-day and top-session tables are computed in this scope; the today and last-7-days tiles are left out, because a day window already answers what they ask.'
         : ' The totals, the UTC day tiles, the cost flow and the per-model, per-day and top-session tables are computed in this scope.'}{' '}
-      The local-time strip, the delegation savings and the agent burners are not: they cover every
-      project and all time.
+      The delegation savings are too, by the rule stated under their heading. The local-time strip
+      and the agent burners are not: they cover every project and all time.
       {windowed &&
         undated.tokens > 0 &&
         ` ${formatTokens(undated.tokens)} tokens carry no timestamp, belong to no day and are outside this window (priced at ${formatUsd(undated.costUsd)}; ${formatTokens(undated.unpricedTokens)} of them unpriced).`}

@@ -322,6 +322,12 @@ export function aggregateSavings(
     subagentsSkipped: 0,
     untypedAgents: 0,
     hypotheticalModels: [],
+    scope: {
+      from: null,
+      to: null,
+      project: null,
+      undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
     ...overrides,
   };
 }

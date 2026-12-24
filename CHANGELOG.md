@@ -37,8 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `project` (an exact project slug), and returns two new fields: `scope`, the scope
   it applied plus the undated usage a day window leaves out, and `perProject`. A day the
   calendar does not have, or a `from` after `to`, is a `400`. Not narrowed by the scope,
-  and labelled so while one is applied: the local-time strip, the delegation savings and
-  the agent burners.
+  and labelled so while one is applied: the local-time strip and the agent burners.
+- **Delegation savings by period and project.** `/api/cost/delegation-savings` takes the same `from`, `to` and `project` parameters and echoes them in a new `scope` field (with the undated subagent usage a window leaves out); a window counts only subagent usage dated inside it, and the Cost page's savings section now follows the scope.
 - **Cost by git branch.** The Cost page has a "Per branch" table: the usage of the chosen
   scope by git branch, per project, costliest first. The branch is the one Claude Code
   wrote on the transcript line of each usage record, so a session that changed branch is

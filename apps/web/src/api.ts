@@ -521,13 +521,22 @@ export function fetchCostSummary(
  * estimate. Database-backed like the summary above, so its failure surface is
  * the narrow one (400/500); an unpriceable session does NOT fail the request,
  * it is reported inside the payload's scope counters.
+ *
+ * Since 2026-12-24 it takes the summary's `scope` too - the same window of UTC
+ * days and project, sent the same way - and echoes what it applied.
  */
 export function fetchAggregateSavings(
   token: string,
   signal?: AbortSignal,
+  scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
 ): Promise<ApiResult<AggregateDelegationSavingsDto>> {
+  const params = new URLSearchParams();
+  if (scope.from !== undefined) params.set('from', scope.from);
+  if (scope.to !== undefined) params.set('to', scope.to);
+  if (scope.project !== undefined) params.set('project', scope.project);
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
   return getJson<AggregateDelegationSavingsDto>(
-    '/api/cost/delegation-savings',
+    `/api/cost/delegation-savings${query}`,
     token,
     isAggregateSavings,
     signal,

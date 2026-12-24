@@ -1,7 +1,8 @@
 /**
  * The scope of the cost page (2026-12-19): an optional window of UTC calendar
  * days and an optional project, chosen in the scope form and answered by
- * `/api/cost/summary`, which echoes what it applied in `scope`.
+ * `/api/cost/summary` - and, since 2026-12-24, by
+ * `/api/cost/delegation-savings` - each echoing what it applied in `scope`.
  *
  * Two different things live here and are kept apart on purpose:
  *
@@ -109,6 +110,11 @@ export function costQueryOf(choice: CostScopeChoice, todayUtc: string): CostSumm
         ...project,
       };
   }
+}
+
+/** True when a query asks for the whole corpus: no bound and no project. */
+export function isWholeQuery(query: CostSummaryQuery): boolean {
+  return query.from === undefined && query.to === undefined && query.project === undefined;
 }
 
 /** True when the summary was computed inside a day window. */

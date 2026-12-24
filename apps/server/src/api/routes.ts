@@ -263,6 +263,24 @@ const CostAnalysisQuerySchema = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * `/api/cost/delegation-savings` (amended 2026-12-24): the routing override,
+ * plus the cost summary's scope - an optional day window and an optional
+ * project, under the same names, validated by the same `costFilterOf` and
+ * refused with the same 400 sentences. All absent is the whole corpus and all
+ * time, the answer this route always gave. Not `CostAnalysisQuerySchema`: the
+ * per-session route shares that one, and one session has no project to pick.
+ */
+const DelegationSavingsQuerySchema = Type.Object(
+  {
+    topTierModel: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+  },
+  { additionalProperties: false },
+);
+
 export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, options) => {
   /**
    * The 409 body for a session ingest rejected, or undefined when the 404 is
@@ -757,11 +775,13 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
   // scope carrying the global `onRequest` auth hook — so this route is
   // Bearer-gated exactly like its neighbours, with no per-route code (see the
   // 401 test in api-aggregate-savings.test.ts).
+  //
+  // 2026-12-24: it takes the cost page's scope too, and echoes it in `scope`.
   typed.get(
     '/api/cost/delegation-savings',
     {
       schema: {
-        querystring: CostAnalysisQuerySchema,
+        querystring: DelegationSavingsQuerySchema,
         response: {
           200: AggregateDelegationSavingsSchema,
           400: ApiErrorSchema,
@@ -769,13 +789,16 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
+      const scope = costFilterOf(request.query);
+      if ('error' in scope) {
+        return reply.code(400).send({ error: scope.error });
+      }
       const { topTierModel } = request.query;
-      return getAggregateDelegationSavings(
-        db,
-        loadPricing(db),
-        topTierModel === undefined ? {} : { topTierModel },
-      );
+      return getAggregateDelegationSavings(db, loadPricing(db), {
+        ...(topTierModel === undefined ? {} : { topTierModel }),
+        scope,
+      });
     },
   );
 

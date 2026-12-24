@@ -546,6 +546,24 @@ describe('isAggregateSavings', () => {
   it('refuses a missing `hypotheticalModels` list', () => {
     expect(isAggregateSavings(omit(aggregateSavings(), 'hypotheticalModels'))).toBe(false);
   });
+
+  it('refuses a missing or malformed `scope`, which the section caption is written from', () => {
+    expect(isAggregateSavings(omit(aggregateSavings(), 'scope'))).toBe(false);
+    const scope = aggregateSavings().scope;
+    expect(
+      isAggregateSavings(body(aggregateSavings({ scope: { ...scope, from: 7 } as never }))),
+    ).toBe(false);
+    expect(
+      isAggregateSavings(
+        body(aggregateSavings({ scope: { ...scope, undatedExcluded: {} } as never })),
+      ),
+    ).toBe(false);
+    expect(
+      isAggregateSavings(
+        body(aggregateSavings({ scope: { ...scope, from: '2026-12-13', project: 'kiko' } })),
+      ),
+    ).toBe(true);
+  });
 });
 
 describe('isCostAnalysis', () => {
