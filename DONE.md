@@ -28,7 +28,7 @@ The `RELEASE.md` boxes are still the owner's to tick._
 - **UX-7.** The Cost page's top agents come from `/api/cost/top-agents`, which ranks every
   stored agent and follows the scope.
 - **UX-10.** The inferred-edge rule is amended: no confidence score is shown.
-- **Dependencies.** The updates of Dependabot #21, #19, #15 (vitest 5), #16 (`@eslint/js`
+- **Dependencies.** The updates of Dependabot #21 and #23 (its successor), #19, #22, #15 (vitest 5), #16 (`@eslint/js`
   10), #7 (TypeScript 6) and #18 (`@types/better-sqlite3` 9). #17 (vite 8) stays open; the
   reason is in `TODO.md`.
 
