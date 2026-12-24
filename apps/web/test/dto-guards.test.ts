@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAggregateSavings,
+  isTopAgents,
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
@@ -52,6 +53,7 @@ import {
   agentTools,
   sessionTools,
   sessionToolsWith,
+  topAgents,
 } from './fixtures';
 
 /**
@@ -564,6 +566,22 @@ describe('isAggregateSavings', () => {
       ),
     ).toBe(true);
   });
+});
+
+describe('isTopAgents', () => {
+  const ranking = topAgents({ entries: [agentNode()] });
+
+  it('accepts a ranking and the honest empty one', () => {
+    expect(isTopAgents(body(ranking))).toBe(true);
+    expect(isTopAgents(body(topAgents()))).toBe(true);
+  });
+
+  it.each(['entries', 'rankedCount', 'zeroUsageCount', 'scope'] as const)(
+    'refuses a ranking with no `%s`',
+    (key) => {
+      expect(isTopAgents(omit(ranking, key))).toBe(false);
+    },
+  );
 });
 
 describe('isCostAnalysis', () => {

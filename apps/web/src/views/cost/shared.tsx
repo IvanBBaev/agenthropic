@@ -18,15 +18,6 @@ export const COST_TOP_N = 5;
 export const TOP_BURNERS_N = 10;
 
 /**
- * Node cap for the burners' DAG fetch (same figure as the DAG view's cap).
- * PROVISIONAL. The server slices by RECENCY, not by burn, so when it
- * truncates, the true biggest burner may sit outside the returned slice -
- * the table carries a banner saying exactly that instead of pretending the
- * ranking is global.
- */
-export const TOP_BURNERS_NODE_LIMIT = 1000;
-
-/**
  * Id of the partial-sessions / dropped-usage / unreadable-line note under the
  * totals row. It qualifies every total on the page, so each group, table and
  * figure that prints one names it (F-18) - and only while it is rendered.

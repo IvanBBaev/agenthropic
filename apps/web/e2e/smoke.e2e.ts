@@ -286,11 +286,12 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
     .getByRole('button', { name: 'Show only this' })
     .click();
   await expect(scopeLine).toContainText(`Scope: all time · ${E2E_SLUG}.`);
-  //     The delegation savings follow the scope through their own read and echo.
+  //     The delegation savings and the agent burners follow the scope through
+  //     their own reads and echoes.
   await expect(cost.getByTestId('aggregate-savings-in-scope')).toHaveText(
     `Scope: all time · ${E2E_SLUG}.`,
   );
-  await expect(cost.getByTestId('burners-unscoped')).toBeVisible();
+  await expect(cost.getByTestId('burners-window')).toContainText(`Scope: all time · ${E2E_SLUG}.`);
   await scopeForm.getByLabel('Period').selectOption('today');
   await scopeForm.getByRole('button', { name: 'Apply' }).click();
   await expect(scopeLine).toContainText(/Scope: on \d{4}-\d{2}-\d{2} UTC · /);

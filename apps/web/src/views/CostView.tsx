@@ -11,7 +11,7 @@
  *   - M-9: today / last-7-days KPIs, computed client-side from the served
  *     `perDay` rows with an explicitly UTC day basis (see cost-windows.ts) -
  *     the labels name the boundary instead of assuming the local timezone;
- *   - M-8: a "top agent burners" table ranking the served DAG nodes by token
+ *   - M-8: a "top agent burners" table ranking the agents by token
  *     burn, so the biggest agent/subagent burner is readable without hovering
  *     SVG <title> tooltips (which keyboard and AT users cannot reach at all);
  *   - M-10: those windows are cut against the app's shared clock (clock.ts)
@@ -45,11 +45,15 @@
  * twice when a scope is applied: once in it, for their own section, captioned
  * from the scope that read echoes; and once whole, for the local-time strip,
  * whose "all time" tile does not follow the scope. With no scope the one
- * all-time read serves both. The local-time strip and the agent burners stay
- * whole-corpus.
+ * all-time read serves both.
+ *
+ * AMENDED 2026-12-24 (UX-7): the agent burners take the scope as well. The
+ * server ranks every agent inside it (`/api/cost/top-agents`), where the page
+ * used to rank a recency slice of the global DAG. Only the local-time strip
+ * stays whole-corpus.
  */
 import { useEffect, useState } from 'react';
-import { fetchAggregateSavings, fetchCostSummary, fetchGlobalDag } from '../api';
+import { fetchAggregateSavings, fetchCostSummary, fetchTopAgents } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import type { CostSummaryDto, ProjectCostDto } from '../dto';
 import { PerBranchTable } from './cost/BranchesPanel';
@@ -62,15 +66,15 @@ import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
 import { costQueryOf, isWholeQuery, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
 import type { CostScopeChoice } from './cost/scope';
 import { SummaryExportControl } from './cost/ExportControls';
-import { CostScopeForm, CostScopeNote, UnscopedNote } from './cost/ScopeBar';
-import { COST_HONESTY_ID, COST_TOP_N, REFRESH_LABEL, TOP_BURNERS_NODE_LIMIT } from './cost/shared';
+import { CostScopeForm, CostScopeNote } from './cost/ScopeBar';
+import { COST_HONESTY_ID, COST_TOP_N, REFRESH_LABEL, TOP_BURNERS_N } from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { snapshotAge } from './snapshot';
 import { LocalWindowsStrip } from './LocalWindows';
 import type { ViewProps } from './types';
 
-export { COST_TOP_N, TOP_BURNERS_N, TOP_BURNERS_NODE_LIMIT } from './cost/shared';
+export { COST_TOP_N, TOP_BURNERS_N } from './cost/shared';
 
 type CostState =
   | { readonly kind: 'loading' }
@@ -82,7 +86,12 @@ type CostState =
 
 export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<CostState>({ kind: 'loading' });
-  const [burners, setBurners] = useState<BurnersState>({ kind: 'loading' });
+  // Keyed by the choice it answers, like the scoped savings below: a ranking
+  // read under one scope is never shown under another.
+  const [burners, setBurners] = useState<{
+    readonly choice: CostScopeChoice;
+    readonly state: BurnersState;
+  } | null>(null);
   const [savings, setSavings] = useState<SavingsState>({ kind: 'loading' });
   // The savings read IN the applied scope, keyed by the choice it answers so a
   // previous scope's estimate is never shown under a newer choice, and a reply
@@ -140,18 +149,19 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchGlobalDag(token, TOP_BURNERS_NODE_LIMIT, controller.signal).then((result) => {
+    const query = costQueryOf(choice, utcDayOf(readNowMs()));
+    void fetchTopAgents(token, TOP_BURNERS_N, controller.signal, query).then((result) => {
       if (controller.signal.aborted) return;
       if (result.kind === 'unauthorized') {
         onAuthRejected();
       } else if (result.kind === 'error') {
-        setBurners({ kind: 'error', message: result.message });
+        setBurners({ choice, state: { kind: 'error', message: result.message } });
       } else {
-        setBurners({ kind: 'ready', dag: result.data });
+        setBurners({ choice, state: { kind: 'ready', ranking: result.data } });
       }
     });
     return () => controller.abort();
-  }, [token, reload, onAuthRejected, replayEpoch]);
+  }, [token, reload, onAuthRejected, replayEpoch, choice]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -194,6 +204,9 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     : scopedSavings?.choice === choice
       ? scopedSavings.state
       : { kind: 'loading' };
+
+  const sectionBurners: BurnersState =
+    burners?.choice === choice ? burners.state : { kind: 'loading' };
 
   const scopeForm = <CostScopeForm applied={choice} projects={projects} onApply={setChoice} />;
 
@@ -303,10 +316,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
       />
       <PerBranchTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
       <PerDayTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
-      <BurnersSection
-        burners={burners}
-        note={<UnscopedNote summary={summary} testId="burners-unscoped" />}
-      />
+      <BurnersSection burners={sectionBurners} />
       <TopSessionsTable
         summary={summary}
         costHonestyDescribedBy={costHonestyDescribedBy}

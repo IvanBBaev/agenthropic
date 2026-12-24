@@ -172,34 +172,14 @@ export function CostScopeNote({
       {windowed
         ? ' Days are UTC calendar days, and both ends of the window are included. The totals, the cost flow and the per-model, per-day and top-session tables are computed in this scope; the today and last-7-days tiles are left out, because a day window already answers what they ask.'
         : ' The totals, the UTC day tiles, the cost flow and the per-model, per-day and top-session tables are computed in this scope.'}{' '}
-      The delegation savings are too, by the rule stated under their heading. The local-time strip
-      and the agent burners are not: they cover every project and all time.
+      The delegation savings and the agent burners are too, by the rule stated under their headings.
+      The local-time strip is not: it covers every project and all time.
       {windowed &&
         undated.tokens > 0 &&
         ` ${formatTokens(undated.tokens)} tokens carry no timestamp, belong to no day and are outside this window (priced at ${formatUsd(undated.costUsd)}; ${formatTokens(undated.unpricedTokens)} of them unpriced).`}
       {windowed &&
         hasCostHonesty &&
         ' The lower-bound caveats below are counted for the project, not for the window: what a partial session or a skipped line is missing cannot be dated.'}
-    </p>
-  );
-}
-
-/**
- * The marker under the heading of a section the scope does not reach, or null
- * for the whole corpus. The scope sentence already says it once; a reader who
- * scrolled past it still meets the fact where it matters.
- */
-export function UnscopedNote({
-  summary,
-  testId,
-}: {
-  readonly summary: CostSummaryDto;
-  readonly testId: string;
-}) {
-  if (!isScoped(summary.scope)) return null;
-  return (
-    <p className="muted" data-testid={testId}>
-      Not narrowed by the scope chosen above - this section covers every project and all time.
     </p>
   );
 }

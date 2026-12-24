@@ -13,6 +13,9 @@ import type { FastifyBaseLogger, FastifyError, FastifyPluginAsync } from 'fastif
 import { Type, type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
   AggregateDelegationSavingsSchema,
+  DEFAULT_TOP_AGENTS,
+  MAX_TOP_AGENTS,
+  TopAgentsSchema,
   ApiErrorReportSchema,
   ApiErrorSchema,
   ChangesResponseSchema,
@@ -59,6 +62,7 @@ import {
   getApiErrorReport,
   getChanges,
   getCostSummary,
+  getTopAgents,
   getGlobalDag,
   getSessionDetail,
   getSessionEvents,
@@ -277,6 +281,17 @@ const DelegationSavingsQuerySchema = Type.Object(
     from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+  },
+  { additionalProperties: false },
+);
+
+/** The cost summary's scope, and how many agents to list. */
+const TopAgentsQuerySchema = Type.Object(
+  {
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    topN: Type.Integer({ minimum: 1, maximum: MAX_TOP_AGENTS, default: DEFAULT_TOP_AGENTS }),
   },
   { additionalProperties: false },
 );
@@ -799,6 +814,25 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         ...(topTierModel === undefined ? {} : { topTierModel }),
         scope,
       });
+    },
+  );
+
+  // UX-7 - the heaviest agents of the cost page's scope, ranked over every
+  // persisted agent rather than over a truncated DAG.
+  typed.get(
+    '/api/cost/top-agents',
+    {
+      schema: {
+        querystring: TopAgentsQuerySchema,
+        response: { 200: TopAgentsSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const scope = costFilterOf(request.query);
+      if ('error' in scope) {
+        return reply.code(400).send({ error: scope.error });
+      }
+      return getTopAgents(db, scope, request.query.topN);
     },
   );
 

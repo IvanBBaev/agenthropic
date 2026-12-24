@@ -12,6 +12,7 @@
 export type {
   AggregateDelegationSavingsDto,
   AggregateSavingsSkipDto,
+  TopAgentsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,
   AgentStatus,

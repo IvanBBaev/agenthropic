@@ -15,6 +15,7 @@ import type { DedupedUsage, ParsedAgent, ParsedSession, PricingEntry } from '@ag
 import type { SqliteDatabase } from '../../db/connection';
 import { ledgerEpoch } from '../../db/ledger-epoch';
 import { byBinary, type CostSummaryFilter } from './cost';
+import { datedInWindowSql, type DayWindow } from './shared';
 
 /* -------------------------------------------------------------------------
  * M-9 (aggregate half) — corpus-wide delegation savings.
@@ -81,38 +82,6 @@ const DELEGATING_SESSIONS_SQL = `
   LEFT JOIN sessions s ON s.id = d.session_id
   ORDER BY d.session_id ASC
 `;
-
-/**
- * A day window as the read below applies it: inclusive UTC days, `YYYY-MM-DD`,
- * already validated by the caller ({@link CostSummaryFilter}).
- */
-interface DayWindow {
-  readonly from?: string;
-  readonly to?: string;
-}
-
-/**
- * `token_usage` rows dated inside `window`, as a WHERE fragment over the
- * `occurred_at` index and its bound parameters. Stored timestamps are
- * canonical (`YYYY-MM-DDTHH:MM:SS.sssZ`, migrations 14 and 15), so text order
- * is time order and a row's UTC day is its first ten characters: every instant
- * of day D sorts at or above the bare `D`, and below `D` followed by `U`, the
- * character after the `T` that follows the day. That is the summary's
- * inclusive-day rule, spelled as an index range instead of a `substr`.
- */
-function datedInWindowSql(window: DayWindow): { readonly sql: string; readonly params: string[] } {
-  const conditions = ['occurred_at IS NOT NULL'];
-  const params: string[] = [];
-  if (window.from !== undefined) {
-    conditions.push('occurred_at >= ?');
-    params.push(window.from);
-  }
-  if (window.to !== undefined) {
-    conditions.push('occurred_at < ?');
-    params.push(`${window.to}U`);
-  }
-  return { sql: conditions.join(' AND '), params };
-}
 
 /**
  * The scan's universe inside a scope (2026-12-24): {@link DELEGATING_SESSIONS_SQL}

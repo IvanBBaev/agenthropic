@@ -34,6 +34,7 @@
  */
 import type {
   AggregateDelegationSavingsDto,
+  TopAgentsDto,
   ApiErrorReportDto,
   ChangesDto,
   CostAnalysisDto,
@@ -46,6 +47,7 @@ import type {
 } from './dto';
 import {
   isAggregateSavings,
+  isTopAgents,
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
@@ -539,6 +541,26 @@ export function fetchAggregateSavings(
     `/api/cost/delegation-savings${query}`,
     token,
     isAggregateSavings,
+    signal,
+  );
+}
+
+/**
+ * GET /api/cost/top-agents (UX-7) - the `topN` agents that burned the most
+ * tokens in the summary's `scope`, ranked by the server over every persisted
+ * agent. It echoes the scope it applied.
+ */
+export function fetchTopAgents(
+  token: string,
+  topN: number,
+  signal?: AbortSignal,
+  scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
+): Promise<ApiResult<TopAgentsDto>> {
+  const params = new URLSearchParams({ topN: String(topN), ...scope });
+  return getJson<TopAgentsDto>(
+    `/api/cost/top-agents?${params.toString()}`,
+    token,
+    isTopAgents,
     signal,
   );
 }

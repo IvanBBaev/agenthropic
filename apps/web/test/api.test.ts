@@ -13,6 +13,7 @@ import {
   fetchGlobalDag,
   fetchSessions,
   fetchSessionTree,
+  fetchTopAgents,
 } from '../src/api';
 import {
   aggregateSavings,
@@ -30,6 +31,7 @@ import {
   sessionTree,
   sessionToolsWith,
   textResponse,
+  topAgents,
 } from './fixtures';
 
 const fetchMock = vi.fn();
@@ -459,6 +461,23 @@ describe('fetchAggregateSavings', () => {
   });
 });
 
+describe('fetchTopAgents', () => {
+  it('always sends the list length, and only the parts of the scope that were given', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, topAgents()));
+    expect(await fetchTopAgents('secret-token', 10)).toEqual({ kind: 'ok', data: topAgents() });
+    expect(lastRequest().url).toBe('/api/cost/top-agents?topN=10');
+
+    await fetchTopAgents('secret-token', 5, undefined, {
+      from: '2026-12-13',
+      to: '2026-12-19',
+      project: 'a&from=1 #x/y',
+    });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect([...url.searchParams.keys()]).toEqual(['topN', 'from', 'to', 'project']);
+    expect(url.searchParams.get('project')).toBe('a&from=1 #x/y');
+  });
+});
+
 describe('fetchApiErrors', () => {
   it('sends each part of the scope that was given, and none that was not', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, apiErrorReport()));
@@ -625,6 +644,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchGlobalDag', (token) => fetchGlobalDag(token, 100)],
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],
     ['fetchAggregateSavings', (token) => fetchAggregateSavings(token)],
+    ['fetchTopAgents', (token) => fetchTopAgents(token, 10)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
@@ -830,6 +850,11 @@ describe('CA-8/AU-10 - a body that arrived intact and still cannot be read', () 
     it('refuses an aggregate estimate with no `skippedSessions` sample', async () => {
       fetchMock.mockResolvedValue(jsonResponse(200, omit(aggregateSavings(), 'skippedSessions')));
       expect(await fetchAggregateSavings('secret-token')).toEqual(unreadable());
+    });
+
+    it('refuses a ranking that does not echo its scope', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(200, omit(topAgents(), 'scope')));
+      expect(await fetchTopAgents('secret-token', 10)).toEqual(unreadable());
     });
 
     it('refuses an aggregate estimate that does not echo its scope', async () => {

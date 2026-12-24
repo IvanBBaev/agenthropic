@@ -17,6 +17,7 @@ import {
   sessionList,
   sessionSummary,
   sessionTree,
+  topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -67,6 +68,8 @@ function routeFetch(sessions = sessionList(), health: Response = healthOk()): vo
     if (url.includes('/tree')) return Promise.resolve(jsonResponse(200, sessionTree()));
     if (url.startsWith('/api/sessions')) return Promise.resolve(jsonResponse(200, sessions));
     if (url.startsWith('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+    if (url.startsWith('/api/cost/top-agents'))
+      return Promise.resolve(jsonResponse(200, topAgents()));
     if (url.startsWith('/api/cost/summary'))
       return Promise.resolve(jsonResponse(200, costSummary()));
     return Promise.reject(new Error(`unrouted fetch in test: ${url}`));
@@ -454,6 +457,8 @@ describe('shell with a stored token', () => {
           return Promise.resolve(jsonResponse(200, sessionList()));
         if (url.startsWith('/api/dag/global'))
           return Promise.resolve(jsonResponse(200, globalDag()));
+        if (url.startsWith('/api/cost/top-agents'))
+          return Promise.resolve(jsonResponse(200, topAgents()));
         if (url.startsWith('/api/cost/summary'))
           return Promise.resolve(jsonResponse(200, costSummary()));
         return Promise.reject(new Error(`unrouted fetch in test: ${url}`));

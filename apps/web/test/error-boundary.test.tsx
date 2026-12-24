@@ -19,7 +19,14 @@ import {
 } from '../src/ErrorBoundary';
 import { MockEventSource } from './mock-event-source';
 import { UNREADABLE_BODY_MESSAGE } from '../src/api';
-import { costSummary, jsonResponse, sessionList, sessionTree, globalDag } from './fixtures';
+import {
+  costSummary,
+  jsonResponse,
+  sessionList,
+  sessionTree,
+  globalDag,
+  topAgents,
+} from './fixtures';
 
 const TOKEN_KEY = 'agenthropic.token';
 
@@ -192,6 +199,8 @@ describe('the shell survives a view that cannot read the server', () => {
       if (url.includes('/tree')) return Promise.resolve(jsonResponse(200, sessionTree()));
       if (url.startsWith('/api/sessions')) return Promise.resolve(jsonResponse(200, sessionList()));
       if (url.startsWith('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+      if (url.startsWith('/api/cost/top-agents'))
+        return Promise.resolve(jsonResponse(200, topAgents()));
       if (url.startsWith('/api/cost/summary')) return Promise.resolve(jsonResponse(200, body));
       return Promise.reject(new Error(`unrouted fetch in test: ${url}`));
     });

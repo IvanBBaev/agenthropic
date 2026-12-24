@@ -22,7 +22,8 @@
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
->   `/api/changes`, and since 2026-12-22 `/api/errors`) and one
+>   `/api/changes`, since 2026-12-22 `/api/errors` and since 2026-12-24
+>   `/api/cost/top-agents`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -810,6 +811,17 @@ the schema makes it impossible to serialize this figure without the label. `skip
 lists subagents with no resolvable top-tier model: excluded from the estimate and named,
 because a guess would be worse than a gap.
 
+**`GET /api/cost/top-agents?topN&from&to&project`** → `{ entries, rankedCount,
+zeroUsageCount, scope }` — the agents that burned the most tokens inside the summary's
+scope, ranked over every persisted agent. `topN` is `1`-`100`, default `10`. Each entry
+has the fields of a global DAG node (below), but `totalTokens`, `costUsd`,
+`unpricedTokens` and `models` count only the usage inside the scope. The order is tokens,
+then cost, then agent id. `rankedCount` is how many agents have usage in the scope, so a
+cut list can name its denominator; `zeroUsageCount` is how many agents of the project (or
+of the corpus) have none there. `scope` echoes what was applied. Its `undatedExcluded` is
+the agent usage with no timestamp that a day window leaves out; its dollars are always
+`0`, because usage with no date has no dated price, and all of it is in `unpricedTokens`.
+
 **`GET /api/dag/global`** → `{ nodes, edges, counts }`, where `counts` is
 `{ totalSessions, totalAgents, totalEdges, returnedAgents, returnedEdges, truncated }`.
 Returned-versus-total is reported separately, and `truncated` flips when the node cap cut
@@ -857,7 +869,7 @@ runtime best-effort:
 > both:
 >
 > - **DB rollups** (`/api/sessions`, `/api/sessions/:id`, `/api/sessions/:id/tree`,
->   `/api/cost/summary`, `/api/dag/global`) resolve each `token_usage` row against the
+>   `/api/cost/summary`, `/api/cost/top-agents`, `/api/dag/global`) resolve each `token_usage` row against the
 >   newest `model_pricing` row with `effective_from <= occurred_at` for that exact
 >   `(model, bucket)`. Rows with no resolvable rate contribute `$0` to `costUsd` **and
 >   are counted separately in `unpricedTokens`**, which appears on every one of those

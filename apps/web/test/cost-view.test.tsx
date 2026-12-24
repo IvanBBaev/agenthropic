@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { CostView, COST_TOP_N, TOP_BURNERS_N, TOP_BURNERS_NODE_LIMIT } from '../src/views/CostView';
+import { CostView, COST_TOP_N, TOP_BURNERS_N } from '../src/views/CostView';
 // M-10: the windows ride the app's shared clock, so the rollover test advances it.
 import { CLOCK_INTERVAL_MS } from '../src/clock';
 import { localMidnightMs } from '../src/format';
@@ -19,9 +19,9 @@ import {
   costAnalysis,
   costSummary,
   deferred,
-  globalDag,
   jsonResponse,
   sessionCost,
+  topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 // L-O1: the row marker reuses the shared gap vocabulary rather than a new glyph.
@@ -49,7 +49,7 @@ afterEach(() => {
 });
 
 /**
- * The view now rides three endpoints (summary, global DAG for the burners
+ * The view now rides three endpoints (summary, agent ranking for the burners
  * table, and the aggregate delegation savings), so the fetch mock routes by
  * URL. Defaults keep the burners and savings panels in their honest empty
  * state; tests override only the response they exercise.
@@ -61,7 +61,7 @@ afterEach(() => {
 function routeFetch(
   responses: {
     summary?: Response;
-    dag?: Response;
+    burners?: Response;
     analysis?: Response;
     savings?: Response;
     changes?: Response;
@@ -75,8 +75,8 @@ function routeFetch(
     if (url.includes('cost-analysis')) {
       return Promise.resolve(responses.analysis ?? jsonResponse(200, costAnalysis()));
     }
-    if (url.includes('/api/dag/global')) {
-      return Promise.resolve(responses.dag ?? jsonResponse(200, globalDag()));
+    if (url.includes('/api/cost/top-agents')) {
+      return Promise.resolve(responses.burners ?? jsonResponse(200, topAgents()));
     }
     if (url.includes('/api/cost/delegation-savings')) {
       return Promise.resolve(responses.savings ?? jsonResponse(200, aggregateSavings()));
@@ -338,8 +338,8 @@ describe('CostView', () => {
     expect(screen.queryByText(/Could not load cost summary/)).toBeNull();
   });
 
-  it('calls onAuthRejected on a DAG 401', async () => {
-    routeFetch({ dag: jsonResponse(401, { error: 'Unauthorized.' }) });
+  it('calls onAuthRejected on a burners 401', async () => {
+    routeFetch({ burners: jsonResponse(401, { error: 'Unauthorized.' }) });
     renderView();
     await waitFor(() => expect(onAuthRejected).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/Could not load agent burners/)).toBeNull();
@@ -357,7 +357,7 @@ describe('CostView', () => {
     await screen.findByLabelText('totals');
 
     expect(screen.getByTestId('analysis-prompt').textContent).toContain('Pick a session above');
-    // Exactly five requests may leave on mount: the summary, the DAG, the
+    // Exactly five requests may leave on mount: the summary, the burners, the
     // aggregate savings and - since R21 (UX-8) - the local today and 7-day
     // windows. The count is asserted, not just the absence of a cost-analysis
     // URL, so another always-on endpoint has to be justified here. Waited for,
@@ -392,17 +392,16 @@ describe('CostView', () => {
   });
 
   /**
-   * M-8: the burners table. The ranking maths is pinned in top-burners.test.ts;
-   * these tests pin the DAG request, the table itself, the honesty copy about
-   * scope/truncation, and that a burners failure degrades one section only.
+   * M-8: the burners table. The ranking itself is the server's (UX-7) and is
+   * pinned in api-top-agents.test.ts; these tests pin the request, the table,
+   * the copy about what is ranked, and that a failure degrades one section only.
    */
-  it('requests the global DAG with the burner cap and ranks agents without hover', async () => {
+  it('requests the ranking and prints it in the order it was served', async () => {
     routeFetch({
-      dag: jsonResponse(
+      burners: jsonResponse(
         200,
-        globalDag({
-          nodes: [
-            agentNode({ id: 'agent-mid', totalTokens: 5000, costUsd: 0.5 }),
+        topAgents({
+          entries: [
             agentNode({
               id: 'agent-big',
               type: 'subagent',
@@ -411,8 +410,9 @@ describe('CostView', () => {
               costUsd: 0,
               unpricedTokens: 9000,
             }),
-            agentNode({ id: 'agent-idle', totalTokens: 0, costUsd: 0 }),
+            agentNode({ id: 'agent-mid', totalTokens: 5000, costUsd: 0.5 }),
           ],
+          zeroUsageCount: 1,
         }),
       ),
     });
@@ -420,7 +420,7 @@ describe('CostView', () => {
 
     const table = await screen.findByRole('table', { name: 'top agents by token burn' });
     expect(fetchMock).toHaveBeenCalledWith(
-      `/api/dag/global?limit=${String(TOP_BURNERS_NODE_LIMIT)}`,
+      `/api/cost/top-agents?topN=${String(TOP_BURNERS_N)}`,
       expect.anything(),
     );
 
@@ -433,18 +433,17 @@ describe('CostView', () => {
     expect(rows[0]?.textContent).toContain('$0.00');
     expect(rows[0]?.textContent).toContain('~ 9,000');
     expect(rows[1]?.textContent).toContain('agent-mid');
-    expect(table.textContent).not.toContain('agent-idle');
 
     const scope = screen.getByTestId('burners-scope').textContent;
     expect(scope).toContain('All 2 agents with recorded usage.');
     expect(scope).toContain('Not ranked: 1 agent with zero recorded tokens.');
     expect(scope).toContain('Usage unattributed to any persisted agent is outside this ranking.');
-    expect(screen.queryByTestId('burners-truncation')).toBeNull();
+    expect(screen.queryByTestId('burners-window')).toBeNull();
   });
 
   it('uses singular copy when exactly one agent ranks', async () => {
     routeFetch({
-      dag: jsonResponse(200, globalDag({ nodes: [agentNode({ totalTokens: 800 })] })),
+      burners: jsonResponse(200, topAgents({ entries: [agentNode({ totalTokens: 800 })] })),
     });
     renderView();
     await screen.findByRole('table', { name: 'top agents by token burn' });
@@ -454,103 +453,50 @@ describe('CostView', () => {
     expect(scope).not.toContain('Not ranked');
   });
 
-  it('labels the ranking honestly when it truncates to the top N', async () => {
-    const ranked = Array.from({ length: TOP_BURNERS_N + 1 }, (_, index) =>
-      agentNode({ id: `agent-${String(index).padStart(2, '0')}`, totalTokens: 1000 + index }),
-    );
+  it('says how many agents the served list is the top of', async () => {
     routeFetch({
-      dag: jsonResponse(
+      burners: jsonResponse(
         200,
-        globalDag({
-          nodes: [
-            ...ranked,
-            agentNode({ id: 'agent-zero-a', totalTokens: 0, costUsd: 0 }),
-            agentNode({ id: 'agent-zero-b', totalTokens: 0, costUsd: 0 }),
+        topAgents({
+          entries: [
+            agentNode({ totalTokens: 900 }),
+            agentNode({ id: 'agent-b', totalTokens: 800 }),
           ],
+          rankedCount: 1500,
+          zeroUsageCount: 2,
         }),
       ),
     });
     renderView();
 
-    const table = await screen.findByRole('table', { name: 'top agents by token burn' });
-    expect(table.querySelectorAll('tbody tr')).toHaveLength(TOP_BURNERS_N);
+    await screen.findByRole('table', { name: 'top agents by token burn' });
     const scope = screen.getByTestId('burners-scope').textContent;
-    expect(scope).toContain(
-      `Top ${String(TOP_BURNERS_N)} of ${String(TOP_BURNERS_N + 1)} agents with recorded usage.`,
-    );
+    expect(scope).toContain('Top 2 of 1500 agents with recorded usage.');
     expect(scope).toContain('Not ranked: 2 agents with zero recorded tokens.');
   });
 
-  it('discloses the recency slice when the server truncated the DAG', async () => {
-    routeFetch({
-      dag: jsonResponse(
-        200,
-        globalDag({
-          nodes: [agentNode({ totalTokens: 800 })],
-          counts: { totalAgents: 1500, returnedAgents: 1000, truncated: true },
-        }),
-      ),
-    });
-    renderView();
-
-    const banner = await screen.findByTestId('burners-truncation');
-    expect(banner.textContent).toContain('1000 most recently active of 1500 agents');
-    expect(banner.textContent).toContain('an older agent may have burned more');
-  });
-
   it('shows an honest empty state when no agent has recorded usage', async () => {
-    // AMENDED 2026-09-02 (F-6). The pinned copy was "No agent has recorded
-    // token usage yet." - a flat global claim. It was persuasive because in
-    // the untruncated case it is simply true, which is the case every test
-    // and every small corpus exercises. It is false the moment the server
-    // returns a recency slice, and the old markup dropped the truncation
-    // banner in exactly that branch. The untruncated wording is kept (it is
-    // the one this test covers) and now names its own scope; the truncated
-    // branch has its own test below.
     routeFetch();
     renderView();
     await screen.findByText(/No agent has a recorded token count yet\./);
     expect(screen.getByTestId('burners-empty').textContent).toContain(
       'Usage unattributed to any persisted agent is outside this ranking',
     );
-    expect(screen.queryByTestId('burners-truncation')).toBeNull();
     expect(screen.queryByRole('table', { name: 'top agents by token burn' })).toBeNull();
   });
 
-  it('keeps saying it only saw a slice when nothing in that slice burned tokens', async () => {
-    routeFetch({
-      dag: jsonResponse(
-        200,
-        globalDag({
-          nodes: [agentNode({ totalTokens: 0, costUsd: 0 })],
-          counts: { totalAgents: 1500, returnedAgents: 1000, truncated: true },
-        }),
-      ),
-    });
-    renderView();
-
-    // The banner is the whole point: without it the page would print a
-    // confident statement about 1500 agents having read at most 1000.
-    const banner = await screen.findByTestId('burners-truncation');
-    expect(banner.textContent).toContain('1000 most recently active of 1500 agents');
-    const empty = screen.getByTestId('burners-empty').textContent;
-    expect(empty).toContain('No agent in the returned slice has a recorded token count.');
-    expect(empty).toContain('not about the agents outside it');
-    expect(screen.queryByRole('table', { name: 'top agents by token burn' })).toBeNull();
-  });
-
-  it('degrades only the burners section when the DAG fetch fails', async () => {
-    routeFetch({ dag: jsonResponse(500, { error: 'Internal server error.' }) });
+  it('degrades only the burners section when its fetch fails', async () => {
+    routeFetch({ burners: jsonResponse(500, { error: 'Internal server error.' }) });
     renderView();
     await screen.findByText(/Could not load agent burners: Internal server error\./);
     // The rest of the cost view stays up: a burners failure is one section.
     expect(screen.getByRole('table', { name: 'top sessions by cost' })).toBeDefined();
   });
 
-  it('shows the burners loading state while the DAG request is in flight', async () => {
-    const dag = deferred<Response>();
+  it('shows the burners loading state while the request is in flight', async () => {
+    const burners = deferred<Response>();
     fetchMock.mockImplementation((url: string) => {
-      if (url.includes('/api/dag/global')) return dag.promise;
+      if (url.includes('/api/cost/top-agents')) return burners.promise;
       if (url.includes('/api/cost/delegation-savings')) {
         return Promise.resolve(jsonResponse(200, aggregateSavings()));
       }
@@ -560,16 +506,16 @@ describe('CostView', () => {
     await screen.findByLabelText('totals');
     expect(screen.getByText('Loading agent burners…')).toBeDefined();
 
-    dag.resolve(jsonResponse(200, globalDag({ nodes: [agentNode({ totalTokens: 800 })] })));
+    burners.resolve(jsonResponse(200, topAgents({ entries: [agentNode({ totalTokens: 800 })] })));
     await screen.findByRole('table', { name: 'top agents by token burn' });
   });
 
   it('drops fetch results that land after unmount', async () => {
     const summary = deferred<Response>();
-    const dag = deferred<Response>();
+    const burners = deferred<Response>();
     const savings = deferred<Response>();
     fetchMock.mockImplementation((url: string) => {
-      if (url.includes('/api/dag/global')) return dag.promise;
+      if (url.includes('/api/cost/top-agents')) return burners.promise;
       if (url.includes('/api/cost/delegation-savings')) return savings.promise;
       return summary.promise;
     });
@@ -579,7 +525,7 @@ describe('CostView', () => {
     // Resolving as 401 makes the guard observable: without the aborted check
     // all three callbacks would fire onAuthRejected after unmount.
     summary.resolve(jsonResponse(401, { error: 'Unauthorized.' }));
-    dag.resolve(jsonResponse(401, { error: 'Unauthorized.' }));
+    burners.resolve(jsonResponse(401, { error: 'Unauthorized.' }));
     savings.resolve(jsonResponse(401, { error: 'Unauthorized.' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onAuthRejected).not.toHaveBeenCalled();
@@ -933,7 +879,8 @@ describe('CostView', () => {
   it('shows the savings loading state while the request is in flight', async () => {
     const savings = deferred<Response>();
     fetchMock.mockImplementation((url: string) => {
-      if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+      if (url.includes('/api/cost/top-agents'))
+        return Promise.resolve(jsonResponse(200, topAgents()));
       if (url.includes('/api/cost/delegation-savings')) return savings.promise;
       return Promise.resolve(jsonResponse(200, richSummary()));
     });
@@ -1534,53 +1481,6 @@ describe('CostView', () => {
       // not a repair. Today is the single 2026-08-15 row and nothing else.
       expect(screen.getByTestId('kpi-today').textContent).toContain('$0.10');
       expect(screen.getByTestId('kpi-week').textContent).toContain('$0.10');
-    });
-
-    it('counts an unreadable token figure apart from a measured zero (CA-6)', async () => {
-      routeFetch({
-        dag: jsonResponse(
-          200,
-          globalDag({
-            nodes: [
-              agentNode({ id: 'agent-real', totalTokens: 900 }),
-              agentNode({ id: 'agent-idle', totalTokens: 0, costUsd: 0 }),
-              agentNode({ id: 'agent-unreadable', totalTokens: Number.NaN }),
-            ],
-          }),
-        ),
-      });
-      renderView();
-      await screen.findByRole('table', { name: 'top agents by token burn' });
-
-      const scope = screen.getByTestId('burners-scope').textContent;
-      expect(scope).toContain('Not ranked: 1 agent with zero recorded tokens.');
-      // Two sentences, not one sum. An agent whose burn we cannot read has not
-      // been shown to be idle, and the reader must be able to tell which is which.
-      expect(scope).toContain('Not ranked: 1 agent whose recorded token count could not be read');
-      expect(scope).toContain('a gap in our figure, not a measured zero');
-    });
-
-    it('pluralises the unreadable count on its own, not off the zero count (CA-6)', async () => {
-      routeFetch({
-        dag: jsonResponse(
-          200,
-          globalDag({
-            nodes: [
-              agentNode({ id: 'agent-real', totalTokens: 900 }),
-              agentNode({ id: 'agent-nan', totalTokens: Number.NaN }),
-              // Negative is unreadable for the same reason NaN is: a token
-              // count below zero is not a smaller burn, it is a broken figure.
-              agentNode({ id: 'agent-negative', totalTokens: -5 }),
-            ],
-          }),
-        ),
-      });
-      renderView();
-      await screen.findByRole('table', { name: 'top agents by token burn' });
-
-      const scope = screen.getByTestId('burners-scope').textContent;
-      expect(scope).toContain('Not ranked: 2 agents whose recorded token count could not be read');
-      expect(scope).not.toContain('with zero recorded tokens');
     });
   });
 
@@ -2636,71 +2536,6 @@ describe('CostView - an excluded session whose reason word is blank (lane-P)', (
 });
 
 /**
- * KK2 (2026-09-25). The burners panel qualified its ranking only when the
- * server SAID it truncated. The DAG view already refuses the other shape of
- * the same gap (A4): fewer nodes drawn than the same read counts, with the flag
- * left false. The ranking is built from those nodes, so "All N agents" is the
- * same overclaim there.
- */
-describe('CostView burners - counts disagree without a truncation flag (KK2)', () => {
-  const disagreeing = (nodes: ReturnType<typeof agentNode>[]) =>
-    jsonResponse(
-      200,
-      globalDag({
-        nodes,
-        counts: { totalAgents: 1200, returnedAgents: nodes.length, truncated: false },
-      }),
-    );
-
-  it('does not claim "All N agents" over a slice the payload admits is partial', async () => {
-    const nodes = Array.from({ length: 5 }, (_, index) =>
-      agentNode({ id: `agent-${String(index)}`, totalTokens: 100 + index }),
-    );
-    routeFetch({ dag: disagreeing(nodes) });
-    renderView();
-
-    const notice = await screen.findByTestId('burners-count-disagreement');
-    expect(notice.textContent).toContain('5 of the 1200 agents this same read counts');
-    expect(notice.textContent).toContain('was not marked truncated');
-    expect(notice.textContent).toContain('slice of unknown size');
-    expect(screen.queryByTestId('burners-truncation')).toBeNull();
-    const scope = screen.getByTestId('burners-scope').textContent;
-    expect(scope).not.toContain('All 5 agents with recorded usage.');
-    expect(scope).toContain('5 agents with recorded usage in the returned slice.');
-  });
-
-  it('scopes the empty state to the slice when nothing in it carries tokens', async () => {
-    routeFetch({ dag: disagreeing([agentNode({ totalTokens: 0, costUsd: 0 })]) });
-    renderView();
-
-    await screen.findByTestId('burners-count-disagreement');
-    const empty = screen.getByTestId('burners-empty').textContent;
-    expect(empty).toContain('No agent in the returned slice has a recorded token count.');
-    expect(empty).not.toContain('yet');
-  });
-
-  it('scopes a top-N cut to the slice too', async () => {
-    const nodes = Array.from({ length: TOP_BURNERS_N + 1 }, (_, index) =>
-      agentNode({ id: `agent-${String(index).padStart(2, '0')}`, totalTokens: 1000 + index }),
-    );
-    routeFetch({ dag: disagreeing(nodes) });
-    renderView();
-
-    await screen.findByTestId('burners-count-disagreement');
-    expect(screen.getByTestId('burners-scope').textContent).toContain(
-      `Top ${String(TOP_BURNERS_N)} of ${String(TOP_BURNERS_N + 1)} agents with recorded usage in the returned slice.`,
-    );
-  });
-
-  it('stays quiet when the nodes and the count agree', async () => {
-    routeFetch({ dag: jsonResponse(200, globalDag({ nodes: [agentNode({ totalTokens: 9 })] })) });
-    renderView();
-    await screen.findByTestId('burners-scope');
-    expect(screen.queryByTestId('burners-count-disagreement')).toBeNull();
-  });
-});
-
-/**
  * KK3 (2026-09-25). The page reads three endpoints once and then keeps
  * painting, so every figure on it is a snapshot with an age - the same
  * disclosure the DAG and sessions views carry (snapshot.ts), and the same
@@ -2757,7 +2592,7 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     const urls = fetchMock.mock.calls.slice(5).map((call) => String(call[0]));
     expect(urls.filter((url) => url.startsWith('/api/changes'))).toHaveLength(2);
     expect(urls.some((url) => url.startsWith('/api/cost/summary'))).toBe(true);
-    expect(urls.some((url) => url.includes('/api/dag/global'))).toBe(true);
+    expect(urls.some((url) => url.includes('/api/cost/top-agents'))).toBe(true);
     expect(urls.some((url) => url.includes('/api/cost/delegation-savings'))).toBe(true);
     const refreshed = screen.getByTestId('cost-provenance');
     expect(refreshed.textContent).toContain('Read just now.');
@@ -2819,7 +2654,8 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
   it('offers a retry that actually re-reads after a failed summary fetch', async () => {
     let summaryCalls = 0;
     fetchMock.mockImplementation((url: string) => {
-      if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+      if (url.includes('/api/cost/top-agents'))
+        return Promise.resolve(jsonResponse(200, topAgents()));
       if (url.includes('/api/cost/delegation-savings')) {
         return Promise.resolve(jsonResponse(200, aggregateSavings()));
       }
@@ -2852,7 +2688,8 @@ describe('CostView across a fetch that lands just after UTC midnight (KK4)', () 
     vi.setSystemTime(Date.UTC(2026, 7, 15, 23, 59, 50));
     const summary = deferred<Response>();
     fetchMock.mockImplementation((url: string) => {
-      if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+      if (url.includes('/api/cost/top-agents'))
+        return Promise.resolve(jsonResponse(200, topAgents()));
       if (url.includes('/api/cost/delegation-savings')) {
         return Promise.resolve(jsonResponse(200, aggregateSavings()));
       }

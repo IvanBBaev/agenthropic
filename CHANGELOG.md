@@ -36,9 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/api/cost/summary` takes three new optional parameters, `from`, `to` (`YYYY-MM-DD`)
   and `project` (an exact project slug), and returns two new fields: `scope`, the scope
   it applied plus the undated usage a day window leaves out, and `perProject`. A day the
-  calendar does not have, or a `from` after `to`, is a `400`. Not narrowed by the scope,
-  and labelled so while one is applied: the local-time strip and the agent burners.
+  calendar does not have, or a `from` after `to`, is a `400`. The local-time strip at the
+  top is not narrowed by the scope.
 - **Delegation savings by period and project.** `/api/cost/delegation-savings` takes the same `from`, `to` and `project` parameters and echoes them in a new `scope` field (with the undated subagent usage a window leaves out); a window counts only subagent usage dated inside it, and the Cost page's savings section now follows the scope.
+- **Top agents by period and project.** The Cost page's agent burners follow the scope.
+  They come from a new endpoint, `/api/cost/top-agents` (`from`, `to`, `project`, and
+  `topN` from 1 to 100, default 10), which ranks every stored agent. Before, the page
+  ranked the agents of the global DAG, which is cut to the most recent ones, so in a large
+  corpus the heaviest agent could be missing.
 - **Cost by git branch.** The Cost page has a "Per branch" table: the usage of the chosen
   scope by git branch, per project, costliest first. The branch is the one Claude Code
   wrote on the transcript line of each usage record, so a session that changed branch is

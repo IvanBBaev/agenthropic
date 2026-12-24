@@ -120,3 +120,38 @@ export const UNPRICED = `SUM(CASE WHEN rate IS NULL THEN tokens ELSE 0 END)`;
 export function canonicalInstant(expr: string): string {
   return `strftime('%Y-%m-%dT%H:%M:%fZ', ${expr})`;
 }
+
+/**
+ * A day window as the reads apply it: inclusive UTC days, `YYYY-MM-DD`,
+ * already validated by the caller (`CostSummaryFilter` in `./cost`).
+ */
+export interface DayWindow {
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/**
+ * `token_usage` rows dated inside `window`, as a WHERE fragment over the
+ * `occurred_at` index and its bound parameters. Stored timestamps are
+ * canonical (`YYYY-MM-DDTHH:MM:SS.sssZ`, migrations 14 and 15), so text order
+ * is time order and a row's UTC day is its first ten characters: every instant
+ * of day D sorts at or above the bare `D`, and below `D` followed by `U`, the
+ * character after the `T` that follows the day. That is the summary's
+ * inclusive-day rule, spelled as an index range instead of a `substr`.
+ */
+export function datedInWindowSql(window: DayWindow): {
+  readonly sql: string;
+  readonly params: string[];
+} {
+  const conditions = ['occurred_at IS NOT NULL'];
+  const params: string[] = [];
+  if (window.from !== undefined) {
+    conditions.push('occurred_at >= ?');
+    params.push(window.from);
+  }
+  if (window.to !== undefined) {
+    conditions.push('occurred_at < ?');
+    params.push(`${window.to}U`);
+  }
+  return { sql: conditions.join(' AND '), params };
+}

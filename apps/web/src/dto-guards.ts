@@ -366,14 +366,14 @@ const DAG_COUNT_NUMBERS = [
   'returnedEdges',
 ] as const;
 
-/** `GET /api/dag/global` - the cross-session DAG and the top-burners ranking. */
+/** `GET /api/dag/global` - the cross-session DAG. */
 export function isGlobalDag(body: Record<string, unknown>): boolean {
   const counts = recordAt(body, 'counts');
   return (
     counts !== null &&
     hasNumbers(counts, DAG_COUNT_NUMBERS) &&
-    // The one boolean worth refusing a payload over: both DagView and CostView
-    // render their "this graph was cut short" notice behind `counts.truncated`,
+    // The one boolean worth refusing a payload over: DagView
+    // renders its "this graph was cut short" notice behind `counts.truncated`,
     // so an absent flag is not a blank - it is an assertion of completeness.
     typeof counts['truncated'] === 'boolean' &&
     isArrayOfRecords(body['nodes'], hasAgentNumbers) &&
@@ -540,6 +540,19 @@ export function isAggregateSavings(body: Record<string, unknown>): boolean {
     hasNumbers(body, AGGREGATE_NUMBERS) &&
     Array.isArray(body['skippedSessions']) &&
     Array.isArray(body['hypotheticalModels']) &&
+    hasCostScope(body)
+  );
+}
+
+/**
+ * The top-agents ranking (UX-7). Both counts are printed as denominators, every
+ * row's figures reach a formatter, and the caption is written from the echoed
+ * scope: an absent one would caption a week's ranking "all time".
+ */
+export function isTopAgents(body: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(body, ['rankedCount', 'zeroUsageCount']) &&
+    isArrayOfRecords(body['entries'], hasAgentNumbers) &&
     hasCostScope(body)
   );
 }

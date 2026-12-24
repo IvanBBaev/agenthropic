@@ -36,6 +36,7 @@ import type {
   SessionTreeDto,
   ThroughputAgentDto,
   ToolCallCountsDto,
+  TopAgentsDto,
 } from '../src/dto';
 
 export function statusCounts(
@@ -296,6 +297,26 @@ export const OVERSIZE_PARTIAL: SessionPartialDto = {
   reason: 'main-transcript-oversize',
   skippedBytes: 73_400_320,
 };
+
+/**
+ * `GET /api/cost/top-agents` (UX-7). The default is the empty corpus; with
+ * `entries` given, `rankedCount` follows them unless the test sets it.
+ */
+export function topAgents(overrides: Partial<TopAgentsDto> = {}): TopAgentsDto {
+  const entries = overrides.entries ?? [];
+  return {
+    entries,
+    rankedCount: entries.length,
+    zeroUsageCount: 0,
+    scope: {
+      from: null,
+      to: null,
+      project: null,
+      undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
+    ...overrides,
+  };
+}
 
 /**
  * `GET /api/cost/delegation-savings` (M-9, aggregate half). Like the

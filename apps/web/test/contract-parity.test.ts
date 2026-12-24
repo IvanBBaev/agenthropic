@@ -58,9 +58,11 @@ import {
   SessionThroughputSchema,
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
+  TopAgentsSchema,
 } from '../../../packages/shared/src/index';
 import {
   isAggregateSavings,
+  isTopAgents,
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
@@ -206,6 +208,11 @@ const BUILDERS: ReadonlyArray<{
     name: 'aggregateSavings',
     schema: AggregateDelegationSavingsSchema,
     samples: () => [fixtures.aggregateSavings()],
+  },
+  {
+    name: 'topAgents',
+    schema: TopAgentsSchema,
+    samples: () => [fixtures.topAgents(), fixtures.topAgents({ entries: [fixtures.agentNode()] })],
   },
   {
     name: 'costAnalysis',
@@ -387,6 +394,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: AggregateDelegationSavingsSchema,
     guard: isAggregateSavings,
   },
+  { recording: 'top-agents', schema: TopAgentsSchema, guard: isTopAgents },
   { recording: 'dag-global', schema: GlobalDagResponseSchema, guard: isGlobalDag },
   { recording: 'changes', schema: ChangesResponseSchema, guard: isChanges },
   { recording: 'api-errors', schema: ApiErrorReportSchema, guard: isApiErrorReport },
@@ -483,6 +491,10 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     }),
   },
   { label: 'fixture aggregateSavings', body: fixtures.aggregateSavings() },
+  {
+    label: 'fixture topAgents',
+    body: fixtures.topAgents({ entries: [fixtures.agentNode()] }),
+  },
   {
     label: 'fixture globalDag',
     body: fixtures.globalDag({

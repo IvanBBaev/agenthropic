@@ -25,12 +25,12 @@ import {
   aggregateSavings,
   costAnalysis,
   costSummary,
-  globalDag,
   jsonResponse,
   sessionCost,
   sessionList,
   sessionSummary,
   sessionTree,
+  topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -310,7 +310,8 @@ describe('CostView', () => {
       if (url.includes('cost-analysis')) {
         return Promise.resolve(jsonResponse(200, costAnalysis()));
       }
-      if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
+      if (url.includes('/api/cost/top-agents'))
+        return Promise.resolve(jsonResponse(200, topAgents()));
       if (url.includes('/api/cost/delegation-savings')) {
         return Promise.resolve(jsonResponse(200, aggregateSavings()));
       }

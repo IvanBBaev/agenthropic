@@ -52,6 +52,7 @@ import {
   sessionSummary,
   sessionTree,
   statusCounts,
+  topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -104,15 +105,15 @@ function routeSessionFetch(options: { list?: Response; tree?: Response } = {}): 
 }
 
 /**
- * The cost view rides three endpoints since M-9 (summary + the burners' DAG
- * slice + the aggregate delegation savings), so a blanket mockResolvedValue
- * would feed the summary to all three. Route the DAG and savings requests to
+ * The cost view rides three endpoints since M-9 (summary + the burners'
+ * ranking + the aggregate delegation savings), so a blanket mockResolvedValue
+ * would feed the summary to all three. Route the ranking and savings requests to
  * their own payloads; everything else gets the summary under test.
  */
 function routeCostFetch(summary: Response): void {
   fetchMock.mockImplementation((url: string) => {
-    if (url.includes('/api/dag/global')) {
-      return Promise.resolve(jsonResponse(200, globalDag()));
+    if (url.includes('/api/cost/top-agents')) {
+      return Promise.resolve(jsonResponse(200, topAgents()));
     }
     if (url.includes('/api/cost/delegation-savings')) {
       return Promise.resolve(jsonResponse(200, aggregateSavings()));

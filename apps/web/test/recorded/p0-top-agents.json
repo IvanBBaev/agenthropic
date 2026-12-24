@@ -1,0 +1,197 @@
+{
+  "entries": [
+    {
+      "id": "facade07",
+      "sessionId": "55555555-6666-4777-8888-999999999999",
+      "type": "subagent",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a",
+        "synthetic-model-b"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-19T11:00:01.000Z",
+      "lastSeenAt": "2026-01-19T11:00:12.000Z",
+      "totalTokens": 177324,
+      "costUsd": 0.177324,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "c0ffee42",
+      "sessionId": "33333333-4444-4555-8666-777777777777",
+      "type": "subagent",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": "33333333-4444-4555-8666-777777777777",
+      "firstSeenAt": "2026-01-17T13:55:00.000Z",
+      "lastSeenAt": "2026-01-17T13:55:04.000Z",
+      "totalTokens": 3183,
+      "costUsd": 0.003183,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "22222222-3333-4444-8555-666666666666",
+      "sessionId": "22222222-3333-4444-8555-666666666666",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-16T09:00:00.000Z",
+      "lastSeenAt": "2026-01-16T09:00:04.000Z",
+      "totalTokens": 2484,
+      "costUsd": 0.0024839999999999997,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "c0c0a000-1111-4222-8333-444444444444",
+      "sessionId": "c0c0a000-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-22T15:00:00.000Z",
+      "lastSeenAt": "2026-01-22T15:00:13.000Z",
+      "totalTokens": 2175,
+      "costUsd": 0.002175,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "c0c0b000-1111-4222-8333-444444444444",
+      "sessionId": "c0c0b000-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-22T15:00:01.000Z",
+      "lastSeenAt": "2026-01-22T15:00:14.000Z",
+      "totalTokens": 2175,
+      "costUsd": 0.002175,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "a9c0de00-1111-4222-8333-444444444444",
+      "sessionId": "a9c0de00-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-20T10:00:00.000Z",
+      "lastSeenAt": "2026-01-20T10:00:06.000Z",
+      "totalTokens": 1544,
+      "costUsd": 0.001544,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "11111111-2222-4333-8444-555555555555",
+      "sessionId": "11111111-2222-4333-8444-555555555555",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-15T10:00:00.000Z",
+      "lastSeenAt": "2026-01-15T10:00:05.000Z",
+      "totalTokens": 1329,
+      "costUsd": 0.0013289999999999999,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "c7a5bed0-1111-4222-8333-444444444444",
+      "sessionId": "c7a5bed0-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-21T09:00:00.000Z",
+      "lastSeenAt": "2026-01-21T09:00:04.000Z",
+      "totalTokens": 1202,
+      "costUsd": 0.0012020000000000002,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "deadbe01",
+      "sessionId": "22222222-3333-4444-8555-666666666666",
+      "type": "subagent",
+      "subagentType": "general-purpose",
+      "description": null,
+      "models": [
+        "synthetic-model-b"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": "22222222-3333-4444-8555-666666666666",
+      "firstSeenAt": "2026-01-16T09:00:05.001Z",
+      "lastSeenAt": "2026-01-16T09:00:08.000Z",
+      "totalTokens": 1101,
+      "costUsd": 0.001101,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "deadbe02",
+      "sessionId": "22222222-3333-4444-8555-666666666666",
+      "type": "subagent",
+      "subagentType": "general-purpose",
+      "description": null,
+      "models": [
+        "synthetic-model-b"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": "22222222-3333-4444-8555-666666666666",
+      "firstSeenAt": "2026-01-16T09:00:05.003Z",
+      "lastSeenAt": "2026-01-16T09:00:08.000Z",
+      "totalTokens": 1101,
+      "costUsd": 0.001101,
+      "unpricedTokens": 0
+    }
+  ],
+  "rankedCount": 22,
+  "zeroUsageCount": 2,
+  "scope": {
+    "from": null,
+    "to": null,
+    "project": null,
+    "undatedExcluded": {
+      "tokens": 0,
+      "costUsd": 0,
+      "unpricedTokens": 0
+    }
+  }
+}

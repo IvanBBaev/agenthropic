@@ -821,10 +821,11 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   worked in it. The line under the section heading names the scope the estimate was
   computed in, from the server's answer, and inside a window it says how many subagent
   tokens carry no timestamp and are left out.
-- **What it does not narrow:** the local-time strip at the top and the agent burners.
-  They stay whole-corpus, and the burners say so under their heading while a scope is
-  applied. The strip's *Saved by delegation* tile stays the all-time estimate: the
-  savings are counted by UTC day, and the strip is in local time.
+- **Burners:** the agent ranking follows the scope too *(since 2026-12-24)*: an agent's
+  tokens, cost and models count only its usage inside the scope.
+- **What it does not narrow:** the local-time strip at the top. Its *Saved by delegation*
+  tile stays the all-time estimate: the savings are counted by UTC day, and the strip is
+  in local time.
 - **Undated usage** has no day. Inside a day window it is left out of the totals and the
   scope line reports how much, instead of dropping it without a word.
 - **The lower-bound caveats do not shrink with a window.** Partial sessions, dropped
@@ -910,8 +911,8 @@ already on screen. Nothing else is read, so a file holds exactly what the page s
 
 Q2 asks which agent burned the most. The sankey answers it in SVG `<title>` tooltips,
 which keyboard and assistive-technology users cannot reach at all, so the view also
-renders a plain ranked table (review item M-8). It reads a second endpoint,
-`GET /api/dag/global`, and has its own loading/error state: a failure there degrades that
+renders a plain ranked table (review item M-8). It reads its own endpoint,
+`GET /api/cost/top-agents`, in the scope chosen at the top of the page, and has its own loading/error state: a failure there degrades that
 one section instead of taking the whole cost view down.
 
 The ranking key is **`totalTokens`, not `costUsd`** — and that choice is the point.
@@ -924,22 +925,20 @@ equal rows as if data had moved.
 
 Three scope facts are printed above the table rather than left for the reader to assume:
 
-- how many agents are ranked, and out of how many with recorded usage (the table shows
-  the top 10 — **PROVISIONAL**, chosen to answer "who burned the most?" without becoming
-  a second DAG view);
-- how many agents were **excluded for zero recorded tokens** — a burner list of
-  non-burners is noise, but making them silently vanish is a different problem, so the
-  count is disclosed;
+- which scope the ranking covers, from the server's answer, and inside a day window how
+  many agent tokens carry no timestamp and are left out;
+- how many agents are listed, out of how many with recorded usage in the scope (the table
+  shows the top 10 — **PROVISIONAL**, chosen to answer "who burned the most?" without
+  becoming a second DAG view), and how many were **not ranked for zero recorded tokens**:
+  a burner list of non-burners is noise, but making them silently vanish is a different
+  problem, so the count is disclosed;
 - that usage which is not attributed to any persisted agent sits outside this ranking
   entirely.
 
-And when the DAG endpoint truncates, the table says what that does to the ranking: the
-server slices by **recency**, not by burn, so a truncated slice may not contain the
-biggest burner at all. The banner states that in words instead of presenting a partial
-ranking as a global one. The same holds when the answer is *not* marked truncated but the
-number of agents returned disagrees with the count the same read serves: a separate banner
-says the ranking covers a slice of unknown size. Whenever the list is partial, the scope
-line drops "All" and says "in the returned slice".
+*Amended 2026-12-24 (UX-7):* the ranking used to be computed in the browser from the
+global DAG, which the server cuts by **recency**, so past the node cap it could miss the
+biggest burner and had to say so. The server now ranks every persisted agent, and the
+partial-ranking banners are gone with the cause.
 
 ### The per-session cost analysis panel
 

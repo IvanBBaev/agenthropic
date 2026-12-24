@@ -5,7 +5,7 @@
  * What this suite pins, beyond "the query string is right":
  *  - every caption is written from the scope the SERVED summary reports, so a
  *    figure is never labelled with a scope it was not computed in;
- *  - the sections the scope does not reach say so while one is applied;
+ *  - every section asks for the scope and names the one it was answered in;
  *  - the form stays usable while a read is in flight and after one failed.
  * fetch is mocked - no real server.
  */
@@ -13,17 +13,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CostView } from '../src/views/CostView';
 import { createSseClient, type SseClient } from '../src/sse';
-import type { AggregateDelegationSavingsDto, CostSummaryDto } from '../src/dto';
+import type { AggregateDelegationSavingsDto, CostSummaryDto, TopAgentsDto } from '../src/dto';
 import {
+  agentNode,
   aggregateSavings,
   changes,
   costScope,
   costSummary,
   deferred,
-  globalDag,
   jsonResponse,
   projectCost,
   sessionCost,
+  topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -79,13 +80,31 @@ function routeFetch(
     jsonResponse(200, echoScope(query)),
   savingsFor: (query: URLSearchParams) => Response | Promise<Response> = (query) =>
     jsonResponse(200, echoSavingsScope(query)),
+  burnersFor: (query: URLSearchParams) => Response | Promise<Response> = (query) =>
+    jsonResponse(200, echoBurnersScope(query)),
 ) {
   fetchMock.mockImplementation((url: string) => {
     if (url.startsWith('/api/changes')) return Promise.resolve(jsonResponse(200, changes()));
-    if (url.includes('/api/dag/global')) return Promise.resolve(jsonResponse(200, globalDag()));
     const query = new URL(url, 'http://localhost').searchParams;
     if (url.includes('/api/cost/delegation-savings')) return Promise.resolve(savingsFor(query));
+    if (url.includes('/api/cost/top-agents')) return Promise.resolve(burnersFor(query));
     return Promise.resolve(summaryFor(query));
+  });
+}
+
+/** The agent ranking as the server answers it: the scope in the URL, echoed. */
+function echoBurnersScope(
+  query: URLSearchParams,
+  overrides: Partial<TopAgentsDto> = {},
+): TopAgentsDto {
+  return topAgents({
+    entries: [agentNode({ id: 'agent-top', totalTokens: 700 })],
+    scope: costScope({
+      from: query.get('from'),
+      to: query.get('to'),
+      project: query.get('project'),
+    }),
+    ...overrides,
   });
 }
 
@@ -171,7 +190,7 @@ describe('cost scope: the whole corpus', () => {
     const totals = within(screen.getByRole('group', { name: 'totals' }));
     expect(totals.getAllByText('all time')).toHaveLength(2);
     expect(screen.queryByTestId('cost-scope')).toBeNull();
-    expect(screen.queryByTestId('burners-unscoped')).toBeNull();
+    expect(screen.queryByTestId('burners-window')).toBeNull();
     expect(screen.getByRole('group', { name: 'recent windows' })).toBeTruthy();
     expect(scopeForm().queryByRole('button', { name: 'Clear scope' })).toBeNull();
   });
@@ -289,17 +308,13 @@ describe('cost scope: a day window', () => {
     expect(note).toContain('Days are UTC calendar days, and both ends of the window are included.');
     expect(note).toContain('the today and last-7-days tiles are left out');
     expect(note).toContain(
-      'The delegation savings are too, by the rule stated under their heading. The local-time strip and the agent burners are not: they cover every project and all time.',
+      'The delegation savings and the agent burners are too, by the rule stated under their headings. The local-time strip is not: it covers every project and all time.',
     );
     const totals = within(screen.getByRole('group', { name: 'totals' }));
     expect(totals.getAllByText('2026-12-13 to 2026-12-19 UTC')).toHaveLength(2);
     expect(totals.queryByText('all time')).toBeNull();
     // The tiles cut from `perDay` would relabel the window's rows: left out.
     expect(screen.queryByRole('group', { name: 'recent windows' })).toBeNull();
-    // The section the scope does not reach says so under its own heading.
-    expect(screen.getByTestId('burners-unscoped').textContent).toBe(
-      'Not narrowed by the scope chosen above - this section covers every project and all time.',
-    );
     expect(screen.queryByTestId('savings-unscoped')).toBeNull();
     expect(screen.getByTestId('perproject-scope').textContent).toContain(
       '3 projects with usage, 2026-12-13 to 2026-12-19 UTC, costliest first.',
@@ -941,5 +956,94 @@ describe('cost scope: the delegation savings', () => {
     chooseProject('kiko');
     apply();
     await waitFor(() => expect(onAuthRejected).toHaveBeenCalled());
+  });
+});
+
+describe('cost scope: the agent burners', () => {
+  const windowNote = () => screen.getByTestId('burners-window').textContent;
+  const burnersQueries = () =>
+    fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.startsWith('/api/cost/top-agents'))
+      .map((url) => new URL(url, 'http://localhost').search);
+
+  it('sends the applied scope and captions the ranking from the scope it echoes', async () => {
+    routeFetch(undefined, undefined, (query) =>
+      jsonResponse(200, echoBurnersScope(query, { rankedCount: 3, zeroUsageCount: 2 })),
+    );
+    renderView();
+    await ready();
+    await screen.findByTestId('burners-scope');
+    expect(screen.queryByTestId('burners-window')).toBeNull();
+    choosePeriod('last7');
+    chooseProject('kiko');
+    apply();
+    await waitFor(() =>
+      expect(windowNote()).toBe(
+        'Scope: 2026-12-13 to 2026-12-19 UTC · kiko. Tokens, cost and models count only the usage dated on those UTC days.',
+      ),
+    );
+    expect(burnersQueries()).toEqual([
+      '?topN=10',
+      '?topN=10&from=2026-12-13&to=2026-12-19&project=kiko',
+    ]);
+    const scope = screen.getByTestId('burners-scope').textContent;
+    expect(scope).toContain('Top 1 of 3 agents with recorded usage in this scope.');
+    expect(scope).toContain('Not ranked: 2 agents with zero recorded tokens in this scope.');
+  });
+
+  it('states no day rule for a project-only scope', async () => {
+    routeFetch();
+    renderView();
+    await ready();
+    chooseProject('kiko');
+    apply();
+    await waitFor(() => expect(windowNote()).toBe('Scope: all time · kiko.'));
+  });
+
+  it('says how many undated tokens a window leaves out, also when nothing ranks', async () => {
+    routeFetch(undefined, undefined, (query) =>
+      jsonResponse(
+        200,
+        echoBurnersScope(query, {
+          entries: [],
+          rankedCount: 0,
+          scope: costScope({
+            from: query.get('from'),
+            to: query.get('to'),
+            undatedExcluded: { tokens: 1_500, costUsd: 0, unpricedTokens: 1_500 },
+          }),
+        }),
+      ),
+    );
+    renderView();
+    await ready();
+    choosePeriod('today');
+    apply();
+    await waitFor(() =>
+      expect(windowNote()).toContain(
+        '1,500 agent tokens carry no timestamp, belong to no day and are not counted here.',
+      ),
+    );
+    expect(screen.getByTestId('burners-empty').textContent).toContain(
+      'No agent has a recorded token count in this scope.',
+    );
+  });
+
+  it('shows loading for a new scope, never the previous ranking', async () => {
+    const scoped = deferred<Response>();
+    routeFetch(undefined, undefined, (query) =>
+      query.has('project') ? scoped.promise : jsonResponse(200, echoBurnersScope(query)),
+    );
+    renderView();
+    await ready();
+    await screen.findByRole('table', { name: 'top agents by token burn' });
+    chooseProject('kiko');
+    apply();
+    await screen.findByText('Loading agent burners…');
+    expect(screen.queryByRole('table', { name: 'top agents by token burn' })).toBeNull();
+    scoped.resolve(jsonResponse(200, echoBurnersScope(new URLSearchParams({ project: 'kiko' }))));
+    await screen.findByRole('table', { name: 'top agents by token burn' });
+    expect(windowNote()).toBe('Scope: all time · kiko.');
   });
 });
