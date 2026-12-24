@@ -100,8 +100,11 @@ import type { SqliteDatabase } from './connection';
  *  - 9: migration 35 added the `tool_calls` table and the parser began
  *    reading the `tool_use` / `tool_result` blocks. A revision-8 checkpoint
  *    would leave every finished session with no recorded tool call at all.
+ *  - 10: the parser began reading `subagents/model-calls/calls.jsonl.record`,
+ *    the compaction calls no transcript carries. A revision-9 checkpoint would
+ *    leave their tokens out of every finished session's totals.
  */
-export const REPLAY_CHECKPOINT_REVISION = 9;
+export const REPLAY_CHECKPOINT_REVISION = 10;
 
 export interface ReplayCheckpointStore {
   /**

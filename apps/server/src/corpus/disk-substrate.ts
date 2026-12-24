@@ -6,10 +6,10 @@
  *    no root transcript is not a session), deriving `projectSlug` from the slug
  *    directory basename VERBATIM.
  *  - {@link buildSessionSubstrate} assembles ONE {@link SessionSubstrate} per
- *    session feeding ONLY the four parser-spec section-2 artifact types: the
+ *    session feeding ONLY the five parser-spec section-2 artifact types: the
  *    bare `<uuid>.jsonl` main plus, under `<uuid>/subagents/**`,
- *    `agent-<hex>.jsonl`, `agent-<hex>.meta.json` and `journal.jsonl`. Every
- *    file is classified by the parser's own {@link classifyRelativePath}, so the
+ *    `agent-<hex>.jsonl`, `agent-<hex>.meta.json`, `journal.jsonl` and
+ *    `model-calls/calls.jsonl.record`. Every file is classified by the parser's own {@link classifyRelativePath}, so the
  *    reader's allowlist can never drift from what the parser accepts.
  *
  * Hazard posture: every per-file I/O hazard (EACCES on a read OR on the lstat
@@ -305,7 +305,7 @@ function walkArtifacts(
     }
 
     const kind = classifyRelativePath(relPath);
-    if (kind !== 'agent' && kind !== 'meta' && kind !== 'journal') {
+    if (kind === 'other' || kind === 'main') {
       // 'other' (a stray .txt/.js/.DS_Store) — or the structurally-impossible
       // 'main' (a bare no-slash name can never appear under subagents/). Neither
       // is a section-2 artifact, so it is recorded and skipped, never ingested.
@@ -338,18 +338,18 @@ function walkArtifacts(
       continue;
     }
 
-    // journal is JSONL (tail-trim a live partial); meta is a single-object
-    // sidecar (no trailing newline — must not be tail-trimmed).
+    // journal and model-calls are JSONL (tail-trim a live partial); meta is a
+    // single-object sidecar (no trailing newline — must not be tail-trimmed).
     state.files.push({
       relativePath: relPath,
-      lines: splitTranscriptLines(content, kind === 'journal'),
+      lines: splitTranscriptLines(content, kind !== 'meta'),
     });
   }
 }
 
 /**
  * Build the substrate for one enumerated session. Producer 1 reads the main
- * `<uuid>.jsonl`; Producer 2 walks `<uuid>/subagents/**` for the three nested
+ * `<uuid>.jsonl`; Producer 2 walks `<uuid>/subagents/**` for the four nested
  * artifact types. Never throws except {@link ContainmentError}.
  *
  * Reports `kind: 'no-substrate'` — WITH the skip reasons — when neither a main

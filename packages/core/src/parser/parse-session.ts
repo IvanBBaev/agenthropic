@@ -44,6 +44,7 @@ import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
 import { extractToolCalls } from './tool-calls';
+import { modelCallsAsAssistantRecords } from './model-calls';
 import { censusFormat } from './format-census';
 import { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './types';
 import type {
@@ -94,11 +95,12 @@ const AGENT_META_RE = /^agent-([0-9a-f]+)\.meta\.json$/;
 const AGENT_FILE_PREFIX = 'agent-';
 const JSONL_SUFFIX = '.jsonl';
 const WORKFLOW_DIR_RE = /^wf_/;
+const MODEL_CALLS_RE = /(?:^|\/)model-calls\/calls\.jsonl\.record$/;
 
 // --- File classification ----------------------------------------------------
 
 type FileClassification =
-  | { kind: 'main' | 'journal' | 'other' }
+  | { kind: 'main' | 'journal' | 'model-calls' | 'other' }
   | { kind: 'meta'; hex: string }
   | { kind: 'agent'; hex: string; workflowId: string | undefined };
 
@@ -128,6 +130,10 @@ function classifyFile(relativePath: string): FileClassification {
     return { kind: 'journal' };
   }
 
+  if (MODEL_CALLS_RE.test(relativePath)) {
+    return { kind: 'model-calls' };
+  }
+
   if (!relativePath.includes('/') && basename.endsWith(JSONL_SUFFIX)) {
     return { kind: 'main' };
   }
@@ -137,18 +143,19 @@ function classifyFile(relativePath: string): FileClassification {
 
 /**
  * Kind-only view of {@link classifyFile} — the ONE classifier the WP-IN5 disk
- * adapter reuses to decide whether an on-disk file is one of the four
+ * adapter reuses to decide whether an on-disk file is one of the five
  * parser-spec section-2 artifact types. Exposing this (rather than letting the
  * adapter re-implement the allowlist) is the anti-drift linchpin: "artifact"
  * means byte-for-byte what {@link parseSession} means, so the reader and the
  * parser can never disagree about what counts. Returns only the discriminant,
  * never the internal hex / workflowId. Total (never throws); case-sensitive;
- * keyed on the basename plus the no-slash test that distinguishes a
- * project-root `<uuid>.jsonl` main from a nested subagent artifact.
+ * keyed on the basename, plus the no-slash test that distinguishes a
+ * project-root `<uuid>.jsonl` main from a nested subagent artifact and the
+ * `model-calls/` directory a call record must sit in.
  */
 export function classifyRelativePath(
   relativePath: string,
-): 'main' | 'agent' | 'meta' | 'journal' | 'other' {
+): 'main' | 'agent' | 'meta' | 'journal' | 'model-calls' | 'other' {
   return classifyFile(relativePath).kind;
 }
 
@@ -1239,7 +1246,16 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     }
   }
 
-  const extracted = extractUsageRows(transcripts, forkParents);
+  // Only the ledger and the census read these: they are calls, not turns, so
+  // they must not move an agent's timespan, spawns, errors or tool calls.
+  const modelCalls = files
+    .filter((file) => file.classification.kind === 'model-calls')
+    .flatMap((file) => modelCallsAsAssistantRecords(recordValues(file.records)));
+
+  const extracted = extractUsageRows(
+    [...transcripts, { owner: sessionId, isMain: true, records: modelCalls }],
+    forkParents,
+  );
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
   const apiErrors = extractApiErrors(transcripts, forkParents);
   const toolCalls = extractToolCalls(transcripts, forkParents);
@@ -1253,10 +1269,13 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     claudeCodeVersions: collectClaudeCodeVersions(files),
     usageRecordsDropped: extracted.dropped,
     formatCensus: censusFormat(
-      files.map((file) => ({
-        isTranscript: file.classification.kind === 'main' || file.classification.kind === 'agent',
-        records: recordValues(file.records),
-      })),
+      [
+        ...files.map((file) => ({
+          isTranscript: file.classification.kind === 'main' || file.classification.kind === 'agent',
+          records: recordValues(file.records),
+        })),
+        { isTranscript: true, records: modelCalls },
+      ],
       malformedLines,
     ),
     costState: extractCostState(mainRecords),

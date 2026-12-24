@@ -1115,6 +1115,25 @@ describe('buildSessionSubstrate — line splitting through the adapter', () => {
       built.substrate.files.find((f) => f.relativePath === 'subagents/journal.jsonl')!.lines,
     ).toEqual(['{"j":1}']);
   });
+
+  it('reads the model-calls record file and tail-trims it like the JSONL it is', () => {
+    const fs = fakeFs(
+      treeWith({
+        subagents: dir({
+          'model-calls': dir({ 'calls.jsonl.record': file('{"c":1}\n{"c":2') }),
+        }),
+      }),
+    );
+
+    const built = builtOf(buildSessionSubstrate(fs, refFor(), DEFAULT_READ_LIMITS));
+
+    expect(built.skipped).toEqual([]);
+    expect(
+      built.substrate.files.find(
+        (f) => f.relativePath === 'subagents/model-calls/calls.jsonl.record',
+      )!.lines,
+    ).toEqual(['{"c":1}']);
+  });
 });
 
 describe('enumerateSessions + buildSessionSubstrate', () => {

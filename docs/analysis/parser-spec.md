@@ -55,6 +55,7 @@ Per session, from `~/.claude/projects/<slug>/` (**read-only, always**):
 | `subagents/.../agent-<hex>.jsonl` | one per subagent; carries that agent's `usage` rows (inline `agentId == <hex>`) and, for nested layouts, its child spawns |
 | `agent-<hex>.meta.json` | per-agent sidecar, a **single-line JSON object**, one beside each subagent transcript. **Flat** subagents: `{agentType, description, toolUseId, spawnDepth}` — its **`toolUseId` is the primary child→parent join anchor** (§4). **Workflow** subagents: `{agentType, spawnDepth}` (and, in worktree-isolation mode, `worktreePath`) — **no `toolUseId`**, so they join by directory instead. Measured on real data (1855 sidecars): `spawnDepth` ∈ {1: 1842, 2: 11}; `toolUseId` present on 282, absent on 1573; `worktreePath` on 19. *(The earlier "`promptId`, layout, model" description was wrong — those keys do not exist; retracted.)* |
 | `journal.jsonl` (`subagents/workflows/wf_*` dirs) | per-workflow dispatch journal; `started` line-order + content-hash `key` |
+| `subagents/model-calls/calls.jsonl.record` (Claude Code 2.1.340+) | the calls Claude Code makes for itself, all compactions so far. `attachment` records of type `model_call`: a request (`sent.model`) and, linked to it by `parentUuid`, the response (`came.requestId`, `came.usage`). No transcript repeats these tokens, so they are usage rows of the main agent keyed by `requestId`; the prompt text in the file is never read |
 
 **Two on-disk layouts exist and the parser branches on directory shape, not version
 string** (gate item #2, #10):

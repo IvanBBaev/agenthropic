@@ -127,6 +127,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Compaction calls are counted.** Claude Code 2.1.340 and later writes the calls that
+  compact a context to a file of their own
+  (`<session>/subagents/model-calls/calls.jsonl.record`), and no transcript repeats them.
+  Their tokens were missing from every total. They are now counted on the session's main
+  agent, at the price of the model that was called. A call whose model or request id cannot
+  be read is counted as a dropped usage record, never priced by a guess. The first start
+  after the upgrade re-reads the whole corpus once.
 - **Wide agent trees no longer stretch the session page.** In a session with hundreds of
   agents the tree widened the whole right-hand column, so the throughput chart and the
   tools tables grew to tens of thousands of pixels. The tree now scrolls in its own box, and so

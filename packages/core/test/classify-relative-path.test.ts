@@ -20,6 +20,11 @@ describe('classifyRelativePath (WP-IN5 allowlist contract)', () => {
     ['subagents/workflows/wf_synth01/agent-ab12cd34.meta.json', 'meta'],
     ['subagents/journal.jsonl', 'journal'],
     ['subagents/workflows/wf_synth01/journal.jsonl', 'journal'],
+    ['subagents/model-calls/calls.jsonl.record', 'model-calls'],
+    // the name alone is not enough: the directory is part of the contract
+    ['subagents/calls.jsonl.record', 'other'],
+    ['subagents/not-model-calls/calls.jsonl.record', 'other'],
+    ['subagents/model-calls/other.jsonl.record', 'other'],
   ])('classifies %s as %s (kept)', (relativePath, kind) => {
     expect(classifyRelativePath(relativePath)).toBe(kind);
   });
