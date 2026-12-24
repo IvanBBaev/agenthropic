@@ -381,6 +381,12 @@ row records the invariants they must not violate.
    dashed edge exposes `[why?]` → the `derived_from_event_id` and confidence; an
    estimated cost exposes which bucket lacked a price; an `unknown` node exposes the
    last observed event and the watchdog deadline.
+
+   _Amended 2026-12-24 (UX-10):_ an inferred edge carries **no `~conf%` chip and no
+   confidence score**. The parser derives an edge by a named rule, not by a probability, so
+   a percentage would be a number nobody measured. The edge names its derivation instead
+   (the served `source`), and a source the build does not know is drawn as unrecognised, not
+   as inferred. The `~conf%` and `[why?]` marks in the wireframes above are superseded.
 3. **No fake structure** (EXPANDED §7.1): an orphan agent is drawn as an
    orphan/pending-reparent node, **never grafted onto a synthesized fake root**.
 4. **Anomaly, not silence** (EXPANDED §7.1): a `SubagentStop`-before-`SubagentStart`
