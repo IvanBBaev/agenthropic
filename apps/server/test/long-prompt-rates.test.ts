@@ -369,4 +369,29 @@ describe('recording a long rate', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('shows a long rate that a set removes', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agenthropic-long-removed-'));
+    const dbPath = join(dir, 'agenthropic.db');
+    const file = openDatabase(dbPath);
+    runMigrations(file);
+    // `set` refuses a long rate on a model with one rate card, so a stray one
+    // can only have been stored below it. Setting the base rate clears it.
+    upsertPricingRate(file, {
+      model: 'claude-sonnet-5',
+      bucket: 'input',
+      usdPerMtok: 2,
+      usdPerMtokLong: 4,
+      effectiveFrom: '2026-12-10',
+    });
+    file.close();
+    const options = { dbPath, isServerRunning: () => Promise.resolve(false) };
+    const set = ['set', 'claude-sonnet-5', '--effective-from', '2026-12-10', '--input', '3'];
+    try {
+      const written = await runPricingCli(set, options);
+      expect(written.join('\n')).toContain('input: 2 -> 3 (long prompts: 4 -> (none))');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

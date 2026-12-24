@@ -307,6 +307,21 @@ describe('/api/cost/delegation-savings inside a scope (HTTP)', () => {
     expect(d2.actualUsd).toBeCloseTo(25, 9);
   });
 
+  it('counts as skipped only the parentless subagents with usage inside the window', async () => {
+    // Neither has an ancestor to take a top-tier model from, so neither can be
+    // estimated; the second one did nothing on D1.
+    insertAgent(temp.db, 'a-orphan-1', 's-alpha', 'subagent', null);
+    insertAgent(temp.db, 'a-orphan-2', 's-alpha', 'subagent', null);
+    insertUsage(temp.db, 's-alpha', 'a-orphan-1', 'orphan-1', 'claude-sonnet-5', AT1);
+    insertUsage(temp.db, 's-alpha', 'a-orphan-2', 'orphan-2', 'claude-sonnet-5', AT2);
+
+    expect((await get()).subagentsSkipped).toBe(2);
+    const body = await get(`?from=${D1}&to=${D1}`);
+    expect(body.subagentsSkipped).toBe(1);
+    expect(body.subagentsPriced).toBe(1);
+    expect(body.savingsUsd).toBeCloseTo(40, 9);
+  });
+
   it('honours the routing override inside a scope', async () => {
     const body = await get(`?from=${D1}&to=${D1}&topTierModel=claude-opus-4-8`);
     expect(body.actualUsd).toBeCloseTo(10, 9);
