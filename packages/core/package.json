@@ -18,8 +18,8 @@
   },
   "devDependencies": {
     "@agenthropic/test-fixtures": "workspace:*",
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@vitest/coverage-v8": "^4.1.10",
     "fast-check": "^4.11.0",
     "vitest": "^4.1.10"
