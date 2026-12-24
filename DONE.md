@@ -19,6 +19,19 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-24 · v1.x backlog — R21 remainder, R2b, UX-7, UX-10 and dependency majors
+
+- **R21 remainder.** Delegation savings follow the Cost page's period and project scope.
+- **R2b.** Requests over 100k prompt tokens are priced at the model's long-prompt rate
+  (`usd_per_mtok_long`, migration 38). Without a recorded long rate their tokens are
+  reported as unpriced, never billed at the base rate.
+- **UX-7.** The Cost page's top agents come from `/api/cost/top-agents`, which ranks every
+  stored agent and follows the scope.
+- **UX-10.** The inferred-edge rule is amended: no confidence score is shown.
+- **Dependencies.** The updates of Dependabot #21, #19, #15 (vitest 5), #16 (`@eslint/js`
+  10), #7 (TypeScript 6) and #18 (`@types/better-sqlite3` 9). #17 (vite 8) stays open; the
+  reason is in `TODO.md`.
+
 ### 2026-12-04 · W5-TAG — KC-4 override, release date and the `v1.0.0` tag
 
 - **KC-4 passed untagged.** The v1.0 hard date, 2026-12-01, passed without a tag. On
