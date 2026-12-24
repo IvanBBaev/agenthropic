@@ -94,6 +94,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tokens: input 8, output 40, cache read 0.20, cache write 10 for 5 minutes and 16 for 1
   hour). Stored usage is priced on the first start after the upgrade, with no re-read of
   the corpus. A rate already set with the `pricing` CLI from 2026-01-01 is kept.
+- **Rates for `claude-opus-5-6` and `claude-sonnet-5-6`** (migration 37), in the same way:
+  input 4 and 2, output 20 and 10, cache read 0.20 and 0.10, cache write 5 and 2.50 for 5
+  minutes, 8 and 4 for 1 hour.
 
 ### Changed
 

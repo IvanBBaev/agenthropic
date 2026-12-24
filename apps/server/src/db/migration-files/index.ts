@@ -23,6 +23,7 @@ import { migration as migration033 } from './033-usage-git-branch';
 import { migration as migration034 } from './034-api-errors';
 import { migration as migration035 } from './035-tool-calls';
 import { migration as migration036 } from './036-model-pricing-fable-5-2';
+import { migration as migration037 } from './037-model-pricing-opus-5-6-sonnet-5-6';
 
 export const fileMigrations: readonly Migration[] = [
   migration030,
@@ -32,4 +33,5 @@ export const fileMigrations: readonly Migration[] = [
   migration034,
   migration035,
   migration036,
+  migration037,
 ];

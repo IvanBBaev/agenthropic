@@ -350,6 +350,10 @@ enforces it. Two honest departures from the CD-4 sketch:
   inference have no dimension in `model_pricing`. Unlike the earlier pricing migrations it
   does not replace a row that already exists at that instant, because an operator may have
   set the rate with the CLI below; it fills only the buckets that are missing.
+- **Migration 37 (2026-12-24) added `claude-opus-5-6` and `claude-sonnet-5-6`** under the same
+  rule. Opus 5.6 was in use and unpriced: input 4, output 20, cache read 0.20, writes 5 / 8.
+  Sonnet 5.6 was added before its first use: input 2, output 10, cache read 0.10, writes
+  2.50 / 4. Thirteen models, 65 rows.
 
 **What is genuinely undecided:** the *authoritative dated source* for these rates and
 the *refresh cadence* that keeps the staleness-fails-CI test honest as the model lineup

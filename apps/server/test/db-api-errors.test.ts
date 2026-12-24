@@ -62,7 +62,7 @@ function stored(): Array<Record<string, unknown>> {
 
 describe('migration 34 (api-errors)', () => {
   it('creates the table and its two time-range indexes', () => {
-    expect(currentSchemaVersion(temp.db)).toBe(36);
+    expect(currentSchemaVersion(temp.db)).toBe(37);
     const indexes = temp.db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'api_errors' ORDER BY name",

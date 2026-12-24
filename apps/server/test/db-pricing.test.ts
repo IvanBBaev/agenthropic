@@ -11,10 +11,10 @@ describe('loadPricing (WP-C1 seed read path)', () => {
     temp = undefined;
   });
 
-  it('returns the full 55-row table (5 seed models + 2 from migration 18 + 1 each from migrations 19, 24, 25 and 36, x 5 buckets)', () => {
+  it('returns the full 65-row table (5 seed models + 2 from migration 18 + 1 each from migrations 19, 24, 25 and 36 + 2 from migration 37, x 5 buckets)', () => {
     temp = createMigratedTempDb();
     const pricing = loadPricing(temp.db);
-    expect(pricing).toHaveLength(55);
+    expect(pricing).toHaveLength(65);
   });
 
   it('prices a claude-haiku-5-5 message up to 100k prompt tokens and halts one over (migration 25, D1)', () => {
@@ -71,7 +71,7 @@ describe('loadPricing (WP-C1 seed read path)', () => {
     // 1M input @ $4 + 100k output @ $20 + 5M cache_read @ $0.2 + 1M 5m write @ $5
     // + 500k 1h write @ $8 = 4 + 2 + 1 + 5 + 4 = 16.
     expect(computeCostUsd(usage, pricing)).toBeCloseTo(16, 10);
-    expect(() => computeCostUsd([{ ...usage[0]!, model: 'claude-opus-5-6' }], pricing)).toThrow(
+    expect(() => computeCostUsd([{ ...usage[0]!, model: 'claude-example-1' }], pricing)).toThrow(
       /unknown model id/,
     );
   });

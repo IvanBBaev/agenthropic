@@ -34,9 +34,9 @@
  *
  *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for THIRTY-ONE of the thirty-six migrations - ids 1-6, 8, 9,
+ *   checksum for THIRTY-TWO of the thirty-seven migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33, 34, 35 and 36. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   33, 34, 35, 36 and 37. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -134,6 +134,10 @@
  * like migrations 18-20, 24 and 25, and was measured identical under tsx and
  * vitest (c8778ebc62867b0f1117695b9119df0ebb498a19a1540d83798cc9f32c7a5783)
  * on the day it was written.
+ * Migration 37 (`model-pricing-opus-5-6-sonnet-5-6`, appended 2026-12-24) is
+ * the same shape with ten rows and was measured identical under tsx and vitest
+ * (67f9faa7c881174c7990a097d4771bb93578029be251145a3f563a0a4d5bb69f) on the
+ * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
  *
@@ -439,6 +443,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 36,
     name: 'model-pricing-fable-5-2',
     checksum: 'c8778ebc62867b0f1117695b9119df0ebb498a19a1540d83798cc9f32c7a5783',
+  },
+  {
+    id: 37,
+    name: 'model-pricing-opus-5-6-sonnet-5-6',
+    checksum: '67f9faa7c881174c7990a097d4771bb93578029be251145a3f563a0a4d5bb69f',
   },
 ];
 
