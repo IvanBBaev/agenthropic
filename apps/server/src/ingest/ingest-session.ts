@@ -13,11 +13,13 @@
  * (`pricedCte`) already treats them, so "no silent $0" is kept on the read
  * side instead of by withholding the session.
  *
- * What still refuses before any write: a malformed pricing table, and a
- * tiered model's prompt over its seeded base tier - the read path cannot tell
- * such a row from a base-tier one, so storing it would price it at the lower
- * tier (migration 25). Both throw PricingError while the database is still
- * untouched.
+ * A long prompt of a tiered model is stored too, flagged `long_prompt`
+ * (migration 38), and priced at the long-prompt rate or counted unpriced when
+ * there is none.
+ *
+ * What still refuses before any write: a transcript the parser rejects, and a
+ * malformed pricing table (PricingError). Both throw while the database is
+ * still untouched.
  *
  * The two steps after the gate are the WP-IN6 / WP-IN7 pair, and the split is
  * the point:
@@ -131,8 +133,7 @@ export function ingestSession(substrate: SessionSubstrate, deps: IngestDeps): In
     const parsed = parseSession(substrate);
 
     // Price BEFORE opening a transaction: what still throws here (a malformed
-    // pricing table, a tiered prompt over its base tier) must leave no partial
-    // rows. Moving this call inside the transaction breaks that invariant.
+    // pricing table) must leave no partial rows. Moving this call inside the transaction breaks that invariant.
     const whole = priceUsage(parsed.usage, deps.pricing);
 
     const now = deps.now ?? ((): string => new Date().toISOString());

@@ -32,7 +32,17 @@ export function pricedCte(where = ''): string {
         -- non-negative number resolves to NULL (unpriced) rather than to a
         -- negative, infinite or text-coerced dollar figure. It never falls
         -- back to an older row - that would price at a rate no longer in force.
+        -- A row flagged long_prompt is charged at the long-prompt rate of that
+        -- same dated row, under the same validity rule; with none recorded it
+        -- is unpriced, never charged at the base rate.
         SELECT CASE
+          WHEN tu.long_prompt = 1 THEN
+            CASE
+              WHEN typeof(mp.usd_per_mtok_long) IN ('integer', 'real')
+                AND mp.usd_per_mtok_long >= 0
+                AND mp.usd_per_mtok_long < 9e999
+              THEN mp.usd_per_mtok_long
+            END
           WHEN typeof(mp.usd_per_mtok) IN ('integer', 'real')
             AND mp.usd_per_mtok >= 0
             AND mp.usd_per_mtok < 9e999
@@ -63,6 +73,38 @@ export function pricedCte(where = ''): string {
 // LEFT JOIN onto a GROUP BY (sessionSummarySelect) or a per-session
 // statement with no outer query (getGlobalDag's usage cache).
 export const PRICED_CTE = pricedCte();
+
+/** The two rates of one dated pricing row; null where none usable is recorded. */
+export interface TierRates {
+  readonly base: number | null;
+  /** For the tokens of requests over the model's base prompt tier. */
+  readonly long: number | null;
+}
+
+/**
+ * The money rule of the CTE above, for a sum read from a rollup: `longTokens`
+ * of `tokens` belong to long prompts and take the long rate, the rest take the
+ * base rate, and tokens whose rate is missing contribute $0 and are counted as
+ * unpriced. `rates` is null when no dated row was in force at all.
+ */
+export function priceTokens(
+  tokens: number,
+  longTokens: number,
+  rates: TierRates | null,
+): { tokens: number; costUsd: number; unpricedTokens: number } {
+  const priced = { tokens, costUsd: 0, unpricedTokens: 0 };
+  for (const [part, rate] of [
+    [tokens - longTokens, rates?.base ?? null],
+    [longTokens, rates?.long ?? null],
+  ] as const) {
+    if (rate === null) {
+      priced.unpricedTokens += part;
+    } else {
+      priced.costUsd += (part * rate) / 1000000;
+    }
+  }
+  return priced;
+}
 
 /** USD over PRICED rows only - unpriced rows contribute $0, never a guess. */
 export const COST_USD = `SUM(CASE WHEN rate IS NOT NULL THEN tokens * rate / 1000000.0 ELSE 0 END)`;

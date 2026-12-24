@@ -108,6 +108,7 @@ interface RollupRow {
   readonly day: string;
   readonly rate_effective_from: string;
   readonly tokens: number;
+  readonly long_tokens: number;
   readonly row_count: number;
 }
 
@@ -116,6 +117,7 @@ interface UsageRowShape {
   readonly model: string;
   readonly bucket: string;
   readonly tokens: number;
+  readonly long_prompt: number;
   readonly occurred_at: string | null;
 }
 
@@ -156,6 +158,7 @@ const ORACLE_SQL = `
            ''
          ) AS rate_effective_from,
          SUM(u.tokens) AS tokens,
+         SUM(u.tokens * u.long_prompt) AS long_tokens,
          COUNT(*)      AS row_count
     FROM token_usage u
    GROUP BY 1, 2, 3, 4, 5
@@ -169,7 +172,8 @@ function scanRollup(db: SqliteDatabase): RollupRow[] {
 function readRollup(db: SqliteDatabase): RollupRow[] {
   return db
     .prepare(
-      `SELECT session_id, model, bucket, day, rate_effective_from, tokens, row_count
+      `SELECT session_id, model, bucket, day, rate_effective_from, tokens,
+              long_tokens, row_count
          FROM token_usage_rollup
         ORDER BY 1, 2, 3, 4, 5`,
     )
@@ -228,6 +232,12 @@ function diffRollup(scan: readonly RollupRow[], stored: readonly RollupRow[]): s
           `scan=${String(expected.tokens)}`,
       );
     }
+    if (actual.long_tokens !== expected.long_tokens) {
+      diffs.push(
+        `long_tokens differ at ${key}: rollup=${String(actual.long_tokens)}, ` +
+          `scan=${String(expected.long_tokens)}`,
+      );
+    }
     if (actual.row_count !== expected.row_count) {
       diffs.push(
         `row_count differs at ${key}: rollup=${String(actual.row_count)}, ` +
@@ -283,13 +293,16 @@ function expectRollupMatchesScan(db: SqliteDatabase): RollupRow[] {
  */
 function scanRollupInJs(db: SqliteDatabase): RollupRow[] {
   const usage = db
-    .prepare('SELECT session_id, model, bucket, tokens, occurred_at FROM token_usage')
+    .prepare('SELECT session_id, model, bucket, tokens, long_prompt, occurred_at FROM token_usage')
     .all() as UsageRowShape[];
   const rates = db
     .prepare('SELECT model, bucket, effective_from FROM model_pricing')
     .all() as RateRowShape[];
 
-  const groups = new Map<string, { key: string[]; tokens: number; rowCount: number }>();
+  const groups = new Map<
+    string,
+    { key: string[]; tokens: number; longTokens: number; rowCount: number }
+  >();
   for (const row of usage) {
     const day = row.occurred_at === null ? 'unknown' : row.occurred_at.slice(0, 10);
     let rate = '';
@@ -311,9 +324,15 @@ function scanRollupInJs(db: SqliteDatabase): RollupRow[] {
     const mapKey = key.join('\u0000');
     const existing = groups.get(mapKey);
     if (existing === undefined) {
-      groups.set(mapKey, { key, tokens: row.tokens, rowCount: 1 });
+      groups.set(mapKey, {
+        key,
+        tokens: row.tokens,
+        longTokens: row.tokens * row.long_prompt,
+        rowCount: 1,
+      });
     } else {
       existing.tokens += row.tokens;
+      existing.longTokens += row.tokens * row.long_prompt;
       existing.rowCount += 1;
     }
   }
@@ -326,6 +345,7 @@ function scanRollupInJs(db: SqliteDatabase): RollupRow[] {
       day: group.key[3] ?? '',
       rate_effective_from: group.key[4] ?? '',
       tokens: group.tokens,
+      long_tokens: group.longTokens,
       row_count: group.rowCount,
     }))
     .sort((a, b) => {
@@ -416,13 +436,18 @@ interface UsageInput {
   readonly messageId?: string;
 }
 
-/** Raw-SQL ledger write: this suite tests STORAGE, not one writer. */
+/**
+ * Raw-SQL ledger write: this suite tests STORAGE, not one writer. Every third
+ * row is a long prompt (migration 38), so each property below also holds the
+ * `long_tokens` column to the ledger.
+ */
 function addUsage(db: SqliteDatabase, input: UsageInput): number {
   messageSeq += 1;
   const info = db
     .prepare(
-      `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, occurred_at)
-       VALUES (?, NULL, ?, ?, ?, ?, ?)`,
+      `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens,
+                                long_prompt, occurred_at)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       input.sessionId ?? SESSION,
@@ -430,6 +455,7 @@ function addUsage(db: SqliteDatabase, input: UsageInput): number {
       input.model ?? MODEL,
       input.bucket ?? 'input',
       input.tokens,
+      messageSeq % 3 === 0 ? 1 : 0,
       input.occurredAt,
     );
   return Number(info.lastInsertRowid);
@@ -769,7 +795,7 @@ describe('migration 16 - token_usage_rollup equals a direct grouped scan', () =>
 
       const scan = expectRollupMatchesScan(db);
       // The pre-savepoint INSERT survived, at its original token count.
-      expect(scan.filter((row) => row.day === '2026-07-01')).toEqual([
+      expect(scan.filter((row) => row.day === '2026-07-01')).toMatchObject([
         {
           session_id: SESSION,
           model: MODEL,

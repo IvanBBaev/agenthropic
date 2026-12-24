@@ -12,7 +12,7 @@ import {
 } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { readBranchCosts } from './cost-branches';
-import { COST_USD, pricedCte } from './shared';
+import { COST_USD, type TierRates, priceTokens, pricedCte } from './shared';
 import { type HonestyRow, toHonesty } from './sessions';
 
 /**
@@ -31,6 +31,8 @@ interface CostRollupRow {
   readonly day: string;
   readonly rate_effective_from: string;
   readonly tokens: number;
+  /** The part of `tokens` that came from requests over the base prompt tier. */
+  readonly long_tokens: number;
 }
 
 interface CostBucket {
@@ -52,6 +54,7 @@ interface CanonicalPriceRow {
   readonly model: string;
   readonly bucket: string;
   readonly usd_per_mtok: unknown;
+  readonly usd_per_mtok_long: unknown;
   readonly canonical_effective_from: string;
 }
 
@@ -98,16 +101,16 @@ function usableRate(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
-function readRateTable(db: SqliteDatabase): Map<string, number | null> {
+function readRateTable(db: SqliteDatabase): Map<string, TierRates> {
   const rows = db
     .prepare(
-      `SELECT model, bucket, usd_per_mtok,
+      `SELECT model, bucket, usd_per_mtok, usd_per_mtok_long,
               COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', effective_from), effective_from)
                 AS canonical_effective_from
          FROM model_pricing`,
     )
     .all() as CanonicalPriceRow[];
-  const rates = new Map<string, number | null>();
+  const rates = new Map<string, TierRates>();
   for (const row of rows) {
     const key = rateKey(row.model, row.bucket, row.canonical_effective_from);
     if (rates.has(key)) {
@@ -117,7 +120,10 @@ function readRateTable(db: SqliteDatabase): Map<string, number | null> {
           'Cost cannot be reported unambiguously; refusing to guess.',
       );
     }
-    rates.set(key, usableRate(row.usd_per_mtok));
+    rates.set(key, {
+      base: usableRate(row.usd_per_mtok),
+      long: usableRate(row.usd_per_mtok_long),
+    });
   }
   return rates;
 }
@@ -133,9 +139,9 @@ function readRateTable(db: SqliteDatabase): Map<string, number | null> {
  * spend as unknown and hide the broken table that caused it.
  */
 function rateFor(
-  rates: Map<string, number | null>,
+  rates: Map<string, TierRates>,
   row: Pick<CostRollupRow, 'model' | 'bucket' | 'rate_effective_from'>,
-): number | null {
+): TierRates {
   const rate = rates.get(rateKey(row.model, row.bucket, row.rate_effective_from));
   if (rate === undefined) {
     throw new Error(
@@ -215,6 +221,7 @@ interface PricingFingerprintRow {
   readonly model: string;
   readonly bucket: string;
   readonly usd_per_mtok: number;
+  readonly usd_per_mtok_long: number | null;
   readonly effective_from: string;
 }
 
@@ -399,7 +406,7 @@ function costSummaryStateKey(db: SqliteDatabase): string {
 export function pricingFingerprint(db: SqliteDatabase): string {
   const pricing = db
     .prepare(
-      `SELECT model, bucket, usd_per_mtok, effective_from
+      `SELECT model, bucket, usd_per_mtok, usd_per_mtok_long, effective_from
        FROM model_pricing
        ORDER BY model, bucket, effective_from`,
     )
@@ -513,7 +520,7 @@ export function getCostSummary(
   // summation order (above) without adding a sorter.
   const rollup = db
     .prepare(
-      `SELECT session_id, model, bucket, day, rate_effective_from, tokens
+      `SELECT session_id, model, bucket, day, rate_effective_from, tokens, long_tokens
          FROM token_usage_rollup
         ORDER BY session_id, model, bucket, day, rate_effective_from`,
     )
@@ -554,10 +561,7 @@ export function getCostSummary(
     // NULL rate. Those tokens are surfaced as unpriced and contribute $0; they
     // are never guessed at, and never dropped.
     const rate = row.rate_effective_from === '' ? null : rateFor(rates, row);
-    const add: CostBucket =
-      rate === null
-        ? { tokens: row.tokens, costUsd: 0, unpricedTokens: row.tokens }
-        : { tokens: row.tokens, costUsd: (row.tokens * rate) / 1000000, unpricedTokens: 0 };
+    const add: CostBucket = priceTokens(row.tokens, row.long_tokens, rate);
     const slug = slugBySession.get(row.session_id) ?? null;
     const inProject = filter.project === undefined || slug === filter.project;
     if (windowed) {

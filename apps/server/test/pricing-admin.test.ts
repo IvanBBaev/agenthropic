@@ -129,7 +129,15 @@ describe('setPricingRates', () => {
       effectiveFrom: seedInstant,
       rates: { output: 12 },
     });
-    expect(result.written).toEqual([{ bucket: 'output', usdPerMtok: 12, previousUsdPerMtok: 10 }]);
+    expect(result.written).toEqual([
+      {
+        bucket: 'output',
+        usdPerMtok: 12,
+        previousUsdPerMtok: 10,
+        usdPerMtokLong: null,
+        previousUsdPerMtokLong: null,
+      },
+    ]);
     expect(listPricing(db, 'claude-sonnet-5-5')[0]?.rates.output).toBe(12);
     expect(listPricingAudit(db)[0]).toMatchObject({ previousUsdPerMtok: 10, note: null });
   });

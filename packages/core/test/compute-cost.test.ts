@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { computeCostUsd, dedupeUsageByMessageId, priceUsage, PricingError } from '../src/index';
+import {
+  computeCostUsd,
+  dedupeUsageByMessageId,
+  hasLongPromptRate,
+  isLongPrompt,
+  priceUsage,
+  PricingError,
+} from '../src/index';
 import type { DedupedUsage, PricingEntry, TokenBuckets } from '../src/index';
 
 const EPOCH = '2020-01-01T00:00:00.000Z';
@@ -189,30 +196,27 @@ describe('computeCostUsd', () => {
   });
 
   /**
-   * claude-haiku-5-5 is tiered by prompt length (pricing page, fetched
-   * 2026-10-30); model_pricing holds only its <= 100k tier (migration 25), so a
-   * request over 100,000 prompt tokens must halt, never price at tier 1.
+   * claude-haiku-5-5 is tiered by prompt length: a request over 100,000 prompt
+   * tokens is charged at the long-prompt rate, whole.
    */
-  describe('claude-haiku-5-5 base-tier prompt limit (owner decision D1)', () => {
-    function haiku55Pricing(): PricingEntry[] {
-      return [
-        { model: 'claude-haiku-5-5', bucket: 'input', usdPerMtok: 0.1, effectiveFrom: EPOCH },
-        { model: 'claude-haiku-5-5', bucket: 'output', usdPerMtok: 0.5, effectiveFrom: EPOCH },
-        { model: 'claude-haiku-5-5', bucket: 'cache_read', usdPerMtok: 0.01, effectiveFrom: EPOCH },
-        {
-          model: 'claude-haiku-5-5',
-          bucket: 'cache_write_5m',
-          usdPerMtok: 0.125,
-          effectiveFrom: EPOCH,
-        },
-        {
-          model: 'claude-haiku-5-5',
-          bucket: 'cache_write_1h',
-          usdPerMtok: 0.2,
-          effectiveFrom: EPOCH,
-        },
-      ];
-    }
+  describe('claude-haiku-5-5 long-prompt rate', () => {
+    const RATES = [
+      ['input', 0.1, 0.5],
+      ['output', 0.5, 2.5],
+      ['cache_read', 0.01, 0.05],
+      ['cache_write_5m', 0.125, 0.625],
+      ['cache_write_1h', 0.2, 1],
+    ] as const;
+    const haiku55Pricing = (): PricingEntry[] =>
+      RATES.map(([bucket, usdPerMtok, usdPerMtokLong]) => ({
+        model: 'claude-haiku-5-5',
+        bucket,
+        usdPerMtok,
+        usdPerMtokLong,
+        effectiveFrom: EPOCH,
+      }));
+    const baseOnly = (): PricingEntry[] =>
+      haiku55Pricing().map((entry) => ({ ...entry, usdPerMtokLong: null }));
     const haiku = (buckets: Partial<TokenBuckets>): DedupedUsage =>
       usage({ messageId: 'msg_haiku', model: 'claude-haiku-5-5' }, buckets);
 
@@ -242,25 +246,57 @@ describe('computeCostUsd', () => {
       expect(computeCostUsd([entry], haiku55Pricing())).toBeCloseTo(0.005075, 12);
     });
 
-    it('halts a prompt of 100,001 tokens instead of pricing it at the base tier', () => {
-      const entry = haiku({ input: 1, cacheRead: 100_000, output: 500 });
-      expect(() => computeCostUsd([entry], haiku55Pricing())).toThrow(PricingError);
-      expect(() => computeCostUsd([entry], haiku55Pricing())).toThrow(
-        /"claude-haiku-5-5" \(message "msg_haiku"\): prompt of 100001 tokens .* exceeds the 100000-token base tier/,
-      );
+    it('prices every bucket of a 100,001-token prompt at the long-prompt rate, output included', () => {
+      // 1 input ($0.0000005) + 80k cache read ($0.004) + 10k 5m write ($0.00625)
+      // + 10k 1h write ($0.01) + 1k output ($0.0025) = $0.0227505
+      const entry = haiku({
+        input: 1,
+        cacheRead: 80_000,
+        cacheWrite5m: 10_000,
+        cacheWrite1h: 10_000,
+        output: 1_000,
+      });
+      expect(computeCostUsd([entry], haiku55Pricing())).toBeCloseTo(0.0227505, 12);
+    });
+
+    it('judges each request on its own, never the sum', () => {
+      const small = haiku({ input: 60_000 });
+      const other = { ...small, messageId: 'msg_other' };
+      expect(computeCostUsd([small, other], haiku55Pricing())).toBeCloseTo(0.012, 12);
     });
 
     it('counts every cache bucket toward the prompt, but not output', () => {
-      // Each input bucket alone pushes the prompt over the limit...
       for (const bucket of ['input', 'cacheRead', 'cacheWrite5m', 'cacheWrite1h'] as const) {
-        expect(() => computeCostUsd([haiku({ [bucket]: 100_001 })], haiku55Pricing())).toThrow(
-          PricingError,
-        );
+        expect(isLongPrompt('claude-haiku-5-5', haiku({ [bucket]: 100_001 }).usage)).toBe(true);
+        expect(isLongPrompt('claude-haiku-5-5', haiku({ [bucket]: 100_000 }).usage)).toBe(false);
       }
-      // ...while a large output on a small prompt is still base tier.
       expect(
         computeCostUsd([haiku({ input: 1_000, output: 200_000 })], haiku55Pricing()),
       ).toBeCloseTo(0.1001, 12);
+    });
+
+    it('never charges a long prompt at the base rate when the row has no long-prompt rate', () => {
+      const entry = haiku({ input: 100_001, output: 9 });
+      expect(() => computeCostUsd([entry], baseOnly())).toThrow(PricingError);
+      expect(() => computeCostUsd([entry], baseOnly())).toThrow(
+        /no long-prompt rate, and the prompt of message "msg_haiku" is over the base tier/,
+      );
+      expect(priceUsage([entry], baseOnly())).toEqual({ costUsd: 0, unpricedTokens: 100_010 });
+    });
+
+    it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+      'rejects a long-prompt rate of %s',
+      (usdPerMtokLong) => {
+        const pricing = haiku55Pricing().map((entry) => ({ ...entry, usdPerMtokLong }));
+        expect(() => priceUsage([haiku({ input: 1 })], pricing)).toThrow(
+          /usdPerMtokLong must be a non-negative finite number/,
+        );
+      },
+    );
+
+    it('names the tiered models', () => {
+      expect(hasLongPromptRate('claude-haiku-5-5')).toBe(true);
+      expect(hasLongPromptRate('claude-sonnet-5')).toBe(false);
     });
 
     it('leaves untiered models unlimited', () => {
@@ -302,14 +338,6 @@ describe('priceUsage (R2 - the ingest-side price never halts on a missing price)
   it('counts a bucket whose only rate is not yet effective at the usage timestamp', () => {
     const priced = priceUsage([usage({}, { input: 42 })], sonnetPricing('2027-01-01T00:00:00Z'));
     expect(priced).toEqual({ costUsd: 0, unpricedTokens: 42 });
-  });
-
-  it('still halts a tiered prompt over its seeded base tier - the read path could not tell it apart', () => {
-    const pricing: PricingEntry[] = [
-      { model: 'claude-haiku-5-5', bucket: 'input', usdPerMtok: 0.1, effectiveFrom: EPOCH },
-    ];
-    const entry = usage({ model: 'claude-haiku-5-5' }, { input: 100_001 });
-    expect(() => priceUsage([entry], pricing)).toThrow(/exceeds the 100000-token base tier/);
   });
 
   it('still halts on a malformed pricing table', () => {

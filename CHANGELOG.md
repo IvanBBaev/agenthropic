@@ -97,6 +97,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Rates for `claude-opus-5-6` and `claude-sonnet-5-6`** (migration 37), in the same way:
   input 4 and 2, output 20 and 10, cache read 0.20 and 0.10, cache write 5 and 2.50 for 5
   minutes, 8 and 4 for 1 hour.
+- **Long-prompt rates for `claude-haiku-5-5`** (migration 38). Anthropic charges a request
+  whose prompt is over 100,000 tokens at a second set of rates, output included. Until now
+  only the first set was stored, and one such request kept its whole session out of the
+  dashboard. It is now stored and priced at its own rates (USD per million tokens: input
+  0.50, output 2.50, cache read 0.05, cache write 0.625 for 5 minutes and 1 for 1 hour).
+  Sessions refused for this reason are read again on the next start. Without a long-prompt
+  rate the tokens are reported as unpriced, never charged at the lower rate. The `pricing`
+  CLI takes the second rate as `--input-long`, `--output-long`, `--cache-read-long`,
+  `--cache-write-5m-long` and `--cache-write-1h-long`, and shows it in `list` and `audit`.
 
 ### Changed
 

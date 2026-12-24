@@ -30,9 +30,9 @@
  *
  * NO GUESSING WHEN THE TABLES DISAGREE. The two rollups are maintained by
  * separate triggers over the same ledger, so they must list the same groups
- * with the same token totals. Every group is checked while it is walked - in
- * scope or not - and on the first mismatch the whole breakdown is WITHHELD:
- * this read returns null, and the summary serves `branches: null`. One of the
+ * with the same token totals, long-prompt tokens included. Every group is
+ * checked while it is walked - in scope or not - and on the first mismatch the
+ * whole breakdown is WITHHELD: this read returns null, and the summary serves `branches: null`. One of the
  * two tables is wrong and nothing here can say which, so there is no
  * per-branch figure to stand behind, and pricing whatever the branch table
  * holds would hide the broken table behind plausible numbers. The ledger
@@ -61,6 +61,7 @@
  */
 import type { BranchBreakdownDto, CostTotalsDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
+import { type TierRates, priceTokens } from './shared';
 
 /** The four columns the two rollups share: one group of usage. */
 interface UsageGroup {
@@ -74,12 +75,14 @@ interface UsageGroup {
 export interface RatedRollupRow extends UsageGroup {
   readonly rate_effective_from: string;
   readonly tokens: number;
+  readonly long_tokens: number;
 }
 
 interface BranchRollupRow extends UsageGroup {
   /** '' is the table's encoding of "no branch recorded". */
   readonly git_branch: string;
   readonly tokens: number;
+  readonly long_tokens: number;
 }
 
 export interface BranchCostsInput {
@@ -93,7 +96,7 @@ export interface BranchCostsInput {
    */
   readonly rateOf: (
     row: Pick<RatedRollupRow, 'model' | 'bucket' | 'rate_effective_from'>,
-  ) => number | null;
+  ) => TierRates | null;
   /** A session's project slug; null when it has none or has no session row. */
   readonly projectOf: (sessionId: string) => string | null;
   /** Is usage of this session on this day inside the scope being summarized? */
@@ -102,11 +105,13 @@ export interface BranchCostsInput {
   readonly branchN: number;
 }
 
-/** One priced amount: some tokens of one branch at one rate. */
+/** One priced amount: some tokens of one branch under one dated pricing row. */
 interface Term {
   readonly gitBranch: string;
   readonly tokens: number;
-  readonly rate: number | null;
+  /** The part of `tokens` that came from long prompts. */
+  readonly longTokens: number;
+  readonly rate: TierRates | null;
 }
 
 interface BranchBucket {
@@ -137,12 +142,20 @@ function takeGroup<T extends UsageGroup>(
   return rows.slice(start, end);
 }
 
-function sumTokens(rows: ReadonlyArray<{ readonly tokens: number }>): number {
-  let total = 0;
+type Amount = Pick<BranchRollupRow, 'tokens' | 'long_tokens'>;
+
+function sumAmounts(rows: readonly Amount[]): Amount {
+  let tokens = 0;
+  let longTokens = 0;
   for (const row of rows) {
-    total += row.tokens;
+    tokens += row.tokens;
+    longTokens += row.long_tokens;
   }
-  return total;
+  return { tokens, long_tokens: longTokens };
+}
+
+function sameAmount(a: Amount, b: Amount): boolean {
+  return a.tokens === b.tokens && a.long_tokens === b.long_tokens;
 }
 
 /**
@@ -164,7 +177,8 @@ const LEDGER_SLICE_SQL = `
             ORDER BY strftime('%Y-%m-%dT%H:%M:%fZ', mp.effective_from) DESC
             LIMIT 1
          ), '') AS rate_effective_from,
-         SUM(tu.tokens) AS tokens
+         SUM(tu.tokens) AS tokens,
+         SUM(tu.tokens * tu.long_prompt) AS long_tokens
     FROM token_usage tu
    WHERE tu.session_id = ?
      AND tu.model = ?
@@ -179,6 +193,7 @@ interface LedgerSliceRow {
   readonly git_branch: string;
   readonly rate_effective_from: string;
   readonly tokens: number;
+  readonly long_tokens: number;
 }
 
 /**
@@ -196,11 +211,13 @@ function splitFromLedger(
   const slice = db
     .prepare(LEDGER_SLICE_SQL)
     .all(group.session_id, group.model, group.bucket, group.day) as LedgerSliceRow[];
-  const perBranch = new Map<string, number>();
-  const perRate = new Map<string, number>();
+  const perBranch = new Map<string, Amount>();
+  const perRate = new Map<string, Amount>();
+  const none: Amount = { tokens: 0, long_tokens: 0 };
   for (const row of slice) {
-    perBranch.set(row.git_branch, (perBranch.get(row.git_branch) ?? 0) + row.tokens);
-    perRate.set(row.rate_effective_from, (perRate.get(row.rate_effective_from) ?? 0) + row.tokens);
+    const { git_branch: branch, rate_effective_from: rate } = row;
+    perBranch.set(branch, sumAmounts([perBranch.get(branch) ?? none, row]));
+    perRate.set(rate, sumAmounts([perRate.get(rate) ?? none, row]));
   }
   // Compared as one serialized value. The slice is ordered by branch, as the
   // branch rows are, so `perBranch` lists them in the same sequence; the rates
@@ -211,8 +228,8 @@ function splitFromLedger(
     perRate.size,
   ]);
   const expected = JSON.stringify([
-    branchRows.map((row) => [row.git_branch, row.tokens]),
-    rateRows.map((row) => row.tokens),
+    branchRows.map((row) => [row.git_branch, sumAmounts([row])]),
+    rateRows.map((row) => sumAmounts([row])),
     rateRows.length,
   ]);
   return seen === expected ? slice : null;
@@ -246,7 +263,7 @@ export function readBranchCosts(
   // the `rollup` rows it is walked against.
   const branchTable = db
     .prepare(
-      `SELECT session_id, model, bucket, day, git_branch, tokens
+      `SELECT session_id, model, bucket, day, git_branch, tokens, long_tokens
          FROM token_usage_branch_rollup
         ORDER BY session_id, model, bucket, day, git_branch`,
     )
@@ -280,8 +297,7 @@ export function readBranchCosts(
     }
     // Unpriced tokens contribute $0 and are counted as unpriced - never
     // guessed at and never dropped, the rule of every cost figure here.
-    const costUsd = term.rate === null ? 0 : (term.tokens * term.rate) / 1000000;
-    const unpricedTokens = term.rate === null ? term.tokens : 0;
+    const { costUsd, unpricedTokens } = priceTokens(term.tokens, term.longTokens, term.rate);
     bucket.tokens += term.tokens;
     bucket.costUsd += costUsd;
     bucket.unpricedTokens += unpricedTokens;
@@ -302,7 +318,7 @@ export function readBranchCosts(
     branchIndex += branchRows.length;
     // An absent group sums to 0 over no rows, so it is told apart from a
     // group of zero-token rows by its row count, not by its total.
-    if (branchRows.length === 0 || sumTokens(branchRows) !== sumTokens(rateRows)) {
+    if (branchRows.length === 0 || !sameAmount(sumAmounts(branchRows), sumAmounts(rateRows))) {
       return null;
     }
     if (!input.inScope(group.session_id, group.day)) {
@@ -311,7 +327,12 @@ export function readBranchCosts(
     if (rateRows.length === 1) {
       const rate = rateOf(group);
       for (const row of branchRows) {
-        add(group.session_id, { gitBranch: row.git_branch, tokens: row.tokens, rate });
+        add(group.session_id, {
+          gitBranch: row.git_branch,
+          tokens: row.tokens,
+          longTokens: row.long_tokens,
+          rate,
+        });
       }
     } else if (branchRows.length === 1) {
       for (const branch of branchRows) {
@@ -319,6 +340,7 @@ export function readBranchCosts(
           add(group.session_id, {
             gitBranch: branch.git_branch,
             tokens: row.tokens,
+            longTokens: row.long_tokens,
             rate: rateOf(row),
           });
         }
@@ -332,6 +354,7 @@ export function readBranchCosts(
         add(group.session_id, {
           gitBranch: row.git_branch,
           tokens: row.tokens,
+          longTokens: row.long_tokens,
           rate: rateOf({ ...group, ...row }),
         });
       }

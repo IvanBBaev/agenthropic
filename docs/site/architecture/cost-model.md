@@ -334,6 +334,15 @@ enforces it. Two honest departures from the CD-4 sketch:
   over-limit row is ever stored. Real tier-2 pricing needs a tier dimension (DAT-1/DAT-4
   follow-up), not a row.
 
+  _Amended 2026-12-24 (R2b):_ **migration 38 adds that dimension**, and an over-100k request
+  is now priced. `model_pricing.usd_per_mtok_long` holds the long-prompt rate on the same
+  dated row as the base rate, so both resolve by one lookup. Ingest, the last place that sees
+  a whole prompt, sets `token_usage.long_prompt` on all five rows of such a message, and both
+  rollups carry the flagged part of their sum as `long_tokens`. The dollars of a group are
+  `(tokens − long_tokens) × usd_per_mtok + long_tokens × usd_per_mtok_long`. The seeded long
+  rates are the page's: 0.50 / 2.50 / 0.05 / 0.625 / 1. A row without a long rate never falls
+  back to the base rate: those tokens are stored, contribute `$0` and are counted unpriced.
+
   _Amended 2026-11-08 (R2):_ an unpriced model no longer halts ingest. The ingest path
   now prices through `priceUsage` (same file), which returns the dollar figure **and** the
   count of tokens no row in force covers, instead of throwing on an unknown model id or a
@@ -398,6 +407,10 @@ The CLI resolves the database the way the server does (`DASHBOARD_DB_PATH`, else
 - **A model with no rate needs all five.** `set` refuses a partial set for a model with no
   rows at all, because a half-priced model shows some buckets as `$0` with nothing saying
   why. A model that already has rates takes any subset.
+- **A model with a long-prompt tier needs both rates of a bucket** _(migration 38)_. For
+  `claude-haiku-5-5` each rate flag has a `-long` twin (`--input 0.1 --input-long 0.5`), and
+  `set` refuses one without the other. For every other model a `-long` flag is refused,
+  because nothing would ever be charged at it.
 - **The same instant corrects; a later instant adds.** `set` at an `effective_from` that
   already has a row replaces that rate, and the audit row records the old value. A later
   instant adds a new dated row, and the earlier rate stays in force for earlier messages.
@@ -521,8 +534,9 @@ ground-truth tokens × dated price" (development plan §3, Phase 4 exit gate), a
 > missing bucket rate. It prices through `priceUsage`, stores the session, and counts the
 > uncovered tokens as unpriced — the replay logs a `tokens have no price row in force`
 > warning and the Cost page names the models in a banner. The halt gate now covers only a
-> malformed pricing table (a negative or non-finite rate) and a `claude-haiku-5-5` request
-> over its 100,000-token base tier; both still mean no row is written.
+> malformed pricing table (a negative or non-finite rate), which still means no row is
+> written. (Until migration 38, 2026-12-24, it also covered a `claude-haiku-5-5` request over
+> its 100,000-token base tier.)
 > `GET /api/sessions/:id/cost-analysis` still calls `computeCostUsd` and still answers
 > `422` on an unknown model.
 

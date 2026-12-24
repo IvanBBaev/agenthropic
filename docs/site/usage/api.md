@@ -886,7 +886,9 @@ different answers.
 **AMENDED 2026-11-08 (R2).** "An absent price halts" now applies to this endpoint only.
 Ingest prices through `priceUsage` instead of `computeCostUsd`: a session whose model has
 no row is stored, and its tokens appear as `unpricedTokens` in every rollup above. Only a
-malformed pricing table or an over-tier `claude-haiku-5-5` request still halts ingest.
+malformed pricing table still halts ingest. *(Amended 2026-12-24, migration 38: an
+over-100k-token `claude-haiku-5-5` request no longer does. It is stored and priced at its own
+long-prompt rate, or counted in `unpricedTokens` when that rate is missing.)*
 
 **AMENDED 2026-09-30 (owner decisions D13(a), D18(a)).** Two names in the second bullet above
 describe things that were never built and now will not be. There is no `PricingProvider`

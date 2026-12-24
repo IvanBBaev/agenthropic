@@ -39,8 +39,8 @@ import type { SubstrateProvider } from '../src/api/substrate-provider';
 import {
   createMigratedTempDb,
   insertSession,
-  OVER_TIER_REASON,
-  overTierLine,
+  poisonLines,
+  REFUSED_REASON,
   TEST_TOKEN,
   type TempDb,
 } from './helpers';
@@ -347,9 +347,7 @@ describe('end to end: a corpus session that cannot be priced', () => {
     runMigrations(db);
     db.close();
 
-    // Every prompt pushed past the tiered model's seeded base tier - the halt
-    // gate refuses the session on every pass. (Since R2 a model with no price
-    // row is stored and counted unpriced, so it no longer serves as poison.)
+    // One message with two models: a corrupted transcript, refused on every pass.
     const fixture = getFixture('flat-tool-use');
     const sessionId = fixture.files
       .find((f) => !f.relativePath.includes('/'))!
@@ -360,7 +358,7 @@ describe('end to end: a corpus session that cannot be priced', () => {
         : f.relativePath;
       const abs = join(corpusRoot, SLUG, rel);
       mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, f.lines.map(overTierLine).join('\n') + '\n');
+      writeFileSync(abs, poisonLines(f.lines).join('\n') + '\n');
     }
 
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -382,12 +380,12 @@ describe('end to end: a corpus session that cannot be priced', () => {
       expect(failing.statusCode).toBe(409);
       const failingBody = failing.json<SessionRejectedErrorDto>();
       expect(failingBody.code).toBe('ingest-failing');
-      expect(failingBody.reason).toMatch(OVER_TIER_REASON);
+      expect(failingBody.reason).toMatch(REFUSED_REASON);
       // Corpus-relative at most: the temp directory never reaches the body.
       expect(JSON.stringify(failingBody)).not.toContain(dir);
 
       // The cost analysis reads the corpus, where the session IS: it must give
-      // the same answer, not its own 422 for the price ingest already reports.
+      // the same answer, not its own 422 for the fault ingest already reports.
       const analysis = await get(`/api/sessions/${sessionId}/cost-analysis`);
       expect(analysis.statusCode).toBe(409);
       expect(analysis.json<SessionRejectedErrorDto>().code).toBe('ingest-failing');

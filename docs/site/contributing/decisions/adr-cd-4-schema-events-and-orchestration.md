@@ -67,6 +67,11 @@ one new model id hid every token of every session that touched it. `$0` is still
 silent. `computeCostUsd` keeps the throwing contract for `GET /api/sessions/:id/cost-analysis`,
 and ingest still halts on a malformed pricing table or an over-tier request.)*
 
+*(Amended 2026-12-24: an over-tier request no longer halts ingest. Migration 38 stores the
+long-prompt rate beside the base rate and flags each usage row whose prompt is over the tier,
+so the read path prices it at its own rate, or counts it unpriced when that rate is missing.
+A malformed pricing table is the one pricing fault that still halts.)*
+
 *(Amended 2026-09-30, owner decision D19(a): the "flag on the row" in the table above is
 never set. `is_compaction_baseline` is documented as **reserved** — written as `0`, read
 by nothing — and the guarantee is met by repricing at analysis time in

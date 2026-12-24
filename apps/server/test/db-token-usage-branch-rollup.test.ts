@@ -47,6 +47,7 @@ interface BranchRollupRow {
   bucket: string;
   day: string;
   tokens: number;
+  long_tokens: number;
   row_count: number;
 }
 
@@ -57,6 +58,7 @@ interface LedgerRow {
   readonly model: string;
   readonly bucket: string;
   readonly tokens: number;
+  readonly long_prompt: number;
   readonly occurred_at: string | null;
 }
 
@@ -66,10 +68,21 @@ const keyOf = (row: BranchRollupRow): string =>
 const sorted = (rows: BranchRollupRow[]): BranchRollupRow[] =>
   [...rows].sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
 
+/**
+ * `column`, or the constant 0 on a database stopped before migration 38 added
+ * it: no row is a long prompt there. The seed tests below stop at 33.
+ */
+function since38(db: SqliteDatabase, table: string, column: string): string {
+  const columns = db.prepare(`SELECT name FROM pragma_table_info(?)`).pluck().all(table);
+  return columns.includes(column) ? column : '0';
+}
+
 function ledger(db: SqliteDatabase): LedgerRow[] {
+  const longPrompt = since38(db, 'token_usage', 'long_prompt');
   return db
     .prepare(
-      `SELECT id, session_id, git_branch, model, bucket, tokens, occurred_at
+      `SELECT id, session_id, git_branch, model, bucket, tokens, ${longPrompt} AS long_prompt,
+              occurred_at
          FROM token_usage ORDER BY id`,
     )
     .all() as LedgerRow[];
@@ -86,6 +99,7 @@ function groupLedgerInJs(db: SqliteDatabase): BranchRollupRow[] {
       bucket: row.bucket,
       day: row.occurred_at === null ? 'unknown' : row.occurred_at.slice(0, 10),
       tokens: row.tokens,
+      long_tokens: row.tokens * row.long_prompt,
       row_count: 1,
     };
     const group = groups.get(keyOf(candidate));
@@ -93,6 +107,7 @@ function groupLedgerInJs(db: SqliteDatabase): BranchRollupRow[] {
       groups.set(keyOf(candidate), candidate);
     } else {
       group.tokens += row.tokens;
+      group.long_tokens += row.tokens * row.long_prompt;
       group.row_count += 1;
     }
   }
@@ -100,10 +115,12 @@ function groupLedgerInJs(db: SqliteDatabase): BranchRollupRow[] {
 }
 
 function branchRollup(db: SqliteDatabase): BranchRollupRow[] {
+  const longTokens = since38(db, 'token_usage_branch_rollup', 'long_tokens');
   return sorted(
     db
       .prepare(
-        `SELECT session_id, git_branch, model, bucket, day, tokens, row_count
+        `SELECT session_id, git_branch, model, bucket, day, tokens,
+                ${longTokens} AS long_tokens, row_count
            FROM token_usage_branch_rollup`,
       )
       .all() as BranchRollupRow[],
@@ -117,7 +134,8 @@ function folded(
 ): unknown[] {
   return db
     .prepare(
-      `SELECT session_id, model, bucket, day, SUM(tokens) AS tokens, SUM(row_count) AS row_count
+      `SELECT session_id, model, bucket, day, SUM(tokens) AS tokens,
+              SUM(${since38(db, table, 'long_tokens')}) AS long_tokens, SUM(row_count) AS row_count
          FROM ${table}
         GROUP BY session_id, model, bucket, day
         ORDER BY session_id, model, bucket, day`,
@@ -156,13 +174,15 @@ interface NewUsage {
 
 let messageSeq = 0;
 
+/** Every third row is a long prompt (migration 38), so `long_tokens` is held to the ledger too. */
 function add(db: SqliteDatabase, usage: NewUsage): number {
   messageSeq += 1;
   const info = db
     .prepare(
       `INSERT INTO token_usage
-         (session_id, agent_id, message_id, model, bucket, tokens, occurred_at, git_branch)
-       VALUES (?, NULL, ?, ?, ?, ?, ?, ?)`,
+         (session_id, agent_id, message_id, model, bucket, tokens, long_prompt, occurred_at,
+          git_branch)
+       VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       usage.session ?? S1,
@@ -170,6 +190,7 @@ function add(db: SqliteDatabase, usage: NewUsage): number {
       usage.model ?? 'model-a',
       usage.bucket ?? 'input',
       usage.tokens,
+      messageSeq % 3 === 0 ? 1 : 0,
       usage.at === undefined ? '2026-05-05T10:00:00.000Z' : usage.at,
       usage.branch ?? null,
     );
@@ -522,17 +543,26 @@ describe('migration 33 - token_usage_branch_rollup, maintained by its triggers',
         );
       } else if (roll < 0.85) {
         const id = pick(ids);
-        const column = pick(['tokens', 'git_branch', 'model', 'occurred_at', 'session_id']);
+        const column = pick([
+          'tokens',
+          'long_prompt',
+          'git_branch',
+          'model',
+          'occurred_at',
+          'session_id',
+        ]);
         const value =
           column === 'tokens'
             ? Math.floor(next() * 40)
-            : column === 'git_branch'
-              ? pick(BRANCHES)
-              : column === 'model'
-                ? pick(MODELS)
-                : column === 'occurred_at'
-                  ? pick(TIMES)
-                  : pick(SESSIONS);
+            : column === 'long_prompt'
+              ? pick([0, 1])
+              : column === 'git_branch'
+                ? pick(BRANCHES)
+                : column === 'model'
+                  ? pick(MODELS)
+                  : column === 'occurred_at'
+                    ? pick(TIMES)
+                    : pick(SESSIONS);
         set(db, id, column, value);
         seen.add(column);
       } else {
@@ -548,6 +578,7 @@ describe('migration 33 - token_usage_branch_rollup, maintained by its triggers',
     expect([...seen].sort()).toEqual([
       'delete',
       'git_branch',
+      'long_prompt',
       'model',
       'occurred_at',
       'session_id',

@@ -6,7 +6,13 @@
 export const CORE_PACKAGE_NAME = '@agenthropic/core';
 
 export { dedupeUsageByMessageId, UsageConflictError } from './usage/dedupe';
-export { computeCostUsd, priceUsage, PricingError } from './cost/compute-cost';
+export {
+  computeCostUsd,
+  hasLongPromptRate,
+  isLongPrompt,
+  priceUsage,
+  PricingError,
+} from './cost/compute-cost';
 export type { PricedUsage } from './cost/compute-cost';
 export {
   reconcileCostState,

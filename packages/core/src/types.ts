@@ -67,6 +67,13 @@ export interface PricingEntry {
   model: string;
   bucket: TokenBucket;
   usdPerMtok: number;
+  /**
+   * The rate of a long-prompt request, for a model whose published price is
+   * tiered by prompt length (see `isLongPrompt`). Null or omitted when the row
+   * records none; a long-prompt request is then unpriced, never charged at
+   * `usdPerMtok`.
+   */
+  usdPerMtokLong?: number | null;
   effectiveFrom: string;
 }
 

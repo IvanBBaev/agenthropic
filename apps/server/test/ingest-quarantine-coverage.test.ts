@@ -6,7 +6,7 @@
  * construction, a session that failed to ingest left none behind", and the
  * client repeats the same claim to the reader in words: "a quarantined session
  * never reaches the read API". Both rest on the halt gate - `ingestSession`
- * prices BEFORE opening its transaction, so a pass that cannot price a
+ * parses BEFORE opening its transaction, so a pass that cannot accept a
  * substrate writes nothing at all.
  *
  * That argument is sound, and it covers exactly one case: a session that has
@@ -14,11 +14,9 @@
  * corpus produces on its own without anybody doing anything wrong:
  *
  *   1. a session ingests cleanly and its rows commit;
- *   2. the transcript - which is append-only - gains a request whose prompt
- *      is over a tiered model's seeded base tier (since R2 the one usage
- *      shape the halt gate still refuses; a model with no price row is now
- *      stored and counted unpriced instead);
- *   3. every later pass halts on the price gate before the transaction, so the
+ *   2. the transcript - which is append-only - gains a record that
+ *      contradicts an earlier one: the same message under another model;
+ *   3. every later pass halts on that before the transaction, so the
  *      committed rows from step 1 are neither updated nor removed;
  *   4. the retry budget runs out and the session is quarantined.
  *
@@ -49,7 +47,7 @@ import {
   type CorpusWatcherDeps,
 } from '../src/ingest/corpus-watcher';
 import type { SqliteDatabase } from '../src/db/connection';
-import { createMigratedTempDb, TEST_TOKEN, TIERED_MODEL, type TempDb } from './helpers';
+import { createMigratedTempDb, poisonLines, TEST_TOKEN, type TempDb } from './helpers';
 import { dir, file, makeFakeCorpusFs, type NodeSpec } from './corpus/fake-corpus-fs';
 
 const ROOT = '/fake/corpus';
@@ -61,8 +59,6 @@ const NOW_MS = Date.parse('2026-07-12T00:00:00Z');
 
 /** Priced in the seed below; the model the healthy first pass runs on. */
 const PRICED_MODEL = 'synthetic-model-a';
-/** The day-2 model: tiered, so a prompt over its base tier is refused (R2). */
-const OVER_TIER_MODEL = TIERED_MODEL;
 
 const BUCKETS = ['input', 'output', 'cache_read', 'cache_write_5m', 'cache_write_1h'] as const;
 const PRICING: readonly PricingEntry[] = BUCKETS.map((bucket) => ({
@@ -71,20 +67,6 @@ const PRICING: readonly PricingEntry[] = BUCKETS.map((bucket) => ({
   usdPerMtok: 1,
   effectiveFrom: '2020-01-01',
 }));
-/**
- * The watcher's table also carries the tiered model's base tier, so the day-2
- * reply is refused for its tier rather than counted unpriced. `model_pricing`
- * already holds those rows from migration 25.
- */
-const WATCHER_PRICING: readonly PricingEntry[] = [
-  ...PRICING,
-  ...BUCKETS.map((bucket) => ({
-    model: TIERED_MODEL,
-    bucket,
-    usdPerMtok: 1,
-    effectiveFrom: '2020-01-01',
-  })),
-];
 
 function jsonLine(value: unknown): string {
   return JSON.stringify(value);
@@ -127,28 +109,8 @@ const DAY_ONE_LINES = [
   }),
 ];
 
-/** The day-2 append: one more reply, its prompt over the base tier. */
-const DAY_TWO_LINE = jsonLine({
-  parentUuid: 'cccccccc-0000-4000-8000-000000000002',
-  isSidechain: false,
-  sessionId: SESSION_ID,
-  type: 'assistant',
-  message: {
-    id: 'msg_synth_quarantine_0002',
-    type: 'message',
-    role: 'assistant',
-    model: OVER_TIER_MODEL,
-    content: [{ type: 'text', text: 'Synthetic reply over the base tier.' }],
-    usage: {
-      input_tokens: 2_000_000,
-      cache_creation_input_tokens: 0,
-      cache_read_input_tokens: 0,
-      output_tokens: 0,
-    },
-  },
-  uuid: 'cccccccc-0000-4000-8000-000000000003',
-  timestamp: '2026-07-11T10:00:00.000Z',
-});
+/** The day-2 append: the day-1 reply again, under another model. */
+const DAY_TWO_LINE = poisonLines(DAY_ONE_LINES).at(-1)!;
 
 /** The read queries price from `model_pricing`, not from the watcher's table. */
 function seedPricing(db: SqliteDatabase): void {
@@ -173,7 +135,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
     };
     deps = {
       db: temp.db,
-      pricing: WATCHER_PRICING,
+      pricing: PRICING,
       env: { CLAUDE_PROJECTS_DIR: ROOT },
       intervalMs: 1000,
       watchdogThresholdMs: THRESHOLD_MS,
@@ -187,7 +149,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
   });
 
   /** Simulate the append: new content, and a fingerprint that moved with it. */
-  function appendUnpricedLine(): void {
+  function appendConflictingLine(): void {
     slugTree[`${SESSION_ID}.jsonl`] = file([...DAY_ONE_LINES, DAY_TWO_LINE].join('\n') + '\n', {
       size: 200,
       mtimeMs: 2,
@@ -208,7 +170,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
     const afterHealthyPass = usageRows();
     expect(afterHealthyPass).toBeGreaterThan(0);
 
-    appendUnpricedLine();
+    appendConflictingLine();
     for (let i = 0; i < MAX_INGEST_ATTEMPTS; i += 1) {
       watcher.tick();
     }
@@ -238,8 +200,8 @@ describe('a session that ingested, then began failing, then was quarantined', ()
       //
       // `unpricedTokens: 0` is the third figure and the sharpest of the three.
       // Its job is to disclose tokens this dashboard holds but cannot price,
-      // and it reads zero while two million tokens in this very session went
-      // unpriced - truthfully, in its own terms, because it counts stored rows
+      // and it reads zero while the newest records of this very session are
+      // missing - truthfully, in its own terms, because it counts stored rows
       // and the halt gate stored none. A reader sees "nothing unpriced".
       expect(body.coverage).toEqual({
         sessionsExcluded: 1,
@@ -257,7 +219,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
   it('is still listed by the read API after quarantine', async () => {
     const watcher = createCorpusWatcher(deps);
     watcher.tick();
-    appendUnpricedLine();
+    appendConflictingLine();
     for (let i = 0; i < MAX_INGEST_ATTEMPTS; i += 1) {
       watcher.tick();
     }
@@ -275,7 +237,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
     }
   });
 
-  it('serves a total that stops at the last pass that could be priced', async () => {
+  it('serves a total that stops at the last pass that was accepted', async () => {
     const watcher = createCorpusWatcher(deps);
     watcher.tick();
 
@@ -285,7 +247,7 @@ describe('a session that ingested, then began failing, then was quarantined', ()
         await app.inject({ method: 'GET', url: '/api/cost/summary', headers: AUTH })
       ).json();
 
-      appendUnpricedLine();
+      appendConflictingLine();
       for (let i = 0; i < MAX_INGEST_ATTEMPTS; i += 1) {
         watcher.tick();
       }
@@ -294,8 +256,8 @@ describe('a session that ingested, then began failing, then was quarantined', ()
         await app.inject({ method: 'GET', url: '/api/cost/summary', headers: AUTH })
       ).json();
 
-      // Unchanged, though the corpus grew by two million tokens. The served
-      // figure is frozen at the last priceable pass, and nothing in the body
+      // Unchanged, though the transcript grew. The served figure is frozen at
+      // the last accepted pass, and nothing in the body
       // distinguishes "frozen" from "current" - which is the part a reader
       // cannot see and the coverage count does not tell them.
       expect(after.totals).toEqual(before.totals);

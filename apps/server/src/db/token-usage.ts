@@ -18,8 +18,10 @@
  *   - `model` settles at MESSAGE level, driven by the `output` bucket: it is
  *     adopted only from a read whose `output` is strictly greater than the
  *     stored one, and is then applied to all five rows of that message - so a
- *     per-bucket maximum can never smear a stale label across buckets.
- * Both rules are monotonic in the growing line set, so the converged state is
+ *     per-bucket maximum can never smear a stale label across buckets;
+ *   - `long_prompt`, whether the message's prompt was over the model's base
+ *     price tier, settles with the model it was measured against (migration 38).
+ * These rules are monotonic in the growing line set, so the converged state is
  * independent of how many times, or at which moment, a session is polled.
  * Nothing is inferred here: every value written is a ground-truth field read
  * from the JSONL.
@@ -98,7 +100,7 @@
  * and installs the matching triggers, so a writer that does not go through this
  * module cannot store a non-canonical value either.
  */
-import type { DedupedUsage } from '@agenthropic/core';
+import { type DedupedUsage, isLongPrompt } from '@agenthropic/core';
 import { storedLabel } from '../ingest/label';
 import type { SqliteDatabase } from './connection';
 import { bumpLedgerEpoch } from './ledger-epoch';
@@ -249,8 +251,9 @@ const FOUR_DIGIT_YEAR_CANONICAL = /^\d{4}-/;
 const UPSERT_SQL = `
   INSERT INTO token_usage
     (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline,
-     occurred_at, git_branch)
-  VALUES (@sessionId, @agentId, @messageId, @model, @bucket, @tokens, 0, @occurredAt, @gitBranch)
+     occurred_at, git_branch, long_prompt)
+  VALUES (@sessionId, @agentId, @messageId, @model, @bucket, @tokens, 0, @occurredAt, @gitBranch,
+          @longPrompt)
   ON CONFLICT (message_id, bucket) DO UPDATE SET
     agent_id    = excluded.agent_id,
     model       = CASE WHEN @settles = 1 THEN excluded.model ELSE token_usage.model END,
@@ -258,12 +261,14 @@ const UPSERT_SQL = `
     occurred_at = CASE WHEN @settles = 1 THEN excluded.occurred_at ELSE token_usage.occurred_at END,
     git_branch  = CASE WHEN @settles = 1 AND excluded.git_branch IS NOT NULL
                        THEN excluded.git_branch
-                       ELSE COALESCE(token_usage.git_branch, excluded.git_branch) END
+                       ELSE COALESCE(token_usage.git_branch, excluded.git_branch) END,
+    long_prompt = CASE WHEN @settles = 1 THEN excluded.long_prompt ELSE token_usage.long_prompt END
   WHERE excluded.tokens > token_usage.tokens
      OR token_usage.agent_id IS NOT excluded.agent_id
      OR (@settles = 1
          AND (token_usage.model IS NOT excluded.model
               OR token_usage.occurred_at IS NOT excluded.occurred_at
+              OR token_usage.long_prompt IS NOT excluded.long_prompt
               OR (excluded.git_branch IS NOT NULL
                   AND token_usage.git_branch IS NOT excluded.git_branch)))
      OR (token_usage.git_branch IS NULL AND excluded.git_branch IS NOT NULL)
@@ -331,6 +336,11 @@ export function insertTokenUsageRows(
       // the parser hands the transcript's text over verbatim, and nothing
       // unshaped reaches the column (whose CHECK holds the same bound).
       const gitBranch = storedLabel(entry.gitBranch);
+      // Which of its model's two rate cards the message is charged at. Decided
+      // here because this is the last place that sees the whole prompt; the
+      // same flag goes on all five rows, output included. It settles with the
+      // model, whose limit it was measured against.
+      const longPrompt = isLongPrompt(entry.model, entry.usage) ? 1 : 0;
       let changes = 0;
       for (const [key, bucket] of BUCKET_COLUMNS) {
         const info = upsertStatement.run({
@@ -342,6 +352,7 @@ export function insertTokenUsageRows(
           tokens: entry.usage[key],
           occurredAt,
           gitBranch,
+          longPrompt,
           settles: settles ? 1 : 0,
         });
         changes += info.changes;

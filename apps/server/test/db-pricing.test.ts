@@ -17,9 +17,9 @@ describe('loadPricing (WP-C1 seed read path)', () => {
     expect(pricing).toHaveLength(65);
   });
 
-  it('prices a claude-haiku-5-5 message up to 100k prompt tokens and halts one over (migration 25, D1)', () => {
-    // The corpus carries 16 such records, every prompt <= 100k. Only the base
-    // tier is seeded, so a longer prompt must halt rather than price at it.
+  it('prices a claude-haiku-5-5 message by its prompt length and halts a long one with no long rate (migrations 25 and 38)', () => {
+    // Up to 100k prompt tokens the base rates apply, over it the long ones. A
+    // table that records no long rate must halt rather than price at the base.
     temp = createMigratedTempDb();
     const pricing = loadPricing(temp.db);
     const atLimit: DedupedUsage = {
@@ -39,12 +39,14 @@ describe('loadPricing (WP-C1 seed read path)', () => {
     // + 16k 5m write @ $0.125 + 4k 1h write @ $0.20
     // = 0.002 + 0.02 + 0.0006 + 0.002 + 0.0008 = 0.0254.
     expect(computeCostUsd([atLimit], pricing)).toBeCloseTo(0.0254, 12);
-    expect(() =>
-      computeCostUsd(
-        [{ ...atLimit, usage: { ...atLimit.usage, cacheRead: atLimit.usage.cacheRead + 1 } }],
-        pricing,
-      ),
-    ).toThrow(/exceeds the 100000-token base tier/);
+    const over = {
+      ...atLimit,
+      usage: { ...atLimit.usage, cacheRead: atLimit.usage.cacheRead + 1 },
+    };
+    // Five times each base rate: 0.01 + 0.1 + 0.00300005 + 0.01 + 0.004.
+    expect(computeCostUsd([over], pricing)).toBeCloseTo(0.12700005, 12);
+    const baseOnly = pricing.map((entry) => ({ ...entry, usdPerMtokLong: null }));
+    expect(() => computeCostUsd([over], baseOnly)).toThrow(/has no long-prompt rate/);
   });
 
   it('prices a claude-opus-5-5 message instead of halting on an unknown model id (migration 19)', () => {
@@ -96,7 +98,7 @@ describe('loadPricing (WP-C1 seed read path)', () => {
 
     for (const entry of pricing) {
       expect(Object.keys(entry).sort()).toEqual(
-        ['bucket', 'effectiveFrom', 'model', 'usdPerMtok'].sort(),
+        ['bucket', 'effectiveFrom', 'model', 'usdPerMtok', 'usdPerMtokLong'].sort(),
       );
       expect(typeof entry.model).toBe('string');
       expect(typeof entry.bucket).toBe('string');

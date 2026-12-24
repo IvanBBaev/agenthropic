@@ -63,7 +63,7 @@ function stored(): Array<Record<string, unknown>> {
 
 describe('migration 35 (tool-calls)', () => {
   it('creates the table and its per-session index', () => {
-    expect(currentSchemaVersion(temp.db)).toBe(37);
+    expect(currentSchemaVersion(temp.db)).toBe(38);
     const indexes = temp.db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tool_calls' ORDER BY name",

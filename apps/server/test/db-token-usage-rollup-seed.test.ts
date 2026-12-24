@@ -893,16 +893,13 @@ describe('migration 16 - the seed and the triggers produce the same table', () =
       insertUsage(fresh, row);
     }
 
-    // A real upgrade continues past 16 to the latest migration; the cost
-    // reader reads migration 21's, 26's and 31's session columns (26's census
-    // since OPS-14, 31's title), so stand those in here. All three touch only
-    // `sessions`, never the ledger or the rollup. Migration 33 is stood in for
-    // the per-branch read: it adds a nullable column to the ledger and seeds
-    // its own table from it, and changes no stored ledger row and no row of
-    // `token_usage_rollup` - so the bill compared below is still migration
-    // 16's seed against migration 16's triggers, now with migration 33's seed
-    // against migration 33's triggers beside it.
-    for (const id of [21, 26, 31, 33]) migrations.find((m) => m.id === id)!.up(upgraded);
+    // A real upgrade continues past 16 to the latest migration, and the cost
+    // reader needs what the later ones add, so run them all. None of them
+    // reseeds `token_usage_rollup` or changes a stored ledger row, so the bill
+    // compared below is still migration 16's seed against migration 16's
+    // triggers, now with migration 33's seed against migration 33's triggers
+    // beside it.
+    runMigrations(upgraded);
     const seededBill = getCostSummary(upgraded, 5);
     expect(seededBill).toEqual(getCostSummary(fresh, 5));
 

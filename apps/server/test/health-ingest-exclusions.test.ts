@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getFixture } from '@agenthropic/test-fixtures';
 import { openDatabase, runMigrations, start } from '../src/index';
 import { buildServer } from '../src/server';
-import { createMigratedTempDb, overTierLine, TEST_TOKEN, type TempDb } from './helpers';
+import { createMigratedTempDb, poisonLines, TEST_TOKEN, type TempDb } from './helpers';
 
 const AUTH = { authorization: `Bearer ${TEST_TOKEN}` };
 
@@ -183,9 +183,8 @@ describe('the exclusion counts over a corpus that cannot be priced', () => {
     runMigrations(db);
     db.close();
 
-    // Every prompt pushed past the tiered model's seeded base tier: the one
-    // usage shape ingest still refuses since R2 (a model with no price row is
-    // now stored and counted unpriced - see the test below).
+    // One message with two models: a corrupted transcript, which ingest refuses
+    // (a model with no price row is stored and counted unpriced - see below).
     const fixture = getFixture('flat-tool-use');
     const sessionId = fixture.files
       .find((f) => !f.relativePath.includes('/'))!
@@ -196,7 +195,7 @@ describe('the exclusion counts over a corpus that cannot be priced', () => {
         : f.relativePath;
       const abs = join(corpusRoot, SLUG, rel);
       mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, f.lines.map(overTierLine).join('\n') + '\n');
+      writeFileSync(abs, poisonLines(f.lines).join('\n') + '\n');
     }
 
     vi.spyOn(console, 'log').mockImplementation(() => undefined);

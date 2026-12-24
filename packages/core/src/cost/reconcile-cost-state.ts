@@ -16,7 +16,11 @@
  *    cheaper TTL for the low bound and the dearer one for the high bound;
  *  - which rate was in force for which token, when a price changed during the
  *    session: each bucket is bounded by the lowest and highest rate in force
- *    at any instant of the session span.
+ *    at any instant of the session span;
+ *  - which requests of a model tiered by prompt length were long prompts
+ *    (`isLongPrompt`): the record sums requests. When the sum itself is within
+ *    the base tier no request can have crossed it; otherwise the long-prompt
+ *    rate joins the high bound.
  * The band is then widened by a relative tolerance for floating-point sums.
  * Measured on the 2026-11-19 corpus: all 763 checkable per-model entries were
  * inside the band (485 exactly, 278 by the cache-write interval), none outside.
@@ -28,10 +32,6 @@
  *    total, or Claude Code's own `hasUnknownModelCost` flag. A web-search
  *    entry whose figure is BELOW our low bound is still `drift`: a per-request
  *    charge can only add to the figure.
- *  - tiered prompt pricing (`BASE_TIER_PROMPT_LIMITS`): the record aggregates
- *    requests, so the per-request tier is invisible and base-tier rates are
- *    used. A session that crossed a tier reads as drift above the band, which
- *    is the honest answer - the ledger refuses to price such a request too.
  *
  * ADVISORY ONLY (owner question #5 is open): nothing here feeds a stored
  * figure, a total or an alert. Pure and deterministic.
@@ -39,7 +39,7 @@
 import type { TokenBucket } from '@agenthropic/shared';
 import type { PricingEntry } from '../types';
 import type { CostStateModelUsage, CostStateSnapshot } from '../parser/cost-state';
-import { buildPricingIndex, resolveRate, type DatedRate } from './compute-cost';
+import { buildPricingIndex, isLongPrompt, resolveRate, type DatedRate } from './compute-cost';
 
 /** Default relative tolerance of the band: float sums, not pricing slack. */
 export const COST_STATE_TOLERANCE = 1e-6;
@@ -97,23 +97,26 @@ interface RateRange {
 /**
  * The lowest and highest rate in force at any instant of the span, or
  * undefined when some part of the span has no rate at all (the ledger would
- * leave those tokens unpriced too).
+ * leave those tokens unpriced too). `mayBeLong` adds each row's long-prompt
+ * rate, where it has one.
  */
 function rateRange(
   rates: readonly DatedRate[] | undefined,
   span: ReconcileSpan,
+  mayBeLong: boolean,
 ): RateRange | undefined {
   const first = rates === undefined ? undefined : resolveRate(rates, span.fromMs);
   if (rates === undefined || first === undefined) return undefined;
-  let min = first.usdPerMtok;
-  let max = first.usdPerMtok;
-  for (const rate of rates) {
-    if (rate.effectiveFromMs > span.fromMs && rate.effectiveFromMs <= span.toMs) {
-      min = Math.min(min, rate.usdPerMtok);
-      max = Math.max(max, rate.usdPerMtok);
-    }
-  }
-  return { min, max };
+  const inForce = rates.filter(
+    (rate) =>
+      rate === first || (rate.effectiveFromMs > span.fromMs && rate.effectiveFromMs <= span.toMs),
+  );
+  const figures = inForce.flatMap((rate) =>
+    mayBeLong && rate.usdPerMtokLong !== null
+      ? [rate.usdPerMtok, rate.usdPerMtokLong]
+      : [rate.usdPerMtok],
+  );
+  return { min: Math.min(...figures), max: Math.max(...figures) };
 }
 
 function reconcileModel(
@@ -136,12 +139,19 @@ function reconcileModel(
     };
   }
 
+  const mayBeLong = isLongPrompt(usage.model, {
+    input: usage.inputTokens,
+    output: usage.outputTokens,
+    cacheRead: usage.cacheReadInputTokens,
+    cacheWrite5m: usage.cacheCreationInputTokens,
+    cacheWrite1h: 0,
+  });
   let low = 0;
   let high = 0;
   let priced = true;
   const add = (bucket: TokenBucket, tokens: number): void => {
     if (tokens === 0) return;
-    const range = rateRange(buckets?.get(bucket), span);
+    const range = rateRange(buckets?.get(bucket), span, mayBeLong);
     if (range === undefined) {
       priced = false;
       return;
@@ -155,8 +165,8 @@ function reconcileModel(
   add('cache_write_5m', split5m);
   add('cache_write_1h', split1h);
   if (unsplit > 0) {
-    const fiveMinute = rateRange(buckets?.get('cache_write_5m'), span);
-    const oneHour = rateRange(buckets?.get('cache_write_1h'), span);
+    const fiveMinute = rateRange(buckets?.get('cache_write_5m'), span, mayBeLong);
+    const oneHour = rateRange(buckets?.get('cache_write_1h'), span, mayBeLong);
     if (fiveMinute === undefined || oneHour === undefined) {
       priced = false;
     } else {

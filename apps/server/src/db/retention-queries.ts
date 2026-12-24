@@ -124,7 +124,17 @@ const WINDOW_COST_SQL = `
         -- LATEST dated row decides, and a rate that is not a finite,
         -- non-negative number is UNPRICED - never a negative, infinite or
         -- text-coerced receipt figure, and never a fallback to an older row.
+        -- A row flagged long_prompt is charged at the long-prompt rate of that
+        -- same dated row, under the same validity rule; with none recorded it
+        -- is unpriced, never charged at the base rate.
         SELECT CASE
+          WHEN tu.long_prompt = 1 THEN
+            CASE
+              WHEN typeof(mp.usd_per_mtok_long) IN ('integer', 'real')
+                AND mp.usd_per_mtok_long >= 0
+                AND mp.usd_per_mtok_long < 9e999
+              THEN mp.usd_per_mtok_long
+            END
           WHEN typeof(mp.usd_per_mtok) IN ('integer', 'real')
             AND mp.usd_per_mtok >= 0
             AND mp.usd_per_mtok < 9e999

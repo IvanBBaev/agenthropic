@@ -215,12 +215,14 @@ describe('canonical model_pricing.effective_from (M-21)', () => {
           model: 'upsert-two-instants',
           bucket: 'input',
           usdPerMtok: 3,
+          usdPerMtokLong: null,
           effectiveFrom: '2026-01-01T00:00:00.000Z',
         },
         {
           model: 'upsert-two-instants',
           bucket: 'input',
           usdPerMtok: 5,
+          usdPerMtokLong: null,
           effectiveFrom: '2026-06-01T00:00:00.000Z',
         },
       ]);

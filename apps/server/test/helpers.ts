@@ -114,18 +114,29 @@ export function networkAddress(app: FastifyInstance, index = 0): AddressInfo {
   return entry;
 }
 
-/**
- * R2 (2026-11-08): the poison for tests that need ingest to REFUSE a session.
- * A model with no price row no longer does - its tokens are stored and counted
- * unpriced - so these move a fixture line onto the one tiered model with a
- * seeded base tier (migration 25) and push its prompt past the 100k limit,
- * the usage shape ingest still refuses before any write.
- */
+/** The one model whose long prompts (over 100k tokens) have rates of their own. */
 export const TIERED_MODEL = 'claude-haiku-5-5';
-export const OVER_TIER_REASON = /exceeds the 100000-token base tier/;
 
-export function overTierLine(line: string): string {
-  return line
-    .replace(/synthetic-model-[ab]/g, TIERED_MODEL)
-    .replace(/"input_tokens":\d+/g, '"input_tokens":200000');
+/**
+ * The poison for tests that need ingest to REFUSE a session. Price never
+ * refuses one: usage without a rate is stored and counted unpriced (R2), and
+ * so is a long prompt without a long-prompt rate (migration 38). Two records
+ * of one message that name different models are a corrupted transcript, which
+ * ingest refuses before any write.
+ */
+export const REFUSED_REASON = /conflicting model/;
+
+/** `lines` plus a copy of its last usage record that names another model. */
+export function poisonLines(lines: readonly string[]): string[] {
+  const source = lines.findLast((line) => line.includes('"usage"'));
+  if (source === undefined) {
+    return [...lines];
+  }
+  const record = JSON.parse(source) as { message: Record<string, unknown> };
+  const copy = {
+    ...record,
+    uuid: 'ffffffff-0000-4000-8000-00000000dead',
+    message: { ...record.message, model: 'synthetic-model-conflict' },
+  };
+  return [...lines, JSON.stringify(copy)];
 }

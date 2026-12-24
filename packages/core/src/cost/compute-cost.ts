@@ -31,6 +31,8 @@ const BUCKET_MAP = [
 export interface DatedRate {
   effectiveFromMs: number;
   usdPerMtok: number;
+  /** Null when the row records no long-prompt rate. */
+  usdPerMtokLong: number | null;
 }
 
 /** @internal Shared with `reconcile-cost-state.ts`; not part of the package API. */
@@ -38,20 +40,33 @@ export type PricingIndex = Map<string, Map<TokenBucket, DatedRate[]>>;
 
 /**
  * Models whose published price is tiered by prompt length, mapped to the
- * largest prompt (in tokens) the base tier covers. `model_pricing` has no tier
- * dimension and holds ONLY the base-tier rates for these models, so a request
- * over the limit is refused rather than priced at the lower tier.
- *
- * The prompt is every input token of the request - `input` + `cacheRead` +
- * `cacheWrite5m` + `cacheWrite1h` - and each request is priced on its own
- * (pricing page, fetched 2026-10-30). The limit is inclusive: "prompts up to
- * 100,000 tokens" are base tier.
- *
- * claude-haiku-5-5: base tier seeded by migration 25 (owner decision D1).
+ * largest prompt (in tokens) the base rate covers. The limit is inclusive:
+ * "prompts up to 100,000 tokens" are base tier.
  */
 const BASE_TIER_PROMPT_LIMITS: ReadonlyMap<string, number> = new Map([
   ['claude-haiku-5-5', 100_000],
 ]);
+
+/**
+ * Whether one request is charged at its model's long-prompt rate. The prompt
+ * is every input token of the request - `input` + `cacheRead` +
+ * `cacheWrite5m` + `cacheWrite1h` - and each request is judged on its own, so
+ * this must be asked of one deduplicated message, never of a sum. Output
+ * tokens do not count towards the limit but are charged at the long-prompt
+ * rate with the rest of the request.
+ */
+export function isLongPrompt(model: string, usage: TokenBuckets): boolean {
+  const limit = BASE_TIER_PROMPT_LIMITS.get(model);
+  return (
+    limit !== undefined &&
+    usage.input + usage.cacheRead + usage.cacheWrite5m + usage.cacheWrite1h > limit
+  );
+}
+
+/** Whether a model's published price has a separate long-prompt rate. */
+export function hasLongPromptRate(model: string): boolean {
+  return BASE_TIER_PROMPT_LIMITS.has(model);
+}
 
 /** @internal Validates and indexes a pricing table; shared with `reconcile-cost-state.ts`. */
 export function buildPricingIndex(pricing: readonly PricingEntry[]): PricingIndex {
@@ -60,6 +75,12 @@ export function buildPricingIndex(pricing: readonly PricingEntry[]): PricingInde
     if (!Number.isFinite(entry.usdPerMtok) || entry.usdPerMtok < 0) {
       throw new PricingError(
         `pricing for model "${entry.model}" bucket "${entry.bucket}": usdPerMtok must be a non-negative finite number (got ${String(entry.usdPerMtok)})`,
+      );
+    }
+    const usdPerMtokLong = entry.usdPerMtokLong ?? null;
+    if (usdPerMtokLong !== null && (!Number.isFinite(usdPerMtokLong) || usdPerMtokLong < 0)) {
+      throw new PricingError(
+        `pricing for model "${entry.model}" bucket "${entry.bucket}": usdPerMtokLong must be a non-negative finite number (got ${String(usdPerMtokLong)})`,
       );
     }
     const effectiveFromMs = parsePricingInstantMs(
@@ -76,7 +97,7 @@ export function buildPricingIndex(pricing: readonly PricingEntry[]): PricingInde
       rates = [];
       buckets.set(entry.bucket, rates);
     }
-    rates.push({ effectiveFromMs, usdPerMtok: entry.usdPerMtok });
+    rates.push({ effectiveFromMs, usdPerMtok: entry.usdPerMtok, usdPerMtokLong });
   }
   for (const buckets of index.values()) {
     for (const rates of buckets.values()) {
@@ -110,8 +131,8 @@ export interface PricedUsage {
 /**
  * The one pricing loop. `onUnpriced` decides what a bucket with no resolvable
  * price means: {@link computeCostUsd} throws, {@link priceUsage} counts it.
- * Everything else - a malformed pricing table, an unparsable timestamp, a
- * tiered prompt over its seeded base tier - throws in both modes.
+ * Everything else - a malformed pricing table, an unparsable timestamp -
+ * throws in both modes.
  */
 function priceEntries(
   dedupedUsage: readonly DedupedUsage[],
@@ -132,16 +153,7 @@ function priceEntries(
       );
       continue;
     }
-    const promptLimit = BASE_TIER_PROMPT_LIMITS.get(entry.model);
-    if (promptLimit !== undefined) {
-      const { input, cacheRead, cacheWrite5m, cacheWrite1h } = entry.usage;
-      const promptTokens = input + cacheRead + cacheWrite5m + cacheWrite1h;
-      if (promptTokens > promptLimit) {
-        throw new PricingError(
-          `model "${entry.model}" (message "${entry.messageId}"): prompt of ${String(promptTokens)} tokens (input + cache reads + cache writes) exceeds the ${String(promptLimit)}-token base tier, and only base-tier rates are seeded — refusing to price it at the lower tier`,
-        );
-      }
-    }
+    const longPrompt = isLongPrompt(entry.model, entry.usage);
     for (const { key, bucket } of BUCKET_MAP) {
       const tokens = entry.usage[key];
       if (tokens === 0) {
@@ -163,7 +175,15 @@ function priceEntries(
         );
         continue;
       }
-      totalUsd += (tokens * rate.usdPerMtok) / USD_PER_TOKEN_DIVISOR;
+      const usdPerMtok = longPrompt ? rate.usdPerMtokLong : rate.usdPerMtok;
+      if (usdPerMtok === null) {
+        onUnpriced(
+          `model "${entry.model}" bucket "${bucket}": the price in force at ${entry.timestamp} has no long-prompt rate, and the prompt of message "${entry.messageId}" is over the base tier — refusing to price it at the lower tier`,
+          tokens,
+        );
+        continue;
+      }
+      totalUsd += (tokens * usdPerMtok) / USD_PER_TOKEN_DIVISOR;
     }
   }
 
@@ -175,9 +195,10 @@ function priceEntries(
  * feeding raw rows here reintroduces the ~2.4-2.7x over-count).
  *
  * Throws {@link PricingError} when a message's model has no pricing rows at
- * all, when a tiered model's prompt exceeds its seeded base tier
- * ({@link BASE_TIER_PROMPT_LIMITS}), or when any bucket with a nonzero token count has no price row
- * effective at the message timestamp. Zero-token buckets need no price row.
+ * all, or when any bucket with a nonzero token count has no price row
+ * effective at the message timestamp - or, for a long prompt
+ * ({@link isLongPrompt}), one without a long-prompt rate. Zero-token buckets
+ * need no price row.
  */
 export function computeCostUsd(
   dedupedUsage: readonly DedupedUsage[],
@@ -191,15 +212,13 @@ export function computeCostUsd(
 /**
  * The ingest-side price (R2 / ARC-1): the same per-bucket resolution as
  * {@link computeCostUsd}, but a bucket with no price row in force - an unknown
- * model, a missing bucket, a rate not yet effective - is COUNTED in
+ * model, a missing bucket, a rate not yet effective, a long prompt whose row
+ * has no long-prompt rate - is COUNTED in
  * `unpricedTokens` instead of halting. This is exactly the read path's rule
  * (`pricedCte` resolves such a row to a NULL rate), so the figure ingest
  * announces equals the one the dashboard later reads back.
  *
- * Still throws {@link PricingError} on a malformed pricing table and on a
- * tiered model's prompt over its seeded base tier: the read path cannot tell
- * an over-limit row from a base-tier one, so storing it would price it at the
- * lower tier.
+ * Still throws {@link PricingError} on a malformed pricing table.
  */
 export function priceUsage(
   dedupedUsage: readonly DedupedUsage[],

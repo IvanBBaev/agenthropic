@@ -606,8 +606,7 @@ corpus ingest failure: session <id> (attempt 3/3, quarantined: re-read on a chan
 The retry budget is three consecutive failed passes, whether or not the file changed
 between them; after that the session is quarantined. A quarantined session is re-read
 only when its bytes change, and then on a cadence that doubles with every failed
-re-read (1, 2, 4... passes, capped at 32), so a live transcript the halt gate refuses (an over-tier
-`claude-haiku-5-5` request, since R2 the only model-driven refusal)
+re-read (1, 2, 4... passes, capped at 32), so a live transcript that ingest refuses
 costs a bounded number of re-parses instead of one every poll. Each failed re-read
 logs again as `attempt 3/3`. The budget survives a restart *(ARC-5, 2026-11-20)*: it is
 persisted in the `ingest_failures` table, so a restarted server reports the same

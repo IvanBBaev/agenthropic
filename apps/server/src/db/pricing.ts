@@ -36,6 +36,7 @@ interface ModelPricingRow {
   readonly model: string;
   readonly bucket: string;
   readonly usd_per_mtok: number;
+  readonly usd_per_mtok_long: number | null;
   readonly effective_from: string;
 }
 
@@ -138,14 +139,28 @@ export function upsertPricingRate(db: SqliteDatabase, entry: PricingEntry): void
         'is not a finite, non-negative number; a rate is never stored unusable.',
     );
   }
+  const usdPerMtokLong = entry.usdPerMtokLong ?? null;
+  if (usdPerMtokLong !== null && (!Number.isFinite(usdPerMtokLong) || usdPerMtokLong < 0)) {
+    throw new Error(
+      `model_pricing.usd_per_mtok_long ${String(usdPerMtokLong)} for model ` +
+        `${JSON.stringify(entry.model)} bucket ${JSON.stringify(entry.bucket)} ` +
+        'is not a finite, non-negative number; a rate is never stored unusable.',
+    );
+  }
+  // The long-prompt rate is replaced together with the base rate, also by
+  // NULL: a long rate left over from the previous base rate would price tokens
+  // with a figure nobody recorded for this write.
   db.prepare(
-    `INSERT INTO model_pricing (model, bucket, usd_per_mtok, effective_from)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT (model, bucket, effective_from) DO UPDATE SET usd_per_mtok = excluded.usd_per_mtok`,
+    `INSERT INTO model_pricing (model, bucket, usd_per_mtok, usd_per_mtok_long, effective_from)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (model, bucket, effective_from) DO UPDATE SET
+       usd_per_mtok = excluded.usd_per_mtok,
+       usd_per_mtok_long = excluded.usd_per_mtok_long`,
   ).run(
     entry.model,
     entry.bucket,
     entry.usdPerMtok,
+    usdPerMtokLong,
     canonicalizeEffectiveFrom(entry.effectiveFrom),
   );
 }
@@ -153,12 +168,15 @@ export function upsertPricingRate(db: SqliteDatabase, entry: PricingEntry): void
 /** Load all `model_pricing` rows as cost-engine {@link PricingEntry} values. */
 export function loadPricing(db: SqliteDatabase): readonly PricingEntry[] {
   const rows = db
-    .prepare('SELECT model, bucket, usd_per_mtok, effective_from FROM model_pricing')
+    .prepare(
+      'SELECT model, bucket, usd_per_mtok, usd_per_mtok_long, effective_from FROM model_pricing',
+    )
     .all() as ModelPricingRow[];
   return rows.map((row) => ({
     model: row.model,
     bucket: row.bucket as TokenBucket,
     usdPerMtok: row.usd_per_mtok,
+    usdPerMtokLong: row.usd_per_mtok_long,
     effectiveFrom: row.effective_from,
   }));
 }

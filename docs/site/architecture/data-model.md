@@ -124,6 +124,7 @@ leaves the schema byte-identical.
 | 35 | `tool-calls` | `tool_calls` (`WITHOUT ROWID`), one row per tool call keyed by the call's own id, with an index on `(session_id, agent_id)` |
 | 36 | `model-pricing-fable-5-2` | Five explicit rate rows for `claude-fable-5-2`, a model id the real corpus showed as unpriced (2026-12-24); a rate an operator already set at the same instant is kept |
 | 37 | `model-pricing-opus-5-6-sonnet-5-6` | Ten explicit rate rows: `claude-opus-5-6`, a model id the real corpus showed as unpriced, and `claude-sonnet-5-6` from the same page before its first use (2026-12-24); the same rule for a rate an operator already set |
+| 38 | `long-prompt-rates` | The second price tier of a model whose long prompts cost more (`claude-haiku-5-5`, over 100,000 tokens): `model_pricing.usd_per_mtok_long`, `token_usage.long_prompt`, `long_tokens` on both usage rollups and the matching pair on `pricing_audit`, plus ten triggers rewritten to maintain them |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -882,7 +883,9 @@ CREATE INDEX idx_token_usage_rollup_model_bucket ON token_usage_rollup(model, bu
   apply the row's delta to its group; `AFTER INSERT` / `UPDATE` / `DELETE` on
   `model_pricing` recompute the affected `(model, bucket)` slice as a **full rebuild**, not a
   delta, because a full rebuild is idempotent and therefore immune to the order in which
-  the triggers fire. Every key expression wraps both timestamps in the same canonical
+  the triggers fire. Migration 38 rewrites them to carry `long_tokens`, the part of `tokens`
+  that came from requests over the model's base prompt tier: a second measure, not a key, so
+  the grain and the row count stay the same. Every key expression wraps both timestamps in the same canonical
   `strftime` form that migrations 14 and 15 enforce.
 - **The reader has no fallback.** `getCostSummary` selects from this table and throws if
   it is absent; it does not quietly rescan `token_usage`. The cutover was a separate change
@@ -902,7 +905,8 @@ CD-4: *"versioned `model_pricing` (`effective_from`, `verified_on`)."* `WP-C1` a
 concurrency shape: *"Multiple `effective_from` rows per bucket without conflict."*
 
 The **real DDL** (migration 7, `model-pricing-with-seed`) is long-format to match
-`token_usage` — one rate row per `(model, bucket, effective_from)`:
+`token_usage` — one rate row per `(model, bucket, effective_from)` (migration 38 adds the
+nullable `usd_per_mtok_long`, the rate for requests over the model's base prompt tier):
 
 ```sql
 CREATE TABLE model_pricing (
@@ -976,9 +980,8 @@ ratio no derivation covers — and writes it at 5 / 8, copied from the same page
 Migration 24's Sonnet 5.5 reads cache at 0.10 — 0.05× input — and writes it at 2.50 / 4,
 copied from the page fetched 2026-10-28. Migration 25's Haiku 5.5 rows are its base tier
 (prompts up to 100,000 tokens): cache read 0.01, writes 0.125 / 0.20, copied from the page
-fetched 2026-10-30. Its over-100k tier is not a row — `model_pricing` has no tier
-dimension — so `computeCostUsd` halts such a request instead
-([cost model](cost-model.md)). Migration 36's Fable 5.2 reads cache at 0.20 — 0.025× input,
+fetched 2026-10-30. Its over-100k rates are in the `usd_per_mtok_long` column of the same
+rows since migration 38 ([cost model](cost-model.md)). Migration 36's Fable 5.2 reads cache at 0.20 — 0.025× input,
 like Fable 5.1 — and writes it at 10 / 16, copied from the page fetched 2026-12-24.
 Migration 37's two models read cache at 0.05× input, like Opus 5.5: Opus 5.6 at 0.20 with
 writes at 5 / 8, Sonnet 5.6 at 0.10 with writes at 2.50 / 4. All 65 rows carry the same
@@ -1074,7 +1077,8 @@ CREATE TABLE pricing_audit (
 ```
 
 `previous_usd_per_mtok` is `NULL` when the write created a row, and holds the replaced rate
-when it corrected one at the same instant. Two triggers abort any `UPDATE` or `DELETE`, the
+when it corrected one at the same instant. Migration 38 adds `usd_per_mtok_long` and
+`previous_usd_per_mtok_long`, the same pair for the long-prompt rate. Two triggers abort any `UPDATE` or `DELETE`, the
 same guard `events_raw` has. Retention never touches the table. It has no foreign key to
 `model_pricing`, so the history stays readable after a rate is replaced.
 

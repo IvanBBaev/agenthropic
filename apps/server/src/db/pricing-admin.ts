@@ -30,6 +30,7 @@
  */
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
+import { hasLongPromptRate } from '@agenthropic/core';
 import type { TokenBucket } from '@agenthropic/shared';
 import { openDatabase, type SqliteDatabase } from './connection';
 import { runMigrations } from './migrations';
@@ -63,6 +64,12 @@ export interface SetRatesRequest {
   readonly effectiveFrom: string;
   /** USD per million tokens, per bucket. At least one; all five for a new model. */
   readonly rates: Partial<Record<TokenBucket, number>>;
+  /**
+   * The rates for requests over the model's base prompt tier. A model that has
+   * such a tier needs one beside every base rate given; any other model takes
+   * none, since nothing would ever be charged at it.
+   */
+  readonly longRates?: Partial<Record<TokenBucket, number>>;
   readonly note?: string | null;
 }
 
@@ -71,6 +78,9 @@ export interface RateChange {
   readonly usdPerMtok: number;
   /** The rate this write replaced at the same instant, or null for a new row. */
   readonly previousUsdPerMtok: number | null;
+  /** The long-prompt rate, or null for a model with a single tier. */
+  readonly usdPerMtokLong: number | null;
+  readonly previousUsdPerMtokLong: number | null;
 }
 
 export interface SetRatesResult {
@@ -111,6 +121,25 @@ export function setPricingRates(
   if (buckets.length === 0) {
     throw new Error('No rate given. Pass at least one of the five bucket rates.');
   }
+  const longRates = request.longRates ?? {};
+  const tiered = hasLongPromptRate(model);
+  for (const bucket of PRICING_BUCKETS) {
+    const long = longRates[bucket];
+    if (tiered && buckets.includes(bucket) && long === undefined) {
+      throw new Error(
+        `${model} charges long prompts at rates of their own; ${bucket} also needs its ` +
+          'long-prompt rate.',
+      );
+    }
+    if (long !== undefined && !tiered) {
+      throw new Error(
+        `${model} has one rate for every prompt length; ${bucket} takes no long one.`,
+      );
+    }
+    if (long !== undefined && !buckets.includes(bucket)) {
+      throw new Error(`A long-prompt rate for ${bucket} needs the base rate beside it.`);
+    }
+  }
   const note = request.note ?? null;
   if (note !== null && note.length > MAX_NOTE_LENGTH) {
     throw new Error(
@@ -122,12 +151,15 @@ export function setPricingRates(
 
   const known = db.prepare('SELECT 1 FROM model_pricing WHERE model = ? LIMIT 1');
   const current = db.prepare(
-    'SELECT usd_per_mtok FROM model_pricing WHERE model = ? AND bucket = ? AND effective_from = ?',
+    `SELECT usd_per_mtok, usd_per_mtok_long
+       FROM model_pricing
+      WHERE model = ? AND bucket = ? AND effective_from = ?`,
   );
   const audit = db.prepare(
     `INSERT INTO pricing_audit
-       (recorded_at, source, model, bucket, effective_from, usd_per_mtok, previous_usd_per_mtok, note)
-     VALUES (?, 'cli', ?, ?, ?, ?, ?, ?)`,
+       (recorded_at, source, model, bucket, effective_from, usd_per_mtok, previous_usd_per_mtok,
+        usd_per_mtok_long, previous_usd_per_mtok_long, note)
+     VALUES (?, 'cli', ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
   return db.transaction((): SetRatesResult => {
@@ -143,15 +175,34 @@ export function setPricingRates(
     const unchanged: TokenBucket[] = [];
     for (const bucket of buckets) {
       const usdPerMtok = request.rates[bucket] as number;
-      const row = current.get(model, bucket, effectiveFrom) as { usd_per_mtok: number } | undefined;
+      const usdPerMtokLong = longRates[bucket] ?? null;
+      const row = current.get(model, bucket, effectiveFrom) as
+        { usd_per_mtok: number; usd_per_mtok_long: number | null } | undefined;
       const previousUsdPerMtok = row === undefined ? null : row.usd_per_mtok;
-      if (previousUsdPerMtok === usdPerMtok) {
+      const previousUsdPerMtokLong = row === undefined ? null : row.usd_per_mtok_long;
+      if (previousUsdPerMtok === usdPerMtok && previousUsdPerMtokLong === usdPerMtokLong) {
         unchanged.push(bucket);
         continue;
       }
-      upsertPricingRate(db, { model, bucket, usdPerMtok, effectiveFrom });
-      audit.run(recordedAt, model, bucket, effectiveFrom, usdPerMtok, previousUsdPerMtok, note);
-      written.push({ bucket, usdPerMtok, previousUsdPerMtok });
+      upsertPricingRate(db, { model, bucket, usdPerMtok, usdPerMtokLong, effectiveFrom });
+      audit.run(
+        recordedAt,
+        model,
+        bucket,
+        effectiveFrom,
+        usdPerMtok,
+        previousUsdPerMtok,
+        usdPerMtokLong,
+        previousUsdPerMtokLong,
+        note,
+      );
+      written.push({
+        bucket,
+        usdPerMtok,
+        previousUsdPerMtok,
+        usdPerMtokLong,
+        previousUsdPerMtokLong,
+      });
     }
     return { model, effectiveFrom, written, unchanged };
   })();
@@ -161,13 +212,15 @@ export interface PricingTableRow {
   readonly model: string;
   readonly effectiveFrom: string;
   readonly rates: Partial<Record<TokenBucket, number>>;
+  /** Long-prompt rates; empty for a model with a single tier. */
+  readonly longRates: Partial<Record<TokenBucket, number>>;
 }
 
 /** The dated rate table, one entry per (model, effective_from). */
 export function listPricing(db: SqliteDatabase, model?: string): PricingTableRow[] {
   const rows = db
     .prepare(
-      `SELECT model, bucket, usd_per_mtok, effective_from
+      `SELECT model, bucket, usd_per_mtok, usd_per_mtok_long, effective_from
          FROM model_pricing
         WHERE ? IS NULL OR model = ?
         ORDER BY model, effective_from`,
@@ -176,20 +229,25 @@ export function listPricing(db: SqliteDatabase, model?: string): PricingTableRow
     model: string;
     bucket: TokenBucket;
     usd_per_mtok: number;
+    usd_per_mtok_long: number | null;
     effective_from: string;
   }[];
   const table: {
     model: string;
     effectiveFrom: string;
     rates: Partial<Record<TokenBucket, number>>;
+    longRates: Partial<Record<TokenBucket, number>>;
   }[] = [];
   for (const row of rows) {
     let last = table.at(-1);
     if (last?.model !== row.model || last.effectiveFrom !== row.effective_from) {
-      last = { model: row.model, effectiveFrom: row.effective_from, rates: {} };
+      last = { model: row.model, effectiveFrom: row.effective_from, rates: {}, longRates: {} };
       table.push(last);
     }
     last.rates[row.bucket] = row.usd_per_mtok;
+    if (row.usd_per_mtok_long !== null) {
+      last.longRates[row.bucket] = row.usd_per_mtok_long;
+    }
   }
   return table;
 }
@@ -203,6 +261,8 @@ export interface PricingAuditRow {
   readonly effectiveFrom: string;
   readonly usdPerMtok: number;
   readonly previousUsdPerMtok: number | null;
+  readonly usdPerMtokLong: number | null;
+  readonly previousUsdPerMtokLong: number | null;
   readonly note: string | null;
 }
 
@@ -215,7 +275,9 @@ export function listPricingAudit(
     .prepare(
       `SELECT id, recorded_at AS recordedAt, source, model, bucket,
               effective_from AS effectiveFrom, usd_per_mtok AS usdPerMtok,
-              previous_usd_per_mtok AS previousUsdPerMtok, note
+              previous_usd_per_mtok AS previousUsdPerMtok,
+              usd_per_mtok_long AS usdPerMtokLong,
+              previous_usd_per_mtok_long AS previousUsdPerMtokLong, note
          FROM pricing_audit
         WHERE ? IS NULL OR model = ?
         ORDER BY id DESC
@@ -238,28 +300,45 @@ export interface UnpricedModel {
 }
 
 /**
- * Stored tokens that no dated rate covers, per model: a model with no row, or
- * usage older than the model's first `effective_from`. Read from
+ * The rollup slices no dated rate covers: a model with no row, usage older than
+ * the model's first `effective_from`, or tokens of long prompts under a dated
+ * row that has no long-prompt rate. Read from
  * `token_usage_rollup`, where `rate_effective_from = ''` is exactly the priced
- * CTE's NULL rate (migration 16), so this agrees with `unpricedTokens` in the
- * API by construction.
+ * CTE's missing row (migration 16) and `long_tokens` its long-prompt part
+ * (migration 38), so this agrees with `unpricedTokens` in the API.
  */
+const UNPRICED_SLICES_SQL = `
+  WITH unpriced AS (
+    SELECT session_id, model, bucket, day, tokens
+      FROM token_usage_rollup
+     WHERE rate_effective_from = '' AND tokens > 0
+    UNION ALL
+    SELECT r.session_id, r.model, r.bucket, r.day, r.long_tokens
+      FROM token_usage_rollup r
+      JOIN model_pricing mp
+        ON mp.model = r.model AND mp.bucket = r.bucket
+       AND mp.effective_from = r.rate_effective_from
+     WHERE r.long_tokens > 0 AND mp.usd_per_mtok_long IS NULL
+  )`;
+
+/** Stored tokens that no dated rate covers, per model. */
 export function findUnpricedUsage(db: SqliteDatabase): UnpricedModel[] {
   const rows = db
     .prepare(
-      `SELECT model, bucket, SUM(tokens) AS tokens
-         FROM token_usage_rollup
-        WHERE rate_effective_from = '' AND tokens > 0
+      `${UNPRICED_SLICES_SQL}
+       SELECT model, bucket, SUM(tokens) AS tokens
+         FROM unpriced
         GROUP BY model, bucket
         ORDER BY model`,
     )
     .all() as { model: string; bucket: TokenBucket; tokens: number }[];
   const spans = db.prepare(
-    `SELECT COUNT(DISTINCT session_id) AS sessions,
+    `${UNPRICED_SLICES_SQL}
+     SELECT COUNT(DISTINCT session_id) AS sessions,
             MIN(CASE WHEN day <> 'unknown' THEN day END) AS firstDay,
             MAX(CASE WHEN day <> 'unknown' THEN day END) AS lastDay
-       FROM token_usage_rollup
-      WHERE rate_effective_from = '' AND tokens > 0 AND model = ?`,
+       FROM unpriced
+      WHERE model = ?`,
   );
   const byModel = new Map<string, Partial<Record<TokenBucket, number>>>();
   for (const row of rows) {
@@ -289,6 +368,8 @@ export const PRICING_USAGE: readonly string[] = [
   '  set <model> --effective-from <date> [--input <usd>] [--output <usd>] [--cache-read <usd>]',
   '           [--cache-write-5m <usd>] [--cache-write-1h <usd>] [--note <text>]',
   '           write rates (all five for a model with none); the server must be stopped',
+  '           a model with a long-prompt tier also takes --input-long, --output-long,',
+  '           --cache-read-long, --cache-write-5m-long, --cache-write-1h-long',
 ];
 
 type RateFlag = 'input' | 'output' | 'cache-read' | 'cache-write-5m' | 'cache-write-1h';
@@ -328,6 +409,15 @@ function parseLimit(raw: string | undefined): number {
 
 function rateCells(rates: Partial<Record<TokenBucket, number>>): string {
   return PRICING_BUCKETS.map((bucket) => `${bucket}=${String(rates[bucket] ?? '-')}`).join(' ');
+}
+
+/** The long-prompt half of a rate change, or nothing when neither side has one. */
+function longChange(change: Pick<RateChange, 'usdPerMtokLong' | 'previousUsdPerMtokLong'>): string {
+  const { usdPerMtokLong, previousUsdPerMtokLong } = change;
+  return usdPerMtokLong === null && previousUsdPerMtokLong === null
+    ? ''
+    : ` (long prompts: ${String(previousUsdPerMtokLong ?? '(none)')} -> ` +
+        `${String(usdPerMtokLong ?? '(none)')})`;
 }
 
 function withDatabase<T>(dbPath: string, use: (db: SqliteDatabase) => T): T {
@@ -371,7 +461,12 @@ export async function runPricingCli(
       if (table.length === 0) {
         return ['no rates'];
       }
-      return table.map((row) => `${row.model}  from ${row.effectiveFrom}  ${rateCells(row.rates)}`);
+      return table.flatMap((row) => {
+        const line = `${row.model}  from ${row.effectiveFrom}  ${rateCells(row.rates)}`;
+        return Object.keys(row.longRates).length === 0
+          ? [line]
+          : [line, `${row.model}  long prompts  ${rateCells(row.longRates)}`];
+      });
     }
     case 'unpriced': {
       parseArgs({ args: rest, options: {}, strict: true });
@@ -402,7 +497,7 @@ export async function runPricingCli(
         (row) =>
           `#${String(row.id)} ${row.recordedAt} ${row.source}  ${row.model} ${row.bucket} ` +
           `from ${row.effectiveFrom}: ${String(row.previousUsdPerMtok ?? '(new)')} -> ` +
-          `${String(row.usdPerMtok)}${row.note === null ? '' : `  "${row.note}"`}`,
+          `${String(row.usdPerMtok)}${longChange(row)}${row.note === null ? '' : `  "${row.note}"`}`,
       );
     }
     case 'set': {
@@ -416,6 +511,11 @@ export async function runPricingCli(
           'cache-read': { type: 'string' },
           'cache-write-5m': { type: 'string' },
           'cache-write-1h': { type: 'string' },
+          'input-long': { type: 'string' },
+          'output-long': { type: 'string' },
+          'cache-read-long': { type: 'string' },
+          'cache-write-5m-long': { type: 'string' },
+          'cache-write-1h-long': { type: 'string' },
         },
         allowPositionals: true,
         strict: true,
@@ -428,10 +528,15 @@ export async function runPricingCli(
         throw new Error('set needs --effective-from <date>: a rate is always dated.');
       }
       const rates: Partial<Record<TokenBucket, number>> = {};
+      const longRates: Partial<Record<TokenBucket, number>> = {};
       for (const [flag, bucket] of RATE_FLAGS) {
         const raw = values[flag];
         if (raw !== undefined) {
           rates[bucket] = parseRate(flag, raw);
+        }
+        const rawLong = values[`${flag}-long`];
+        if (rawLong !== undefined) {
+          longRates[bucket] = parseRate(`${flag}-long`, rawLong);
         }
       }
       if (await options.isServerRunning()) {
@@ -444,14 +549,21 @@ export async function runPricingCli(
       const result = withDatabase(options.dbPath, (db) =>
         setPricingRates(
           db,
-          { model: positionals[0] as string, effectiveFrom, rates, note: values.note ?? null },
+          {
+            model: positionals[0] as string,
+            effectiveFrom,
+            rates,
+            longRates,
+            note: values.note ?? null,
+          },
           options.now,
         ),
       );
       const lines = result.written.map(
         (change) =>
           `${change.bucket}: ${String(change.previousUsdPerMtok ?? '(new)')} -> ` +
-          String(change.usdPerMtok),
+          String(change.usdPerMtok) +
+          longChange(change),
       );
       if (result.unchanged.length > 0) {
         lines.push(`unchanged: ${result.unchanged.join(', ')}`);

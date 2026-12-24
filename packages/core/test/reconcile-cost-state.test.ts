@@ -162,6 +162,40 @@ describe('reconcileCostState', () => {
     expect(model.computedHighUsd).toBeCloseTo(EXACT_USD + (10 * 3) / 1_000_000, 12);
   });
 
+  it('admits the long-prompt rate only when the summed prompt is over the base tier', () => {
+    const pricing: PricingEntry[] = [
+      {
+        model: 'claude-haiku-5-5',
+        bucket: 'input',
+        usdPerMtok: 0.1,
+        usdPerMtokLong: 0.5,
+        effectiveFrom: EPOCH,
+      },
+    ];
+    const haiku = (inputTokens: number, costUsd: number): CostStateModelUsage => ({
+      model: 'claude-haiku-5-5',
+      inputTokens,
+      outputTokens: 0,
+      cacheReadInputTokens: 0,
+      cacheCreationInputTokens: 0,
+      cacheCreation5mInputTokens: 0,
+      cacheCreation1hInputTokens: 0,
+      webSearchRequests: 0,
+      costUsd,
+    });
+    const over = only([haiku(200_000, 0.1)], pricing);
+    expect(over.verdict).toBe('in-band');
+    expect(over.computedLowUsd).toBeCloseTo(0.02, 12);
+    expect(over.computedHighUsd).toBeCloseTo(0.1, 12);
+    // At the limit no single request can have crossed it: the band is exact.
+    const within = only([haiku(100_000, 0.05)], pricing);
+    expect(within.verdict).toBe('drift');
+    expect(within.computedHighUsd).toBeCloseTo(0.01, 12);
+    // A row without a long-prompt rate cannot explain the figure.
+    const baseOnly = pricing.map((entry) => ({ ...entry, usdPerMtokLong: null }));
+    expect(only([haiku(200_000, 0.1)], baseOnly).verdict).toBe('drift');
+  });
+
   it('ignores a reprice that took effect after the span ended', () => {
     const later: PricingEntry[] = [
       ...sonnetPricing(),

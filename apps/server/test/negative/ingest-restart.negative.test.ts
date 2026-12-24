@@ -31,8 +31,8 @@ import {
 import {
   createMigratedTempDb,
   insertAgent,
-  OVER_TIER_REASON,
-  overTierLine,
+  poisonLines,
+  REFUSED_REASON,
   TEST_TOKEN,
   TIERED_MODEL,
 } from '../helpers';
@@ -52,8 +52,8 @@ const PRICING: PricingEntry[] = ['synthetic-model-a', 'synthetic-model-b'].flatM
   })),
 );
 
-/** PRICING plus base-tier rows for the one tiered model (migration 25). */
-const TIERED_PRICING: PricingEntry[] = [
+/** PRICING plus base rates, and no long-prompt rate, for the one tiered model. */
+const BASE_TIER_PRICING: PricingEntry[] = [
   ...PRICING,
   ...BUCKETS.map((bucket) => ({
     model: TIERED_MODEL,
@@ -63,16 +63,17 @@ const TIERED_PRICING: PricingEntry[] = [
   })),
 ];
 
-/**
- * The fixture moved onto the tiered model with every prompt over its
- * 100k-token base tier - the one usage shape ingest still refuses (R2).
- */
-function tierOverflow(fixture: Fixture): Fixture {
+/** The fixture on the tiered model, every prompt over its 100k-token base tier. */
+function longPrompts(fixture: Fixture): Fixture {
   const files = fixture.files.map((f) => ({
     relativePath: f.relativePath,
-    lines: f.lines.map(overTierLine),
+    lines: f.lines.map((line) =>
+      line
+        .replace(/synthetic-model-[ab]/g, TIERED_MODEL)
+        .replace(/"input_tokens":\d+/g, '"input_tokens":200000'),
+    ),
   }));
-  // Guard: a fixture without usage would make the refusal vacuous.
+  // Guard: a fixture without usage would make the assertion vacuous.
   expect(files.some((f) => f.lines.some((l) => l.includes('"input_tokens":200000')))).toBe(true);
   return { ...fixture, files };
 }
@@ -227,13 +228,13 @@ describe('WP-X4 ingest/restart negative catalogue', () => {
     expect(countRows(db, 'orchestration_edges')).toBe(0); // and never a fake edge
   });
 
-  // --- Scenario #8 (halt facet) — unpriced model / tier overflow -----------
+  // --- Scenario #8 (halt facet) — unpriced model / long prompt / bad table --
   // Catalogue (hardened): "token counts shown; cost NOT silently zero" —
-  // CD-3, CD-4, WP-C6. R2 (2026-11-08): a model with no price row no longer
-  // halts ingest - its tokens are stored and the read path counts them as
-  // unpriced, never as $0. What still halts BEFORE the write transaction is a
-  // request the read path would misprice: a prompt over a tiered model's
-  // seeded base tier.
+  // CD-3, CD-4, WP-C6. R2 (2026-11-08): a model with no price row does not
+  // halt ingest - its tokens are stored and the read path counts them as
+  // unpriced, never as $0. A long prompt whose rate row has no long-prompt
+  // rate is treated the same (migration 38). What still halts BEFORE the write
+  // transaction is a pricing table that is itself malformed.
   it('Scenario #8 — an unpriced model is STORED and counted unpriced, never priced at $0 (R2, CD-4)', () => {
     const db = freshDb();
     const fixture = getFixture('flat-tool-use');
@@ -253,14 +254,27 @@ describe('WP-X4 ingest/restart negative catalogue', () => {
     expect(countRows(db, 'token_usage')).toBe(10);
   });
 
-  it('Scenario #8 — a prompt over the seeded base tier HALTS ingest BEFORE any write (CD-3, CD-4)', () => {
+  it('Scenario #8 — a long prompt without a long-prompt rate is STORED and counted unpriced, never priced at the base rate (CD-4)', () => {
     const db = freshDb();
-    const outcome = ingestSession(tierOverflow(getFixture('flat-tool-use')), {
+    const outcome = ingestSession(longPrompts(getFixture('flat-tool-use')), {
       ...depsFor(db),
-      pricing: TIERED_PRICING,
+      pricing: BASE_TIER_PRICING,
+    });
+    expect(outcome.ok).toBe(true);
+    expect(outcome.costUsd).toBe(0);
+    expect(outcome.unpricedTokens).toBe(sumTokens(db));
+    expect(outcome.unpricedTokens).toBeGreaterThan(0);
+    expect(db.prepare('SELECT DISTINCT long_prompt FROM token_usage').pluck().all()).toEqual([1]);
+  });
+
+  it('Scenario #8 — a malformed pricing table HALTS ingest BEFORE any write (CD-3, CD-4)', () => {
+    const db = freshDb();
+    const outcome = ingestSession(getFixture('flat-tool-use'), {
+      ...depsFor(db),
+      pricing: PRICING.map((entry) => ({ ...entry, usdPerMtok: Number.NaN })),
     });
     expect(outcome.ok).toBe(false);
-    expect(outcome.error).toMatch(OVER_TIER_REASON);
+    expect(outcome.error).toMatch(/usdPerMtok must be a non-negative finite number/);
 
     // Not one partial row — sessions, agents, edges and usage all stay empty.
     expect(countRows(db, 'sessions')).toBe(0);
@@ -278,8 +292,7 @@ describe('WP-X4 ingest/restart negative catalogue', () => {
 
     const fixture = getFixture('flat-tool-use');
     materializeFixture(corpusRoot, fixture, mainSessionIdOf(fixture));
-    const poisoned = tierOverflow(fixture);
-    const mainLines = poisoned.files.find((f) => !f.relativePath.includes('/'))!.lines;
+    const mainLines = poisonLines(fixture.files.find((f) => !f.relativePath.includes('/'))!.lines);
     writeFileSync(
       join(corpusRoot, SLUG, `${SESSION_BAD}.jsonl`),
       mainLines.map((line) => line.replaceAll(mainSessionIdOf(fixture), SESSION_BAD)).join('\n') +
@@ -288,7 +301,7 @@ describe('WP-X4 ingest/restart negative catalogue', () => {
 
     const summary = runCorpusIngest({
       db,
-      pricing: TIERED_PRICING,
+      pricing: PRICING,
       env: { CLAUDE_PROJECTS_DIR: corpusRoot },
     });
     expect(summary.sessionsDiscovered).toBe(2);
@@ -296,7 +309,7 @@ describe('WP-X4 ingest/restart negative catalogue', () => {
     expect(summary.sessionsFailed).toBe(1);
     expect(summary.failures).toHaveLength(1);
     expect(summary.failures[0]?.sessionId).toBe(SESSION_BAD);
-    expect(summary.failures[0]?.error).toMatch(OVER_TIER_REASON);
+    expect(summary.failures[0]?.error).toMatch(REFUSED_REASON);
 
     // The healthy session landed in full despite its poisoned sibling.
     expect(countRows(db, 'sessions')).toBe(1);
