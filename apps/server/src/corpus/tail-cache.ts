@@ -26,6 +26,7 @@
  *    the decorator is invisible to every error-handling arm above it.
  */
 import type { CorpusFs, TailRead } from './fs-port';
+import { OversizeError, WHOLE_FILE_MAX_BYTES } from './fs-port';
 
 /** Overlap window re-read and compared on every incremental read. PROVISIONAL (LABEL-ME). */
 export const OVERLAP_BYTES = 4096;
@@ -38,6 +39,8 @@ export interface TailCacheOptions {
   readonly overlapBytes?: number;
   readonly maxTotalBytes?: number;
   readonly maxEntries?: number;
+  /** Largest file read as it is; a bigger one is the inner fs's to condense. */
+  readonly wholeFileMaxBytes?: number;
 }
 
 interface CacheEntry {
@@ -77,6 +80,7 @@ export function createTailCachingFs(inner: CorpusFs, options: TailCacheOptions =
   const overlapBytes = options.overlapBytes ?? OVERLAP_BYTES;
   const maxTotalBytes = options.maxTotalBytes ?? MAX_CACHE_BYTES;
   const maxEntries = options.maxEntries ?? MAX_CACHE_ENTRIES;
+  const wholeFileMaxBytes = options.wholeFileMaxBytes ?? WHOLE_FILE_MAX_BYTES;
   // Map preserves insertion order; re-inserting on every hit makes it an LRU.
   const cache = new Map<string, CacheEntry>();
   let totalBytes = 0;
@@ -210,11 +214,16 @@ export function createTailCachingFs(inner: CorpusFs, options: TailCacheOptions =
         return inner.readFileConfined(absPath, maxBytes);
       }
       try {
-        return readJsonl(absPath, maxBytes);
+        return readJsonl(absPath, Math.min(maxBytes, wholeFileMaxBytes));
       } catch (err) {
         // Oversize, EACCES, vanished file... — forget what we knew and let the
         // caller's error arms see exactly what the inner fs threw.
         dropEntry(absPath);
+        if (err instanceof OversizeError && maxBytes > wholeFileMaxBytes) {
+          // Too big to hold whole: the inner fs condenses it, or refuses it
+          // against the caller's own cap. Never cached.
+          return inner.readFileConfined(absPath, maxBytes);
+        }
         throw err;
       }
     },

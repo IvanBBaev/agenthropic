@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getFixture } from '@agenthropic/test-fixtures';
 import { loadConfig, MAX_FILE_MIB_CEILING } from '../src/config';
-import { DEFAULT_MAX_FILE_BYTES } from '../src/corpus/fs-port';
+import { DEFAULT_MAX_FILE_BYTES, WHOLE_FILE_MAX_BYTES } from '../src/corpus/fs-port';
 import { openDatabase } from '../src/db/connection';
 import { runMigrations } from '../src/db/migrations';
 import { start } from '../src/index';
@@ -59,8 +59,8 @@ describe('DASHBOARD_MAX_FILE_MIB', () => {
   const load = (raw: string | undefined): number =>
     loadConfig({ DASHBOARD_TOKEN: TEST_TOKEN, DASHBOARD_MAX_FILE_MIB: raw }).maxFileBytes;
 
-  it('defaults to 256 MiB when unset or empty', () => {
-    expect(DEFAULT_MAX_FILE_BYTES).toBe(256 * MIB);
+  it('defaults to 1 GiB when unset or empty', () => {
+    expect(DEFAULT_MAX_FILE_BYTES).toBe(1024 * MIB);
     expect(load(undefined)).toBe(DEFAULT_MAX_FILE_BYTES);
     expect(load('')).toBe(DEFAULT_MAX_FILE_BYTES);
   });
@@ -71,8 +71,8 @@ describe('DASHBOARD_MAX_FILE_MIB', () => {
     expect(load(String(MAX_FILE_MIB_CEILING))).toBe(MAX_FILE_MIB_CEILING * MIB);
   });
 
-  it('keeps the ceiling under the V8 string limit (2^29 - 24 chars)', () => {
-    expect(MAX_FILE_MIB_CEILING * MIB).toBeLessThanOrEqual(2 ** 29 - 24);
+  it('decodes nothing whole over the V8 string limit (2^29 - 24 chars)', () => {
+    expect(WHOLE_FILE_MAX_BYTES).toBeLessThanOrEqual(2 ** 29 - 24);
   });
 
   it.each(['0', '-1', '1.5', '0x10', ' 8', 'big', String(MAX_FILE_MIB_CEILING + 1)])(

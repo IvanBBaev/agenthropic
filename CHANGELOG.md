@@ -127,6 +127,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Transcripts over 256 MiB are read.** A main transcript that large, usually one full of
+  pasted images, was refused, and its usage was missing from every total. It is now read
+  in chunks and strings longer than 4096 characters are cut before parsing; no count
+  depends on them. The default of `DASHBOARD_MAX_FILE_MIB` is now 1024 (was 256) and its
+  maximum 4096 (was 511). Reading is synchronous, so such a file holds up the server for a
+  few seconds each time it changes.
 - **Compaction calls are counted.** Claude Code 2.1.340 and later writes the calls that
   compact a context to a file of their own
   (`<session>/subagents/model-calls/calls.jsonl.record`), and no transcript repeats them.

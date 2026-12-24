@@ -61,6 +61,8 @@ export interface CorpusFs {
    * Read a regular file as UTF-8, opened `O_RDONLY | O_NOFOLLOW` and size-capped
    * at `maxBytes`. Throws {@link OversizeError} when the file exceeds the cap,
    * or the underlying fs error (ENOENT / EACCES / EISDIR / ELOOP / …) otherwise.
+   * A `.jsonl` over {@link WHOLE_FILE_MAX_BYTES} comes back condensed: the same
+   * lines, with very long string values cut (see `condense-jsonl.ts`).
    */
   readFileConfined(absPath: string, maxBytes: number): string;
   /**
@@ -203,12 +205,17 @@ export interface ReadLimits {
 }
 
 /**
- * 256 MiB (R14 / DAT-3): the first real-corpus boot found five main transcripts
- * of 79-170 MB, all skipped under the old 64 MiB cap; 256 MiB reads them with
- * headroom while still bounding RAM. Overridable via `DASHBOARD_MAX_FILE_MIB`.
- * PROVISIONAL.
+ * Largest file decoded as it is, 256 MiB. It bounds the memory of one read and
+ * stays under V8's string limit (2^29 - 24 characters). A larger transcript is
+ * read in chunks and condensed instead. PROVISIONAL.
  */
-export const DEFAULT_MAX_FILE_BYTES = 256 * 1024 * 1024;
+export const WHOLE_FILE_MAX_BYTES = 256 * 1024 * 1024;
+/**
+ * 1 GiB: a real 711 MB main transcript was skipped under the earlier 256 MiB
+ * cap. Reading is synchronous, so the cap bounds how long one file can hold up
+ * the server. Overridable via `DASHBOARD_MAX_FILE_MIB`. PROVISIONAL.
+ */
+export const DEFAULT_MAX_FILE_BYTES = 1024 * 1024 * 1024;
 /** Real artifacts reach depth 3 under a session dir (subagents/workflows/wf_<id>/agent); 4 is slack. PROVISIONAL. */
 export const DEFAULT_MAX_DEPTH = 4;
 

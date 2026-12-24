@@ -64,11 +64,11 @@ export const DEFAULT_RETENTION_BACKUP_KEEP_MIN = 7;
 /** Bytes per MiB — `DASHBOARD_MAX_FILE_MIB` is given in whole MiB. */
 const MIB = 1024 * 1024;
 /**
- * Ceiling for `DASHBOARD_MAX_FILE_MIB`: a whole transcript is decoded into ONE
- * JS string, and V8 caps a string at 2^29 - 24 characters (just under 512 MiB
- * of ASCII). A larger cap would turn a clean `oversize` skip into a crash.
+ * Ceiling for `DASHBOARD_MAX_FILE_MIB`. Not a memory limit (a file over
+ * `WHOLE_FILE_MAX_BYTES` is read in chunks and condensed) but a time one: a read
+ * is synchronous, and a few GiB already hold the server up for about a minute.
  */
-export const MAX_FILE_MIB_CEILING = 511;
+export const MAX_FILE_MIB_CEILING = 4096;
 
 /** Pino levels accepted by `DASHBOARD_LOG_LEVEL`; 'silent' turns logging off. */
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;

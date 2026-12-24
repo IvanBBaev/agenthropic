@@ -27,8 +27,9 @@ import {
   readSync,
   realpathSync,
 } from 'node:fs';
+import { CONDENSE_CHUNK_BYTES, condenseJsonl } from './condense-jsonl';
 import type { CorpusFs, LstatInfo, TailRead } from './fs-port';
-import { OversizeError } from './fs-port';
+import { OversizeError, WHOLE_FILE_MAX_BYTES } from './fs-port';
 
 type NodeError = Error & { code?: string };
 
@@ -67,7 +68,36 @@ function confinedStat(
   return { sizeBytes: st.size, mtimeMs: st.mtimeMs };
 }
 
-export function nodeCorpusFs(): CorpusFs {
+export interface NodeCorpusFsOptions {
+  /** Largest file decoded as it is; a bigger `.jsonl` is condensed. Tests lower it. */
+  readonly wholeFileMaxBytes?: number;
+  /** Bytes per read while condensing. Tests lower it. */
+  readonly chunkBytes?: number;
+}
+
+export function nodeCorpusFs(options: NodeCorpusFsOptions = {}): CorpusFs {
+  const wholeFileMaxBytes = options.wholeFileMaxBytes ?? WHOLE_FILE_MAX_BYTES;
+  const chunkBytes = options.chunkBytes ?? CONDENSE_CHUNK_BYTES;
+
+  /** Condense an open `.jsonl`, up to the size its fstat reported. */
+  function readCondensed(fd: number, absPath: string, sizeBytes: number): string {
+    let position = 0;
+    const text = condenseJsonl(
+      (target) => {
+        // Bounded by the fstat size, so a file growing under us still ends.
+        const wanted = Math.min(target.length, sizeBytes - position);
+        const read = readSync(fd, target, 0, wanted, position);
+        position += read;
+        return read;
+      },
+      { chunkBytes, maxHeldSize: wholeFileMaxBytes },
+    );
+    if (text === undefined) {
+      throw new OversizeError(absPath, sizeBytes, wholeFileMaxBytes);
+    }
+    return text;
+  }
+
   return {
     readDirNames(absDir: string): string[] {
       return readdirSync(absDir);
@@ -94,8 +124,14 @@ export function nodeCorpusFs(): CorpusFs {
       // O_NONBLOCK: a FIFO opens at once and is rejected by the fstat guard.
       const fd = openSync(absPath, CONFINED_OPEN_FLAGS);
       try {
-        confinedStat(fd, absPath, maxBytes);
-        return readFileSync(fd, 'utf8');
+        const { sizeBytes } = confinedStat(fd, absPath, maxBytes);
+        if (sizeBytes <= wholeFileMaxBytes) {
+          return readFileSync(fd, 'utf8');
+        }
+        if (!absPath.endsWith('.jsonl')) {
+          throw new OversizeError(absPath, sizeBytes, wholeFileMaxBytes);
+        }
+        return readCondensed(fd, absPath, sizeBytes);
       } finally {
         closeSync(fd);
       }
@@ -107,7 +143,8 @@ export function nodeCorpusFs(): CorpusFs {
         const { sizeBytes, mtimeMs } = confinedStat(fd, absPath, maxBytes);
         const start = Math.min(fromByte, sizeBytes);
         const data = new Uint8Array(sizeBytes - start);
-        // One positional read satisfies a regular file under the 64MiB cap; if
+        // One positional read satisfies a regular file (the tail
+        // cache never asks for more than WHOLE_FILE_MAX_BYTES); if
         // the file shrank between fstat and read, the short result is
         // truncated honestly rather than padded with zero bytes.
         const read = readSync(fd, data, 0, data.length, start);

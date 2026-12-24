@@ -404,7 +404,7 @@ all four mitigations above leave in place. The reader is therefore built to be
   guidance for the resulting log line is in
   [troubleshooting §6](../operations/troubleshooting.md#6-reading-the-ingest-log--skips-quarantines-and-the-one-fatal).
 - **Reads are bounded, and the bounds are admitted to be arbitrary.** A single file is
-  capped at 256 MiB by default (`DASHBOARD_MAX_FILE_MIB`, at most 511 MiB; raised from a
+  capped at 1 GiB by default (`DASHBOARD_MAX_FILE_MIB`, at most 4 GiB; over 256 MiB a transcript is read in chunks with long strings cut, so no more than that is held as text; raised from a
   fixed 64 MiB on 2026-11-08, R14), and the cap is enforced against the whole file even when only its
   tail is being read; the directory walk refuses to descend past depth 4, as
   belt-and-braces against a symlink cycle the `lstat` guard has already blocked. Both
@@ -462,7 +462,7 @@ in time linear in its input, and must have a size or depth budget.
   every pattern against 256 KiB adversarial input (`apps/server/test/hooks-redact.test.ts`).
   A new redaction pattern must pass the same time-budget test.
 - A hook body is capped by Fastify's default `bodyLimit` of 1 MiB.
-- Corpus reads are bounded (256 MiB per file, depth-4 walk; [section 5](#5-the-corpus-read-surface--agenthropics-own-untrusted-input)).
+- Corpus reads are bounded (1 GiB per file, depth-4 walk; [section 5](#5-the-corpus-read-surface--agenthropics-own-untrusted-input)).
   Startup replay runs in passes capped at 25 sessions and 32 MiB, with a 10 ms window
   before every pass in which a hook POST is answered (R20).
 
@@ -718,7 +718,7 @@ undecided rather than gloss over it:
   behind a floor of 7, `token_usage` is never pruned (an env override for it refuses
   startup), and `events_raw` stays append-only pending OPEN-1's `archive-segments`
   branch, which is declared but unbuilt.)*
-- **The corpus reader's limits are built but unratified.** The per-file cap (256 MiB by default) and
+- **The corpus reader's limits are built but unratified.** The per-file cap (1 GiB by default) and
   the depth-4 walk limit in
   [section 5](#5-the-corpus-read-surface--agenthropics-own-untrusted-input) are enforced
   in code and covered by tests, but the numbers themselves remain **PROVISIONAL** — they
