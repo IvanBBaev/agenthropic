@@ -420,8 +420,9 @@ describe('LiveView', () => {
     // read at a moment the board cannot place relative to the dropped transition,
     // and was then rendered as current anyway. So the snapshot is re-read once,
     // and exactly once: the board is `ready` from here on, so no later frame takes
-    // the dropping path.
-    expect(sessionsCalls()).toHaveLength(2);
+    // the dropping path. Awaited: the re-read starts in an effect after the
+    // render above, which a loaded machine can run later.
+    await waitFor(() => expect(sessionsCalls()).toHaveLength(2));
   });
 
   it('does not refetch for a status event that arrives while the board is in the error state', async () => {
