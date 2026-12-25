@@ -154,6 +154,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent, at the price of the model that was called. A call whose model or request id cannot
   be read is counted as a dropped usage record, never priced by a guess. The first start
   after the upgrade re-reads the whole corpus once.
+- **Skill launch files are no longer reported as skipped.** Claude Code writes
+  `agent-<hex>.forked-skill.json` and `.forked-skill.marker.json` beside a subagent that
+  runs a skill. They hold no usage, but each was logged as missing from the totals.
 - **Wide agent trees no longer stretch the session page.** In a session with hundreds of
   agents the tree widened the whole right-hand column, so the throughput chart and the
   tools tables grew to tens of thousands of pixels. The tree now scrolls in its own box, and so

@@ -525,7 +525,7 @@ There are eight skip reasons, and they fall into two groups:
 | `unreadable` | read hazard | Any other filesystem error (`EACCES`, `EIO`, …); the `code` is carried in the log line. |
 | `empty-agent` | shape | A subagent artifact with no parseable content. |
 | `empty-main` | shape | A main transcript with no parseable content. |
-| `non-artifact` | shape | A file under a session directory that is not a transcript artifact at all. |
+| `non-artifact` | shape | A file under a session directory that is not a transcript artifact at all. The `agent-<hex>.forked-skill.json` and `.forked-skill.marker.json` files hold only launch settings and are passed over without a report. |
 | `duplicate-session` | enumeration | The same session UUID was found under more than one project slug; one deterministic reference is kept and the rest are recorded here. |
 | `too-deep` | walk limit | A real directory under `<uuid>/subagents/**` sat deeper than `ReadLimits.maxDepth` (default 4, PROVISIONAL). The walk did not enter it, so nothing beneath it was read. |
 

@@ -1049,7 +1049,25 @@ describe('buildSessionSubstrate — skip reasons in the walk', () => {
     expect(build.skipped).toEqual([{ relativePath: MAIN, reason: 'empty-main' }]);
   });
 
+  it('neither ingests nor reports the forked-skill sidecars of a subagent', () => {
+    const fs = fakeFs(
+      treeWith({
+        subagents: dir({
+          'agent-aaaa1111.forked-skill.json': file('{"skillName":"s"}'),
+          'agent-aaaa1111.forked-skill.marker.json': file('{"forkedSkill":true}'),
+        }),
+      }),
+    );
+
+    const built = builtOf(buildSessionSubstrate(fs, refFor(), DEFAULT_READ_LIMITS));
+
+    expect(relPaths(built.substrate.files)).toEqual([MAIN]);
+    expect(built.skipped).toEqual([]);
+  });
+
   it.each([
+    ['agent-aaaa1111.forked-skill.other.json', 'an unknown forked-skill file'],
+    ['notes.forked-skill.json', 'a forked-skill file of no agent'],
     ['notes.txt', 'a stray text file'],
     ['.DS_Store', 'a finder turd'],
     ['agent-aaaa1111.json', 'an agent-ish name with the wrong extension'],

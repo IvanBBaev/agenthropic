@@ -50,6 +50,14 @@ import {
 
 const JSONL_SUFFIX = '.jsonl';
 
+/**
+ * The launch settings Claude Code keeps beside a subagent that runs a skill
+ * (skill name, allowed tools). They carry no usage and no lineage, so nothing is
+ * missing from the totals without them and reporting them as skipped would say
+ * the opposite. Any other unknown name is still reported.
+ */
+const FORKED_SKILL_SIDECAR = /(?:^|\/)agent-[0-9a-f]+\.forked-skill(?:\.marker)?\.json$/;
+
 /** Map a caught read hazard to its {@link SkipReason}. */
 function reasonFor(err: unknown): SkipReason {
   if (err instanceof OversizeError) {
@@ -304,6 +312,9 @@ function walkArtifacts(
       continue;
     }
 
+    if (FORKED_SKILL_SIDECAR.test(relPath)) {
+      continue;
+    }
     const kind = classifyRelativePath(relPath);
     if (kind === 'other' || kind === 'main') {
       // 'other' (a stray .txt/.js/.DS_Store) — or the structurally-impossible
