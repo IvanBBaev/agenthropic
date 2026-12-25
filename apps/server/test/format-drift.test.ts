@@ -129,6 +129,42 @@ describe('readFormatDrift()', () => {
     });
   });
 
+  it('leaves out a stored record type that has become known since', () => {
+    const none = { unknownUsageKeys: {}, zeroUsageRecords: 0, unpricedUsage: {} };
+    store(
+      'acknowledged',
+      null,
+      census({
+        malformedLines: 0,
+        byVersion: { '2.2.0': { ...none, unknownRecordTypes: { 'session-owner': 9 } } },
+      }),
+    );
+    store(
+      'mixed',
+      null,
+      census({
+        malformedLines: 0,
+        byVersion: {
+          '2.2.0': { ...none, unknownRecordTypes: { 'session-owner': 9, novel: 1 } },
+          '2.2.1': {
+            ...none,
+            unknownRecordTypes: { 'call-started': 2 },
+            unpricedUsage: { 'speed=fast': 1 },
+          },
+        },
+      }),
+    );
+
+    const drift = readFormatDrift(temp.db);
+
+    expect(drift.sessionsCensused).toBe(2);
+    expect(drift.sessionsWithDrift).toBe(1);
+    expect(drift.byClaudeCodeVersion).toEqual({
+      '2.2.0': { ...none, unknownRecordTypes: { novel: 1 } },
+      '2.2.1': { ...none, unknownRecordTypes: {}, unpricedUsage: { 'speed=fast': 1 } },
+    });
+  });
+
   it('counts versions from a row that has no census yet', () => {
     store('versions-only', '["2.1.80", 7]', null);
     expect(readFormatDrift(temp.db)).toEqual({ ...EMPTY, claudeCodeVersions: { '2.1.80': 1 } });

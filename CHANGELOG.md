@@ -154,6 +154,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent, at the price of the model that was called. A call whose model or request id cannot
   be read is counted as a dropped usage record, never priced by a guess. The first start
   after the upgrade re-reads the whole corpus once.
+- **Six newer Claude Code record types are no longer reported as format drift.**
+  `api-request-route`, `call-started`, `data-flow-incomplete`, `data-flow-records`,
+  `derived-from` and `session-owner` carry no tokens. They are left out of `formatDrift` for
+  sessions already stored too, without re-reading the corpus.
 - **Skill launch files are no longer reported as skipped.** Claude Code writes
   `agent-<hex>.forked-skill.json` and `.forked-skill.marker.json` beside a subagent that
   runs a skill. They hold no usage, but each was logged as missing from the totals.

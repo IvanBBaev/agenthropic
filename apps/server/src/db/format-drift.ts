@@ -14,10 +14,15 @@
  * looked at for unpriced dimensions, and the next ingest pass that re-reads
  * the session fills the field in.
  *
+ * A record type added to `KNOWN_RECORD_TYPES` after a census was stored is left
+ * out of the report here: finished sessions are not re-read, so without this an
+ * acknowledged type would be reported for them for good.
+ *
  * A stored value that does not have the expected shape (hand-edited, or
  * written by a future build) is skipped rather than thrown: a health probe
  * must keep answering, and the next ingest pass rewrites the row.
  */
+import { KNOWN_RECORD_TYPES } from '@agenthropic/core';
 import type { FormatDriftDto, VersionFormatDriftDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from './connection';
 
@@ -84,6 +89,29 @@ function readVersions(text: string): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
+/** The version censuses that still hold drift once the known record types are left out. */
+function currentDrift(census: StoredCensus): [string, StoredVersionCensus][] {
+  return Object.entries(census.byVersion)
+    .map(([version, stored]): [string, StoredVersionCensus] => [
+      version,
+      {
+        ...stored,
+        unknownRecordTypes: Object.fromEntries(
+          Object.entries(stored.unknownRecordTypes).filter(
+            ([type]) => !KNOWN_RECORD_TYPES.has(type),
+          ),
+        ),
+      },
+    ])
+    .filter(
+      ([, drift]) =>
+        drift.zeroUsageRecords > 0 ||
+        [drift.unknownRecordTypes, drift.unknownUsageKeys, drift.unpricedUsage ?? {}].some(
+          (counts) => Object.keys(counts).length > 0,
+        ),
+    );
+}
+
 function addInto(target: CountMap, source: CountMap): void {
   for (const [key, count] of Object.entries(source)) {
     target[key] = (target[key] ?? 0) + count;
@@ -129,10 +157,9 @@ export function readFormatDrift(db: SqliteDatabase): FormatDriftDto {
     if (census === undefined) continue;
     sessionsCensused += 1;
     malformedLinesSkipped += census.malformedLines;
-    const drifted = Object.keys(census.byVersion);
+    const drifted = currentDrift(census);
     if (census.malformedLines > 0 || drifted.length > 0) sessionsWithDrift += 1;
-    for (const version of drifted) {
-      const source = census.byVersion[version]!;
+    for (const [version, source] of drifted) {
       let entry = byVersion.get(version);
       if (entry === undefined) {
         entry = {

@@ -14,7 +14,13 @@
  * scan of every `~/.claude/projects` transcript on 2026-11-08 (3062 files,
  * 1,548,727 records, 0 non-JSON lines). A type or key outside them is new
  * since that scan. Adding one here, after checking it does not carry tokens
- * the parser misses, is how a drift report is acknowledged.
+ * the parser misses, is how a drift report is acknowledged. The health report
+ * applies the record-type list to stored censuses too, so an added type needs
+ * no re-read of the corpus.
+ *
+ * Added after a 2026-12-25 scan found no usage block and no token count on any
+ * record of the type: `api-request-route`, `call-started`,
+ * `data-flow-incomplete`, `data-flow-records`, `derived-from`, `session-owner`.
  *
  * DAT-8 / DAT-9 - a known key can still carry a value the pricing table has no
  * rate for. `speed: "fast"`, a `service_tier` other than standard, a
@@ -30,12 +36,13 @@
  * proof depends on it).
  */
 
-/** Every top-level record `type` in the 2026-11-08 corpus scan, plus `progress` (gate #7). */
+/** Every top-level record `type` in the corpus scans above, plus `progress` (gate #7). */
 export const KNOWN_RECORD_TYPES: ReadonlySet<string> = new Set([
   'agent-name',
   'ai-title',
   'api-request',
   'api-request-blob',
+  'api-request-route',
   'api-request-shape',
   'artifact-autoreact-ledger',
   'artifact-comment-monitor',
@@ -43,8 +50,12 @@ export const KNOWN_RECORD_TYPES: ReadonlySet<string> = new Set([
   'atis-latch',
   'attachment',
   'bridge-session',
+  'call-started',
   'cost-state',
   'custom-title',
+  'data-flow-incomplete',
+  'data-flow-records',
+  'derived-from',
   'file-history-delta',
   'file-history-snapshot',
   'fork-context-ref',
@@ -58,6 +69,7 @@ export const KNOWN_RECORD_TYPES: ReadonlySet<string> = new Set([
   'progress',
   'queue-operation',
   'result',
+  'session-owner',
   'started',
   'system',
   'tools-used',
