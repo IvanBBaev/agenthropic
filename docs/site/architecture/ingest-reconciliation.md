@@ -303,7 +303,9 @@ the system at all (DESIGN §3; concept-analysis-v2 §5, Strengths).
 > it. A thread that dies ends the process with exit code 1, as an uncaught ingest error did
 > before. Which sessions are read, and what is written for them, is unchanged. The two
 > connections share SQLite's one write lock, so a hook delivery can still wait for the
-> session write in progress.
+> session write in progress. To keep that wait short, the usage and tool-call rows already
+> stored with the same values are read before the transaction and left out of it. If another
+> connection commits in between, that read is discarded and every row is written.
 
 ### 6.1 The checkpoint that makes a restart cheap without making it trusting
 

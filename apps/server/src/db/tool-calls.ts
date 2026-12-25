@@ -86,6 +86,53 @@ function flag(value: boolean | null): 0 | 1 | null {
   return value === null ? null : value ? 1 : 0;
 }
 
+/** One stored row, in the column order {@link withoutStoredToolCalls} selects. */
+type StoredToolCall = [toolUseId: string, ...values: (string | number | null)[]];
+
+/**
+ * The calls not already stored, value for value, under this session: the tool
+ * call counterpart of `withoutStoredUsage` in `token-usage.ts`, for the same
+ * reason and with the same rule for what stays in.
+ */
+export function withoutStoredToolCalls(
+  db: SqliteDatabase,
+  sessionId: string,
+  rows: readonly ToolCallRow[],
+): readonly ToolCallRow[] {
+  const byId = new Map(rows.map((row) => [row.toolUseId, row]));
+  if (byId.size !== rows.length) {
+    return rows; // Copies of one call must reach the writer in order.
+  }
+  const stored = db
+    .prepare(
+      `SELECT tool_use_id, agent_id, tool_name, called_at, result_recorded, is_error,
+              detail_recorded, interrupted, timed_out_after_ms
+         FROM tool_calls WHERE session_id = ?`,
+    )
+    .raw()
+    .iterate(sessionId) as IterableIterator<StoredToolCall>;
+  for (const [toolUseId, ...values] of stored) {
+    const row = byId.get(toolUseId);
+    if (row === undefined) {
+      continue;
+    }
+    const incoming = [
+      row.agentId,
+      row.toolName,
+      row.calledAt,
+      flag(row.resultRecorded),
+      flag(row.isError),
+      flag(row.detailRecorded),
+      flag(row.interrupted),
+      row.timedOutAfterMs,
+    ];
+    if (incoming.every((value, index) => value === values[index])) {
+      byId.delete(toolUseId);
+    }
+  }
+  return [...byId.values()];
+}
+
 /**
  * Upsert one session's tool calls. Runs inside the caller's transaction when
  * there is one (the projection's), and is its own otherwise.

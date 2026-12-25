@@ -139,6 +139,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now runs in a worker thread with its own database connection. The thread is not given
   the access token, and if it dies the server exits with an error instead of serving
   figures that no longer update.
+- **A hook waits less for ingest.** Usage and tool-call rows already stored with the same
+  values are now left out of a session's write, so the database lock is held only for what
+  is new.
 - **Transcripts over 256 MiB are read.** A main transcript that large, usually one full of
   pasted images, was refused, and its usage was missing from every total. It is now read
   in chunks and strings longer than 4096 characters are cut before parsing; no count

@@ -138,6 +138,7 @@ const BUCKET_COLUMNS: readonly [keyof DedupedUsage['usage'], string][] = [
   ['cacheWrite5m', 'cache_write_5m'],
   ['cacheWrite1h', 'cache_write_1h'],
 ];
+const BUCKET_KEYS = new Map(BUCKET_COLUMNS.map(([key, bucket]) => [bucket, key]));
 
 /**
  * The input spellings a usage timestamp may ARRIVE in, all of which denote one
@@ -272,6 +273,64 @@ const UPSERT_SQL = `
                   AND token_usage.git_branch IS NOT excluded.git_branch)))
      OR (token_usage.git_branch IS NULL AND excluded.git_branch IS NOT NULL)
 `;
+
+/** One stored row, in the column order {@link withoutStoredUsage} selects. */
+type StoredUsageRow = [
+  messageId: string,
+  bucket: string,
+  tokens: number,
+  agentId: string | null,
+  model: string,
+  occurredAt: string | null,
+  gitBranch: string | null,
+  longPrompt: number,
+];
+
+/**
+ * The entries whose five rows are not already stored, value for value, under
+ * this session. Writing the ones left out would change nothing, so a caller can
+ * read this before it takes the write lock and hold the lock only for what is
+ * new. An entry that differs in any column stays in, whichever way the writer
+ * then settles it, and so does a message another session owns: the writer
+ * counts that collision on every pass.
+ */
+export function withoutStoredUsage(
+  db: SqliteDatabase,
+  sessionId: string,
+  entries: readonly DedupedUsage[],
+): readonly DedupedUsage[] {
+  const byMessage = new Map(entries.map((entry) => [entry.messageId, { entry, equalRows: 0 }]));
+  if (byMessage.size !== entries.length) {
+    return entries; // Copies of one message must reach the writer in order.
+  }
+  const rows = db
+    .prepare(
+      `SELECT message_id, bucket, tokens, agent_id, model, occurred_at, git_branch, long_prompt
+         FROM token_usage WHERE session_id = ?`,
+    )
+    .raw()
+    .iterate(sessionId) as IterableIterator<StoredUsageRow>;
+  for (const [messageId, bucket, tokens, agentId, model, occurredAt, gitBranch, long] of rows) {
+    const candidate = byMessage.get(messageId);
+    if (candidate === undefined) {
+      continue;
+    }
+    const { entry } = candidate;
+    if (
+      tokens === entry.usage[BUCKET_KEYS.get(bucket)!] &&
+      agentId === (entry.agentId ?? sessionId) &&
+      model === entry.model &&
+      occurredAt === entry.timestamp &&
+      gitBranch === storedLabel(entry.gitBranch) &&
+      long === (isLongPrompt(entry.model, entry.usage) ? 1 : 0)
+    ) {
+      candidate.equalRows += 1;
+    }
+  }
+  return entries.filter(
+    (entry) => byMessage.get(entry.messageId)!.equalRows < BUCKET_COLUMNS.length,
+  );
+}
 
 export function insertTokenUsageRows(
   db: SqliteDatabase,

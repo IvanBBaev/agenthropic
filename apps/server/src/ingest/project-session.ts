@@ -13,6 +13,13 @@
  * must roll the partial session back rather than leave a half-projected graph
  * (`test/ingest-session.test.ts` drives exactly that).
  *
+ * SHORT WRITE LOCK. SQLite has one writer, and a hook, a backup or a retention
+ * run on another connection blocks its whole thread while it waits. A live
+ * session is re-read in full on every pass and nearly all of it is stored
+ * already, so what is stored is read BEFORE the transaction and only the rest is
+ * written inside it. If another connection committed in between, that read is no
+ * longer trusted and everything is written: slower, never different.
+ *
  * NOT A HALT GATE. Pricing must already have succeeded before this is called —
  * see `ingest-session.ts`. Nothing here validates the substrate; by this point
  * the decision to write has been made.
@@ -22,8 +29,8 @@ import { insertApiErrors } from '../db/api-errors';
 import type { SqliteDatabase } from '../db/connection';
 import { insertOrchestrationEdge } from '../db/edges';
 import { upsertSession } from '../db/sessions';
-import { insertToolCalls } from '../db/tool-calls';
-import { insertTokenUsageRows } from '../db/token-usage';
+import { insertToolCalls, withoutStoredToolCalls } from '../db/tool-calls';
+import { insertTokenUsageRows, withoutStoredUsage } from '../db/token-usage';
 import { reconcilePendingSubagentStops } from '../hooks/liveness-status';
 import type { AgentStatusChangedEvent } from './ingest-events';
 import type { NormalizedSession } from './normalize-session';
@@ -72,7 +79,12 @@ export function projectSession(
   let toolCallsInserted = 0;
   let statusReconciliations: readonly AgentStatusChangedEvent[] = [];
 
+  const versionBeforeRead = dataVersion(db);
+  const newUsage = withoutStoredUsage(db, normalized.sessionId, normalized.usage);
+  const newToolCalls = withoutStoredToolCalls(db, normalized.sessionId, normalized.toolCalls);
+
   db.transaction((): void => {
+    const readIsCurrent = dataVersion(db) === versionBeforeRead;
     upsertSession(db, normalized.session);
 
     // Order is load-bearing, and it was fixed by the normalizer: a parent is
@@ -98,7 +110,11 @@ export function projectSession(
       }
     }
 
-    const usageResult = insertTokenUsageRows(db, normalized.sessionId, normalized.usage);
+    const usageResult = insertTokenUsageRows(
+      db,
+      normalized.sessionId,
+      readIsCurrent ? newUsage : normalized.usage,
+    );
     usageRowsInserted = usageResult.inserted;
     crossSessionUsageCollisions = usageResult.crossSessionCollisions;
     crossSessionUsageMessageIds = usageResult.crossSessionMessageIds;
@@ -106,7 +122,11 @@ export function projectSession(
     // Written where the usage rows are, in the same transaction, after the
     // session row the ownership rule reads its start from.
     apiErrorsInserted = insertApiErrors(db, normalized.sessionId, normalized.apiErrors).inserted;
-    toolCallsInserted = insertToolCalls(db, normalized.sessionId, normalized.toolCalls).inserted;
+    toolCallsInserted = insertToolCalls(
+      db,
+      normalized.sessionId,
+      readIsCurrent ? newToolCalls : normalized.toolCalls,
+    ).inserted;
   }).immediate();
 
   return {
@@ -119,4 +139,9 @@ export function projectSession(
     toolCallsInserted,
     statusReconciliations,
   };
+}
+
+/** Changes when, and only when, another connection has committed to the database. */
+function dataVersion(db: SqliteDatabase): unknown {
+  return db.pragma('data_version', { simple: true });
 }
