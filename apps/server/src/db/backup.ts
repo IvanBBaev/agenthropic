@@ -2,7 +2,7 @@
  * WP-F8 - backup + tested restore.
  *
  * Backup uses better-sqlite3's online backup API (safe under WAL, no lock of
- * the live database) into a `.partial` file, checks it with
+ * the live database) from a pinned snapshot into a `.partial` file, checks it with
  * `PRAGMA integrity_check`, and only then renames it to its final name (R9 /
  * OPS-3). Restore copies the backup to a staged file, checks it with the WP-D2
  * pragma assertions, `PRAGMA integrity_check` and a schema-version check, and
@@ -44,6 +44,33 @@ function verifyDatabaseFile(
 }
 
 /**
+ * Copy `db` to `partial` from a connection of its own that holds one snapshot.
+ *
+ * The online backup starts over whenever another connection commits, and the
+ * ingest worker commits all the time: measured 2026-12-25, a copy next to a
+ * steady writer never finished. Pages read inside an open read transaction
+ * come from that transaction's snapshot, so the copy never restarts, and WAL
+ * lets the writer go on meanwhile.
+ *
+ * A database with no file has no second connection to open, and no second
+ * writer either: it is copied directly.
+ */
+async function copySnapshot(db: SqliteDatabase, partial: string): Promise<void> {
+  if (db.memory || !db.open) {
+    await db.backup(partial); // a closed handle rejects here with the driver's own error
+    return;
+  }
+  const source = openDatabase(db.name);
+  try {
+    source.exec('BEGIN');
+    source.prepare('SELECT COUNT(*) FROM sqlite_schema').get(); // BEGIN alone pins nothing
+    await source.backup(partial);
+  } finally {
+    source.close(); // ends the read transaction with it
+  }
+}
+
+/**
  * Back up an open database to `destPath` (parent directory is created).
  *
  * Atomic and verified (R9 / OPS-3): the pages go to `${destPath}.partial`,
@@ -62,7 +89,7 @@ export async function backupDatabase(db: SqliteDatabase, destPath: string): Prom
   const partial = `${destPath}${BACKUP_PARTIAL_SUFFIX}`;
   ensurePrivateFile(partial);
   try {
-    await db.backup(partial);
+    await copySnapshot(db, partial);
     verifyDatabaseFile(partial, 'Backup');
     renameSync(partial, destPath);
   } catch (err) {

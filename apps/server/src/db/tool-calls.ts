@@ -106,39 +106,44 @@ export function insertToolCalls(
     'SELECT julianday(started_at) AS start FROM sessions WHERE id = ?',
   );
 
-  const result = db.transaction((): ToolCallInsertResult => {
-    let inserted = 0;
-    let updated = 0;
-    let crossSessionCollisions = 0;
-    const start =
-      (sessionStart.get(sessionId) as { start: number | null } | undefined)?.start ?? null;
-    for (const row of rows) {
-      const stored = storedOwner.get(row.toolUseId) as StoredOwner | undefined;
-      if (stored !== undefined && stored.sessionId !== sessionId) {
-        crossSessionCollisions += 1;
-        if (
-          !ownsBefore({ start, id: sessionId }, { start: stored.ownerStart, id: stored.sessionId })
-        ) {
-          continue;
+  const result = db
+    .transaction((): ToolCallInsertResult => {
+      let inserted = 0;
+      let updated = 0;
+      let crossSessionCollisions = 0;
+      const start =
+        (sessionStart.get(sessionId) as { start: number | null } | undefined)?.start ?? null;
+      for (const row of rows) {
+        const stored = storedOwner.get(row.toolUseId) as StoredOwner | undefined;
+        if (stored !== undefined && stored.sessionId !== sessionId) {
+          crossSessionCollisions += 1;
+          if (
+            !ownsBefore(
+              { start, id: sessionId },
+              { start: stored.ownerStart, id: stored.sessionId },
+            )
+          ) {
+            continue;
+          }
         }
+        const info = upsert.run({
+          toolUseId: row.toolUseId,
+          sessionId,
+          agentId: row.agentId,
+          toolName: row.toolName,
+          calledAt: row.calledAt,
+          resultRecorded: row.resultRecorded ? 1 : 0,
+          isError: flag(row.isError),
+          detailRecorded: row.detailRecorded ? 1 : 0,
+          interrupted: flag(row.interrupted),
+          timedOutAfterMs: row.timedOutAfterMs,
+        });
+        if (stored === undefined) inserted += info.changes;
+        else updated += info.changes;
       }
-      const info = upsert.run({
-        toolUseId: row.toolUseId,
-        sessionId,
-        agentId: row.agentId,
-        toolName: row.toolName,
-        calledAt: row.calledAt,
-        resultRecorded: row.resultRecorded ? 1 : 0,
-        isError: flag(row.isError),
-        detailRecorded: row.detailRecorded ? 1 : 0,
-        interrupted: flag(row.interrupted),
-        timedOutAfterMs: row.timedOutAfterMs,
-      });
-      if (stored === undefined) inserted += info.changes;
-      else updated += info.changes;
-    }
-    return { inserted, updated, crossSessionCollisions };
-  })();
+      return { inserted, updated, crossSessionCollisions };
+    })
+    .immediate();
 
   if (result.crossSessionCollisions > 0) {
     // Counts only, never ids or names: the log must not become a payload channel.

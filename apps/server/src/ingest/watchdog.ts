@@ -28,7 +28,7 @@
  * agents look fresher, which delays a verdict and never invents one.
  */
 import type { AgentStatus } from '@agenthropic/shared';
-import { listWatchdogCandidates, setAgentStatus, type WatchdogCandidate } from '../db/agents';
+import { listWatchdogCandidates, markCandidateUnknown, type WatchdogCandidate } from '../db/agents';
 import type { SqliteDatabase } from '../db/connection';
 import { mirrorMainAgentStatus } from '../db/sessions';
 import type { AgentStatusChangedEvent } from './ingest-events';
@@ -106,7 +106,8 @@ export function decideWatchdogVerdict(
 /**
  * Apply the watchdog over every non-terminal agent, persisting each verdict
  * and returning the transitions (the caller bridges them to `onIngestEvent`).
- * Synchronous end-to-end — better-sqlite3 keeps the sweep atomic per row.
+ * Atomic per candidate; a candidate another connection has moved since the
+ * list was read is left alone and reports no transition.
  * `activityFloorMs` is forwarded to {@link decideWatchdogVerdict}.
  */
 export function runWatchdogSweep(
@@ -123,13 +124,15 @@ export function runWatchdogSweep(
     // One transaction per candidate: the agent row and its session mirror must
     // never diverge across a crash between the two UPDATEs. (A stale MAIN
     // agent means a stale session; a stale subagent says nothing about its
-    // parent, and the guarded mirror UPDATE is a no-op for it.) The id-only
-    // setAgentStatus is correct here: the id was just read from the agents
-    // table itself, not from a payload - see its doc comment in db/agents.ts.
-    db.transaction(() => {
-      setAgentStatus(db, candidate.id, 'unknown');
-      mirrorMainAgentStatus(db, candidate.id, 'unknown');
-    })();
+    // parent, and the guarded mirror UPDATE is a no-op for it.)
+    const marked = db
+      .transaction((): boolean => {
+        if (!markCandidateUnknown(db, candidate)) return false;
+        mirrorMainAgentStatus(db, candidate.id, 'unknown');
+        return true;
+      })
+      .immediate();
+    if (!marked) continue;
     transitions.push({
       type: 'agent-status-changed',
       agentId: candidate.id,

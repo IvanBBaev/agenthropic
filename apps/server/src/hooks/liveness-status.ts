@@ -181,40 +181,42 @@ export function applyHookLiveness(
   }
   // One transaction around the pair: the agent row and its session mirror must
   // never diverge across a crash between the two UPDATEs.
-  return db.transaction((): AgentStatusChangedEvent[] => {
-    // A stop names an agent of ANOTHER session (or carries no session at all):
-    // stored as raw liveness by the receiver, but it moves no row here - see
-    // agentBelongsToSession. Checked inside the transaction so the ownership
-    // read and the UPDATE see the same row.
-    const sessionId = extractLivenessIds(payload).sessionId;
-    if (sessionId === null || !agentBelongsToSession(db, target.agentId, sessionId)) {
-      return [];
-    }
-    const transition = applyAgentStatus(db, target.agentId, target.status, sessionId);
-    // No-op unless the target is a main agent - a subagent stopping says
-    // nothing about whether its parent session is still working.
-    //
-    // AMENDED 2026-09-23 (lane-Q). This used to sit behind an early
-    // `if (transition === null) return []`, so the mirror ran only when the
-    // AGENT row moved. db/sessions.ts calls this mirror "one rule, one place,
-    // used by both the hook applier and the watchdog so the two can never
-    // drift" - and the two could drift, in the ordinary orchestration case:
-    // `sessions.last_activity_at` is the max across ALL agents
-    // (normalize-session.ts) while a main agent's `last_seen_at` is its own,
-    // so an ingest tick in which only a SUBAGENT advanced reverts the session
-    // row to 'working' while the main agent correctly stays 'waiting'. Claude
-    // Code fires `Stop` once per TURN, so the next idle turn's `Stop` found the
-    // agent already 'waiting', produced no transition, and skipped the mirror
-    // with it - leaving the session asserting 'working' after a hook had just
-    // observed its main agent idle, and never re-converging, because every
-    // later `Stop` was a no-op too. Applying the mirror on every RESOLVED
-    // target keeps the session honest without widening what a hook may touch:
-    // the statement is a guarded UPDATE whose subselect matches nothing for a
-    // subagent or an agent this server has never parsed, so CD-1 still holds -
-    // a hook moves `status` and can create nothing.
-    mirrorMainAgentStatus(db, target.agentId, target.status);
-    return transition === null ? [] : [transition];
-  })();
+  return db
+    .transaction((): AgentStatusChangedEvent[] => {
+      // A stop names an agent of ANOTHER session (or carries no session at all):
+      // stored as raw liveness by the receiver, but it moves no row here - see
+      // agentBelongsToSession. Checked inside the transaction so the ownership
+      // read and the UPDATE see the same row.
+      const sessionId = extractLivenessIds(payload).sessionId;
+      if (sessionId === null || !agentBelongsToSession(db, target.agentId, sessionId)) {
+        return [];
+      }
+      const transition = applyAgentStatus(db, target.agentId, target.status, sessionId);
+      // No-op unless the target is a main agent - a subagent stopping says
+      // nothing about whether its parent session is still working.
+      //
+      // AMENDED 2026-09-23 (lane-Q). This used to sit behind an early
+      // `if (transition === null) return []`, so the mirror ran only when the
+      // AGENT row moved. db/sessions.ts calls this mirror "one rule, one place,
+      // used by both the hook applier and the watchdog so the two can never
+      // drift" - and the two could drift, in the ordinary orchestration case:
+      // `sessions.last_activity_at` is the max across ALL agents
+      // (normalize-session.ts) while a main agent's `last_seen_at` is its own,
+      // so an ingest tick in which only a SUBAGENT advanced reverts the session
+      // row to 'working' while the main agent correctly stays 'waiting'. Claude
+      // Code fires `Stop` once per TURN, so the next idle turn's `Stop` found the
+      // agent already 'waiting', produced no transition, and skipped the mirror
+      // with it - leaving the session asserting 'working' after a hook had just
+      // observed its main agent idle, and never re-converging, because every
+      // later `Stop` was a no-op too. Applying the mirror on every RESOLVED
+      // target keeps the session honest without widening what a hook may touch:
+      // the statement is a guarded UPDATE whose subselect matches nothing for a
+      // subagent or an agent this server has never parsed, so CD-1 still holds -
+      // a hook moves `status` and can create nothing.
+      mirrorMainAgentStatus(db, target.agentId, target.status);
+      return transition === null ? [] : [transition];
+    })
+    .immediate();
 }
 
 /**
@@ -277,42 +279,44 @@ export function reconcilePendingSubagentStops(
   // path: an agent row and its session mirror must never diverge. Nested
   // inside the projection transaction this is a savepoint, so a reconcile
   // commits or rolls back with the rows that triggered it.
-  return db.transaction((): AgentStatusChangedEvent[] => {
-    const transitions: AgentStatusChangedEvent[] = [];
-    for (const row of rows) {
-      let payload: unknown;
-      try {
-        payload = JSON.parse(row.payload);
-      } catch {
-        // A raw payload that is not valid JSON cannot arrive through the
-        // append port (it stringifies), but events_raw makes no such CHECK —
-        // a damaged row must not be able to sink the whole ingest tick.
-        continue;
+  return db
+    .transaction((): AgentStatusChangedEvent[] => {
+      const transitions: AgentStatusChangedEvent[] = [];
+      for (const row of rows) {
+        let payload: unknown;
+        try {
+          payload = JSON.parse(row.payload);
+        } catch {
+          // A raw payload that is not valid JSON cannot arrive through the
+          // append port (it stringifies), but events_raw makes no such CHECK —
+          // a damaged row must not be able to sink the whole ingest tick.
+          continue;
+        }
+        const target = resolveHookStatusTarget(SUBAGENT_STOP_HOOK, payload);
+        if (target === null || !newAgentIds.has(target.agentId)) {
+          continue;
+        }
+        // The query already scopes the STORED stops to `sessionId`; this scopes
+        // the TARGET ROW to it as well. A stop from this session that names an
+        // agent owned by another session is refused, exactly as on the live path
+        // - `newAgentIds` is caller input, and replayed evidence must not be able
+        // to reach across sessions just because a caller handed it a foreign id.
+        if (!agentBelongsToSession(db, target.agentId, sessionId)) {
+          continue;
+        }
+        const transition = reconcileAgentStatus(db, target.agentId, target.status, sessionId);
+        if (transition === null) {
+          // Duplicate stored stops for the same agent: the first one already
+          // moved the row to its terminal, the rest are no-ops by design.
+          continue;
+        }
+        // Parity with the live path. The resolver refuses a SubagentStop that
+        // names the session's own main agent, so for a subagent target this is a
+        // guarded no-op; it stays so the two paths cannot drift.
+        mirrorMainAgentStatus(db, target.agentId, target.status);
+        transitions.push(transition);
       }
-      const target = resolveHookStatusTarget(SUBAGENT_STOP_HOOK, payload);
-      if (target === null || !newAgentIds.has(target.agentId)) {
-        continue;
-      }
-      // The query already scopes the STORED stops to `sessionId`; this scopes
-      // the TARGET ROW to it as well. A stop from this session that names an
-      // agent owned by another session is refused, exactly as on the live path
-      // - `newAgentIds` is caller input, and replayed evidence must not be able
-      // to reach across sessions just because a caller handed it a foreign id.
-      if (!agentBelongsToSession(db, target.agentId, sessionId)) {
-        continue;
-      }
-      const transition = reconcileAgentStatus(db, target.agentId, target.status, sessionId);
-      if (transition === null) {
-        // Duplicate stored stops for the same agent: the first one already
-        // moved the row to its terminal, the rest are no-ops by design.
-        continue;
-      }
-      // Parity with the live path. The resolver refuses a SubagentStop that
-      // names the session's own main agent, so for a subagent target this is a
-      // guarded no-op; it stays so the two paths cannot drift.
-      mirrorMainAgentStatus(db, target.agentId, target.status);
-      transitions.push(transition);
-    }
-    return transitions;
-  })();
+      return transitions;
+    })
+    .immediate();
 }

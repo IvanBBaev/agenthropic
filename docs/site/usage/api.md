@@ -514,7 +514,7 @@ ingest rejected, like the tree.
   nothing: it does not extend the span or make an agent count as active.
 - **Read cost.** The per-minute grouping of the session's ledger is cached per session
   under the same never-stale key as the DAG's usage cache (`sessions.ingest_seq`, plus
-  `PRAGMA data_version` and the ledger epoch for deletes); agent labels are read fresh on
+  the ledger's delete counter, `ingest_clock.deletes`); agent labels are read fresh on
   every call. Measured on a synthetic session the size of a large real one (230 agents,
   300,000 usage rows, 359 buckets, 9,395 cells): 1.1-1.3 s of CPU when the ledger has
   changed since the last read, 57 ms from the cache, and a 783 kB payload. These are CPU

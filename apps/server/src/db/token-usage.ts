@@ -75,7 +75,7 @@
  * it does what the triggers cannot: migration 22's `ingest_seq` triggers stamp
  * only `NEW.session_id` and a DELETE stamps nothing, so the previous owner is
  * stamped here explicitly (its totals just changed, and /api/changes must say
- * so), and the ledger epoch is bumped for the caches keyed on it. Because the
+ * so); the caches learn of the DELETE from migration 39's counter. Because the
  * ordering keys only ever settle - `started_at` never moves later - the owner
  * converges once both sessions have been ingested at their final extent. Zero
  * colliding message ids exist across this machine's whole corpus today
@@ -103,7 +103,6 @@
 import { type DedupedUsage, isLongPrompt } from '@agenthropic/core';
 import { storedLabel } from '../ingest/label';
 import type { SqliteDatabase } from './connection';
-import { bumpLedgerEpoch } from './ledger-epoch';
 
 export interface TokenUsageInsertResult {
   /** Rows genuinely inserted - a (message_id, bucket) pair that did not exist. */
@@ -303,7 +302,6 @@ export function insertTokenUsageRows(
     let inserted = 0;
     let corrected = 0;
     let crossSessionCollisions = 0;
-    let takeovers = 0;
     const crossSessionMessageIds: string[] = [];
     // Read inside the transaction: the projection upserts this session's row
     // (and its start) earlier in the same transaction.
@@ -324,7 +322,6 @@ export function insertTokenUsageRows(
         deleteMessageStatement.run(entry.messageId);
         advanceClockStatement.run();
         stampSessionStatement.run(storedOutput.sessionId);
-        takeovers += 1;
         storedOutput = undefined;
       }
       const settles = storedOutput === undefined || entry.usage.output > storedOutput.tokens;
@@ -363,14 +360,10 @@ export function insertTokenUsageRows(
         corrected += changes;
       }
     }
-    if (takeovers > 0) {
-      // Rows of ANOTHER session were deleted through this handle.
-      bumpLedgerEpoch(db);
-    }
     return { inserted, corrected, crossSessionCollisions, crossSessionMessageIds };
   });
 
-  const result = writeAll(deduped);
+  const result = writeAll.immediate(deduped);
   if (result.crossSessionCollisions > 0) {
     // Counts only, never ids: the log must not become a payload channel. One
     // line per write call is naturally rate-limited to the poll cadence.

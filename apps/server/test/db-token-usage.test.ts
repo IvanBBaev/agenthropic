@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import type { DedupedUsage } from '@agenthropic/core';
 import { insertTokenUsageRows, ownsBefore } from '../src/db/token-usage';
-import { ledgerEpoch } from '../src/db/ledger-epoch';
+import { ledgerDeletes } from '../src/db/ledger-deletes';
 import { createMigratedTempDb, insertSession, type TempDb } from './helpers';
 
 describe('insertTokenUsageRows (WP-D8 / LONG token_usage matrix)', () => {
@@ -382,7 +382,7 @@ describe('insertTokenUsageRows (WP-D8 / LONG token_usage matrix)', () => {
     it('takes a message over from a later-starting owner: rows move, the old owner is stamped', () => {
       insertTokenUsageRows(temp.db, FORK_SESSION, [shared('agent-fork', 50)]);
       const forkSeqBefore = ingestSeqOf(temp.db, FORK_SESSION);
-      const epochBefore = ledgerEpoch(temp.db);
+      const deletesBefore = ledgerDeletes(temp.db);
 
       expect(insertTokenUsageRows(temp.db, sessionId, [shared('agent-owner', 50)])).toEqual({
         inserted: 5,
@@ -398,9 +398,9 @@ describe('insertTokenUsageRows (WP-D8 / LONG token_usage matrix)', () => {
       expect(agents).toEqual([{ agentId: 'agent-owner' }]);
       expect(sumTokens(temp.db)).toBe(60);
       // The fork's totals just changed, so /api/changes must report it, and
-      // the caches that ignore deletes must recompute.
+      // the caches must recompute: the fork's five rows were deleted.
       expect(ingestSeqOf(temp.db, FORK_SESSION)).toBeGreaterThan(forkSeqBefore);
-      expect(ledgerEpoch(temp.db)).toBe(epochBefore + 1);
+      expect(ledgerDeletes(temp.db)).toBe(deletesBefore + 5);
 
       // Converged: replaying either side changes nothing further.
       expect(insertTokenUsageRows(temp.db, FORK_SESSION, [shared('agent-fork', 50)])).toEqual({
@@ -415,7 +415,7 @@ describe('insertTokenUsageRows (WP-D8 / LONG token_usage matrix)', () => {
         crossSessionCollisions: 0,
         crossSessionMessageIds: [],
       });
-      expect(ledgerEpoch(temp.db)).toBe(epochBefore + 1);
+      expect(ledgerDeletes(temp.db)).toBe(deletesBefore + 5);
     });
 
     it('breaks a start-time tie by the smaller session id, in both orders', () => {

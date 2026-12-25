@@ -8,9 +8,15 @@
  * R19 adds two tuning pragmas. `synchronous = NORMAL` is the documented safe
  * pairing with WAL: a commit can be lost on power failure, never corrupted,
  * and an fsync per commit is saved on the hot ingest path. `busy_timeout`
- * makes a writer that meets another connection's lock (the restore drill's
- * read-only handle, an operator's `sqlite3` shell) wait instead of failing at
- * once with SQLITE_BUSY.
+ * makes a writer that meets another connection's lock wait instead of failing
+ * at once with SQLITE_BUSY. The everyday case is the ingest worker and the
+ * server's own connection (hooks, retention) writing at the same moment.
+ *
+ * TWO WRITERS, ONE RULE. The timeout does not help a deferred transaction that
+ * reads first and writes after another connection has committed: SQLite fails
+ * it at once with SQLITE_BUSY_SNAPSHOT. So a transaction that reads before it
+ * writes starts with `.immediate()`, and a read that needs several statements
+ * to agree goes through `readSnapshot` (read-snapshot.ts).
  */
 import { dirname } from 'node:path';
 import Database from 'better-sqlite3';
@@ -18,8 +24,14 @@ import { ensurePrivateDatabaseFiles, ensurePrivateDir } from './file-modes';
 
 export type SqliteDatabase = Database.Database;
 
-/** How long a statement waits on another connection's lock before SQLITE_BUSY. */
-export const BUSY_TIMEOUT_MS = 5000;
+/**
+ * How long a statement waits on another connection's lock before SQLITE_BUSY.
+ *
+ * Longer than the longest ingest transaction: storing a 148 MB session held
+ * the write lock for up to 5.5 s on a loaded machine (2026-12-25), so 5 s would
+ * have refused a hook delivery that only had to wait its turn.
+ */
+export const BUSY_TIMEOUT_MS = 30_000;
 
 /**
  * Open (creating if needed) the SQLite database at `path`, creating the

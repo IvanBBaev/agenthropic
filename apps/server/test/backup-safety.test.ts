@@ -7,6 +7,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BACKUP_PARTIAL_SUFFIX, backupDatabase, restoreDatabase } from '../src/db/backup';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
@@ -83,7 +84,7 @@ describe('backup safety (R9)', () => {
       const db = migrated(join(root, 'agent.db'));
       const dest = join(root, 'agenthropic-one.db');
       writeFileSync(dest, 'an earlier backup');
-      vi.spyOn(db, 'backup').mockImplementation(async (partial: string) => {
+      vi.spyOn(Database.prototype, 'backup').mockImplementation(async (partial: string) => {
         writeFileSync(partial, 'not a database');
         return { totalPages: 1, remainingPages: 0 };
       });
@@ -178,7 +179,7 @@ describe('backup safety (R9)', () => {
       const root = tempDir();
       const db = migrated(join(root, 'agent.db'), migrations.slice(0, 3));
       const from = currentSchemaVersion(db);
-      vi.spyOn(db, 'backup').mockRejectedValue(new Error('disk full'));
+      vi.spyOn(Database.prototype, 'backup').mockRejectedValue(new Error('disk full'));
       await expect(prepareSchema(db, join(root, 'backups'))).rejects.toThrow(/disk full/);
       expect(currentSchemaVersion(db)).toBe(from);
     });

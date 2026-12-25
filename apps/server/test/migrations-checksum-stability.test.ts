@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 33 of the 38, up from 0 - and
+ * bracket. After it, vitest agrees with tsx on 34 of the 39, up from 0 - and
  * `node --experimental-strip-types` agrees on the same ids (1-6, 8, 9, 10, 12,
- * 13, 17, 18, 19, 20), also up from 0 (migrations 21-38 measured under
+ * 13, 17, 18, 19, 20), also up from 0 (migrations 21-39 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -40,7 +40,8 @@
  * on 2026-12-19 when migration 33 was appended, and under tsx and vitest on
  * 2026-12-22 when migration 34 was appended, and under tsx and vitest on
  * 2026-12-23 when migration 35 was appended, and under tsx and vitest on
- * 2026-12-24 when migrations 36, 37 and 38 were appended.
+ * 2026-12-24 when migrations 36, 37 and 38 were appended, and under tsx and
+ * vitest on 2026-12-25 when migration 39 was appended.
  *
  * Migration 17 (`agents-outcome-cause`) is the twelfth, appended after the H-1
  * measurement above, and it agrees for a reason its body states: one `db.exec`
@@ -88,7 +89,8 @@
  * of a single template literal, five rate rows spelled in the SQL text.
  * Migration 37 (`model-pricing-opus-5-6-sonnet-5-6`) is the thirty-second, the
  * same shape with ten rows. Migration 38 (`long-prompt-rates`) is the
- * thirty-third: one `db.exec` of literal SQL.
+ * thirty-third: one `db.exec` of literal SQL. Migration 39
+ * (`ledger-delete-clock`) is the thirty-fourth, in the same shape.
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
@@ -199,6 +201,7 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
   36: 'c8778ebc62867b0f1117695b9119df0ebb498a19a1540d83798cc9f32c7a5783',
   37: '67f9faa7c881174c7990a097d4771bb93578029be251145a3f563a0a4d5bb69f',
   38: '626b2511a28e7d652139b67152cd52422c2abcf87bb07fe0a14dd19e598cc0d0',
+  39: '7e24c20e1ffb1967218cec12a697925932e582e0ee2538df0d8b51876cafad19',
 };
 
 /**

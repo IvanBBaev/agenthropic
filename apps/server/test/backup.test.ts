@@ -14,6 +14,7 @@ import { backupDatabase, restoreDatabase, RESTORE_STAGING_SUFFIX } from '../src/
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import { runMigrations } from '../src/db/migrations';
 import { SqliteEventStore } from '../src/db/event-store';
+import Database from 'better-sqlite3';
 
 describe('backup + tested restore (WP-F8)', () => {
   let dir: string;
@@ -28,6 +29,55 @@ describe('backup + tested restore (WP-F8)', () => {
       }
     }
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('finishes a multi-step backup while another connection keeps committing', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'agenthropic-backup-'));
+    const livePath = join(dir, 'agent.db');
+    const db = openDatabase(livePath);
+    openHandles.push(db);
+    db.exec('CREATE TABLE filler (body BLOB)');
+    const insert = db.prepare('INSERT INTO filler (body) VALUES (randomblob(4000))');
+    db.transaction(() => {
+      for (let index = 0; index < 1000; index += 1) insert.run();
+    })();
+
+    const writer = openDatabase(livePath);
+    openHandles.push(writer);
+    const write = writer.prepare('INSERT INTO filler (body) VALUES (randomblob(100))');
+    let writes = 0;
+    let running = true;
+    const keepWriting = (): void => {
+      if (!running) return;
+      write.run();
+      writes += 1;
+      setImmediate(keepWriting);
+    };
+    keepWriting();
+    const dest = join(dir, 'copy.db');
+    try {
+      await backupDatabase(db, dest);
+    } finally {
+      running = false;
+    }
+
+    expect(writes).toBeGreaterThan(2);
+    const copy = openDatabase(dest);
+    openHandles.push(copy);
+    // The copy is the state at the moment it began, plus at most the first write.
+    expect((copy.prepare('SELECT COUNT(*) AS n FROM filler').get() as { n: number }).n).toBe(1001);
+  });
+
+  it('copies an in-memory database, which has no second connection to open', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'agenthropic-backup-'));
+    const db = new Database(':memory:');
+    openHandles.push(db);
+    db.exec('CREATE TABLE t (n INTEGER); INSERT INTO t VALUES (7)');
+    const dest = join(dir, 'copy.db');
+    await backupDatabase(db, dest);
+    const copy = openDatabase(dest);
+    openHandles.push(copy);
+    expect(copy.prepare('SELECT n FROM t').get()).toEqual({ n: 7 });
   });
 
   it('survives the full cycle: write -> backup -> delete original -> restore', async () => {

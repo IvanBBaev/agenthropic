@@ -124,6 +124,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged.
 - **Replay checkpoint revision 9.** Finished sessions are read once more after the upgrade,
   so that their past API errors and tool calls appear.
+- **A backup copies one fixed state.** The online backup restarts whenever another
+  connection commits, so next to a busy writer it could run without end. It now reads from
+  its own connection, pinned to the state at its start.
+- **A write from another connection no longer empties the read caches.** Migration 39
+  counts deleted ledger rows, and the caches of the session tree, throughput and savings
+  now start over on a delete or a price change only. Any other write re-reads just the
+  session it touched. A database lock is waited for up to 30 s (was 5 s).
 
 ### Fixed
 

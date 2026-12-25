@@ -345,9 +345,9 @@ export interface CostSummaryProbe {
  *   `token_usage`, the rollup rows migration 16's triggers write behind it
  *   (a trigger's writes count as this connection's — re-verified 2026-08-31:
  *   one INSERT firing one trigger INSERT moves total_changes by 2) and
- *   `sessions` on the normal path, because this server process is the one
- *   writer by design (ingest and retention run on this same handle).
- * - `total_changes()` is blind to OTHER connections (also verified). Until
+ *   `sessions` for what this handle writes itself (retention, hook statuses).
+ * - `total_changes()` is blind to OTHER connections (also verified), and the
+ *   ingest worker writes through one. Until
  *   API-6 a second writer to the ledger was declared out of threat scope;
  *   that was a blind spot, not a defence, so `PRAGMA data_version` now rides
  *   in the key too. SQLite bumps it on this connection whenever ANY OTHER

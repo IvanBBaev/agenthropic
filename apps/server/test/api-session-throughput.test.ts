@@ -9,7 +9,6 @@ import { MAX_THROUGHPUT_BUCKETS, SessionThroughputSchema } from '@agenthropic/sh
 import { getSessionThroughput, type ThroughputProbe } from '../src/api/queries';
 import { THROUGHPUT_CACHE_SESSIONS, bucketWidthMs } from '../src/api/read-models/throughput';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
-import { bumpLedgerEpoch } from '../src/db/ledger-epoch';
 import { buildServer } from '../src/server';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
 
@@ -364,15 +363,29 @@ describe('session throughput cache', () => {
     expect(scanned).toEqual(['S']);
   });
 
-  it('flushes on a ledger-epoch bump (a delete through this handle)', () => {
+  it('flushes on a delete through this handle', () => {
     const { probe, scanned } = makeProbe();
     getSessionThroughput(temp.db, 'S', probe);
-    bumpLedgerEpoch(temp.db);
+    temp.db.prepare(`DELETE FROM token_usage WHERE occurred_at IS NULL`).run();
     getSessionThroughput(temp.db, 'S', probe);
     expect(scanned).toEqual(['S', 'S']);
   });
 
-  it('flushes when another connection commits', () => {
+  it('keeps an untouched session cached when another connection writes', () => {
+    const { probe, scanned } = makeProbe();
+    insertSession(temp.db, 'T');
+    getSessionThroughput(temp.db, 'S', probe);
+    const other = openDatabase(temp.path);
+    try {
+      insertMessage(other, 'T', 'T', '2026-12-01T10:03:00.000Z', { output: 1 });
+    } finally {
+      other.close();
+    }
+    getSessionThroughput(temp.db, 'S', probe);
+    expect(scanned).toEqual(['S']);
+  });
+
+  it('flushes when another connection deletes', () => {
     const { probe, scanned } = makeProbe();
     getSessionThroughput(temp.db, 'S', probe);
     const other = openDatabase(temp.path);
@@ -392,8 +405,7 @@ describe('session throughput cache', () => {
     for (let index = 0; index < THROUGHPUT_CACHE_SESSIONS; index += 1) {
       insertSession(temp.db, `E${String(index)}`);
     }
-    // Inserting sessions moved data_version for no other handle, so the cache
-    // is still the one S was scanned into.
+    // Inserting deletes nothing, so the cache is still the one S was scanned into.
     scanned.length = 0;
     for (let index = 0; index < THROUGHPUT_CACHE_SESSIONS; index += 1) {
       getSessionThroughput(temp.db, `E${String(index)}`, probe);

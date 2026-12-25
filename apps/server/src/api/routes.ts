@@ -50,6 +50,7 @@ import {
 } from '@agenthropic/core';
 import type { SqliteDatabase } from '../db/connection';
 import { loadPricing } from '../db/pricing';
+import { readSnapshot } from '../db/read-snapshot';
 import type { SubstrateLookup, SubstrateProvider } from './substrate-provider';
 import { rejectionResponse, type IngestRejection } from './ingest-rejections';
 import { getCostReconciliation } from './cost-reconciliation';
@@ -349,12 +350,12 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     async (request) => {
       const { limit, offset, status, q } = request.query;
       const filter = { status, search: q };
-      return {
+      return readSnapshot(db, () => ({
         sessions: listSessions(db, limit, offset, filter),
         total: countSessions(db, filter),
         limit,
         offset,
-      };
+      }));
     },
   );
 
@@ -373,7 +374,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       },
     },
     async (request, reply) => {
-      const detail = getSessionDetail(db, request.params.id);
+      const detail = readSnapshot(db, () => getSessionDetail(db, request.params.id));
       if (detail === undefined) {
         const rejected = rejectedSession(request.params.id, request.log);
         if (rejected !== undefined) {
@@ -400,7 +401,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       },
     },
     async (request, reply) => {
-      const tree = getSessionTree(db, request.params.id);
+      const tree = readSnapshot(db, () => getSessionTree(db, request.params.id));
       if (tree === undefined) {
         const rejected = rejectedSession(request.params.id, request.log);
         if (rejected !== undefined) {
@@ -431,7 +432,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       },
     },
     async (request, reply) => {
-      const throughput = getSessionThroughput(db, request.params.id);
+      const throughput = readSnapshot(db, () => getSessionThroughput(db, request.params.id));
       if (throughput === undefined) {
         const rejected = rejectedSession(request.params.id, request.log);
         if (rejected !== undefined) {
@@ -470,7 +471,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     },
     async (request, reply) => {
       const { limit, offset } = request.query;
-      const events = getSessionEvents(db, request.params.id, limit, offset);
+      const events = readSnapshot(db, () => getSessionEvents(db, request.params.id, limit, offset));
       if (events === undefined) {
         const rejected = rejectedSession(request.params.id, request.log);
         if (rejected !== undefined) {
@@ -641,12 +642,8 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       if ('error' in filter) {
         return reply.code(400).send({ error: filter.error });
       }
-      const summary = getCostSummary(
-        db,
-        request.query.topN,
-        undefined,
-        filter,
-        request.query.branchN,
+      const summary = readSnapshot(db, () =>
+        getCostSummary(db, request.query.topN, undefined, filter, request.query.branchN),
       );
       // Attached here rather than inside getCostSummary: the query answers
       // "what do the stored rows say", and what ingest could NOT store is not
@@ -720,7 +717,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       if ('error' in filter) {
         return reply.code(400).send({ error: filter.error });
       }
-      const report = getApiErrorReport(db, filter, request.query.recentN);
+      const report = readSnapshot(db, () => getApiErrorReport(db, filter, request.query.recentN));
       const exclusions = options.ingestExclusions?.();
       return exclusions === undefined
         ? report
@@ -756,7 +753,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       },
     },
     async (request, reply) => {
-      const tools = getSessionTools(db, request.params.id);
+      const tools = readSnapshot(db, () => getSessionTools(db, request.params.id));
       if (tools === undefined) {
         const rejected = rejectedSession(request.params.id, request.log);
         if (rejected !== undefined) {
@@ -810,10 +807,12 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         return reply.code(400).send({ error: scope.error });
       }
       const { topTierModel } = request.query;
-      return getAggregateDelegationSavings(db, loadPricing(db), {
-        ...(topTierModel === undefined ? {} : { topTierModel }),
-        scope,
-      });
+      return readSnapshot(db, () =>
+        getAggregateDelegationSavings(db, loadPricing(db), {
+          ...(topTierModel === undefined ? {} : { topTierModel }),
+          scope,
+        }),
+      );
     },
   );
 
@@ -832,7 +831,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       if ('error' in scope) {
         return reply.code(400).send({ error: scope.error });
       }
-      return getTopAgents(db, scope, request.query.topN);
+      return readSnapshot(db, () => getTopAgents(db, scope, request.query.topN));
     },
   );
 
@@ -856,7 +855,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     },
     async (_request, reply) => {
       try {
-        return getCostReconciliation(db, loadPricing(db));
+        return readSnapshot(db, () => getCostReconciliation(db, loadPricing(db)));
       } catch (error) {
         if (error instanceof PricingError) return reply.code(422).send({ error: error.message });
         throw error;
@@ -876,7 +875,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         },
       },
     },
-    async (request) => getGlobalDag(db, request.query.limit),
+    async (request) => readSnapshot(db, () => getGlobalDag(db, request.query.limit)),
   );
 
   // WP-U11 - CD-10 question 5, "what changed across sessions". Until this

@@ -2,7 +2,7 @@
  * Row-1 performance - the per-session agent-usage cache behind
  * `getGlobalDag`, tested on a real migrated temp-file database. A session's
  * cached rollup is served only while its `ingest_seq` stamp and the global key
- * (pricing, ledger epoch, `data_version`) prove it cannot have moved. Work is
+ * (pricing, ledger delete counter) prove it cannot have moved. Work is
  * proven by COUNTING re-priced sessions through the probe seam, never by timing.
  *
  * Seeded output rates (WP-C1): claude-fable-5 $50, claude-sonnet-5 $10 per Mtok.
@@ -104,7 +104,7 @@ describe('global DAG - per-session agent usage cache', () => {
     expect(idle?.costUsd).toBe(0);
   });
 
-  it('flushes everything when a retention DELETE moves the ledger epoch', () => {
+  it('flushes everything on a retention DELETE', () => {
     const { probe, priced } = makeProbe();
     temp.db
       .prepare(`UPDATE token_usage SET occurred_at = ? WHERE session_id = 's-b'`)
@@ -119,7 +119,26 @@ describe('global DAG - per-session agent usage cache', () => {
     expect(cost(after, 's-b-sub')).toBe(0);
   });
 
-  it('flushes everything on a FOREIGN connection commit (data_version)', () => {
+  it('reworks only the written session when a FOREIGN connection inserts', () => {
+    const { probe, priced } = makeProbe();
+    read(probe);
+    priced.length = 0;
+    const other = openDatabase(temp.path);
+    try {
+      other
+        .prepare(
+          `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at)
+           VALUES ('s-b', 's-b-sub', 's-b-foreign', 'claude-sonnet-5', 'output', 1000000, 0, ?)`,
+        )
+        .run(AT);
+    } finally {
+      other.close();
+    }
+    read(probe);
+    expect(priced).toEqual(['s-b']);
+  });
+
+  it('flushes everything on a FOREIGN connection DELETE', () => {
     const { probe, priced } = makeProbe();
     read(probe);
     const other = openDatabase(temp.path);

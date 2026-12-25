@@ -107,7 +107,7 @@ export function projectSession(
     // session row the ownership rule reads its start from.
     apiErrorsInserted = insertApiErrors(db, normalized.sessionId, normalized.apiErrors).inserted;
     toolCallsInserted = insertToolCalls(db, normalized.sessionId, normalized.toolCalls).inserted;
-  })();
+  }).immediate();
 
   return {
     agentsUpserted: normalized.agents.length,

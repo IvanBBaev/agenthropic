@@ -3,7 +3,7 @@
  * `getAggregateDelegationSavings`, tested directly on a real migrated
  * temp-file database. The never-stale contract: a session's cached outcome is
  * served ONLY while its `ingest_seq` stamp and the global key (pricing,
- * routing override, ledger epoch, `data_version`) prove nothing it depends on
+ * routing override, ledger delete counter) prove nothing it depends on
  * can have changed. Work is proven by COUNTING per-session rebuilds through
  * the probe seam, never by timing.
  *
@@ -116,11 +116,11 @@ describe('aggregate delegation savings - incremental per-session cache', () => {
     expect(after.savingsUsd).toBeCloseTo(80, 9);
   });
 
-  it('flushes everything when a retention DELETE moves the ledger epoch', () => {
+  it('flushes everything on a retention DELETE', () => {
     const { probe, priced } = makeProbe();
     read(probe);
     // s-b's rows are dated a year earlier, so a cutoff between the two dates
-    // expires only them. A DELETE stamps nothing; the epoch is the signal.
+    // expires only them. A DELETE stamps nothing; the counter is the signal.
     temp.db
       .prepare(`UPDATE token_usage SET occurred_at = ? WHERE session_id = 's-b'`)
       .run('2025-07-10T01:00:00.000Z');
@@ -136,7 +136,26 @@ describe('aggregate delegation savings - incremental per-session cache', () => {
     expect(after.sessionsPriced).toBe(2);
   });
 
-  it('flushes everything on a FOREIGN connection commit (data_version)', () => {
+  it('reworks only the written session when a FOREIGN connection inserts', () => {
+    const { probe, priced } = makeProbe();
+    read(probe);
+    priced.length = 0;
+    const other = openDatabase(temp.path);
+    try {
+      other
+        .prepare(
+          `INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at)
+           VALUES ('s-b', 's-b-sub', 's-b-foreign', 'claude-sonnet-5', 'output', 1000000, 0, ?)`,
+        )
+        .run(AT);
+    } finally {
+      other.close();
+    }
+    read(probe);
+    expect(priced).toEqual(['s-b']);
+  });
+
+  it('flushes everything on a FOREIGN connection DELETE', () => {
     const { probe, priced } = makeProbe();
     read(probe);
     const other = openDatabase(temp.path);

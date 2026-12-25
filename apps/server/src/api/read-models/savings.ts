@@ -13,7 +13,7 @@ import {
 import { PricingError, computeDelegationSavings } from '@agenthropic/core';
 import type { DedupedUsage, ParsedAgent, ParsedSession, PricingEntry } from '@agenthropic/core';
 import type { SqliteDatabase } from '../../db/connection';
-import { ledgerEpoch } from '../../db/ledger-epoch';
+import { ledgerDeletes } from '../../db/ledger-deletes';
 import { byBinary, type CostSummaryFilter } from './cost';
 import { datedInWindowSql, type DayWindow } from './shared';
 
@@ -457,12 +457,11 @@ export const MAX_CACHED_SAVINGS_WINDOWS = 4;
  *
  * WHAT THE STAMP CANNOT SEE, and what covers it — all folded into
  * `globalKey`, any change of which flushes every session:
- * - DELETEs bump no stamp. This process deletes ledger rows only through
- *   retention, which bumps the in-process ledger epoch (`db/ledger-epoch.ts`).
- * - Another connection's INSERTs and UPDATEs do bump stamps (the triggers
- *   live in the schema), but its DELETEs do not and its epoch is not ours;
- *   `PRAGMA data_version` moves on any foreign commit, so it rides in the
- *   key exactly as it does in the cost-summary key.
+ * - DELETEs bump no stamp. Migration 39's delete counter
+ *   (`db/ledger-deletes.ts`) moves on a delete from any connection, and only
+ *   on a delete. `PRAGMA data_version` is deliberately not in the key: it moves
+ *   on every commit of the ingest worker's own connection, which would flush
+ *   every session on every tick.
  * - Pricing and the routing override reprice every session; both ride in the
  *   key verbatim. `pricing` is the caller's argument, not a table read, so
  *   whatever the caller priced with is what the key fingerprints.
@@ -549,13 +548,7 @@ export function getAggregateDelegationSavings(
   const savingsOptions =
     options.topTierModel === undefined ? {} : { topTierModel: options.topTierModel };
 
-  const dataVersion = db.pragma('data_version', { simple: true }) as number;
-  const globalKey = JSON.stringify([
-    dataVersion,
-    ledgerEpoch(db),
-    options.topTierModel ?? null,
-    pricing,
-  ]);
+  const globalKey = JSON.stringify([ledgerDeletes(db), options.topTierModel ?? null, pricing]);
   const previous = delegationSavingsCache.get(db);
   const windows =
     previous?.globalKey === globalKey

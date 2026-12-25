@@ -38,7 +38,7 @@ describe('openDatabase (WP-D2)', () => {
     // 1 = NORMAL: safe with WAL, one fsync per checkpoint instead of per commit.
     expect(db.pragma('synchronous', { simple: true })).toBe(1);
     expect(db.pragma('busy_timeout', { simple: true })).toBe(BUSY_TIMEOUT_MS);
-    expect(BUSY_TIMEOUT_MS).toBe(5000);
+    expect(BUSY_TIMEOUT_MS).toBe(30_000);
   });
 });
 

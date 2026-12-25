@@ -102,40 +102,45 @@ export function insertApiErrors(
     'SELECT julianday(started_at) AS start FROM sessions WHERE id = ?',
   );
 
-  const result = db.transaction((): ApiErrorInsertResult => {
-    let inserted = 0;
-    let corrected = 0;
-    let crossSessionCollisions = 0;
-    const start =
-      (sessionStart.get(sessionId) as { start: number | null } | undefined)?.start ?? null;
-    for (const row of rows) {
-      const stored = storedOwner.get(row.uuid) as StoredOwner | undefined;
-      if (stored !== undefined && stored.sessionId !== sessionId) {
-        crossSessionCollisions += 1;
-        if (
-          !ownsBefore({ start, id: sessionId }, { start: stored.ownerStart, id: stored.sessionId })
-        ) {
-          continue;
+  const result = db
+    .transaction((): ApiErrorInsertResult => {
+      let inserted = 0;
+      let corrected = 0;
+      let crossSessionCollisions = 0;
+      const start =
+        (sessionStart.get(sessionId) as { start: number | null } | undefined)?.start ?? null;
+      for (const row of rows) {
+        const stored = storedOwner.get(row.uuid) as StoredOwner | undefined;
+        if (stored !== undefined && stored.sessionId !== sessionId) {
+          crossSessionCollisions += 1;
+          if (
+            !ownsBefore(
+              { start, id: sessionId },
+              { start: stored.ownerStart, id: stored.sessionId },
+            )
+          ) {
+            continue;
+          }
         }
+        const info = upsert.run({
+          uuid: row.uuid,
+          sessionId,
+          agentId: row.agentId,
+          occurredAt: row.occurredAt,
+          status: row.status,
+          connectionCode: row.connectionCode,
+          networkDown: row.networkDown === null ? null : row.networkDown ? 1 : 0,
+          source: row.source,
+          retryAttempt: row.retryAttempt,
+          maxRetries: row.maxRetries,
+          retryInMs: row.retryInMs,
+        });
+        if (stored === undefined) inserted += info.changes;
+        else corrected += info.changes;
       }
-      const info = upsert.run({
-        uuid: row.uuid,
-        sessionId,
-        agentId: row.agentId,
-        occurredAt: row.occurredAt,
-        status: row.status,
-        connectionCode: row.connectionCode,
-        networkDown: row.networkDown === null ? null : row.networkDown ? 1 : 0,
-        source: row.source,
-        retryAttempt: row.retryAttempt,
-        maxRetries: row.maxRetries,
-        retryInMs: row.retryInMs,
-      });
-      if (stored === undefined) inserted += info.changes;
-      else corrected += info.changes;
-    }
-    return { inserted, corrected, crossSessionCollisions };
-  })();
+      return { inserted, corrected, crossSessionCollisions };
+    })
+    .immediate();
 
   if (result.crossSessionCollisions > 0) {
     // Counts only, never ids or values: the log must not become a payload channel.

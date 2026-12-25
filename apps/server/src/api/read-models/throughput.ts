@@ -38,7 +38,7 @@
  * contract of the DAG and savings caches: served only while the session's
  * `ingest_seq` stamp (moved by every value-changing write to its sessions /
  * agents / token_usage rows) is unchanged, and the whole cache is keyed on
- * `PRAGMA data_version` and the ledger epoch, which cover DELETEs. The agent
+ * migration 39's ledger delete counter, which covers DELETEs. The agent
  * labels are read on every call: migration 32 keeps `description` out of the
  * stamp.
  */
@@ -51,7 +51,7 @@ import {
   type ThroughputPeakDto,
 } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
-import { ledgerEpoch } from '../../db/ledger-epoch';
+import { ledgerDeletes } from '../../db/ledger-deletes';
 import { type HonestyRow, toHonesty } from './sessions';
 
 const MINUTE_MS = 60_000;
@@ -124,7 +124,7 @@ export const THROUGHPUT_CACHE_SESSIONS = 8;
 const throughputCache = new WeakMap<
   SqliteDatabase,
   {
-    readonly globalKey: string;
+    readonly deletes: number;
     readonly perSession: Map<string, { readonly seq: number; readonly rows: MinuteRow[] }>;
   }
 >();
@@ -135,13 +135,10 @@ function minuteRows(
   seq: number,
   probe: ThroughputProbe | undefined,
 ): MinuteRow[] {
-  const { data_version: dataVersion } = db.prepare('PRAGMA data_version').get() as {
-    data_version: number;
-  };
-  const globalKey = JSON.stringify([dataVersion, ledgerEpoch(db)]);
+  const deletes = ledgerDeletes(db);
   let cached = throughputCache.get(db);
-  if (cached?.globalKey !== globalKey) {
-    cached = { globalKey, perSession: new Map() };
+  if (cached?.deletes !== deletes) {
+    cached = { deletes, perSession: new Map() };
     throughputCache.set(db, cached);
   }
   const hit = cached.perSession.get(sessionId);

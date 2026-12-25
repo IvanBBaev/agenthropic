@@ -125,6 +125,7 @@ leaves the schema byte-identical.
 | 36 | `model-pricing-fable-5-2` | Five explicit rate rows for `claude-fable-5-2`, a model id the real corpus showed as unpriced (2026-12-24); a rate an operator already set at the same instant is kept |
 | 37 | `model-pricing-opus-5-6-sonnet-5-6` | Ten explicit rate rows: `claude-opus-5-6`, a model id the real corpus showed as unpriced, and `claude-sonnet-5-6` from the same page before its first use (2026-12-24); the same rule for a rate an operator already set |
 | 38 | `long-prompt-rates` | The second price tier of a model whose long prompts cost more (`claude-haiku-5-5`, over 100,000 tokens): `model_pricing.usd_per_mtok_long`, `token_usage.long_prompt`, `long_tokens` on both usage rollups and the matching pair on `pricing_audit`, plus ten triggers rewritten to maintain them |
+| 39 | `ledger-delete-clock` | `ingest_clock.deletes`, moved by one `AFTER DELETE` trigger on each of `sessions`, `agents`, `token_usage` and `orchestration_edges`. A delete stamps no `ingest_seq`, so this counter is what tells the read caches that rows are gone, whichever connection removed them |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -544,7 +545,8 @@ aggregation." CD-4 pins the column set: *"self-ref `parent_agent_id`, `instance`
 `host_id`, `derived_from_event_id`, idempotent."*
 
 The **real DDL** — as it stands after migration 28, `orchestration-edges-prompt-id-source`,
-with the endpoint indexes migration 12 added and the ingest-clock trigger migration 22 added:
+with the endpoint indexes migration 12 added and the ingest-clock trigger migration 22 added
+(migration 39 adds one more, `orchestration_edges_delete_clock`, which counts deletes):
 
 ```sql
 CREATE TABLE orchestration_edges (

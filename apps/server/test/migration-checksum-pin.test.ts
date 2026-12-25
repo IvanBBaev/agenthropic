@@ -36,7 +36,7 @@
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
  *   checksum for THIRTY-THREE of the thirty-eight migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33, 34, 35, 36, 37 and 38. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   33, 34, 35, 36, 37, 38 and 39. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -141,6 +141,10 @@
  * Migration 38 (`long-prompt-rates`, appended 2026-12-24) is one `db.exec` of
  * literal SQL and was measured identical under tsx and vitest
  * (626b2511a28e7d652139b67152cd52422c2abcf87bb07fe0a14dd19e598cc0d0) on the
+ * day it was written.
+ * Migration 39 (`ledger-delete-clock`, appended 2026-12-25) is one `db.exec` of
+ * literal SQL and was measured identical under tsx and vitest
+ * (7e24c20e1ffb1967218cec12a697925932e582e0ee2538df0d8b51876cafad19) on the
  * day it was written.
  * The residual five are still exactly ids 7, 11, 14,
  * 15 and 16.
@@ -457,6 +461,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 38,
     name: 'long-prompt-rates',
     checksum: '626b2511a28e7d652139b67152cd52422c2abcf87bb07fe0a14dd19e598cc0d0',
+  },
+  {
+    id: 39,
+    name: 'ledger-delete-clock',
+    checksum: '7e24c20e1ffb1967218cec12a697925932e582e0ee2538df0d8b51876cafad19',
   },
 ];
 

@@ -162,50 +162,52 @@ export function setPricingRates(
      VALUES (?, 'cli', ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
 
-  return db.transaction((): SetRatesResult => {
-    if (known.get(model) === undefined) {
-      const missing = PRICING_BUCKETS.filter((bucket) => !buckets.includes(bucket));
-      if (missing.length > 0) {
-        throw new Error(
-          `${model} has no rates yet, so all five are required; missing: ${missing.join(', ')}.`,
+  return db
+    .transaction((): SetRatesResult => {
+      if (known.get(model) === undefined) {
+        const missing = PRICING_BUCKETS.filter((bucket) => !buckets.includes(bucket));
+        if (missing.length > 0) {
+          throw new Error(
+            `${model} has no rates yet, so all five are required; missing: ${missing.join(', ')}.`,
+          );
+        }
+      }
+      const written: RateChange[] = [];
+      const unchanged: TokenBucket[] = [];
+      for (const bucket of buckets) {
+        const usdPerMtok = request.rates[bucket] as number;
+        const usdPerMtokLong = longRates[bucket] ?? null;
+        const row = current.get(model, bucket, effectiveFrom) as
+          { usd_per_mtok: number; usd_per_mtok_long: number | null } | undefined;
+        const previousUsdPerMtok = row === undefined ? null : row.usd_per_mtok;
+        const previousUsdPerMtokLong = row === undefined ? null : row.usd_per_mtok_long;
+        if (previousUsdPerMtok === usdPerMtok && previousUsdPerMtokLong === usdPerMtokLong) {
+          unchanged.push(bucket);
+          continue;
+        }
+        upsertPricingRate(db, { model, bucket, usdPerMtok, usdPerMtokLong, effectiveFrom });
+        audit.run(
+          recordedAt,
+          model,
+          bucket,
+          effectiveFrom,
+          usdPerMtok,
+          previousUsdPerMtok,
+          usdPerMtokLong,
+          previousUsdPerMtokLong,
+          note,
         );
+        written.push({
+          bucket,
+          usdPerMtok,
+          previousUsdPerMtok,
+          usdPerMtokLong,
+          previousUsdPerMtokLong,
+        });
       }
-    }
-    const written: RateChange[] = [];
-    const unchanged: TokenBucket[] = [];
-    for (const bucket of buckets) {
-      const usdPerMtok = request.rates[bucket] as number;
-      const usdPerMtokLong = longRates[bucket] ?? null;
-      const row = current.get(model, bucket, effectiveFrom) as
-        { usd_per_mtok: number; usd_per_mtok_long: number | null } | undefined;
-      const previousUsdPerMtok = row === undefined ? null : row.usd_per_mtok;
-      const previousUsdPerMtokLong = row === undefined ? null : row.usd_per_mtok_long;
-      if (previousUsdPerMtok === usdPerMtok && previousUsdPerMtokLong === usdPerMtokLong) {
-        unchanged.push(bucket);
-        continue;
-      }
-      upsertPricingRate(db, { model, bucket, usdPerMtok, usdPerMtokLong, effectiveFrom });
-      audit.run(
-        recordedAt,
-        model,
-        bucket,
-        effectiveFrom,
-        usdPerMtok,
-        previousUsdPerMtok,
-        usdPerMtokLong,
-        previousUsdPerMtokLong,
-        note,
-      );
-      written.push({
-        bucket,
-        usdPerMtok,
-        previousUsdPerMtok,
-        usdPerMtokLong,
-        previousUsdPerMtokLong,
-      });
-    }
-    return { model, effectiveFrom, written, unchanged };
-  })();
+      return { model, effectiveFrom, written, unchanged };
+    })
+    .immediate();
 }
 
 export interface PricingTableRow {

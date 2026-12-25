@@ -208,7 +208,7 @@ export function createReplayCheckpointStore(
             remove.run(scope, row.sessionId);
           }
         }
-      })();
+      }).immediate();
     } catch {
       // Best effort by design (see the module doc): an uncommittable checkpoint
       // means the next boot replays more, which is the safe direction.

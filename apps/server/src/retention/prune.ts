@@ -216,7 +216,7 @@ export function prune(
     return { tables, costImpact: assessment.costImpact };
   });
 
-  const result = execute();
+  const result = execute.immediate();
   return {
     ranAt,
     dryRun: false,

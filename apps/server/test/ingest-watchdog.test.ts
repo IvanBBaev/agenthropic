@@ -6,9 +6,9 @@
  * exact, and a second sweep is silent (an agent already marked 'unknown' is
  * terminal and can never re-fire).
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listWatchdogCandidates, setAgentStatus } from '../src/db/agents';
-import type { SqliteDatabase } from '../src/db/connection';
+import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import {
   CLOCK_JUMP_TOLERANCE_MS,
   decideWatchdogVerdict,
@@ -237,6 +237,26 @@ describe('watchdog against a real migrated db', () => {
       status: 'working',
       firstSeenAt: '2026-07-11T00:00:00Z',
       lastSeenAt: '2026-07-11T00:00:00Z',
+    });
+  });
+
+  it('leaves a candidate alone when a hook on another connection completes it mid-sweep', () => {
+    insertAgent(temp.db, 'a-raced', 'session-1', null, 'working');
+    const other = openDatabase(temp.path);
+    const transaction = temp.db.transaction.bind(temp.db);
+    // The candidate list is read by now; the stop hook lands before the write.
+    const spy = vi.spyOn(temp.db, 'transaction').mockImplementationOnce(((fn: () => unknown) => {
+      setAgentStatus(other, 'a-raced', 'completed');
+      return transaction(fn);
+    }) as never);
+    try {
+      expect(runWatchdogSweep(temp.db, NOW_MS, THRESHOLD_MS)).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      other.close();
+    }
+    expect(temp.db.prepare('SELECT status FROM agents WHERE id = ?').get('a-raced')).toEqual({
+      status: 'completed',
     });
   });
 

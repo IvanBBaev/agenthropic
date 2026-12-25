@@ -95,9 +95,9 @@ export function listWatchdogCandidates(db: SqliteDatabase): WatchdogCandidate[] 
  * {@link reconcileAgentStatus}. Those two act on an agent id that arrives in an
  * untrusted hook payload next to a separately claimed session id, so the two
  * claims can disagree and the SQL must check them against each other. This
- * primitive's only production caller, the WP-IN12 watchdog sweep, has no such
- * second claim: it passes ids it has just read from this very table
- * ({@link listWatchdogCandidates}) in the same synchronous call. `agents.id` is
+ * primitive has no such second claim. (The WP-IN12 watchdog sweep, which reads
+ * its ids from this very table, writes through {@link markCandidateUnknown}
+ * instead: another connection may have moved the row since.) `agents.id` is
  * the primary key and `session_id` is immutable once inserted (the upsert never
  * rewrites it), so adding `AND session_id = ?` with the candidate's own
  * session id would only compare the row with itself - it would guard nothing.
@@ -106,6 +106,25 @@ export function listWatchdogCandidates(db: SqliteDatabase): WatchdogCandidate[] 
  */
 export function setAgentStatus(db: SqliteDatabase, id: string, status: AgentStatus): void {
   db.prepare('UPDATE agents SET status = ? WHERE id = ?').run(status, id);
+}
+
+/**
+ * Set a watchdog candidate to 'unknown', only if the row still holds what the
+ * verdict was based on. Returns whether it did.
+ *
+ * The sweep runs in the ingest worker while hook deliveries are applied by the
+ * server's connection. A stop hook landing between the candidate list and this
+ * write makes the agent 'completed' - an observed terminal, which an inferred
+ * 'unknown' must never replace. `IS` compares NULL stamps as equal.
+ */
+export function markCandidateUnknown(db: SqliteDatabase, candidate: WatchdogCandidate): boolean {
+  const { changes } = db
+    .prepare(
+      `UPDATE agents SET status = 'unknown'
+        WHERE id = ? AND status IS ? AND first_seen_at IS ? AND last_seen_at IS ?`,
+    )
+    .run(candidate.id, candidate.status, candidate.firstSeenAt, candidate.lastSeenAt);
+  return changes > 0;
 }
 
 /**

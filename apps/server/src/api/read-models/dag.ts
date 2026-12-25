@@ -7,7 +7,7 @@
  */
 import { type GlobalDagDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
-import { ledgerEpoch } from '../../db/ledger-epoch';
+import { ledgerDeletes } from '../../db/ledger-deletes';
 import { COST_USD, UNPRICED, canonicalInstant, pricedCte } from './shared';
 import {
   type AgentNodeRow,
@@ -61,9 +61,9 @@ export interface GlobalDagProbe {
  *   - a session's entry is served only while its `ingest_seq` stamp is
  *     unchanged - migration 22 bumps it on every value-changing INSERT/UPDATE
  *     of its sessions/agents/token_usage rows;
- *   - DELETEs stamp nothing, so the whole cache is keyed on `data_version`
- *     (another connection committed) and the ledger epoch (retention deleted
- *     on this connection), plus the pricing table (rates are not stamped);
+ *   - DELETEs stamp nothing, so the whole cache is keyed on the ledger delete
+ *     counter (migration 39, moved by a delete from any connection), plus the
+ *     pricing table (rates are not stamped);
  *   - a session with no sessions row has no stamp and is re-priced every time.
  * The per-session map is rebuilt from the current selection on each read, so
  * it holds at most `nodeLimit` sessions.
@@ -92,12 +92,7 @@ function dagUsageBySession(
   agentRows: readonly DagAgentRow[],
   probe: GlobalDagProbe | undefined,
 ): Map<string, DagSessionEntry> {
-  // Read through `prepare`, the only surface getGlobalDag uses (the M-5
-  // scoping test wraps the connection in a prepare-only spy).
-  const { data_version: dataVersion } = db.prepare('PRAGMA data_version').get() as {
-    data_version: number;
-  };
-  const globalKey = JSON.stringify([dataVersion, ledgerEpoch(db), pricingFingerprint(db)]);
+  const globalKey = JSON.stringify([ledgerDeletes(db), pricingFingerprint(db)]);
   const cached = dagUsageCache.get(db);
   const previous = cached?.globalKey === globalKey ? cached.perSession : undefined;
   const perSession = new Map<string, DagSessionEntry>();
