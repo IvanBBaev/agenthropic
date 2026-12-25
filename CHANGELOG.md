@@ -131,6 +131,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   counts deleted ledger rows, and the caches of the session tree, throughput and savings
   now start over on a delete or a price change only. Any other write re-reads just the
   session it touched. A database lock is waited for up to 30 s (was 5 s).
+- **The web app is built with vite 8** and `@vitejs/plugin-react` 6. Vite 8 depends on
+  `lightningcss` (MPL-2.0), a development dependency that the license gate now accepts as
+  its second documented exception. Stored migration checksums are unchanged.
 
 ### Fixed
 

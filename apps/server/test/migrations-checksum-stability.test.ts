@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 34 of the 39, up from 0 - and
- * `node --experimental-strip-types` agrees on the same ids (1-6, 8, 9, 10, 12,
- * 13, 17, 18, 19, 20), also up from 0 (migrations 21-39 measured under
+ * bracket. After it, vitest agrees with tsx on 36 of the 39, up from 0 - and
+ * `node --experimental-strip-types` agrees on ids 1-6, 8, 9, 10, 12, 13 and
+ * 17-20, also up from 0 (migrations 21-39 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -42,6 +42,11 @@
  * 2026-12-23 when migration 35 was appended, and under tsx and vitest on
  * 2026-12-24 when migrations 36, 37 and 38 were appended, and under tsx and
  * vitest on 2026-12-25 when migration 39 was appended.
+ *
+ * vite 8 (2026-12-25) replaced the transform vitest uses, from esbuild to oxc.
+ * That is the change this file exists for, and the operator table did not move.
+ * In this process migrations 7 and 11 began to agree with tsx, which is what took
+ * the count from 34 to 36, and 14 and 15 got new values.
  *
  * Migration 17 (`agents-outcome-cause`) is the twelfth, appended after the H-1
  * measurement above, and it agrees for a reason its body states: one `db.exec`
@@ -94,17 +99,17 @@
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
- * normalisation were diffed token by token on 2026-08-31, so this list is what
+ * normalisation were diffed token by token (last on 2026-12-25), so this list is what
  * remains rather than what a printer could in principle do: tsx's esbuild
- * re-prints literals (`0.1` -> `.1`, `new Map()` -> `new Map`) and injects its
- * `keepNames` `__name` wrapper, while vite's emits an empty statement - a bare
- * `;` after a block's closing `}` - that tsx's omits. String quoting is NOT on
- * the list: it is a thing esbuild may vary, but both transforms chose the same
- * quotes in every migration body, so no quoting difference survives here today.
+ * re-spells code (`new Map()` -> `new Map`, `undefined` -> `void 0`, a
+ * concatenated message -> one template) and injects its `keepNames` `__name`
+ * wrapper, while vite's emits an empty statement - a bare `;` after a block's
+ * closing `}` - that tsx's omits. A JS number literal (`0.1` -> `.1`) was on the
+ * list until vite 8; both printers now shorten it.
  * Cancelling what does survive would mean re-printing every literal into some
  * canonical form, which changes the bytes tsx produces today - i.e. it would
  * invalidate every operator's recorded checksum, the exact failure this whole
- * lane exists to avoid. The residual five are pinned below as data, so a change
+ * lane exists to avoid. The residual three are pinned below as data, so a change
  * in that set is visible.
  *
  * HOW THE PINS WERE GENERATED. Both sets are measurements, not transcriptions:
@@ -205,17 +210,15 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
 };
 
 /**
- * The same thirty-eight, computed inside this vitest process. Spelled as the
- * operator table plus the five overrides, so a migration the two executors
+ * The same thirty-nine, computed inside this vitest process. Spelled as the
+ * operator table plus the three overrides, so a migration the two executors
  * agree on - which is every one not listed here, migrations 17 to 23
  * included - cannot drift in one table without drifting in the other.
  */
 const IN_PROCESS_CHECKSUMS: Readonly<Record<number, string>> = {
   ...OPERATOR_CHECKSUMS,
-  7: '6d21aa9331a5042eca1be8a10e49be887b4e8eb3770466f0b78840ce64920c70',
-  11: '6f8474bf663b4852fceb351574330e20f02238d26fb01d44471f1c6b0b4a0b1e',
-  14: '6e08d74809e8677ebc808e32c29ef2245235279f02386ab0c242c615aba2a1a2',
-  15: '9d1f9a8a644676e6bf5d3b49f2675309ce51c0f3241d79e17e86052268dc2a63',
+  14: 'c737aae51db4ea0e5d658059a0d94b9cc9aec69b5e0660c3a87fed383fbc0993',
+  15: '2a227ee460f19ba30c92d32f37093249dedfc9f7d4b6fe50d77be36c54ec3ea9',
   16: '0943cfbc1329162777666d137cd4012112992b128659fd7081f47d427485702a',
 };
 
@@ -224,17 +227,15 @@ const IN_PROCESS_CHECKSUMS: Readonly<Record<number, string>> = {
  * printer difference responsible for each - measured by diffing the two
  * NORMALISED bodies token by token, not guessed from the hex.
  *
- * The empty statement named below is a `;` vite's esbuild emits after a block's
+ * The empty statement named below is a `;` vite's printer emits after a block's
  * closing `}` and tsx's does not. The formula's redundant-separator rule cannot
  * reach it: that rule drops a separator sitting BEFORE a closer, and this one
  * follows one.
  */
 const RESIDUAL_PRINTER_DIVERGENCE: Readonly<Record<number, string>> = {
-  7: 'number literal: tsx prints `.1`, vitest prints `0.1`',
-  11: 'number literal: tsx prints `.1`, vitest prints `0.1`',
-  14: 'call parentheses: tsx prints `new Map`, vitest prints `new Map()`; and 4 empty statements',
-  15: 'esbuild keepNames: tsx wraps 2 arrows in `__name`; and 2 empty statements',
-  16: 'esbuild keepNames: tsx wraps 7 arrows in `__name`, and nothing else',
+  14: 'tsx prints `new Map`, `\\0`, `void 0` and 2 folded messages; vitest adds 4 empty statements',
+  15: 'tsx wraps 2 arrows in `__name` and folds 1 message; vitest adds 2 empty statements',
+  16: 'tsx wraps 7 arrows in `__name` and drops their parameter parentheses, and nothing else',
 };
 
 const SERVER_ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -333,7 +334,7 @@ describe('migration checksum stability under a changed TypeScript transform', ()
         .map(Number)
         .filter((id) => OPERATOR_CHECKSUMS[id] !== IN_PROCESS_CHECKSUMS[id]);
       expect(disagreeing).toStrictEqual(Object.keys(RESIDUAL_PRINTER_DIVERGENCE).map(Number));
-      expect(disagreeing).toHaveLength(5);
+      expect(disagreeing).toHaveLength(3);
     });
 
     it('covers every migration in the list, so no entry is silently unpinned', () => {

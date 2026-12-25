@@ -91,11 +91,6 @@ default.
 
 ## v1.x backlog _(not started; each item needs the owner's yes)_
 
-- [ ] **Dependabot #17** — vite 8 with `@vitejs/plugin-react` 6. The migration-checksum tests
-  only need new vitest pins; no checksum `tsx` produces moves, so databases are not affected.
-  Blocked on a license decision: vite 8 depends directly on `lightningcss` (MPL-2.0), which
-  `gate:licenses` rejects. It is a dev dependency only and is absent from the production
-  tree. The owner accepts a documented exception or the project stays on the current major.
 - [ ] **WP-IN11** contingent outbox — **deliberately deferred** per the probe (JSONL
   self-reconciles). Add only on a sub-second-liveness or hooks-only-data trigger.
 

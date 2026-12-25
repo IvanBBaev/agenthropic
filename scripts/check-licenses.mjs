@@ -70,7 +70,32 @@ const PACKAGE_EXCEPTIONS = new Map([
   // toolchain). CC-BY-4.0 applies to the data, requires attribution only,
   // and is the license the entire frontend ecosystem ships this package under.
   ['caniuse-lite', 'CC-BY-4.0'],
+  // CSS transformer that vite 8 depends on directly, accepted by the owner on
+  // 2026-12-25. MPL-2.0 is file-level copyleft: it covers changes to
+  // lightningcss's own files, which this repo neither modifies nor
+  // redistributes. Development dependency only.
+  ['lightningcss', 'MPL-2.0'],
 ]);
+
+// Native binaries of an excepted package: binary package name -> the exception
+// it falls under. pnpm installs only the ones for the current platform, so the
+// others are not reported as unused. Names are listed in full on purpose: a
+// `lightningcss-*` prefix match would also clear an unrelated package.
+const PLATFORM_BINARIES = new Map(
+  [
+    'android-arm64',
+    'darwin-arm64',
+    'darwin-x64',
+    'freebsd-x64',
+    'linux-arm-gnueabihf',
+    'linux-arm64-gnu',
+    'linux-arm64-musl',
+    'linux-x64-gnu',
+    'linux-x64-musl',
+    'win32-arm64-msvc',
+    'win32-x64-msvc',
+  ].map((platform) => [`lightningcss-${platform}`, 'lightningcss']),
+);
 
 /**
  * True when a `pnpm licenses list` entry is one of this workspace's own
@@ -255,6 +280,7 @@ export function evaluateLicenses(raw) {
   // allowlisted figure. Names are now collected in sets; versions stay per entry.
   const appliedExceptions = [];
   const exercisedExceptions = new Set();
+  const exceptedNameSet = new Set();
   const checkedNameSet = new Set();
   const allowlistedNameSet = new Set();
   let checkedVersions = 0;
@@ -265,9 +291,11 @@ export function evaluateLicenses(raw) {
       const versions = pkg.versions ? pkg.versions.join(', ') : (pkg.version ?? '?');
       checkedNameSet.add(pkg.name);
       checkedVersions += pkg.versions ? pkg.versions.length : 1;
-      if (PACKAGE_EXCEPTIONS.get(pkg.name) === license) {
+      const exceptionKey = PLATFORM_BINARIES.get(pkg.name) ?? pkg.name;
+      if (PACKAGE_EXCEPTIONS.get(exceptionKey) === license) {
         appliedExceptions.push(`${pkg.name}@${versions}  [${license}]`);
-        exercisedExceptions.add(pkg.name);
+        exercisedExceptions.add(exceptionKey);
+        exceptedNameSet.add(pkg.name);
         continue;
       }
       if (allowed) {
@@ -290,7 +318,7 @@ export function evaluateLicenses(raw) {
     checkedNames: checkedNameSet.size,
     checkedVersions,
     allowlistedNames: allowlistedNameSet.size,
-    exceptionNames: exercisedExceptions.size,
+    exceptionNames: exceptedNameSet.size,
   };
 }
 

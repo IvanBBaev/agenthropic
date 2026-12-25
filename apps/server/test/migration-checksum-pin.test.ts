@@ -32,7 +32,7 @@
  * normalisation with a lexer that additionally drops comments and separators
  * that are redundant before a closing `)`, `]` or `}`:
  *
- *   vitest (vite's esbuild transform, what this file pins) and `tsx` (what
+ *   vitest (vite's transform, esbuild at the time; what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
  *   checksum for THIRTY-THREE of the thirty-eight migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
@@ -146,39 +146,45 @@
  * literal SQL and was measured identical under tsx and vitest
  * (7e24c20e1ffb1967218cec12a697925932e582e0ee2538df0d8b51876cafad19) on the
  * day it was written.
- * The residual five are still exactly ids 7, 11, 14,
- * 15 and 16.
  *
- * The old cause - a separator tsx's esbuild elides before a closing bracket and
- * vite's does not - is now cancelled by the formula itself. The residual five
- * were diffed token by token AFTER normalisation, so what follows is the list of
- * differences that actually survive, not a guess at them:
+ * RE-MEASURED 2026-12-25 for vite 8, whose transform is oxc and no longer
+ * esbuild. The tsx values did not move, so no operator database is affected. On
+ * the vitest side four rows moved: 7 and 11 now EQUAL their tsx values, 14 and
+ * 15 changed and still differ from tsx, and 16 kept its value. The residual set
+ * is three: ids 14, 15 and 16. The paragraphs above describe the set as it was
+ * before that date, when it also held 7 and 11.
  *
- *   7, 11  one number literal: vitest prints `0.1`, tsx prints `.1`.
- *   14     `new Map()` against `new Map` - tsx drops the call parentheses of a
- *          `new` expression - plus four EMPTY STATEMENTS, a `;` that vite's
- *          esbuild emits after a block's closing `}` and tsx's does not. That
- *          `;` trails a `}` rather than preceding a closer, so the formula's
- *          redundant-separator rule deliberately does not reach it.
- *   15     two such empty statements, plus esbuild's `keepNames` `__name(...)`
- *          wrapper, which tsx puts round two arrow functions (`shapeGuard`,
- *          `rejects`) and vite does not.
- *   16     that same `__name` wrapper, round seven arrow functions, and nothing
- *          else - its two normalised bodies carry the same separator count.
+ * The residual three were diffed token by token AFTER normalisation, so what
+ * follows is the list of differences that actually survive, not a guess at them.
+ * All of them are tsx re-spelling what vite passes through, except the empty
+ * statement, which vite's printer adds:
+ *
+ *   14     `new Map` for `new Map()`, `\0` for `\u0000`, `void 0` for
+ *          `undefined`, two concatenated error messages folded into one
+ *          template each - plus four EMPTY STATEMENTS, a `;` that vite emits
+ *          after a block's closing `}`. That `;` trails a `}` rather than
+ *          preceding a closer, so the formula's redundant-separator rule
+ *          deliberately does not reach it.
+ *   15     one folded error message, two such empty statements, and esbuild's
+ *          `keepNames` `__name(...)` wrapper round two arrow functions
+ *          (`shapeGuard`, `rejects`), whose single parameter also loses its
+ *          parentheses.
+ *   16     that same wrapper and those same parentheses, on seven arrow
+ *          functions, and nothing else.
  *
  * String QUOTING is deliberately absent from that list. It was checked: both
- * transforms chose the same quotes in every migration body, so no quoting
- * difference survives normalisation in the code as it stands - it is a thing
- * esbuild is free to vary, not a thing it currently varies here.
+ * transforms chose the same quotes for every plain string, so no quoting
+ * difference survives normalisation beyond the folded messages named above - it
+ * is a thing a printer is free to vary, not a thing one currently varies here.
  *
  * Cancelling what does survive would mean re-printing literals and unwrapping
  * helper calls into some canonical form, which by definition changes the bytes
  * tsx produces today - i.e. it would invalidate every checksum already sitting
  * in an operator's database. `migrationChecksum` in `migrations.ts` documents
- * that trade-off; `migrations-checksum-stability.test.ts` pins the residual five
+ * that trade-off; `migrations-checksum-stability.test.ts` pins the residual three
  * as data.
  *
- * The consequence, stated plainly: for those five, a checksum recorded in a
+ * The consequence, stated plainly: for those three, a checksum recorded in a
  * real operator database - written by the server, which runs under tsx - is NOT
  * the literal pinned below. Nothing has ever noticed, because each process only
  * ever compares its own transform against itself. So this file pins the CI
@@ -213,17 +219,16 @@
  *
  * MEASURED ANSWER to the comment-sensitivity question (evidence in the last two
  * tests): two `up` bodies differing ONLY by a comment produce the SAME checksum,
- * and since H-1 they do so for TWO independent reasons. Under this executor
- * esbuild deletes the comment before `toString()` can see it; and the formula's
- * own lexer now drops comments as well, so the two bodies hash IDENTICALLY even
- * when handed over as source no transform has touched - which is what a
- * comment-preserving executor (tsc's default emit, `node
- * --experimental-strip-types`) would give it.
+ * and under this executor the formula's own lexer is the only reason. Since
+ * vite 8 the transform KEEPS comments, so `toString()` hands them to the hash;
+ * the lexer drops them. (tsx still deletes them before the hash runs, and so did
+ * vite 7.) The same holds for source no transform has touched, which is what
+ * `node --experimental-strip-types` gives it.
  *
- * Note what that second reason does NOT buy. Both executors named at the top of
- * this file are esbuild, and both delete comments, so comment-dropping
- * contributes nothing to the eleven-of-sixteen agreement reported there - that
- * is the separator rule's doing. What it buys is agreement with a
+ * What that lexer rule bought at H-1, when both executors named at the top of
+ * this file were esbuild and deleted comments themselves: comment-dropping
+ * contributed nothing to the eleven-of-sixteen agreement reported then - that
+ * was the separator rule's doing. What it bought is agreement with a
  * comment-preserving executor, and that was measured too: `node
  * --experimental-strip-types`, which leaves comments standing, went from
  * agreeing with tsx on ZERO of the sixteen to agreeing on the SAME eleven -
@@ -270,6 +275,10 @@ interface PinnedChecksum {
  * vitest, tsx and `node --experimental-strip-types` and found byte-identical.
  * That is the only shape a diff in this table may legitimately take: a new row
  * at the end, every older row untouched.
+ *
+ * One exception is on the record: on 2026-12-25 vite 8 replaced the transform
+ * itself, and rows 7, 11, 14 and 15 were re-pinned to what it produces. The tsx
+ * table was measured in the same run and did not move.
  */
 const PINNED: readonly PinnedChecksum[] = [
   {
@@ -305,7 +314,7 @@ const PINNED: readonly PinnedChecksum[] = [
   {
     id: 7,
     name: 'model-pricing-with-seed',
-    checksum: '6d21aa9331a5042eca1be8a10e49be887b4e8eb3770466f0b78840ce64920c70',
+    checksum: '036cff68ae16eec8f994548b5b853368d5089a432478e4fef4e642b74f59013c',
   },
   {
     id: 8,
@@ -325,7 +334,7 @@ const PINNED: readonly PinnedChecksum[] = [
   {
     id: 11,
     name: 'model-pricing-seed-convergence',
-    checksum: '6f8474bf663b4852fceb351574330e20f02238d26fb01d44471f1c6b0b4a0b1e',
+    checksum: '146c8bca3eedcf1de47511b40ce21b7a2bb8485b0c132f3e1442017a004f5eac',
   },
   {
     id: 12,
@@ -340,12 +349,12 @@ const PINNED: readonly PinnedChecksum[] = [
   {
     id: 14,
     name: 'model-pricing-canonical-effective-from',
-    checksum: '6e08d74809e8677ebc808e32c29ef2245235279f02386ab0c242c615aba2a1a2',
+    checksum: 'c737aae51db4ea0e5d658059a0d94b9cc9aec69b5e0660c3a87fed383fbc0993',
   },
   {
     id: 15,
     name: 'token-usage-canonical-occurred-at',
-    checksum: '9d1f9a8a644676e6bf5d3b49f2675309ce51c0f3241d79e17e86052268dc2a63',
+    checksum: '2a227ee460f19ba30c92d32f37093249dedfc9f7d4b6fe50d77be36c54ec3ea9',
   },
   {
     id: 16,
@@ -472,12 +481,16 @@ const PINNED: readonly PinnedChecksum[] = [
 /** The literal whitespace normalisation `migrationChecksum` applies. */
 const squeeze = (source: string): string => source.replace(/\s+/g, '');
 
+/** Whole-line `//` comments only: enough for the bodies it is used on here. */
+const dropCommentLines = (source: string): string => source.replace(/^\s*\/\/.*$/gm, '');
+
 /**
  * Migration 2's normalised body, verbatim - the shortest migration, pinned as
  * TEXT rather than as a hash. Sixteen hex strings can only ever say "something
  * moved"; this one says what the hash actually eats.
  *
- * It is pinned through `squeeze`, i.e. through the pre-H-1 whitespace-only
+ * Its comment lines are dropped first, because vite 8 leaves them in and their
+ * wording is not part of what the hash eats. The rest goes through `squeeze`, i.e. through the pre-H-1 whitespace-only
  * normalisation, deliberately: that is what makes the executor difference
  * legible here. This text ends `);}` under vitest and `)}` under tsx, because
  * tsx's esbuild elides the redundant semicolon. What `migrationChecksum` now
@@ -568,7 +581,7 @@ describe('migration checksum pin', () => {
     if (migration === undefined) {
       throw new Error('migration 2 is missing');
     }
-    expect(squeeze(migration.up.toString())).toBe(PINNED_NORMALISED_MIGRATION_2);
+    expect(squeeze(dropCommentLines(migration.up.toString()))).toBe(PINNED_NORMALISED_MIGRATION_2);
   });
 
   it('hashes the UNEVALUATED template source, so a BUCKET_CHECK edit is invisible', () => {
@@ -597,22 +610,20 @@ describe('migration checksum pin', () => {
   });
 
   it('MEASURED: under this executor a comment-only difference does NOT change the checksum', () => {
-    // Not a claim about the formula - a claim about esbuild, which is what both
-    // vitest and `tsx` run. It deletes comments before `toString()` can see
-    // them, so the two bodies are already identical by the time the hash runs.
-    // This assertion is therefore a second, self-explaining detector for the
-    // transform change the pinned literals also encode: a comment-preserving
-    // executor fails HERE with an obvious cause instead of only producing
-    // sixteen mystifying hex diffs.
+    // Since vite 8 the transform leaves comments standing, so the two bodies
+    // reach the hash as different text and only the formula's lexer makes them
+    // agree. The first assertions pin that premise: a transform that deletes
+    // comments again (as vite 7 did, and tsx does) fails HERE with an obvious
+    // cause, and tells the reader this test stopped exercising the lexer.
     const commented = squeeze(COMMENTED_PROBE.up.toString());
     const uncommented = squeeze(UNCOMMENTED_PROBE.up.toString());
 
     // Guard the guard: a body optimised away to nothing would collide for the
     // wrong reason and make this test vacuous.
     expect(commented).toContain('probeSink.push(PROBE_SQL)');
-    expect(commented).not.toContain('//');
+    expect(commented).toContain('//Thiscommentistheonly');
+    expect(commented).not.toBe(uncommented);
 
-    expect(commented).toBe(uncommented);
     expect(migrationChecksum(COMMENTED_PROBE)).toBe(migrationChecksum(UNCOMMENTED_PROBE));
   });
 
@@ -644,8 +655,8 @@ describe('migration checksum pin', () => {
 
     // And the measurement that bounds the claim: once the comment is gone, the
     // untransformed body and the transformed one normalise IDENTICALLY. So
-    // comment removal is the whole of what vite's transform contributes to this
-    // body - it is not merely one difference among several. (Measured: it does
+    // the comment is the whole of what separates the two texts - it is not merely
+    // one difference among several. (Measured: it does
     // NOT hold under tsx, which prints `push(PROBE_SQL)}` where vite prints
     // `push(PROBE_SQL);}` - the same separator elision that
     // PINNED_NORMALISED_MIGRATION_2's docstring describes, and that the real

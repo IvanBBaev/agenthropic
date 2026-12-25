@@ -1769,23 +1769,23 @@ export interface MigrationRunResult {
  * vitest, and `node --experimental-strip-types`. Before: all three disagreed on
  * all sixteen migrations. After: vitest and node each agree with tsx on eleven
  * of the sixteen, and every tsx value is byte-identical to what it was.
+ * Re-measured on 2026-12-25 under vite 8: vitest differs from tsx on three
+ * migrations only (14, 15 and 16), and the tsx values have still not moved.
  *
  * Honest limits, measured, not argued:
  * - Normalisation does NOT reach full executor independence, and cannot while
- *   the recorded checksums must stay byte-identical. The five that still
- *   diverge do so for exactly three measured reasons, all of them tsx's
- *   esbuild re-printing what the other two executors pass through: numeric
- *   literals (`0.1` -> `.1`, migrations 7 and 11), `new Map()` -> `new Map`
- *   (migration 14), dropped empty statements (14 and 15) and the `keepNames`
- *   `__name` wrapper around arrow functions (15 and 16). String quoting was
- *   probed and is NOT a cause - both printers chose identical quotes in every
- *   migration body. Cancelling the three real ones means re-printing literals
- *   into some canonical form, which by definition changes the bytes tsx
- *   produces today - i.e. it
+ *   the recorded checksums must stay byte-identical. The three on which vitest
+ *   still diverges do so for measured reasons: tsx's esbuild re-spells what
+ *   vitest passes through (`new Map()` -> `new Map` and `undefined` -> `void 0`
+ *   in 14, concatenated messages folded in 14 and 15), omits empty statements
+ *   vitest prints (14 and 15), and adds the `keepNames` `__name` wrapper around
+ *   arrow functions (15 and 16). Cancelling those means re-printing code into
+ *   some canonical form, which by definition changes the bytes tsx produces
+ *   today - i.e. it
  *   invalidates every checksum already sitting in an operator's database. So
  *   the "do not add a build step" note in apps/server/package.json stays
  *   load-bearing; see migrations-checksum-stability.test.ts for the residual
- *   five, pinned as data.
+ *   three, pinned as data.
  * - A whitespace-only edit inside a string literal is still not detectable.
  * - A comment-only edit is now, by design, not detectable either; that is the
  *   point - a comment cannot change what a migration does.

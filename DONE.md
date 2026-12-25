@@ -19,6 +19,13 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-25 · vite 8 (Dependabot #17)
+
+- `vite` 8 and `@vitejs/plugin-react` 6. The vitest pins of the migration checksums moved;
+  the values `tsx` produces, which are the ones stored in databases, did not.
+- `lightningcss` (MPL-2.0), a direct dependency of vite 8, is accepted by the owner as a
+  documented license exception, by exact name together with its platform binaries.
+
 ### 2026-12-24 · v1.x backlog — R21 remainder, R2b, UX-7, UX-10 and dependency majors
 
 - **R21 remainder.** Delegation savings follow the Cost page's period and project scope.

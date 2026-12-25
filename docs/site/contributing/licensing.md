@@ -33,9 +33,12 @@ important limit of what that CI gate can and cannot prove
 >   allowlist — `MIT`, `MIT-0`, `ISC`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`,
 >   `0BSD`, `BlueOak-1.0.0`, `CC0-1.0`, `Unlicense`, `Python-2.0` — with SPDX
 >   expressions resolved properly (an `OR` passes if any branch is allowlisted, an
->   `AND` requires every part). There is exactly one documented per-package
->   exception, and it is keyed to an exact license string rather than to the package
->   name alone: `caniuse-lite` is accepted under `CC-BY-4.0` **and nothing else**,
+>   `AND` requires every part). There are two documented per-package
+>   exceptions *(one until 2026-12-25)*, each keyed to an exact license string rather than
+>   to the package name alone. `lightningcss` is accepted under `MPL-2.0`: vite 8 depends on
+>   it directly, it is a development dependency only, and this repo neither modifies nor
+>   redistributes its files. The exception also covers its native binaries, which are listed
+>   by full name because each platform installs a different one. `caniuse-lite` is accepted under `CC-BY-4.0` **and nothing else**,
 >   an attribution-only data file pulled in transitively by the Vite toolchain — if
 >   that package ever relicenses, the exception stops matching and the gate goes red
 >   rather than waving it through. Workspace-local `@agenthropic/*` packages are

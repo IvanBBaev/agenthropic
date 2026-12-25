@@ -561,7 +561,7 @@ describe('check-licenses: evaluateLicenses / formatReport', () => {
       'caniuse-lite@1.0.30001803, 1.0.30001900  [CC-BY-4.0]',
     ]);
     expect(findings.offenders).toEqual([]);
-    expect(findings.unusedExceptions).toEqual([]);
+    expect(findings.unusedExceptions).toEqual(['lightningcss']);
     expect(findings.checkedNames).toBe(1);
     expect(findings.checkedVersions).toBe(2);
     expect(findings.allowlistedNames).toBe(0);
@@ -606,17 +606,44 @@ describe('check-licenses: evaluateLicenses / formatReport', () => {
     );
   });
 
+  it('extends an exception to the listed platform binaries and to nothing else', () => {
+    const findings = inspect({
+      'CC-BY-4.0': [{ name: 'caniuse-lite', versions: ['1.0.30001803'] }],
+      'MPL-2.0': [
+        { name: 'lightningcss', versions: ['1.33.0'] },
+        { name: 'lightningcss-linux-x64-gnu', versions: ['1.33.0'] },
+        { name: 'lightningcss-lookalike', versions: ['1.0.0'] },
+        { name: 'unrelated', versions: ['1.0.0'] },
+      ],
+      'GPL-3.0-only': [{ name: 'lightningcss-darwin-arm64', versions: ['1.33.0'] }],
+    });
+    expect(findings.appliedExceptions).toEqual([
+      'caniuse-lite@1.0.30001803  [CC-BY-4.0]',
+      'lightningcss@1.33.0  [MPL-2.0]',
+      'lightningcss-linux-x64-gnu@1.33.0  [MPL-2.0]',
+    ]);
+    expect(findings.offenders).toEqual([
+      'lightningcss-lookalike@1.0.0  [MPL-2.0]',
+      'unrelated@1.0.0  [MPL-2.0]',
+      'lightningcss-darwin-arm64@1.33.0  [GPL-3.0-only]',
+    ]);
+    // The binaries of the other platforms are absent by design, not unused.
+    expect(findings.unusedExceptions).toEqual([]);
+    expect(findings.exceptionNames).toBe(3);
+    expect(formatLicenseReport(findings).exitCode).toBe(1);
+  });
+
   it('will not stretch an exception to another licence for the same package', () => {
     const findings = inspect({ 'CC-BY-NC-4.0': [{ name: 'caniuse-lite', version: '1.0.0' }] });
     expect(findings.appliedExceptions).toEqual([]);
     expect(findings.offenders).toEqual(['caniuse-lite@1.0.0  [CC-BY-NC-4.0]']);
-    expect(findings.unusedExceptions).toEqual(['caniuse-lite']);
+    expect(findings.unusedExceptions).toEqual(['caniuse-lite', 'lightningcss']);
     expect(formatLicenseReport(findings).exitCode).toBe(1);
   });
 
   it('reports an exception that matched nothing, without failing', () => {
     const findings = inspect({ MIT: [{ name: 'plain' }] });
-    expect(findings.unusedExceptions).toEqual(['caniuse-lite']);
+    expect(findings.unusedExceptions).toEqual(['caniuse-lite', 'lightningcss']);
     // No `versions` and no `version` renders as `?` rather than `undefined`.
     expect(findings.checkedVersions).toBe(1);
 

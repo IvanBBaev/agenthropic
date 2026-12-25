@@ -438,15 +438,15 @@ That normalisation narrowed the executor gap without closing it, and the residua
 reach — `tsx` (what `pnpm start` runs, so the value a real `schema_version` row holds),
 vitest, and `node --experimental-strip-types`: before, all three disagreed on all sixteen
 migrations; after, vitest and node each agree with `tsx` on eleven of the sixteen, and
-every `tsx` value is byte-identical to what it was. The five that still differ are not
-about comments at all — they are printer differences the transforms simply spell
-differently (`.1` vs `0.1`, `new Map` vs `new Map()`, a statement separator one printer
-keeps, and esbuild's `keepNames` `__name` wrapper). For the vitest transform that set is
-pinned as data — migrations 7, 11, 14, 15 and 16 in
+every `tsx` value is byte-identical to what it was. The rest are not about comments at
+all — they are things the transforms simply spell differently (`new Map` vs `new Map()`, a
+statement separator one printer keeps, and esbuild's `keepNames` `__name` wrapper). Under
+vite 8, measured on 2026-12-25, vitest differs from `tsx` on three migrations, and that set
+is pinned as data — migrations 14, 15 and 16 in
 `apps/server/test/migrations-checksum-stability.test.ts` — so it cannot widen unnoticed.
 The `node --experimental-strip-types` count comes from the same dated measurement and is
-recorded in the source docstring rather than pinned by a test, so treat *which* five it is
-as unverified here.
+recorded in the source docstring rather than pinned by a test, so treat *which* ones they
+are as unverified here.
 
 Every checksum in every existing database was produced under the `tsx` transform.
 Switching executor, or adding a real build, therefore flips those checksums and makes
