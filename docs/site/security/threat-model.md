@@ -447,9 +447,10 @@ plainly.
 an allowed request may *contain*. A hook payload is sent with the operator's valid token,
 yet its content is attacker-influenced: a prompt the user pasted, a file a hostile repo
 asked the model to print, or a `Stop` event carrying `last_assistant_message`. The server
-is a single Node event loop. One request that costs superlinear time stalls the API, the
-SSE stream and ingest together, and curl's 3-second hook timeout does not stop the
-server from finishing that work.
+answers on a single Node event loop. One request that costs superlinear time stalls the
+API, the SSE stream and the hook receiver together, and curl's 3-second hook timeout does
+not stop the server from finishing that work. *(Amended 2026-12-25: ingest runs in its own
+worker thread, so it no longer stalls with them, nor they with it.)*
 
 **The rule.** Every parser and pattern on a path that untrusted content reaches must run
 in time linear in its input, and must have a size or depth budget.

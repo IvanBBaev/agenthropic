@@ -548,6 +548,8 @@ export interface CorpusWatcher {
    * can never disagree.
    */
   rejectionOf(sessionId: string): IngestRejection | undefined;
+  /** Every current rejection by session id, as {@link rejectionOf} reports each. */
+  rejections(): ReadonlyMap<string, IngestRejection>;
   /**
    * Scheduled poll intervals the adaptive back-off (OPS-16) skips after the
    * last pass that ran: 0 when that pass was fast, or before any pass ran.
@@ -1190,15 +1192,16 @@ export function createCorpusWatcher(deps: CorpusWatcherDeps): CorpusWatcher {
   }
 
   /** Same source of truth as {@link exclusions}, per session. */
-  function rejectionOf(sessionId: string): IngestRejection | undefined {
-    const entry = attempts.get(sessionId);
-    if (entry === undefined) {
-      return undefined;
-    }
-    return {
-      code: entry.count >= MAX_INGEST_ATTEMPTS ? 'quarantined' : 'ingest-failing',
-      reason: entry.reason,
-    };
+  function rejections(): ReadonlyMap<string, IngestRejection> {
+    return new Map(
+      [...attempts].map(([sessionId, entry]) => [
+        sessionId,
+        {
+          code: entry.count >= MAX_INGEST_ATTEMPTS ? 'quarantined' : 'ingest-failing',
+          reason: entry.reason,
+        },
+      ]),
+    );
   }
 
   return {
@@ -1206,7 +1209,8 @@ export function createCorpusWatcher(deps: CorpusWatcherDeps): CorpusWatcher {
     start,
     stop,
     exclusions,
-    rejectionOf,
+    rejectionOf: (sessionId) => rejections().get(sessionId),
+    rejections,
     pollBackoffIntervals: () => backoffIntervals,
   };
 }

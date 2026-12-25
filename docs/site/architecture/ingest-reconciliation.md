@@ -293,6 +293,18 @@ the system at all (DESIGN §3; concept-analysis-v2 §5, Strengths).
 > verbatim-tokens rule is unchanged: the parser copies `usage` counts as-is, and per-message
 > dedupe happens before summation.
 
+> **Amended 2026-12-25: the watcher runs in a worker thread.** Reading, parsing and writing a
+> session is synchronous, and on a long session it held the server's event loop for seconds
+> on every change. The shipped server now runs the watcher in a `worker_threads` worker with
+> its own database connection and its own read cache (`apps/server/src/ingest/ingest-worker-*.ts`).
+> The thread reports events, failures, skips and pass outcomes as messages; `/api/health` and
+> the per-session rejection answer read the last state it posted. It is given the ingest
+> settings and no environment beyond `HOME` and `TMPDIR`, so the access token never reaches
+> it. A thread that dies ends the process with exit code 1, as an uncaught ingest error did
+> before. Which sessions are read, and what is written for them, is unchanged. The two
+> connections share SQLite's one write lock, so a hook delivery can still wait for the
+> session write in progress.
+
 ### 6.1 The checkpoint that makes a restart cheap without making it trusting
 
 The fingerprint map lives in process memory, so a restart starts blank and every session

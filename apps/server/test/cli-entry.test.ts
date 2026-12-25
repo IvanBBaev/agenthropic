@@ -164,6 +164,18 @@ describe('CLI entry (src/index)', () => {
       expect(String(printed)).not.toContain(INDEX_PATH);
     });
 
+    it('boots the real server by default, and fails closed the same way', async () => {
+      const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+      vi.stubEnv('DASHBOARD_TOKEN', undefined);
+
+      await runCli();
+
+      expect(exit).toHaveBeenCalledWith(1);
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('DASHBOARD_TOKEN'),
+      );
+    });
+
     it('prints a non-Error rejection as-is instead of swallowing it', async () => {
       const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
       const error = vi.mocked(console.error);

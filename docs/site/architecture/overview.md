@@ -116,7 +116,8 @@ Reading the diagram left to right, one subagent turn produces (at minimum) this 
 > watcher detects change by comparing a per-session fingerprint — the main transcript's
 > `size:mtime` plus a sorted `rel:size:mtime` line for every sidecar artifact, all read
 > through `lstat` — then the pure parser reconstructs the session, cost is computed as a
-> halt gate, and one transaction writes the projections. There is no `fs.watch` anywhere;
+> halt gate, and one transaction writes the projections. The watcher runs in a
+> worker thread of the server process (since 2026-12-25). There is no `fs.watch` anywhere;
 > polling is the deliberate choice, because a missed filesystem notification is a silent
 > data loss while a missed poll is only latency. The interval defaults to **3 s**
 > (`DASHBOARD_POLL_INTERVAL_MS`) — like every other tuning constant quoted on this page,

@@ -5,7 +5,8 @@
  * prepareSchema (downgrade guard, pre-migration backup, runMigrations) -> listen
  * on the constant loopback host -> verify every bound address is loopback or
  * shut down hard -> corpus replay (the watcher's first
- * tick, when ingest is enabled) -> start the poll loop. The replay runs AFTER
+ * tick, when ingest is enabled) -> start the poll loop. As a process, the
+ * server ingests in a worker thread (see ingest/ingest-host.ts). The replay runs AFTER
  * the bind (review M-16): on a large corpus it takes seconds, and a probe that
  * hits the port during it should see 'replaying' on /api/health rather than
  * connection refused.
@@ -28,7 +29,6 @@ import { nodeCorpusFs } from './corpus/node-corpus-fs';
 import { createTailCachingFs } from './corpus/tail-cache';
 import { backupDatabase } from './db/backup';
 import { loadAlertsConfig, startAlerting, type AlertingService } from './alerts/index';
-import { loadPricing } from './db/pricing';
 import { openDatabase, type SqliteDatabase } from './db/connection';
 import { secureDataFiles } from './db/file-modes';
 import { SqliteEventStore } from './db/event-store';
@@ -42,16 +42,17 @@ import {
   type MigrationRunResult,
 } from './db/migrations';
 import { readFormatDrift } from './db/format-drift';
-import { createIngestFailureStore } from './db/ingest-failures';
-import { createReplayCheckpointStore } from './db/replay-checkpoints';
 import { applyHookLiveness } from './hooks/liveness-status';
 import { registerHookRoutes } from './hooks/routes';
+import type { TickOutcome } from './ingest/corpus-watcher';
 import {
-  createCorpusWatcher,
-  REPLAY_MAX_BYTES_PER_PASS,
-  REPLAY_MAX_SESSIONS_PER_PASS,
-  type CorpusWatcher,
-} from './ingest/corpus-watcher';
+  hostIngestInProcess,
+  type HostIngest,
+  type IngestHandlers,
+  type IngestHost,
+  type IngestSettings,
+} from './ingest/ingest-host';
+import { hostIngestInWorker } from './ingest/ingest-worker-host';
 import { toRealtimeEvent } from './realtime/bridge';
 import { RealtimeHub } from './realtime/hub';
 import { defaultJournalPath } from './retention/journal';
@@ -59,7 +60,7 @@ import { signedRetentionPolicy } from './retention/policy';
 import { createRetentionRunner } from './retention/runner';
 import { selfMetrics, startLoopLagMonitor } from './self-metrics';
 import { buildServer } from './server';
-import { replayPhaseEndLine, runStartupReplay } from './ops/startup-replay';
+import { replayPhaseEndLine } from './ops/startup-replay';
 import { type TickTroubleKind, tickTroubleTransition } from './ops/tick-trouble';
 import { reportIngestFailure } from './ops/ingest-failure';
 import { createSkipReporter } from './ops/skip-reporter';
@@ -295,6 +296,17 @@ export function exitOnCorpusFatal(error: Error, cleanup: () => void): void {
 }
 
 /**
+ * The ingest loop's thread died. Every total would silently stop moving while
+ * the server kept answering, so the process exits non-zero and the service
+ * manager starts it again. Only the message is printed, as in {@link runCli}.
+ */
+export function exitOnIngestCrash(error: Error, cleanup: () => void): void {
+  console.error(`FATAL: the ingest loop died - ${error.message}; shutting down.`);
+  cleanup();
+  process.exit(1);
+}
+
+/**
  * Bring the schema up to this build (R9 / OPS-9). A database written by a
  * newer build is refused before anything touches it. When migrations are
  * pending on an existing database, a verified backup is taken first, named
@@ -323,9 +335,14 @@ export async function prepareSchema(
   return runMigrations(db, list);
 }
 
-/** Boot the server. Throws when configuration is invalid (e.g. no token). */
+/**
+ * Boot the server. Throws when configuration is invalid (e.g. no token).
+ * `hostIngest` decides which thread ingests: the calling one by default, a
+ * worker of its own when the server runs as a process (see {@link runCli}).
+ */
 export async function start(
   env: Record<string, string | undefined> = process.env,
+  hostIngest: HostIngest = hostIngestInProcess,
 ): Promise<RunningServer> {
   const config = loadConfig(env);
   // Read and validate the alerts file before anything opens: a broken config
@@ -366,8 +383,7 @@ export async function start(
   // leak: the same session-ingested DTOs the poll loop would publish anyway.
   const hub = new RealtimeHub();
 
-  let watcher: CorpusWatcher | null = null;
-  // The bound app, visible to the watcher's onFatal below. It exists only
+  // The bound app, visible to the ingest handlers' onFatal below. It exists only
   // after buildServer, but with the replay running post-listen (M-16) every
   // fatal tick now happens while a socket is bound - the cleanup must release
   // it for in-process harnesses that stub process.exit (production exits).
@@ -396,8 +412,11 @@ export async function start(
   let lastTickAt: Date | null = null;
   // R11: hook delivery outcomes since boot, for /api/health.
   const hookDeliveries = { stored: 0, duplicate: 0, unauthorized: 0, rejected: 0, failed: 0 };
-  // M-15/M-18: ONE tail-caching read port, shared by the ingest watcher and the
-  // cost-analysis substrate provider below. The byte-offset cache is per
+  // M-15/M-18: ONE tail-caching read port for this thread: the cost-analysis
+  // substrate provider below and, when ingest runs in-process, the watcher. (An
+  // ingest worker keeps a cache of its own - bytes are not shared across
+  // threads - so there the provider's first read of a transcript is a full one
+  // and only its repeat reads are incremental.) The byte-offset cache is per
   // DECORATOR INSTANCE, so a provider with its own instance re-read every
   // transcript in full (up to the per-file cap, synchronously, on the request thread) on
   // every click; sharing the watcher's instance means a cost-analysis lookup
@@ -429,38 +448,23 @@ export async function start(
   // and the watcher and the cost-analysis provider must agree on it, or one
   // path would read a session the other reports as partial.
   const readLimits = { maxFileBytes: config.maxFileBytes };
+  let ingest: IngestHost | null = null;
   if (config.ingestEnabled) {
-    watcher = createCorpusWatcher({
-      db,
-      // M-15: incremental transcript reads — a poll pass costs O(new bytes),
-      // not O(corpus bytes). The decorator only ever falls back to the same
-      // full read the bare adapter would have done.
-      fs: corpusFs,
-      limits: readLimits,
-      // A RESOLVER, not a snapshot: the watcher re-reads the pricing table
-      // every pass, so seeding a missing model row unblocks parked sessions
-      // without a restart (review M-2).
-      pricing: () => loadPricing(db),
-      // Minimal env hygiene: the watcher sees ONLY the two variables it
-      // resolves, with config as the single source of truth for the root.
-      env: {
-        CLAUDE_PROJECTS_DIR: config.corpusRoot ?? undefined,
-        DASHBOARD_INSTANCE: env['DASHBOARD_INSTANCE'],
-      },
+    const settings: IngestSettings = {
+      dbPath: config.dbPath,
+      corpusRoot: config.corpusRoot,
+      instance: env['DASHBOARD_INSTANCE'],
+      maxFileBytes: config.maxFileBytes,
       intervalMs: config.pollIntervalMs,
       watchdogThresholdMs: config.watchdogMinutes * 60_000,
-      // OPS-21: the monotonic reference that tells a sleep/NTP jump of the
-      // wall clock apart from real silence.
-      monoMs: () => performance.now(),
-      // WP-IN10 replay checkpoint: the boot re-reads only what changed while
-      // the process was down. Correctness does not depend on it — the store
-      // hands back a fingerprint only for a session whose row is still present,
-      // and degrades to an empty map (a full replay) on any doubt.
-      checkpoints: createReplayCheckpointStore(db),
-      // ARC-5: the retry budget survives a restart, so the exclusion counts
-      // and the per-session 409 are right from the first request after boot.
-      // Best-effort like the checkpoint: a store fault boots an empty budget.
-      failures: createIngestFailureStore(db),
+    };
+    const releaseResources = (): void => {
+      // Fire-and-forget: process.exit tears the socket down in production;
+      // this releases the handle when exit is stubbed (tests).
+      void appRef?.close();
+      db.close();
+    };
+    const handlers: IngestHandlers = {
       // Reachable from a REAL corpus, so it is covered end-to-end rather than
       // ignored: `isSafeEntryName` rejects any directory-entry name carrying a
       // path separator, and `foo\bar` is a perfectly legal file name on
@@ -468,12 +472,10 @@ export async function start(
       // ContainmentError out of the very first enumeration - see
       // test/start-corpus-fatal.test.ts, which drives this arm through start().
       onFatal: (error) => {
-        exitOnCorpusFatal(error, () => {
-          // Fire-and-forget: process.exit tears the socket down in production;
-          // this releases the handle when exit is stubbed (tests).
-          void appRef?.close();
-          db.close();
-        });
+        exitOnCorpusFatal(error, releaseResources);
+      },
+      onCrash: (error) => {
+        exitOnIngestCrash(error, releaseResources);
       },
       onIngestEvent: (event) => {
         hub.publish(toRealtimeEvent(event, new Date().toISOString()));
@@ -517,13 +519,14 @@ export async function start(
         lastTickDurationMs = durationMs;
         lastTickAt = new Date();
       },
-    });
+    };
+    ingest = hostIngest(settings, handlers, { db, fs: corpusFs });
   }
 
-  // Captured into a const so the seam below can be narrowed: `watcher` is a
+  // Captured into a const so the seam below can be narrowed: `ingest` is a
   // `let` assigned inside the ingest-enabled branch, and TypeScript's narrowing
   // of a mutable binding does not survive into a closure.
-  const ingestWatcher = watcher;
+  const ingestHost = ingest;
 
   const app = buildServer({
     token: config.token,
@@ -538,30 +541,29 @@ export async function start(
     //
     // The same counters RunningServer.skipCounters() exposes, surfaced on
     // /api/health so frozen-dollar skips are visible from the dashboard side.
-    skipCounters: ingestWatcher === null ? undefined : () => skipReporter.counters(),
+    skipCounters: ingestHost === null ? undefined : () => skipReporter.counters(),
     // M-16: lets a probe distinguish "still replaying the corpus" from "idle
     // and current" - the replay below runs after the bind.
-    ingestPhase: ingestWatcher === null ? undefined : () => ingestPhase,
+    ingestPhase: ingestHost === null ? undefined : () => ingestPhase,
     // M-15: how long the last corpus pass took, so a poll outgrowing its
     // interval is visible from the dashboard side before it hurts.
-    tickDurationMs: ingestWatcher === null ? undefined : () => lastTickDurationMs,
+    tickDurationMs: ingestHost === null ? undefined : () => lastTickDurationMs,
     // OPS-16: how far the adaptive back-off is stretching the poll right now.
-    pollBackoffIntervals:
-      ingestWatcher === null ? undefined : () => ingestWatcher.pollBackoffIntervals(),
+    pollBackoffIntervals: ingestHost === null ? undefined : () => ingestHost.pollBackoffIntervals(),
     // M-18: spend that a resume/fork replay deliberately did not re-count.
-    usageCollisions: ingestWatcher === null ? undefined : () => crossSessionUsageCollisions,
+    usageCollisions: ingestHost === null ? undefined : () => crossSessionUsageCollisions,
     // How much of the corpus the dollar figures are NOT computed from. A
     // session ingest cannot finish contributes no rows at all, so every total
     // silently omits its spend - and omits it in the flattering direction,
     // since a total missing sessions is always too small. Wired only when the
     // watcher exists: with ingest off there is nothing to exclude, and the
     // fields stay absent rather than reporting a zero nobody measured.
-    ingestExclusions: ingestWatcher === null ? undefined : () => ingestWatcher.exclusions(),
+    ingestExclusions: ingestHost === null ? undefined : () => ingestHost.exclusions(),
     // 409 instead of 404 for a session the corpus holds but ingest rejected
     // (owner decision, 2026-10-01) - read off the watcher's own retry budget,
     // the same source `ingestExclusions` counts.
     ingestRejection:
-      ingestWatcher === null ? undefined : (sessionId) => ingestWatcher.rejectionOf(sessionId),
+      ingestHost === null ? undefined : (sessionId) => ingestHost.rejectionOf(sessionId),
     // One command, one port: the built SPA is served from this same loopback
     // origin, which is also what keeps the /api/stream same-origin check a real
     // defence instead of a permanent CORS exception. A missing build directory
@@ -591,7 +593,7 @@ export async function start(
     operationalHealth: () =>
       operationalHealth({
         dbPath: config.dbPath,
-        ingest: ingestWatcher === null ? null : { lastTickAt, corpusTrouble: tickTrouble },
+        ingest: ingestHost === null ? null : { lastTickAt, corpusTrouble: tickTrouble },
         // `backups` is declared below, next to the hook routes; this closure
         // only runs on a request, and requests start after listen, which is
         // after the scheduler exists.
@@ -644,7 +646,9 @@ export async function start(
     backups.stop();
     await bootBackup;
     loopLag.stop();
-    watcher?.stop();
+    // Awaited: a worker thread must have closed its connection before ours, the
+    // last one, checkpoints the WAL.
+    await ingest?.stop();
     await app.close();
     db.close();
   };
@@ -676,14 +680,17 @@ export async function start(
   ) {
     bootBackup = backups.runCatchUp();
   }
-  if (watcher !== null) {
+  if (ingest !== null) {
     // Chunked replay (see runStartupReplay): the server answers - health says
-    // 'replaying', data endpoints serve what has landed so far - between
-    // passes, and the phase turns 'idle' only once the whole sweep is done.
-    const replay = await runStartupReplay(watcher, {
-      maxSessionsPerPass: REPLAY_MAX_SESSIONS_PER_PASS,
-      maxBytesPerPass: REPLAY_MAX_BYTES_PER_PASS,
-    });
+    // 'replaying', data endpoints serve what has landed so far - and the phase
+    // turns 'idle' only once the whole sweep is done.
+    let replay: TickOutcome;
+    try {
+      replay = await ingest.replay();
+    } catch (error) {
+      await close();
+      throw error;
+    }
     if (
       replay.kind === 'read-error' ||
       replay.kind === 'no-corpus-root' ||
@@ -695,13 +702,13 @@ export async function start(
     // reach are still owed and the watcher still holds the cap, so the poll
     // finishes the sweep in capped passes and ends the phase (onTickOutcome).
     // Every other ending - drained, nothing to read, no root - is final.
-    // (With ingest off there is no watcher and the phase was 'idle' all along.)
+    // (With ingest off there is no host and the phase was 'idle' all along.)
     // A database fault (OPS-13) ends the loop the same way and owes the same.
     if (replay.kind !== 'read-error' && replay.kind !== 'db-unavailable') {
       ingestPhase = 'idle';
     }
   }
-  watcher?.start(); // tail-follow begins only after a healthy bind AND the replay
+  ingest?.start(); // tail-follow begins only after a healthy bind AND the replay
   return { app, db, skipCounters: () => skipReporter.counters(), close };
 }
 
@@ -728,7 +735,7 @@ export function isMainModule(entryPath: string | undefined, moduleUrl: string): 
  * driven without a process of their own.
  */
 export async function runCli(
-  boot: () => Promise<RunningServer> = start,
+  boot: () => Promise<RunningServer> = () => start(process.env, hostIngestInWorker),
   proc: ShutdownProcess = process,
 ): Promise<void> {
   try {
