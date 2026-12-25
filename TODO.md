@@ -54,10 +54,10 @@ default.
 
 ## KC-5 — the entry evidence _(Ivan's own acts; none of this is agent work)_
 
-- [ ] **R1 run it** — install the service and the hooks. The agent half is done
-  (2026-11-08): `scripts/service-install.mjs` writes the launchd plist and prints the
-  `launchctl` steps without running them. Open: run it with `--write`, `launchctl
-  bootstrap`, install the hooks. [PRD-1, OPS-1]
+- [ ] **R1 run it** — install the service and the hooks. Both are installed (2026-12-24, with
+  the owner's yes): the launchd service runs and the four hooks are in the Claude Code user
+  settings. Open: restart Claude Code so its sessions see `DASHBOARD_TOKEN`, confirm that a
+  first hook delivery arrives, and tick the box (the owner's). [PRD-1, OPS-1]
 - [ ] **Open the friction log and keep it for 14 consecutive days** of real daily use
   ([`docs/measurement/friction-log.md`](docs/measurement/friction-log.md)). Three or more
   entries wanting alerts earn v2.0. Fewer means maintenance mode, which is a success of the
@@ -71,7 +71,8 @@ default.
 
 - [ ] **R23 — every `[HUMAN]` box in [`RELEASE.md`](RELEASE.md):** do it or waive it in
   writing. Still unticked: the KC calendar check, LABEL-ME ratification, the two KC-0
-  physical acts (above), private vulnerability reporting, the COPY-with-attribution review,
+  physical acts (above), private vulnerability reporting (enabled on GitHub 2026-12-24; only
+  the tick is open), the COPY-with-attribution review,
   post-1.0 code in the tagged tree, the five daily questions with the time-to-understand
   stopwatch, the pricing page re-read, the installed hook firing from real Claude Code
   (QA-12), and the release commit / tag / push / GitHub Release box (the act is done; the
@@ -90,10 +91,11 @@ default.
 
 ## v1.x backlog _(not started; each item needs the owner's yes)_
 
-- [ ] **Dependabot #17** — vite 8 with `@vitejs/plugin-react` 6. Its transform keeps the
-  comments in the migration functions, so four migration-checksum tests fail under vitest.
-  The server runs under `tsx`, so databases are not affected. Decide first how the
-  checksum normaliser treats line comments, without moving any checksum `tsx` produces.
+- [ ] **Dependabot #17** — vite 8 with `@vitejs/plugin-react` 6. The migration-checksum tests
+  only need new vitest pins; no checksum `tsx` produces moves, so databases are not affected.
+  Blocked on a license decision: vite 8 depends directly on `lightningcss` (MPL-2.0), which
+  `gate:licenses` rejects. It is a dev dependency only and is absent from the production
+  tree. The owner accepts a documented exception or the project stays on the current major.
 - [ ] **WP-IN11** contingent outbox — **deliberately deferred** per the probe (JSONL
   self-reconciles). Add only on a sub-second-liveness or hooks-only-data trigger.
 
