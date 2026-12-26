@@ -50,6 +50,8 @@ export type {
   SessionCostDto,
   SessionCostReconciliationDto,
   SessionDetailDto,
+  SessionEventsDto,
+  SessionHookEventDto,
   SessionIngestedEvent,
   SessionListDto,
   SessionPartialDto,

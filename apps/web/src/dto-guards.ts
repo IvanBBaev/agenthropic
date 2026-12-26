@@ -367,6 +367,28 @@ export function isSessionDetail(body: Record<string, unknown>): boolean {
   );
 }
 
+const HOOK_EVENT_NULLABLE_STRINGS = ['agentId', 'eventType', 'occurredAt'] as const;
+
+/**
+ * A row's three nullable strings are checked, unlike most strings: the panel
+ * reads an explicit null as "none recorded", so an absent one is not that.
+ */
+function isHookEvent(row: Record<string, unknown>): boolean {
+  return (
+    typeof row['id'] === 'number' &&
+    HOOK_EVENT_NULLABLE_STRINGS.every((key) => row[key] === null || typeof row[key] === 'string')
+  );
+}
+
+/**
+ * `GET /api/sessions/:id/events` - one page of stored hook events (SES-3).
+ * `total` and `offset` drive the paging and the "N of M" line. `limit`,
+ * `rawEventId` and `occurredAtSource` are read by no view (rule 2).
+ */
+export function isSessionEvents(body: Record<string, unknown>): boolean {
+  return hasNumbers(body, ['total', 'offset']) && isArrayOfRecords(body['events'], isHookEvent);
+}
+
 const SESSION_TREE_NUMBERS = ['agentCount', 'edgeCount'] as const;
 
 /** `GET /api/sessions/:id/tree` - the persisted subagent tree for one session. */

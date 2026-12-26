@@ -30,6 +30,8 @@ import type {
   SessionCostDto,
   SessionCostReconciliationDto,
   SessionDetailDto,
+  SessionEventsDto,
+  SessionHookEventDto,
   SessionListDto,
   SessionPartialDto,
   SessionOutcomeCauseCountsDto,
@@ -93,6 +95,32 @@ export function sessionDetail(overrides: Partial<SessionDetailDto> = {}): Sessio
       { model: 'claude-opus-4-8', tokens: 1000, costUsd: 0.4, unpricedTokens: 0 },
       { model: 'claude-haiku-4-5', tokens: 200, costUsd: 0.02, unpricedTokens: 0 },
     ],
+    ...overrides,
+  };
+}
+
+/** One stored `Stop` hook that named no agent. */
+export function hookEvent(overrides: Partial<SessionHookEventDto> = {}): SessionHookEventDto {
+  return {
+    id: 1,
+    rawEventId: 1,
+    agentId: null,
+    eventType: 'Stop',
+    occurredAt: '2026-07-29T10:04:00.000Z',
+    occurredAtSource: 'receipt',
+    ...overrides,
+  };
+}
+
+/** `GET /api/sessions/:id/events`: one page holding every event, unless told otherwise. */
+export function sessionEvents(overrides: Partial<SessionEventsDto> = {}): SessionEventsDto {
+  const events = overrides.events ?? [hookEvent()];
+  return {
+    sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    events,
+    total: events.length,
+    limit: 50,
+    offset: 0,
     ...overrides,
   };
 }
@@ -884,8 +912,8 @@ export function sessionToolsWith(): SessionToolsDto {
 }
 
 /**
- * A fetch stub for a SessionsView test that is NOT about the Models or the Tools
- * panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * A fetch stub for a SessionsView test that is NOT about the Models, the Tools or
+ * the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -897,6 +925,11 @@ export function withQuietSessionPanels(
     if (detail !== null) {
       const id = decodeURIComponent(detail[1]!);
       return Promise.resolve(jsonResponse(200, sessionDetail({ id, models: [] })));
+    }
+    const events = /^\/api\/sessions\/([^/?]+)\/events\?/.exec(String(input));
+    if (events !== null) {
+      const sessionId = decodeURIComponent(events[1]!);
+      return Promise.resolve(jsonResponse(200, sessionEvents({ sessionId, events: [] })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

@@ -13,6 +13,7 @@ import {
   fetchSessionTools,
   fetchGlobalDag,
   fetchSessionDetail,
+  fetchSessionEvents,
   fetchSessions,
   fetchSessionTree,
   fetchTopAgents,
@@ -28,6 +29,7 @@ import {
   globalDag,
   jsonResponse,
   sessionDetail,
+  sessionEvents,
   sessionList,
   sessionSummary,
   sessionThroughput,
@@ -377,6 +379,22 @@ describe('fetchSessionDetail', () => {
   });
 });
 
+describe('fetchSessionEvents', () => {
+  it('URL-encodes the session id, asks for one page and returns it unchanged', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionEvents()));
+    const page = { limit: 50, offset: 100 };
+    const result = await fetchSessionEvents('secret-token', 'weird/id?x', page);
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/events?limit=50&offset=100');
+    expect(result).toEqual({ kind: 'ok', data: sessionEvents() });
+  });
+
+  it('refuses a body with no events array', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionEvents(), events: undefined }));
+    const page = { limit: 50, offset: 0 };
+    expect((await fetchSessionEvents('secret-token', 'session-1', page)).kind).toBe('error');
+  });
+});
+
 describe('fetchSessionTree', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionTree()));
@@ -679,6 +697,10 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
   [
     ['fetchSessions', (token) => fetchSessions(token, { limit: 10, offset: 5 })],
     ['fetchSessionDetail', (token) => fetchSessionDetail(token, 'session-1')],
+    [
+      'fetchSessionEvents',
+      (token) => fetchSessionEvents(token, 'session-1', { limit: 50, offset: 0 }),
+    ],
     ['fetchSessionTree', (token) => fetchSessionTree(token, 'session-1')],
     ['fetchGlobalDag', (token) => fetchGlobalDag(token, 100)],
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],

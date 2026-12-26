@@ -43,6 +43,7 @@ import type {
   GlobalDagDto,
   HealthDto,
   SessionDetailDto,
+  SessionEventsDto,
   SessionListDto,
   SessionSort,
   SessionThroughputDto,
@@ -60,6 +61,7 @@ import {
   isGlobalDag,
   isHealthReport,
   isSessionDetail,
+  isSessionEvents,
   isSessionList,
   isSessionThroughput,
   isSessionTools,
@@ -483,6 +485,24 @@ export function fetchSessionDetail(
     `/api/sessions/${encodeURIComponent(sessionId)}`,
     token,
     isSessionDetail,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/events - one page of the hook events stored for the
+ * session, oldest first (SES-3). Liveness signals, never the agent tree.
+ */
+export function fetchSessionEvents(
+  token: string,
+  sessionId: string,
+  page: { readonly limit: number; readonly offset: number },
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionEventsDto>> {
+  return getJson<SessionEventsDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/events?limit=${String(page.limit)}&offset=${String(page.offset)}`,
+    token,
+    isSessionEvents,
     signal,
   );
 }

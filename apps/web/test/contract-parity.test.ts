@@ -54,6 +54,8 @@ import {
   SessionCostSchema,
   SessionCostReconciliationSchema,
   SessionDetailSchema,
+  SessionEventsResponseSchema,
+  SessionHookEventSchema,
   SessionListResponseSchema,
   SessionOutcomeCauseCountsSchema,
   SessionPartialSchema,
@@ -74,6 +76,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isSessionDetail,
+  isSessionEvents,
   isSessionList,
   isSessionThroughput,
   isSessionTools,
@@ -134,6 +137,19 @@ const BUILDERS: ReadonlyArray<{
       fixtures.sessionDetail(),
       fixtures.sessionDetail({ partial: fixtures.OVERSIZE_PARTIAL, models: [] }),
     ],
+  },
+  {
+    name: 'hookEvent',
+    schema: SessionHookEventSchema,
+    samples: () => [
+      fixtures.hookEvent(),
+      fixtures.hookEvent({ agentId: 'agent-main', eventType: null, occurredAt: null }),
+    ],
+  },
+  {
+    name: 'sessionEvents',
+    schema: SessionEventsResponseSchema,
+    samples: () => [fixtures.sessionEvents(), fixtures.sessionEvents({ events: [] })],
   },
   {
     name: 'openToolCall',
@@ -583,6 +599,13 @@ describe('the web guards are never stricter than the shared schemas (ARC-10)', (
     body: { ...fixtures.sessionDetail({ partial: fixtures.OVERSIZE_PARTIAL }) },
     schema: SessionDetailSchema,
     guard: isSessionDetail,
+  });
+  // SES-3: nor has `/api/sessions/:id/events`.
+  cases.push({
+    label: 'fixture sessionEvents',
+    body: { ...fixtures.sessionEvents() },
+    schema: SessionEventsResponseSchema,
+    guard: isSessionEvents,
   });
   // CST-2: `/api/cost/reconciliation` has no P0 recording either.
   cases.push({

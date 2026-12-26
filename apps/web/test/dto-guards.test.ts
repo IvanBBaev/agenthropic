@@ -25,6 +25,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isSessionDetail,
+  isSessionEvents,
   isSessionList,
   isSessionTools,
   isSessionTree,
@@ -51,7 +52,9 @@ import {
   projectCost,
   branchBreakdown,
   branchCost,
+  hookEvent,
   sessionDetail,
+  sessionEvents,
   sessionList,
   sessionSummary,
   sessionTree,
@@ -224,6 +227,33 @@ describe('isSessionDetail', () => {
     for (const key of ['agentCount', 'statusCounts', 'edgeCount'] as const) {
       expect(isSessionDetail(omit(sessionDetail(), key))).toBe(true);
     }
+  });
+});
+
+describe('isSessionEvents', () => {
+  it('accepts a page with events, with null fields, and an empty one', () => {
+    expect(isSessionEvents(body(sessionEvents()))).toBe(true);
+    const bare = hookEvent({ agentId: null, eventType: null, occurredAt: null });
+    expect(isSessionEvents(body(sessionEvents({ events: [bare] })))).toBe(true);
+    expect(isSessionEvents(body(sessionEvents({ events: [] })))).toBe(true);
+  });
+
+  it.each(['events', 'total', 'offset'] as const)('refuses a body with no `%s`', (key) => {
+    expect(isSessionEvents(omit(sessionEvents(), key))).toBe(false);
+  });
+
+  it.each(['id', 'agentId', 'eventType', 'occurredAt'] as const)(
+    'refuses an event with no `%s`',
+    (key) => {
+      const row = omit(hookEvent(), key);
+      expect(isSessionEvents(body({ ...sessionEvents(), events: [row] }))).toBe(false);
+    },
+  );
+
+  it('accepts a body without the fields no view reads from it', () => {
+    expect(isSessionEvents(omit(sessionEvents(), 'limit'))).toBe(true);
+    const row = omit(hookEvent(), 'occurredAtSource');
+    expect(isSessionEvents(body({ ...sessionEvents(), events: [row] }))).toBe(true);
   });
 });
 

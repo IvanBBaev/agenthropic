@@ -112,6 +112,7 @@ import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { sessionRejectionText, type SessionRejectionText } from './session-rejection';
 import { SessionName } from './SessionName';
+import { SessionEventsPanel } from './session/SessionEventsPanel';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
@@ -1327,6 +1328,15 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
           {selectedId !== null && (
             <SessionToolsPanel
               key={selectedId}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionEventsPanel
+              key={`events-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}
