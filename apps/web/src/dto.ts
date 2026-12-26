@@ -67,6 +67,8 @@ export type {
   ThroughputAgentDto,
   ThroughputBucketDto,
   ThroughputCellDto,
+  ThroughputDto,
+  ThroughputMinuteDto,
   ThroughputPeakDto,
   ThroughputTokensDto,
   SessionToolsDto,

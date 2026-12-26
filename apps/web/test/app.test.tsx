@@ -808,7 +808,7 @@ describe('shell with a stored token', () => {
     expect(screen.getByRole('heading', { name: 'Cost and savings' })).toBeDefined();
   });
 
-  it('routes by hash across the five views and defaults unknown hashes to live', async () => {
+  it('routes by hash across the six views and defaults unknown hashes to live', async () => {
     routeFetch();
     render(<App />);
     await screen.findByRole('heading', { name: 'Live status' });
@@ -823,6 +823,10 @@ describe('shell with a stored token', () => {
 
     setHash('#/dag');
     expect(screen.getByRole('heading', { name: 'Global orchestration DAG' })).toBeDefined();
+
+    setHash('#/limits');
+    expect(screen.getByRole('heading', { name: 'Usage per minute' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Limits' }).getAttribute('aria-current')).toBe('page');
 
     setHash('#/system');
     expect(screen.getByRole('heading', { name: 'System status' })).toBeDefined();

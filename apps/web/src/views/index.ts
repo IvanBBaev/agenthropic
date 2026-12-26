@@ -10,6 +10,7 @@ import { LiveView } from './LiveView';
 import { SessionsView } from './SessionsView';
 import { DagView } from './DagView';
 import { CostView } from './CostView';
+import { LimitsView } from './LimitsView';
 import { SystemView } from './SystemView';
 
 export interface ViewDefinition {
@@ -31,5 +32,6 @@ export const VIEWS: Readonly<Record<ViewId, ViewDefinition>> = {
   },
   dag: { id: 'dag', navLabel: 'DAG', title: 'Global orchestration DAG', Component: DagView },
   cost: { id: 'cost', navLabel: 'Cost', title: 'Cost and savings', Component: CostView },
+  limits: { id: 'limits', navLabel: 'Limits', title: 'Usage per minute', Component: LimitsView },
   system: { id: 'system', navLabel: 'System', title: 'System status', Component: SystemView },
 };

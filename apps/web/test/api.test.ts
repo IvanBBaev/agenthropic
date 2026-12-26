@@ -7,6 +7,7 @@ import {
   fetchApiErrors,
   fetchChanges,
   fetchSessionThroughput,
+  fetchThroughput,
   fetchCostAnalysis,
   fetchCostReconciliation,
   fetchCostSummary,
@@ -34,6 +35,7 @@ import {
   sessionList,
   sessionSummary,
   sessionThroughput,
+  throughput,
   sessionTree,
   sessionToolsWith,
   textResponse,
@@ -415,6 +417,23 @@ describe('fetchSessionTree', () => {
   });
 });
 
+describe('fetchThroughput', () => {
+  it('asks for a window in hours and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, throughput()));
+    const result = await fetchThroughput('secret-token', 72);
+    expect(lastRequest().url).toBe('/api/throughput?hours=72');
+    expect(result.kind).toBe('ok');
+  });
+
+  it('refuses the body of the session read', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
+    expect(await fetchThroughput('secret-token', 24)).toMatchObject({
+      kind: 'error',
+      reason: 'malformed-body',
+    });
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -733,6 +752,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
+    ['fetchThroughput', (token) => fetchThroughput(token, 24)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],
   ];

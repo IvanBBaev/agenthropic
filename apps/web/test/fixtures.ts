@@ -41,6 +41,7 @@ import type {
   SessionToolsDto,
   SessionTreeDto,
   ThroughputAgentDto,
+  ThroughputDto,
   ToolCallCountsDto,
   DelegationLeakageDto,
   TopAgentsDto,
@@ -901,6 +902,60 @@ export function sessionThroughput(
     usageRecordsDropped: 0,
     ...overrides,
   };
+}
+
+/**
+ * Two idle-free minutes over all sessions: the figures of `sessionThroughput`
+ * with a second session's request in the second minute.
+ */
+export function throughput(overrides: Partial<ThroughputDto> = {}): ThroughputDto {
+  return {
+    from: '2026-04-02T00:00:00.000Z',
+    until: '2026-04-02T00:02:00.000Z',
+    bucketSeconds: 60,
+    buckets: [
+      {
+        at: '2026-04-02T00:00:00.000Z',
+        tokens: { input: 10, cacheWrite: 200, output: 20, cacheRead: 300 },
+        requests: 1,
+        busiest: { freshInput: 210, output: 20, cacheRead: 300, requests: 1, agents: 1 },
+      },
+      {
+        at: '2026-04-02T00:01:00.000Z',
+        tokens: { input: 60, cacheWrite: 0, output: 120, cacheRead: 1500 },
+        requests: 4,
+        busiest: { freshInput: 60, output: 120, cacheRead: 1500, requests: 4, agents: 3 },
+      },
+    ],
+    tokens: { input: 70, cacheWrite: 200, output: 140, cacheRead: 1800 },
+    requests: 5,
+    peakMinute: {
+      freshInput: { at: '2026-04-02T00:00:00.000Z', tokens: 210 },
+      output: { at: '2026-04-02T00:01:00.000Z', tokens: 120 },
+      cacheRead: { at: '2026-04-02T00:01:00.000Z', tokens: 1500 },
+      requests: { at: '2026-04-02T00:01:00.000Z', requests: 4 },
+      agents: { at: '2026-04-02T00:01:00.000Z', agents: 3 },
+    },
+    untimedUsage: false,
+    ...overrides,
+  };
+}
+
+/** A window in which nothing was used. */
+export function idleThroughput(overrides: Partial<ThroughputDto> = {}): ThroughputDto {
+  const none = { input: 0, cacheWrite: 0, output: 0, cacheRead: 0 };
+  return throughput({
+    buckets: throughput().buckets.map(({ at }) => ({
+      at,
+      tokens: none,
+      requests: 0,
+      busiest: { freshInput: 0, output: 0, cacheRead: 0, requests: 0, agents: 0 },
+    })),
+    tokens: none,
+    requests: 0,
+    peakMinute: { freshInput: null, output: null, cacheRead: null, requests: null, agents: null },
+    ...overrides,
+  });
 }
 
 /** 2026-12-23: the eight counters of the tools route; by default one answered, clean call. */

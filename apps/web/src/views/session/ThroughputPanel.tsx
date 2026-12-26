@@ -25,13 +25,13 @@ import { formatTokens, impossibleCountText, isImpossibleCount, shortId } from '.
 import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { sessionRejectionText } from '../session-rejection';
 import { snapshotAge } from '../snapshot';
+import { ThroughputBars } from '../ThroughputBars';
 import {
   THROUGHPUT_MEASURES,
   bucketWidthLabel,
   buildThroughputChart,
   describeThroughput,
   utcMinuteLabel,
-  type ThroughputChart,
   type ThroughputMeasure,
 } from './throughput-model';
 
@@ -43,88 +43,6 @@ type PanelState =
       readonly throughput: SessionThroughputDto;
       readonly fetchedAtMs: number;
     };
-
-/** The drawing box; the SVG scales to its container through `viewBox`. */
-const WIDTH = 640;
-const HEIGHT = 200;
-const LEFT = 56;
-const TOP = 12;
-const BOTTOM = 24;
-const PLOT_WIDTH = WIDTH - LEFT - 8;
-const PLOT_HEIGHT = HEIGHT - TOP - BOTTOM;
-
-function ThroughputBars({
-  chart,
-  label,
-  describedBy,
-}: {
-  readonly chart: ThroughputChart;
-  readonly label: string;
-  readonly describedBy: string;
-}) {
-  const barWidth = PLOT_WIDTH / chart.bars.length;
-  const gap = barWidth > 3 ? 1 : 0;
-  // A chart of zeros still has an axis; it is drawn flat rather than divided by 0.
-  const scale = chart.max > 0 ? PLOT_HEIGHT / chart.max : 0;
-  const first = chart.bars[0];
-  const last = chart.bars[chart.bars.length - 1];
-  return (
-    <svg
-      role="img"
-      aria-label={label}
-      aria-describedby={describedBy}
-      viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
-      width="100%"
-      className="throughput-chart"
-    >
-      <line
-        className="throughput-axis"
-        x1={LEFT}
-        x2={LEFT + PLOT_WIDTH}
-        y1={TOP + PLOT_HEIGHT}
-        y2={TOP + PLOT_HEIGHT}
-      />
-      <text className="node-figures" x={LEFT - 6} y={TOP + 8} textAnchor="end">
-        {formatTokens(chart.max)}
-      </text>
-      <text className="node-figures" x={LEFT - 6} y={TOP + PLOT_HEIGHT} textAnchor="end">
-        0
-      </text>
-      {first !== undefined && last !== undefined && (
-        <>
-          <text className="node-figures" x={LEFT} y={HEIGHT - 6}>
-            {utcMinuteLabel(first.at)}
-          </text>
-          <text className="node-figures" x={LEFT + PLOT_WIDTH} y={HEIGHT - 6} textAnchor="end">
-            {utcMinuteLabel(last.at)}
-          </text>
-        </>
-      )}
-      {chart.series.map((series, seriesIndex) => (
-        <g key={`${series.kind}-${String(seriesIndex)}`} className={series.className}>
-          {chart.bars.map((bar, barIndex) => {
-            const value = bar.values[seriesIndex] as number;
-            if (!(value > 0)) return null;
-            const below = bar.values.slice(0, seriesIndex).reduce((sum, other) => sum + other, 0);
-            const height = Math.max(value * scale, 1);
-            return (
-              <rect
-                key={barIndex}
-                x={LEFT + barIndex * barWidth}
-                y={TOP + PLOT_HEIGHT - below * scale - height}
-                width={Math.max(barWidth - gap, 0.5)}
-                height={height}
-                fill="currentColor"
-              >
-                <title>{`${utcMinuteLabel(bar.at)}: ${series.label} ${formatTokens(value)} of ${formatTokens(bar.total)} tokens - ${String(bar.agents)} ${bar.agents === 1 ? 'agent' : 'agents'} in this bar`}</title>
-              </rect>
-            );
-          })}
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 export interface ThroughputPanelProps {
   readonly token: string;
@@ -271,6 +189,9 @@ export function ThroughputPanel({ token, sessionId, onAuthRejected }: Throughput
             chart={chart}
             label={`token throughput for session ${sessionId}`}
             describedBy={describedBy}
+            barTitle={(bar, series, value) =>
+              `${utcMinuteLabel(bar.at)}: ${series.label} ${formatTokens(value)} of ${formatTokens(bar.total)} tokens - ${String(bar.agents)} ${bar.agents === 1 ? 'agent' : 'agents'} in this bar`
+            }
           />
           <p className="chart-summary" id={summaryId}>
             {describeThroughput(throughput, chart, measure, age.aged ? age.label : undefined)}

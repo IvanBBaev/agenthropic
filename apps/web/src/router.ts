@@ -28,7 +28,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export const VIEW_IDS = ['live', 'sessions', 'dag', 'cost', 'system'] as const;
+export const VIEW_IDS = ['live', 'sessions', 'dag', 'cost', 'limits', 'system'] as const;
 
 export type ViewId = (typeof VIEW_IDS)[number];
 

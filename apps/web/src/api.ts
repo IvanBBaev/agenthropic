@@ -48,6 +48,7 @@ import type {
   SessionListDto,
   SessionSort,
   SessionThroughputDto,
+  ThroughputDto,
   SessionToolsDto,
   SessionTreeDto,
 } from './dto';
@@ -66,6 +67,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionThroughput,
+  isThroughput,
   isSessionTools,
   isSessionTree,
 } from './dto-guards';
@@ -537,6 +539,23 @@ export function fetchSessionThroughput(
     `/api/sessions/${encodeURIComponent(sessionId)}/throughput`,
     token,
     isSessionThroughput,
+    signal,
+  );
+}
+
+/**
+ * GET /api/throughput (LIM-1) - tokens, requests and agents per minute over all
+ * sessions, in the last `hours` hours. The server bounds `hours`.
+ */
+export function fetchThroughput(
+  token: string,
+  hours: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<ThroughputDto>> {
+  return getJson<ThroughputDto>(
+    `/api/throughput?hours=${String(hours)}`,
+    token,
+    isThroughput,
     signal,
   );
 }

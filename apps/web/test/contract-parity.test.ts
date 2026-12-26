@@ -65,6 +65,7 @@ import {
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
   DelegationLeakageSchema,
+  ThroughputSchema,
   TopAgentsSchema,
 } from '../../../packages/shared/src/index';
 import {
@@ -81,6 +82,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionThroughput,
+  isThroughput,
   isSessionTools,
   isSessionTree,
 } from '../src/dto-guards';
@@ -392,6 +394,16 @@ const BUILDERS: ReadonlyArray<{
     ],
   },
   {
+    name: 'throughput',
+    schema: ThroughputSchema,
+    samples: () => [fixtures.throughput()],
+  },
+  {
+    name: 'idleThroughput',
+    schema: ThroughputSchema,
+    samples: () => [fixtures.idleThroughput()],
+  },
+  {
     name: 'toolCallCounts',
     schema: ToolCallCountsSchema,
     samples: () => [fixtures.toolCallCounts()],
@@ -484,6 +496,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: SessionThroughputSchema,
     guard: isSessionThroughput,
   },
+  { recording: 'throughput', schema: ThroughputSchema, guard: isThroughput },
   { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
 ];
 
@@ -593,6 +606,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     },
   },
   { label: 'fixture sessionThroughput', body: fixtures.sessionThroughput() },
+  { label: 'fixture throughput', body: fixtures.throughput() },
   {
     label: 'fixture sessionTools',
     body: {

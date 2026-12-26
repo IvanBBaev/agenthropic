@@ -904,6 +904,7 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       ['#/dag', '/api/dag/global'],
       ['#/cost', '/api/cost/summary'],
       ['#/sessions', '/api/sessions'],
+      ['#/limits', '/api/throughput'],
     ] as const)(
       're-reads the open %s view, once, when the replay is over',
       async (hash, endpoint) => {
@@ -933,6 +934,7 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       ['#/dag', '/api/dag/global'],
       ['#/cost', '/api/cost/summary'],
       ['#/sessions', '/api/sessions'],
+      ['#/limits', '/api/throughput'],
     ] as const)(
       're-reads the open %s view, once, when the stream reveals a server restart (ARC-7)',
       async (hash, endpoint) => {

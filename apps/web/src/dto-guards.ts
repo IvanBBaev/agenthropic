@@ -957,6 +957,42 @@ export function isSessionThroughput(body: Record<string, unknown>): boolean {
   );
 }
 
+/** The five measures the Limits page draws per minute. */
+const THROUGHPUT_MINUTE_NUMBERS = [
+  'freshInput',
+  'output',
+  'cacheRead',
+  'requests',
+  'agents',
+] as const;
+
+/**
+ * LIM-1. `GET /api/throughput` - the Limits page. By the same rules as the
+ * session read above: every figure drawn or printed is a number, a null peak
+ * passes because the page says it in words, `untimedUsage` gates a notice, and
+ * the instants are only rendered.
+ */
+export function isThroughput(body: Record<string, unknown>): boolean {
+  const peakMinute = recordAt(body, 'peakMinute');
+  return (
+    typeof body['bucketSeconds'] === 'number' &&
+    typeof body['requests'] === 'number' &&
+    typeof body['untimedUsage'] === 'boolean' &&
+    hasThroughputTokens(recordAt(body, 'tokens')) &&
+    isArrayOfRecords(body['buckets'], (bucket) => {
+      const busiest = recordAt(bucket, 'busiest');
+      return busiest !== null && hasNumbers(busiest, THROUGHPUT_MINUTE_NUMBERS);
+    }) &&
+    peakMinute !== null &&
+    isThroughputPeak(peakMinute['freshInput'], 'tokens') &&
+    isThroughputPeak(peakMinute['output'], 'tokens') &&
+    isThroughputPeak(peakMinute['cacheRead'], 'tokens') &&
+    isThroughputPeak(peakMinute['requests'], 'requests') &&
+    isThroughputPeak(peakMinute['agents'], 'agents') &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',
