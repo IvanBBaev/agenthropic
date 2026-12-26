@@ -156,7 +156,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rate the tokens are reported as unpriced, never charged at the lower rate. The `pricing`
   CLI takes the second rate as `--input-long`, `--output-long`, `--cache-read-long`,
   `--cache-write-5m-long` and `--cache-write-1h-long`, and shows it in `list` and `audit`.
-
 - **What a working agent is inside.** A working agent with a tool call that has no recorded
   answer names the tool and since when (`in Bash since 10:03 (4m)`), on its Live card and
   under its node in the session tree. Agents in any other status show nothing.
@@ -207,7 +206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last message ended its turn as `waiting`. Evidence is ordered by its instant, so a
   resumed agent reads as working again after an earlier ending. Migration 40 stores the
   source of each status, the instant of its evidence and what ended the agent (completed,
-  failed or killed); no API field carries them yet.
+  failed or killed).
 
 ### Changed
 

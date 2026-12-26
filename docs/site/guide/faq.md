@@ -26,8 +26,9 @@ Every answer below links to the deeper reference page for the full detail.
 >   `private: true`, so a checkout is the only way to run it.
 >   *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
 >   *(Amended 2026-12-07: `v1.0.0` was tagged and released on 2026-12-04, three days after KC-4, by owner decision — see the [release notes](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0). The workspace packages stay `private: true` and unpublished.)*
+>   *(Amended 2026-12-26: `main` now has 40 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag.)*
 >   Test figures, re-measured **2026-09-18**: **131 test files / 2428 tests** *(re-measured
->   again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**)*, with **100%
+>   again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**)*, with **100%
 >   statements, branches, functions and lines** enforced in **all five** packages. Two
 >   things that figure does not mean. It is not *unconditionally* merge-blocking — it blocks
 >   a merge only for someone who is not the repository owner: `main` has been
@@ -82,7 +83,7 @@ Every answer below links to the deeper reference page for the full detail.
 | Phones home? | No telemetry egress. **As built: no outbound traffic by default** — the server makes no outbound network request unless you opt in to Telegram alerts with `DASHBOARD_ALERTS_CONFIG` (built 2026-10-24); then the only outbound call goes to the fixed Telegram Bot API origin. |
 | Cost to run? | No cloud bill — it's a local process + SQLite on hardware you already own. **Still no published CPU/RAM/disk figures.** One benchmark does exist (`apps/server/bench/corpus-scale.ts`), but it measures query and ingest *latency* against a **synthetic** corpus, not resource footprint on a real one — so it answers a different question than this row asks. |
 | Data safety / location? | Local SQLite (WAL) on your machine; tokens read from your own `~/.claude/projects/*.jsonl`; auth-gated writes; nothing leaves the box by default. *(As built: all four hold. Redaction is live; retention is **built, signed and wired** (D3, 2026-09-08) — `events` rows older than 90 days and backup files older than 30 days (never below the newest 7) are pruned after each successful daily backup; `token_usage` is never pruned in v1.0.)* |
-| Do I have to install the hooks? | Optional, but they are the only signal that an agent *stopped*. Without them nothing ever reads `completed` — agents age `working` → `unknown`. `node hooks/install.mjs --out <settings.json>` writes them; `--dry-run` shows the result first. |
+| Do I have to install the hooks? | Optional. Most endings are read from the transcripts; a hook reports one at once, and covers an agent whose files record none — without it that agent ages `working` → `unknown`. `node hooks/install.mjs --out <settings.json>` writes them; `--dry-run` shows the result first. |
 | Why not fork simple10 / hoangsonww? | Neither ships the actual moat; greenfield lets us take the good parts of each without inheriting either's baggage (one's non-persisted edges, the other's RCE). *(Judged by reading their source in 2026-07 — neither was installed and run.)* |
 | Works across machines? | Not yet — single-host by design for now; the schema is hedged (`instance`/`host_id`) so fleet aggregation doesn't require a rewrite later. *(As built: the hedge is on `orchestration_edges` only, not every table.)* |
 | How do alerts reach me? | **They don't — nothing is built.** Telegram to a bot you own was the design; it is now v2.0 behind KC-5, may never start, and its API and UI were cut. Alerts reach you only as the dashboard UI updating over SSE. |
@@ -241,19 +242,21 @@ how agenthropic structurally avoids it), [backup & restore](../operations/backup
 
 ## Do I have to install the hooks?
 
-**No — but if you skip them, nothing in the dashboard will ever say `completed`.** That
-is worth understanding before you decide, because it is a design decision rather than a
-missing feature.
+**No.** *(Rewritten 2026-12-26: until then a hook was the only source of `completed`.)*
 
-Reading a transcript proves that activity *happened*. It never proves that it *stopped*:
-a JSONL file that has stopped growing is indistinguishable from one whose next line has
-not been flushed yet. So the ingest path only ever writes `working`. The terminal signal
-has to come from Claude Code itself, and hooks are how Claude Code offers it —
-`SubagentStop` is what marks a subagent `completed`, and `Stop` marks a session's main
-agent `waiting` (not `completed`, because `Stop` fires at the end of every *turn*, so it
-means "idle right now"). Without those events an agent ages `working` → `unknown` when
-the watchdog window elapses (`DASHBOARD_WATCHDOG_MINUTES`, default 10), and `unknown` is
-the honest word: the dashboard declines to claim an ending nobody observed.
+Most endings are written down in the files Claude Code keeps, and the dashboard reads
+them there. A subagent's sidecar, its parent's transcript and its own last record say that
+it completed or failed, so it reads `completed` or `error` with no hook installed. A main
+agent whose last message ended its turn reads `waiting`: it is idle right now, not
+finished.
+
+A file that has only stopped growing proves nothing, because its next line may not be
+flushed yet. That is what the hooks add: `SubagentStop` marks a subagent `completed` and
+`Stop` marks the main agent `waiting` at the moment it happens. An agent whose ending is
+in no file and no hook ages `working` → `unknown` when the watchdog window elapses
+(`DASHBOARD_WATCHDOG_MINUTES`, default 10), and `unknown` is the honest word: the
+dashboard declines to claim an ending nobody observed. Every status is shown with its
+source, so you can tell a hook from a transcript.
 
 Installing them is one command:
 

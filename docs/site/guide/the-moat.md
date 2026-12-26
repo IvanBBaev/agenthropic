@@ -515,7 +515,7 @@ line after the dashboard — the alerting work in Phases 5–6 ships **post-1.0*
 | 1.5 | Animated-room view (optional, cosmetic, deferred — no earlier than Phase 5) | — | Not built; still optional and unscheduled |
 | 2 | Ingest substrate — hook receiver + transcript tailer collapse into one deduplicated event log | Prerequisite for #2.1–#2.3 | **Built**, but *not* as one merged log: JSONL ingest and the hook receiver stay separate, `events_raw` holds hook events only, and structure comes from JSONL alone |
 | 3 | Projection, the DAG moat, reconciliation, cost — persisted `orchestration_edges`; the cost engine, including delegation-savings | #2.1, #2.2 (engine) | **Built**, with no separate Normalizer→Projection stage — JSONL parses straight into the projections in one transaction per session |
-| 4 | Read API, the dashboard — subagent tree, global DAG, cost/Sankey tile | #2.2 (dashboard tile) | **Built** — all four views |
+| 4 | Read API, the dashboard — subagent tree, global DAG, cost/Sankey tile | #2.2 (dashboard tile) | **Built** — all four views (Limits and System were added 2026-12-26) |
 | 5 *(post-1.0)* | Alerting core — Telegram delivery adapter, `alert_rules`, SSRF-hardened dispatcher | #2.3 | **Not started.** v2.0, behind KC-5; may never start |
 | 6 *(alerts UI post-1.0)* | Operator alerts UI + release hardening | — | Alerts API + UI (WP-A8/A9) **cut outright**; release hardening tracked separately |
 | Deferred | Cross-machine fleet aggregation — schema hedge (`instance`/`host_id`) ships early; the rollup itself is deferred until a second host physically exists, not scheduled | #2.4 | Hedge shipped on `orchestration_edges` only; rollup not built |

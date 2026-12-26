@@ -332,14 +332,13 @@ delivery can move an existing agent's `status` column and nothing else — it ca
 create, delete or re-parent a node in the DAG, and a hook naming an agent the parser has
 never seen changes no row at all.
 
-What they buy you is the **only terminal signal the dashboard has**. Reading a
-transcript proves activity happened; it never proves it stopped, because a file that has
-stopped growing is indistinguishable from one whose next line has not been flushed. So
-ingest only ever writes `working`; `SubagentStop` is what makes a subagent `completed`
-and `Stop` is what makes a main agent `waiting`. **Without the hooks, nothing in the UI
-will ever read `completed`** — agents age `working` → `unknown` when
-`DASHBOARD_WATCHDOG_MINUTES` elapses. That is the designed behaviour, not a gap: the
-dashboard declines to claim an ending nobody observed.
+What they buy you is **a status that changes at once**, and an ending for an agent whose
+files record none. Without hooks, endings are read from the sidecars and transcripts: a
+subagent whose ending is written there reads `completed` or `error`, and a main agent whose
+last message ended its turn reads `waiting`. With hooks, `SubagentStop` makes a subagent
+`completed` and `Stop` makes a main agent `waiting` when it happens. An agent with neither
+ages `working` → `unknown` when `DASHBOARD_WATCHDOG_MINUTES` elapses. That is the designed
+behaviour, not a gap: the dashboard declines to claim an ending nobody observed.
 
 `hooks/README.md` is the full runbook, and [Hooks installer](../usage/hooks-installer.md)
 is the long-form page.
@@ -548,13 +547,15 @@ into the browser — the SPA then reports the gate as unauthorized while the ser
 perfectly healthy. `echo "$DASHBOARD_TOKEN"` in the server's own shell is the
 disambiguator.
 
-### The dashboard works but agents never leave `working`
+### The dashboard works but no hook arrives
 
-The hooks are the only signal that an agent stopped, and they authenticate with the
+The **hooks** fact of the status strip and the System page reads "none arrived since
+start" or "none accepted". Hooks authenticate with the
 `DASHBOARD_TOKEN` of the Claude Code process that fires them. If Claude Code was
 started from a shell without that variable, or with a different value than the server,
-every delivery gets **401** and the fail-silent hook drops it without a word. Agents
-then age from `working` to `unknown` and never read `completed` or `waiting`. Export the
+every delivery gets **401** and the fail-silent hook drops it without a word. Statuses
+then follow the transcripts alone, and an agent whose files record no ending ages from
+`working` to `unknown`. Export the
 token from your shell profile, as in [the one-command run](#the-one-command-run), and
 restart Claude Code from a fresh shell. A GUI-launched editor reads its environment when
 it starts, so quit and reopen it after changing the profile. The check, from the shell
@@ -625,8 +626,10 @@ Nothing has been ingested yet. In rough order of likelihood:
 
 ### Nothing ever says `completed`
 
-That is the no-hooks state described above, not a bug. Install the hooks, or read the
-status column as "observed working, then unobserved".
+A subagent reads `completed` when a hook or one of its files says that it ended. If every
+agent goes from `working` to `unknown`, neither did. Install the hooks, or read the status
+as "observed working, then unobserved". The source printed after each status says which
+evidence it rests on.
 
 ### `start` fails after `pnpm install --prod`: `vite` or `tsx` "command not found"
 
@@ -707,10 +710,12 @@ retention is and is not deleting today.
   walkthrough, kept with its design-era annotations.
 - [Configuration](../usage/configuration.md) — every setting in depth, including storage,
   backups and the signed retention policy.
-- [Using the dashboard](../usage/dashboard.md) — the four views and how to read them.
+- [Using the dashboard](../usage/dashboard.md) — the views and how to read them.
 - [Hooks installer](../usage/hooks-installer.md) — the installer in full.
 - [Security model](../security/model.md) · [Remote access](../security/remote-access.md)
   — the loopback/token/no-spawner posture and the two tunnel recipes.
+- [Doctor](../operations/doctor.md) — `pnpm run cli doctor`, a read-only check of the setup.
+- [Reading usage from the terminal](../operations/command-line.md) — `today`, `sessions` and `top`.
 - [Troubleshooting](../operations/troubleshooting.md) ·
   [Backup & restore](../operations/backup-restore.md).
 - [API reference](../usage/api.md) — the read endpoints behind the views.

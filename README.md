@@ -48,7 +48,7 @@ Otherwise every hook delivery gets a 401, and you are never told.
 
 - [Running guide](docs/site/guide/running.md): every environment variable, the launchd
   service, the hot-reload developer path, and troubleshooting.
-- Wire the hooks, so agents can show `completed`:
+- Wire the hooks, so a status changes as soon as an agent stops:
   `node hooks/install.mjs --out /path/to/project/.claude/settings.json` (`--dry-run` to
   preview). See [the hooks installer](docs/site/usage/hooks-installer.md).
 - [Using the dashboard](docs/site/usage/dashboard.md) and the
@@ -56,11 +56,14 @@ Otherwise every hook delivery gets a 401, and you are never told.
 
 ## Why hooks matter
 
-Reading a transcript proves that activity happened. It never proves that the activity
-stopped. So ingest only ever writes `working`. `SubagentStop` turns a subagent
-`completed`, and `Stop` turns a main agent `waiting`. Without hooks, an agent ages to
-`unknown` after the watchdog window (default 10 minutes). The dashboard does not claim an
-ending that nobody observed.
+Hooks are optional. Most endings are read from the files Claude Code writes: a subagent's
+sidecar, its parent's transcript and its own last record say that it `completed` or ended
+in an `error`, and a main agent whose last message ended its turn is `waiting`.
+
+A hook reports the same thing at once: `SubagentStop` turns a subagent `completed`, and
+`Stop` turns a main agent `waiting`. An agent whose ending is in no file and no hook ages
+to `unknown` after the watchdog window (default 10 minutes). The dashboard does not claim
+an ending that nobody observed, and it prints where each status came from.
 
 ## What it refuses to report
 
@@ -91,6 +94,18 @@ What v1.0.0 runs:
 - the hook receiver and its installer;
 - SSE live updates;
 - the dashboard: live status, session tree, global DAG, cost flow.
+
+On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
+[`CHANGELOG.md`](CHANGELOG.md) has the full list):
+
+- a System page and a status strip on every view: ingest, corpus, backup and hook health;
+- a Limits page: tokens, requests and working agents per minute over all sessions;
+- search, filters and ordering on Live and Sessions, and sortable cost tables;
+- a "Waiting for your answer" band, the open tool call of a working agent, and the source
+  of every status;
+- models and hook events per session, pricing drift and delegation leakage on Cost;
+- terminal commands: [`pnpm run cli doctor`](docs/site/operations/doctor.md), a read-only
+  check of the setup, and [`today`, `sessions` and `top`](docs/site/operations/command-line.md).
 
 An opt-in Telegram alerting core is in the tree. It is off unless
 `DASHBOARD_ALERTS_CONFIG` is set.

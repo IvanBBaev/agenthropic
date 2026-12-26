@@ -33,8 +33,9 @@ paired-capture corpus. See [the Phase-0 corpus probe](../../analysis/phase0-prob
 > (21 as of 2026-10-08) and a daily backup timer; JSONL ingest with replay-on-startup and tail-follow polling;
 > the persisted subagent DAG; the cost engine; the hook receiver and its installer; the
 > status watchdog; the SSE hub; the read API; and all four dashboard views plus a
-> per-session cost-analysis panel. **131 test files / 2428 tests pass** (re-measured
-> 2026-09-18; re-measured again 2026-09-23 as **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**), with
+> per-session cost-analysis panel. *(Amended 2026-12-26: `main` now has 40 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag.)*
+> **131 test files / 2428 tests pass** (re-measured
+> 2026-09-18; re-measured again 2026-09-23 as **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**), with
 > **100%** statements/branches/functions/lines enforced in all five packages. The three P0 moat proofs (plus a fourth P0 proof that answers the five daily questions over real HTTP) are green in CI on every push and pull request,
 > and since **2026-08-25** they are **merge-blocking for anyone who is not the repository
 > owner**: `main` requires the `ci` check, so a red run withholds a contributor's merge
@@ -122,7 +123,7 @@ KC-4 (2026-12-01) is the next hard date, and that one does not move.
 | 1.5 — Animated-room view | **Not built.** Still optional, still unscheduled. |
 | 2 — Ingest substrate | **Built, with a recorded divergence** — see the note on that section. There is no single merged cross-source event log. |
 | 3 — Projection, DAG moat, reconciliation, cost | **Built, with a recorded divergence** — no separate Normalizer/Projection stage, and the DAG is derived from JSONL alone rather than "two independent paths." All three P0 proofs are green in CI. Hierarchy *accuracy*, as opposed to code coverage, is still **NOT CERTIFIED**: the gate needs ≥52 hand-labeled edges and has 0. |
-| 4 — Read API + dashboard | **Built** — all four views, plus a per-session cost-analysis panel added afterwards, because the endpoint had shipped without a UI and "all five daily questions answerable (server + UI)" was therefore true of the server and false of the dashboard. The "<30s to understand a session" exit criterion is **unmeasured**; nobody has timed it. |
+| 4 — Read API + dashboard | **Built** — all four views (Limits and System were added 2026-12-26), plus a per-session cost-analysis panel added afterwards, because the endpoint had shipped without a UI and "all five daily questions answerable (server + UI)" was therefore true of the server and false of the dashboard. The "<30s to understand a session" exit criterion is **unmeasured**; nobody has timed it. |
 | 5 — Alerting core | **Not started.** v2.0, behind KC-5, may never start. *(Amended 2026-12-07: the core was built ahead of KC-5 by owner decision on 2026-10-24 and ships **off by default** — it runs only when `DASHBOARD_ALERTS_CONFIG` names a config file, with no alerts API or UI. KC-5 itself is still not entered.)* |
 | 6 — Operator alerts UI + release hardening | Alerts API + UI **cut outright**. Release hardening is tracked separately. |
 | Experimental — context-layer feed | **Not built**; the placeholder was deleted rather than left as a stub. |

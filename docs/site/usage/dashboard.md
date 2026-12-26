@@ -227,7 +227,8 @@ reports the agent's real terminal state.
 >
 > **Who writes each state — and what you see with no hooks installed.** Reading a
 > transcript proves *activity*, never *termination*, so ingest only ever writes
-> `working`. `completed` comes from the `SubagentStop` hook, `waiting` from the `Stop`
+> `working` *(until 2026-12-26: an ending recorded in a sidecar or a transcript is now read
+> from there, so `done`, `error` and `waiting` also appear with no hooks installed)*. `completed` comes from the `SubagentStop` hook, `waiting` from the `Stop`
 > hook (which fires at the end of every **turn**, so it means "idle right now", not
 > "finished"), and `unknown` from the watchdog after `DASHBOARD_WATCHDOG_MINUTES` of
 > silence. **If you have not installed the hooks (`hooks/install.mjs`), nothing on this
@@ -562,6 +563,9 @@ stream.
 - **No events is not "nothing ran".** Hooks are optional and best effort
   ([installing the hooks](hooks-installer.md)). The tree, the tokens and the cost never come
   from them.
+- **An old session can look empty or start late.** Stored hook events older than 90 days
+  are deleted after the daily backup. `DASHBOARD_RETENTION_EVENTS_DAYS` changes the period,
+  and `0` keeps them ([configuration](../guide/running.md)).
 
 ### Throughput: tokens over time, per agent
 

@@ -27,7 +27,13 @@ What runs today:
   their installer;
 - the SSE live stream;
 - the read API;
-- the dashboard: live status, session tree, global DAG, cost flow.
+- the dashboard: live status, session tree, global DAG, cost flow, usage per minute and
+  system health;
+- terminal commands: `pnpm run cli doctor`, a read-only check of the setup, and `today`,
+  `sessions` and `top`, which print usage from the running server.
+
+The Limits and System pages, these commands and the other additions of 2026-12-26 are on
+`main` and not in a tagged release yet; the changelog lists them under `[Unreleased]`.
 
 Retention runs under the signed v1.0 policy. Event rows expire after 90 days and backups
 after 30 days, always keeping the newest 7. `token_usage` is never pruned.
@@ -79,6 +85,8 @@ convention is in [`STYLE-GUIDE.md`](STYLE-GUIDE.md).
 | Security     | Threat model            | [security/threat-model.md](security/threat-model.md)                                  |
 | Security     | Remote access           | [security/remote-access.md](security/remote-access.md)                                |
 | Operations   | Backup & restore        | [operations/backup-restore.md](operations/backup-restore.md)                          |
+| Operations   | Usage from the terminal | [operations/command-line.md](operations/command-line.md)                              |
+| Operations   | Doctor                  | [operations/doctor.md](operations/doctor.md)                                          |
 | Operations   | Troubleshooting         | [operations/troubleshooting.md](operations/troubleshooting.md)                        |
 | Contributing | Overview                | [contributing/index.md](contributing/index.md)                                        |
 | Contributing | Testing & quality       | [contributing/testing.md](contributing/testing.md)                                    |

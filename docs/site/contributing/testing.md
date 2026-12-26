@@ -66,6 +66,9 @@ and the quantified acceptance criteria in
   all four axes in every package. Re-measured 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**, still
   green — `apps/server` 121/1762, `apps/web` 27/1015, `packages/core` 18/351,
   `packages/test-fixtures` 6/167, `packages/shared` 8/103; 100% on all four axes in every
+  package. Re-measured 2026-12-26: **315 test files / 6227 tests**, still green —
+  `apps/server` 193/3075, `apps/web` 64/2015, `packages/core` 40/768,
+  `packages/test-fixtures` 6/167, `packages/shared` 12/202; 100% on all four axes in every
   package.)*
 > - **The coverage gate is no longer ">90%" anywhere in the repo. It is 100.** All five
 >   packages run `vitest run --coverage` and all five pin `lines`/`branches`/`functions`/
@@ -863,6 +866,10 @@ server's CSP, so a broken build, a blocked script or a dead SSE stream would pas
 - It then writes a new session into the corpus. An EventSource opened in the page must
   receive that session's `session-ingested` frame, and the Live board must show the new
   card and its dollars with no navigation. The Live board refreshes only on SSE frames.
+- A second test opens the System view and reads the status strip, uses the Live and Sessions
+  filters and the session order, sorts a cost table, follows a DAG label to its session, and
+  reads the source of a status and the Models, Hook events, pricing drift and delegation
+  leakage panels. Where the fixtures hold no data it checks the empty state.
 - Any console error or warning fails the test, CSP violations included.
 
 Run it with `pnpm --filter @agenthropic/web e2e`, which builds the SPA first. It is a local

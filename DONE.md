@@ -19,6 +19,37 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-26 · Status evidence, system health, filters and terminal commands
+
+On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
+`[Unreleased]`.
+
+- **System health.** A strip on every view and a System page (`#/system`) show whether the
+  figures can be trusted now: ingest, corpus, backup and hooks (`7489d96`, `d939a74`).
+- **Status from the transcripts.** `completed`, `error` and `waiting` are read from sidecars
+  and transcripts, so they appear without hooks. Migration 40 and replay revision 11: the
+  first start after an upgrade reads the corpus once more (`036ca1e`, `ed46e04`, `e64792f`).
+  Each status is shown with its source and time, and a killed agent is named as such
+  (`5871892`, `427ea63`).
+- **Live.** Search, status and project filters and up to 200 rows (`5faa443`, `8fc805b`);
+  the open tool call of a working agent, with start, end and duration (`805e7a1`,
+  `ec7f5c2`); a band of the sessions that asked you a question (`55cd5c6`, `b1e49f2`). A
+  permission prompt is not covered by that band.
+- **Sessions.** Filters by project and UTC days, and an order (`184f178`, `5660845`); a
+  Models panel (`eb24d03`, `a01ab42`) and a Hook events panel (`93da834`, `474e74f`) in the
+  session detail.
+- **Global DAG.** A node carries the title of its session and links to it (`a960f5b`,
+  `374acef`).
+- **Cost.** Sortable tables, longer lists and links to the sessions (`663ef07`, `e17fbe8`);
+  a pricing drift panel (`5c20bdf`, `3feeef4`); an estimate of the subagent usage that ran on
+  the model of its parent (`93441d2`, `3041982`).
+- **Limits page.** `#/limits` shows tokens, requests and working agents per minute over all
+  sessions, for the last 6 hours to 7 days. It shows what was used, not what is left of a
+  plan (`59f2920`, `962d68d`, `18d5dc7`).
+- **Terminal commands.** `pnpm run cli doctor` checks the setup and changes nothing
+  (`63555d1`, `9c831ed`); `today`, `sessions` and `top` print usage from the running server
+  (`7d4ea18`, `ba7834f`).
+
 ### 2026-12-25 · vite 8 (Dependabot #17)
 
 - `vite` 8 and `@vitejs/plugin-react` 6. The vitest pins of the migration checksums moved;

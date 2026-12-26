@@ -2,8 +2,8 @@
 
 Open work for **agenthropic** after `v1.0.0`, which was tagged and released on 2026-12-04
 ([release](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0)). What is left is
-the **KC-5** entry evidence, the owner's open acts from the release, and a short v1.x
-backlog. The full v1.0 assignment board (Step 0, the phases, the waves, the role-review
+the **KC-5** entry evidence, the owner's open acts from the release, and one deferred v1.x
+item. The full v1.0 assignment board (Step 0, the phases, the waves, the role-review
 backlog and the WP audit) is kept verbatim as the last appendix of [`DONE.md`](DONE.md).
 For the project's history and the document map, see
 [`docs/analysis/PROJECT-STATE-2026-07-06.md`](docs/analysis/PROJECT-STATE-2026-07-06.md).
@@ -89,7 +89,10 @@ default.
 - [ ] **The `v0.3.0` decision** — tag it retroactively or not (`RELEASE.md` §7). It was
   never tagged.
 
-## v1.x backlog _(not started; each item needs the owner's yes)_
+## v1.x backlog _(feature work started 2026-12-26)_
+
+What has shipped is in the `[Unreleased]` section of [`CHANGELOG.md`](CHANGELOG.md) and in
+[`DONE.md`](DONE.md). Still deferred:
 
 - [ ] **WP-IN11** contingent outbox — **deliberately deferred** per the probe (JSONL
   self-reconciles). Add only on a sub-second-liveness or hooks-only-data trigger.
