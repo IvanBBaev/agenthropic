@@ -155,6 +155,10 @@ const SESSION_SORTS: Readonly<
   Record<SessionSort, { readonly label: string; readonly wording: string }>
 > = {
   recent: { label: 'Most recent activity', wording: 'most recent activity first' },
+  waiting: {
+    label: 'Waiting for your answer',
+    wording: 'an open question to you first, then most recent activity',
+  },
   tokens: { label: 'Most tokens', wording: 'tokens, most first' },
   agents: { label: 'Most agents', wording: 'agent count, most first' },
   duration: { label: 'Longest duration', wording: 'duration, longest first' },
@@ -393,12 +397,13 @@ export function nodeLabel(agent: AgentNodeDto): string {
  * ST-2: the line under a working node's figures, `in Bash +1 · 4m`, held to the
  * slot's width by cutting the tool name and never the count or the time. The
  * whole name and the clock time are in the node's title and in the list under
- * the tree.
+ * the tree. ST-3: an open question reads `asks you · 4m`.
  */
 export function nodeOpenCallLabel(call: OpenToolCallDto, nowMs: number): string {
-  const elapsed = openCallElapsed(call.calledAt, nowMs);
+  const elapsed = openCallElapsed(call.waitingOnUser ? call.waitingSince : call.calledAt, nowMs);
   const others = call.openCount - 1;
   const tail = `${others > 0 ? ` +${String(others)}` : ''}${elapsed === null ? '' : ` · ${elapsed}`}`;
+  if (call.waitingOnUser) return `asks you${tail}`;
   const room = NODE_LABEL_MAX_CHARS - 'in '.length - tail.length;
   return `in ${truncateLabel(openCallTool(call.tool), room)}${tail}`;
 }
@@ -769,7 +774,7 @@ function TreePanel({
             return (
               <g key={agent.id} className={meta.className} data-testid={`tree-node-${agent.id}`}>
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label}${call === undefined ? '' : ` ${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
@@ -808,7 +813,7 @@ function TreePanel({
           </p>
           <ul className="muted" aria-label="open tool calls">
             {inside.map(({ agent, call }) => (
-              <li key={agent.id}>
+              <li key={agent.id} className={call.waitingOnUser ? 'waits-on-user' : undefined}>
                 {agentLabel(agent)} {shortId(agent.id)} - {openCallText(call, nowMs)}
               </li>
             ))}

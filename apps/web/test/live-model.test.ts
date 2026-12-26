@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { AgentStatusChangedEvent, SessionStatusCountsDto } from '../src/dto';
 import {
   applyAgentStatusChange,
+  BOARD_BANDS,
   boardBand,
   isAgentStatusChangedEvent,
   livePatchCount,
@@ -555,22 +556,26 @@ describe('boardBand (R21, UX-2)', () => {
   const none = new Set<string>();
 
   it('puts a session with an error or unknown agent in the attention band', () => {
-    expect(boardBand(sessionSummary({ statusCounts: statusCounts({ error: 1 }) }), none)).toBe(
-      'attention',
-    );
     expect(
-      boardBand(sessionSummary({ statusCounts: statusCounts({ working: 2, unknown: 1 }) }), none),
+      boardBand(sessionSummary({ statusCounts: statusCounts({ error: 1 }) }), none, false),
+    ).toBe('attention');
+    expect(
+      boardBand(
+        sessionSummary({ statusCounts: statusCounts({ working: 2, unknown: 1 }) }),
+        none,
+        false,
+      ),
     ).toBe('attention');
   });
 
   it('puts an error or unknown session status in the attention band', () => {
     const counts = statusCounts({ completed: 3 });
-    expect(boardBand(sessionSummary({ status: 'error', statusCounts: counts }), none)).toBe(
+    expect(boardBand(sessionSummary({ status: 'error', statusCounts: counts }), none, false)).toBe(
       'attention',
     );
-    expect(boardBand(sessionSummary({ status: 'unknown', statusCounts: counts }), none)).toBe(
-      'attention',
-    );
+    expect(
+      boardBand(sessionSummary({ status: 'unknown', statusCounts: counts }), none, false),
+    ).toBe('attention');
   });
 
   it('puts a partial read or a failed ingest in the attention band', () => {
@@ -578,9 +583,9 @@ describe('boardBand (R21, UX-2)', () => {
       status: 'completed',
       statusCounts: statusCounts({ completed: 3 }),
     });
-    expect(boardBand(done, none)).toBe('recent');
-    expect(boardBand(done, new Set([done.id]))).toBe('attention');
-    expect(boardBand(sessionSummary({ ...done, partial: OVERSIZE_PARTIAL }), none)).toBe(
+    expect(boardBand(done, none, false)).toBe('recent');
+    expect(boardBand(done, new Set([done.id]), false)).toBe('attention');
+    expect(boardBand(sessionSummary({ ...done, partial: OVERSIZE_PARTIAL }), none, false)).toBe(
       'attention',
     );
   });
@@ -596,6 +601,7 @@ describe('boardBand (R21, UX-2)', () => {
           statusCounts: counts as unknown as SessionStatusCountsDto,
         }),
         none,
+        false,
       ),
     ).toBe('recent');
   });
@@ -610,6 +616,7 @@ describe('boardBand (R21, UX-2)', () => {
           statusCounts: counts as unknown as SessionStatusCountsDto,
         }),
         none,
+        false,
       ),
     ).toBe('attention');
   });
@@ -622,9 +629,16 @@ describe('boardBand (R21, UX-2)', () => {
           statusCounts: statusCounts({ waiting: 1, completed: 1 }),
         }),
         none,
+        false,
       ),
     ).toBe('running');
-    expect(boardBand(sessionSummary(), none)).toBe('running');
+    expect(boardBand(sessionSummary(), none, false)).toBe('running');
+  });
+
+  it('puts a session that waits for an answer before every other reason (ST-3)', () => {
+    const failing = sessionSummary({ status: 'error', statusCounts: statusCounts({ error: 1 }) });
+    expect(boardBand(failing, new Set([failing.id]), true)).toBe('waiting');
+    expect(BOARD_BANDS[0]).toBe('waiting');
   });
 
   it('leaves a finished, healthy session in the recent band', () => {
@@ -632,6 +646,7 @@ describe('boardBand (R21, UX-2)', () => {
       boardBand(
         sessionSummary({ status: 'completed', statusCounts: statusCounts({ completed: 3 }) }),
         none,
+        false,
       ),
     ).toBe('recent');
   });

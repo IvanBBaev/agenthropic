@@ -119,13 +119,27 @@ describe('board filter wording', () => {
 
   it('names the filter in every scope sentence', () => {
     const filter = { ...NO_BOARD_FILTER, status: 'error' } as const;
-    expect(boardScopeText(1, 1, filter)).toBe('1 session with status error, most recent first.');
-    expect(boardScopeText(50, 60, filter)).toBe(
+    expect(boardScopeText(1, 1, filter, false)).toBe(
+      '1 session with status error, most recent first.',
+    );
+    expect(boardScopeText(50, 60, filter, false)).toBe(
       'Showing 50 of 60 sessions with status error (most recent first).',
     );
-    expect(boardScopeText(2, 1, filter)).toContain('the 1 sessions with status error');
-    expect(boardScopeText(2, Number.NaN, filter)).toContain(
+    expect(boardScopeText(2, 1, filter, false)).toContain('the 1 sessions with status error');
+    expect(boardScopeText(2, Number.NaN, filter, false)).toContain(
       'whether this page is every session with status error or a slice of it',
+    );
+  });
+
+  it('claims the waiting-first order only when a listed session waits (ST-3)', () => {
+    expect(boardScopeText(2, 2, NO_BOARD_FILTER, true)).toBe(
+      '2 sessions, waiting for your answer first, then most recent.',
+    );
+    expect(boardScopeText(50, 60, NO_BOARD_FILTER, true)).toBe(
+      'Showing 50 of 60 sessions (waiting for your answer first, then most recent).',
+    );
+    expect(boardScopeText(2, 1, NO_BOARD_FILTER, true)).toMatch(
+      /^Waiting for your answer first, then most recent\. These rows outnumber/,
     );
   });
 
@@ -148,7 +162,7 @@ describe('LiveView filters', () => {
     setFilter({ status: 'error' });
 
     await screen.findByText('1 session matching “0000” with status error, most recent first.');
-    expect(reads()[1]).toBe('/api/sessions?limit=50&status=error&q=0000');
+    expect(reads()[1]).toBe('/api/sessions?limit=50&status=error&q=0000&sort=waiting');
     expect(cards(container)).toEqual(['#/sessions/error-0000']);
   });
 
@@ -172,7 +186,7 @@ describe('LiveView filters', () => {
     });
     setFilter({});
     await screen.findByText('2 sessions in project -code-alpha, most recent first.');
-    expect(reads().at(-1)).toBe('/api/sessions?limit=50&project=-code-alpha');
+    expect(reads().at(-1)).toBe('/api/sessions?limit=50&project=-code-alpha&sort=waiting');
     expect(cards(container)).toEqual(['#/sessions/a1', '#/sessions/a2']);
   });
 
@@ -188,7 +202,7 @@ describe('LiveView filters', () => {
 
     fireEvent.click(screen.getByText('Clear filter'));
     await screen.findByText('1 session, most recent first.');
-    expect(reads().at(-1)).toBe('/api/sessions?limit=50');
+    expect(reads().at(-1)).toBe('/api/sessions?limit=50&sort=waiting');
     expect(screen.getByLabelText<HTMLInputElement>(/^search the board/).value).toBe('');
   });
 
@@ -207,8 +221,8 @@ describe('LiveView filters', () => {
     fireEvent.click(screen.getByText('Retry'));
     await screen.findByText('1 session with status working, most recent first.');
     expect(reads().slice(1)).toEqual([
-      '/api/sessions?limit=50&status=working',
-      '/api/sessions?limit=50&status=working',
+      '/api/sessions?limit=50&status=working&sort=waiting',
+      '/api/sessions?limit=50&status=working&sort=waiting',
     ]);
   });
 
@@ -224,7 +238,7 @@ describe('LiveView filters', () => {
     // The scope line still describes the cards on screen.
     expect(screen.getByTestId('board-scope').textContent).toBe('1 session, most recent first.');
 
-    slow.resolve(serve('/api/sessions?limit=50&status=working'));
+    slow.resolve(serve('/api/sessions?limit=50&status=working&sort=waiting'));
     await screen.findByText('1 session with status working, most recent first.');
     expect(screen.queryByRole('status')).toBeNull();
   });
@@ -277,7 +291,7 @@ describe('LiveView filters and paging under the stream', () => {
       });
     });
     await screen.findByText('61 sessions with status working, most recent first.');
-    expect(reads().at(-1)).toBe('/api/sessions?limit=100&status=working');
+    expect(reads().at(-1)).toBe('/api/sessions?limit=100&status=working&sort=waiting');
   });
 
   it('drops a session that left the status filter, on the status frame alone', async () => {

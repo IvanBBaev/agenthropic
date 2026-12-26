@@ -597,6 +597,16 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+/* ST-3: only the reader can move these on. */
+.card-waiting {
+  border-left: 3px solid var(--text);
+}
+
+.waits-on-user {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .card-attention {
   border-left: 3px solid var(--error);
 }

@@ -19,7 +19,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Value } from '@sinclair/typebox/value';
 import { SessionListResponseSchema, SessionTreeResponseSchema } from '@agenthropic/shared';
-import { listOpenToolCalls } from '../src/api/queries';
+import { listOpenToolCalls, listSessions } from '../src/api/queries';
 import { buildServer } from '../src/server';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
 
@@ -34,6 +34,8 @@ const S1_MAIN = {
   tool: 'Bash',
   calledAt: '2026-12-20T10:05:00.000Z',
   openCount: 3,
+  waitingOnUser: false,
+  waitingSince: null,
 };
 const S1_CHILD = {
   sessionId: 's1',
@@ -44,6 +46,8 @@ const S1_CHILD = {
   tool: null,
   calledAt: null,
   openCount: 1,
+  waitingOnUser: false,
+  waitingSince: null,
 };
 const S2_MAIN = {
   sessionId: 's2',
@@ -54,6 +58,8 @@ const S2_MAIN = {
   tool: 'Edit',
   calledAt: '2026-12-20T09:00:00.000Z',
   openCount: 1,
+  waitingOnUser: false,
+  waitingSince: null,
 };
 
 let temp: TempDb;
@@ -114,6 +120,65 @@ describe('listOpenToolCalls', () => {
   });
 });
 
+describe('an open question to the user (ST-3)', () => {
+  const question = (id: string): void => {
+    temp.db.exec(`UPDATE tool_calls SET tool_name = 'AskUserQuestion' WHERE tool_use_id = '${id}'`);
+  };
+  const flagsOf = (sessionId: string) =>
+    listOpenToolCalls(temp.db, [sessionId]).map((call) => [
+      call.agentId,
+      call.waitingOnUser,
+      call.waitingSince,
+    ]);
+  const waitingFirst = (): string[] =>
+    listSessions(temp.db, 50, 0, {}, 'waiting').map((session) => session.id);
+
+  it('flags the agent even when a later call is the one described, with the question instant', () => {
+    question('m1');
+    expect(listOpenToolCalls(temp.db, ['s1'])).toEqual([
+      { ...S1_MAIN, waitingOnUser: true, waitingSince: '2026-12-20T10:00:00.000Z' },
+      S1_CHILD,
+    ]);
+  });
+
+  it('dates the earliest of two open questions', () => {
+    question('m1');
+    question('m2');
+    expect(flagsOf('s1')[0]).toEqual(['s1', true, '2026-12-20T10:00:00.000Z']);
+  });
+
+  it('keeps the flag when the question carries no time, and lists it before older calls', () => {
+    question('a1');
+    expect(flagsOf('s1')).toEqual([
+      ['ag1', true, null],
+      ['s1', false, null],
+    ]);
+  });
+
+  it('does not flag an answered question or one of an agent that is not working', () => {
+    question('m3');
+    question('b1');
+    question('c1');
+    question('d1');
+    question('g1');
+    expect(flagsOf('s1').map(([, waiting]) => waiting)).toEqual([false, false]);
+    expect(waitingFirst()).toEqual(['s1', 's2']);
+  });
+
+  it('orders a waiting session first, before the page is cut, and leaves the status alone', () => {
+    expect(waitingFirst()).toEqual(['s1', 's2']);
+    question('x1');
+    expect(waitingFirst()).toEqual(['s2', 's1']);
+    expect(listSessions(temp.db, 1, 0, {}, 'waiting')).toMatchObject([
+      { id: 's2', status: 'working', statusCounts: { working: 1, waiting: 0 } },
+    ]);
+    expect(listSessions(temp.db, 50, 0, { project: 'proj-a' }, 'waiting')).toHaveLength(1);
+    // Both waiting: the tie is broken recent-first.
+    question('m2');
+    expect(waitingFirst()).toEqual(['s1', 's2']);
+  });
+});
+
 describe('open calls over HTTP', () => {
   it('serves them with the page of sessions that was asked for, and with the tree', async () => {
     const app = buildServer({ token: TEST_TOKEN, schemaVersion: 7, db: temp.db });
@@ -127,6 +192,8 @@ describe('open calls over HTTP', () => {
       const list = await get('/api/sessions');
       expect(Value.Check(SessionListResponseSchema, list)).toBe(true);
       expect(list.openCalls).toEqual([S2_MAIN, S1_MAIN, S1_CHILD]);
+
+      expect(await get('/api/sessions?sort=waiting')).toEqual(list);
 
       const page = await get('/api/sessions?limit=1');
       expect(page.sessions.map((session: { id: string }) => session.id)).toEqual(['s1']);

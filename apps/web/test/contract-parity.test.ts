@@ -141,6 +141,7 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [
       fixtures.openToolCall(),
       fixtures.openToolCall({ agentType: null, tool: null, calledAt: null, openCount: 3 }),
+      fixtures.openToolCall({ waitingOnUser: true, waitingSince: '2026-07-29T10:03:00.000Z' }),
     ],
   },
   { name: 'agentNode', schema: AgentNodeSchema, samples: () => [fixtures.agentNode()] },

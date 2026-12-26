@@ -334,9 +334,13 @@ function isSessionSummary(row: Record<string, unknown>): boolean {
   );
 }
 
-/** One working agent's unanswered call; `openCount` gates the "and N more" clause. */
+/**
+ * One working agent's unanswered call; `openCount` gates the "and N more"
+ * clause. ST-3: a missing `waitingOnUser` would read as "nobody waits for you",
+ * so it is required too.
+ */
 function isOpenToolCall(row: Record<string, unknown>): boolean {
-  return hasNumbers(row, ['openCount']);
+  return hasNumbers(row, ['openCount']) && typeof row['waitingOnUser'] === 'boolean';
 }
 
 /** `GET /api/sessions` - drives the live board and the session list. */

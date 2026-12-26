@@ -1744,4 +1744,23 @@ describe('SessionsView - open tool calls, start, end and duration (ST-2)', () =>
     expect(label.length).toBeLessThanOrEqual(22);
     expect(nodeOpenCallLabel(openToolCall({ calledAt: null }), NOW.getTime())).toBe('in Bash');
   });
+
+  it('says on the node and in the list that the agent waits for an answer (ST-3)', async () => {
+    const call = openToolCall({
+      calledAt: at(10, 6),
+      openCount: 2,
+      waitingOnUser: true,
+      waitingSince: at(10, 4),
+    });
+    expect(nodeOpenCallLabel(call, NOW.getTime())).toBe('asks you +1 · 4m');
+    await openTree({ openCalls: [call] });
+    expect(screen.getByTestId(`node-open-call-${call.agentId}`).textContent).toBe(
+      'asks you +1 · 4m',
+    );
+    expect(
+      screen.getByTestId(`tree-node-${call.agentId}`).querySelector('title')?.textContent,
+    ).toContain(' - working, waiting for your answer since 10:04 (4m)');
+    const line = screen.getByTestId('tree-open-calls').querySelector('li.waits-on-user');
+    expect(line?.textContent).toContain('waiting for your answer since 10:04 (4m), and 1 more');
+  });
 });

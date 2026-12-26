@@ -104,12 +104,15 @@ describe('isSessionList', () => {
     expect(isSessionList(body({ ...sessionList(), sessions: ['aaaa-bbbb'] }))).toBe(false);
   });
 
-  it('refuses a missing `openCalls`, and a call with no `openCount`', () => {
+  it('refuses a missing `openCalls`, and a call with no `openCount` or `waitingOnUser`', () => {
     const list = sessionList([sessionSummary()], { openCalls: [openToolCall()] });
     expect(isSessionList(body(list))).toBe(true);
     expect(isSessionList(omit(list, 'openCalls'))).toBe(false);
     expect(
       isSessionList(body({ ...list, openCalls: [omit(openToolCall(), 'openCount') as never] })),
+    ).toBe(false);
+    expect(
+      isSessionList(body({ ...list, openCalls: [omit(openToolCall(), 'waitingOnUser') as never] })),
     ).toBe(false);
   });
 
@@ -225,12 +228,15 @@ describe('isSessionDetail', () => {
 });
 
 describe('isSessionTree', () => {
-  it('refuses a missing `openCalls`, and a call with no `openCount`', () => {
+  it('refuses a missing `openCalls`, and a call with no `openCount` or `waitingOnUser`', () => {
     const tree = sessionTree({ openCalls: [openToolCall()] });
     expect(isSessionTree(body(tree))).toBe(true);
     expect(isSessionTree(omit(tree, 'openCalls'))).toBe(false);
     expect(
       isSessionTree(body({ ...tree, openCalls: [omit(openToolCall(), 'openCount') as never] })),
+    ).toBe(false);
+    expect(
+      isSessionTree(body({ ...tree, openCalls: [omit(openToolCall(), 'waitingOnUser') as never] })),
     ).toBe(false);
   });
 

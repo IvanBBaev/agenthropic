@@ -12,6 +12,8 @@ const call: OpenToolCallDto = {
   tool: 'Bash',
   calledAt: '2026-12-26T10:00:00.000Z',
   openCount: 1,
+  waitingOnUser: true,
+  waitingSince: '2026-12-26T10:00:00.000Z',
 };
 
 describe('OpenToolCallSchema', () => {
@@ -25,6 +27,7 @@ describe('OpenToolCallSchema', () => {
         agentDescription: null,
         tool: null,
         calledAt: null,
+        waitingSince: null,
       }),
     ).toBe(true);
   });
@@ -32,7 +35,9 @@ describe('OpenToolCallSchema', () => {
   it('refuses a count below one, an unknown agent type and any extra field', () => {
     expect(Value.Check(OpenToolCallSchema, { ...call, openCount: 0 })).toBe(false);
     expect(Value.Check(OpenToolCallSchema, { ...call, agentType: 'robot' })).toBe(false);
+    expect(Value.Check(OpenToolCallSchema, { ...call, waitingOnUser: null })).toBe(false);
     // Tool input is never stored, so no field may start to carry it.
     expect(Value.Check(OpenToolCallSchema, { ...call, input: 'ls' })).toBe(false);
+    expect(Value.Check(OpenToolCallSchema, { ...call, question: 'Which one?' })).toBe(false);
   });
 });

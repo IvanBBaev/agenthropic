@@ -25,6 +25,13 @@ export const OpenToolCallSchema = Type.Object(
     calledAt: nullable(Type.String()),
     /** Every unanswered call of this agent, the one above included. */
     openCount: Type.Integer({ minimum: 1 }),
+    /**
+     * ST-3: one of the unanswered calls asks the user a question, whichever
+     * call is described above. The question itself is never stored or served.
+     */
+    waitingOnUser: Type.Boolean(),
+    /** When the earliest open question was asked; NULL without a question or a readable time. */
+    waitingSince: nullable(Type.String()),
   },
   { additionalProperties: false },
 );

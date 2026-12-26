@@ -91,7 +91,9 @@
       "agentDescription": "depth-1 dispatch",
       "tool": "Agent",
       "calledAt": "2026-04-02T00:00:03.000Z",
-      "openCount": 1
+      "openCount": 1,
+      "waitingOnUser": false,
+      "waitingSince": null
     }
   ],
   "unattributed": {

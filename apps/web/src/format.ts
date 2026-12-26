@@ -487,12 +487,15 @@ export function openCallElapsed(calledAt: string | null, nowMs: number): string 
  * ST-2: what a working agent is inside, e.g. `in Bash since 10:03 (4m)`. An
  * agent with several unanswered calls names the latest and counts the rest. A
  * call without a usable instant says so instead of dropping the "since".
+ *
+ * ST-3: an agent with an open question to the user says that instead, with the
+ * question's own instant, whichever call is the latest.
  */
 export function openCallText(
-  call: Pick<OpenToolCallDto, 'tool' | 'calledAt' | 'openCount'>,
+  call: Pick<OpenToolCallDto, 'tool' | 'calledAt' | 'openCount' | 'waitingOnUser' | 'waitingSince'>,
   nowMs: number,
 ): string {
-  const { calledAt } = call;
+  const calledAt = call.waitingOnUser ? call.waitingSince : call.calledAt;
   const start = calledAt === null ? Number.NaN : Date.parse(calledAt);
   const elapsed = openCallElapsed(calledAt, nowMs);
   const day = Number.isNaN(start) ? '' : localDayLabel(start, nowMs);
@@ -500,7 +503,8 @@ export function openCallText(
     ? `, call ${calledAt === null ? 'time not recorded' : UNREADABLE_TIMESTAMP}`
     : ` since ${day === 'Today' ? '' : `${day} `}${formatLocalClock(start)}`;
   const others = call.openCount - 1;
-  return `in ${openCallTool(call.tool)}${since}${elapsed === null ? '' : ` (${elapsed})`}${
+  const what = call.waitingOnUser ? 'waiting for your answer' : `in ${openCallTool(call.tool)}`;
+  return `${what}${since}${elapsed === null ? '' : ` (${elapsed})`}${
     others > 0 ? `, and ${String(others)} more open call${others === 1 ? '' : 's'}` : ''
   }`;
 }

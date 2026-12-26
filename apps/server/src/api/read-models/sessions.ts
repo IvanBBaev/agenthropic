@@ -17,7 +17,7 @@ import {
   type SessionTreeDto,
 } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
-import { listOpenToolCalls } from './open-calls';
+import { SESSION_WAITS_ON_USER, listOpenToolCalls } from './open-calls';
 import { COST_USD, PRICED_CTE, UNPRICED, canonicalInstant, pricedCte } from './shared';
 
 /**
@@ -261,11 +261,12 @@ const SESSION_SPAN = 'ROUND((julianday(s.last_activity_at) - julianday(s.started
 
 /**
  * The ordering behind each sort key (SES-1), ties broken recent-first. Every
- * leading key is one index seek per session - the rollup's primary key, the
- * agents' session index - so a sorted page never reads `token_usage`.
+ * leading key is index seeks per session - the rollup's primary key, the
+ * agents' session index, the calls of a working agent - so a sorted page never reads `token_usage`.
  */
 const SESSION_ORDERS: Readonly<Record<SessionSort, string>> = {
   recent: RECENT_FIRST,
+  waiting: `${SESSION_WAITS_ON_USER} DESC, ${RECENT_FIRST}`,
   tokens: `COALESCE((SELECT SUM(r.tokens) FROM token_usage_rollup r WHERE r.session_id = s.id), 0) DESC, ${RECENT_FIRST}`,
   agents: `(SELECT COUNT(*) FROM agents n WHERE n.session_id = s.id) DESC, ${RECENT_FIRST}`,
   duration: `CASE WHEN ${SESSION_SPAN} >= 0 THEN ${SESSION_SPAN} END DESC, ${RECENT_FIRST}`,

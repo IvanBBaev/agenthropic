@@ -62,6 +62,12 @@
  * filters hold while the stream runs. A status frame patches buckets and never
  * the session's own status, so under a status filter it is also a reason to
  * re-read: only the server can say that a session left the filter.
+ *
+ * AMENDED 2026-12-26 (ST-3): a session with an open question to the user is in
+ * the first band. Every read asks the server for that order as well, or a
+ * question older than the 50 most recent sessions would not be on the page. A
+ * status frame that moves the asking agent out of `working` takes the session
+ * out of the band without waiting for a re-read (`openCallsOf`).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions } from '../api';
@@ -308,40 +314,42 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     fetchInFlightRef.current = true;
     const covers = observationRef.current;
     const controller = new AbortController();
-    void fetchSessions(token, { limit: query.limit, ...query.filter }, controller.signal).then(
-      (result) => {
-        if (controller.signal.aborted) return;
-        fetchInFlightRef.current = false;
-        if (result.kind === 'unauthorized') {
-          onAuthRejected();
-        } else if (result.kind === 'error') {
-          applyBoard({ kind: 'error', message: result.message });
-        } else {
-          applyBoard({
-            kind: 'ready',
-            sessions: result.data.sessions,
-            openCalls: result.data.openCalls,
-            total: result.data.total,
-            fetchedAtMs: readNowMs(),
-            covers,
-            query,
-          });
-          if (missedWhileLoadingRef.current) {
-            // LV-9: a status frame was dropped while this response was in the
-            // air, and the response may have been read before that transition was
-            // persisted. Settle it the way the board settles every other
-            // disagreement.
-            // AMENDED 2026-09-30 (RR2): "bounded to one extra fetch per mount"
-            // no longer holds - the flag is now armed by ANY read in flight, not
-            // by the first one alone. It is bounded to one extra fetch per read
-            // that a status frame overlapped, and the re-read is itself a read
-            // that a later frame may overlap.
-            missedWhileLoadingRef.current = false;
-            setReload((value) => value + 1);
-          }
+    void fetchSessions(
+      token,
+      { limit: query.limit, sort: 'waiting', ...query.filter },
+      controller.signal,
+    ).then((result) => {
+      if (controller.signal.aborted) return;
+      fetchInFlightRef.current = false;
+      if (result.kind === 'unauthorized') {
+        onAuthRejected();
+      } else if (result.kind === 'error') {
+        applyBoard({ kind: 'error', message: result.message });
+      } else {
+        applyBoard({
+          kind: 'ready',
+          sessions: result.data.sessions,
+          openCalls: result.data.openCalls,
+          total: result.data.total,
+          fetchedAtMs: readNowMs(),
+          covers,
+          query,
+        });
+        if (missedWhileLoadingRef.current) {
+          // LV-9: a status frame was dropped while this response was in the
+          // air, and the response may have been read before that transition was
+          // persisted. Settle it the way the board settles every other
+          // disagreement.
+          // AMENDED 2026-09-30 (RR2): "bounded to one extra fetch per mount"
+          // no longer holds - the flag is now armed by ANY read in flight, not
+          // by the first one alone. It is bounded to one extra fetch per read
+          // that a status frame overlapped, and the re-read is itself a read
+          // that a later frame may overlap.
+          missedWhileLoadingRef.current = false;
+          setReload((value) => value + 1);
         }
-      },
-    );
+      }
+    });
     return () => controller.abort();
   }, [token, reload, onAuthRejected, applyBoard, query]);
 
@@ -629,7 +637,13 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
   // R21 / UX-2: the board is split into bands (see `boardBand`). A session
   // with a failure banner up is in the attention band whatever its buckets say.
   const failedIds = new Set(failures.map((notice) => notice.sessionId));
-  const bandOf = new Map(sessions.map((session) => [session.id, boardBand(session, failedIds)]));
+  const bandOf = new Map(
+    sessions.map((session) => {
+      const waits = openCallsOf(session, board.openCalls).some((call) => call.waitingOnUser);
+      return [session.id, boardBand(session, failedIds, waits)];
+    }),
+  );
+  const waitingFirst = [...bandOf.values()].includes('waiting');
   const renderCard = (session: BoardSession, band: BoardBand) => {
     const recency = formatRelativeTime(session.lastActivityAt, nowMs);
     const sessionStatus = statusMeta(session.status);
@@ -710,7 +724,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
             data-testid={`open-calls-${session.id}`}
           >
             {openCalls.map((call) => (
-              <li key={call.agentId}>
+              <li key={call.agentId} className={call.waitingOnUser ? 'waits-on-user' : undefined}>
                 {agentDescription(call.agentDescription) ??
                   agentTypeLabel(call.subagentType, call.agentType)}{' '}
                 {openCallText(call, nowMs)}
@@ -769,7 +783,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
       ) : (
         <>
           <p className="muted" data-testid="board-scope">
-            {boardScopeText(sessions.length, board.total, board.query.filter)}
+            {boardScopeText(sessions.length, board.total, board.query.filter, waitingFirst)}
           </p>
           <ul className="board-bands" aria-label="sessions">
             {BOARD_BANDS.map((band) => {

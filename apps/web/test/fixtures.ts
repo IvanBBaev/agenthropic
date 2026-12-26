@@ -122,6 +122,8 @@ export function openToolCall(overrides: Partial<OpenToolCallDto> = {}): OpenTool
     tool: 'Bash',
     calledAt: '2026-07-29T10:04:00.000Z',
     openCount: 1,
+    waitingOnUser: false,
+    waitingSince: null,
     ...overrides,
   };
 }

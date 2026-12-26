@@ -80,10 +80,12 @@ export type SessionSummaryDto = Static<typeof SessionSummarySchema>;
 
 /**
  * The orders `GET /api/sessions` can answer in (SES-1), largest first and
- * `recent` when the request names none. A closed set: the server maps each key
- * to its own ordering, so no text from a request reaches the SQL.
+ * `recent` when the request names none. `waiting` (ST-3) puts the sessions with
+ * an open question to the user first, the rest recent-first. A closed set: the
+ * server maps each key to its own ordering, so no text from a request reaches
+ * the SQL.
  */
-export const SESSION_SORT_KEYS = ['recent', 'tokens', 'agents', 'duration'] as const;
+export const SESSION_SORT_KEYS = ['recent', 'waiting', 'tokens', 'agents', 'duration'] as const;
 
 export type SessionSort = (typeof SESSION_SORT_KEYS)[number];
 

@@ -64,18 +64,30 @@ export function boardFilterText(filter: BoardFilter): string {
  * table: the server cannot serve more rows than it counts, so a payload that
  * does is disagreeing with itself, and the view says so rather than picking
  * the number it prefers.
+ *
+ * ST-3: with `waitingFirst` the board opens with the sessions that wait for an
+ * answer, so the order it claims says so.
  */
-export function boardScopeText(rows: number, total: number, filter: BoardFilter): string {
+export function boardScopeText(
+  rows: number,
+  total: number,
+  filter: BoardFilter,
+  waitingFirst: boolean,
+): string {
+  const order = waitingFirst
+    ? 'waiting for your answer first, then most recent'
+    : 'most recent first';
+  const sentence = `${order.charAt(0).toUpperCase()}${order.slice(1)}.`;
   const matching = boardFilterText(filter);
   if (!Number.isFinite(total)) {
     const whole = matching === '' ? 'the whole corpus' : `every session${matching}`;
-    return `Most recent first. The session count served with these rows came back unreadable, so whether this page is ${whole} or a slice of it is unknown.`;
+    return `${sentence} The session count served with these rows came back unreadable, so whether this page is ${whole} or a slice of it is unknown.`;
   }
   if (total > rows) {
-    return `Showing ${String(rows)} of ${String(total)} sessions${matching} (most recent first).`;
+    return `Showing ${String(rows)} of ${String(total)} sessions${matching} (${order}).`;
   }
   if (total < rows) {
-    return `Most recent first. These rows outnumber the ${String(total)} sessions${matching} the same read counts, so the served rows and the served count disagree.`;
+    return `${sentence} These rows outnumber the ${String(total)} sessions${matching} the same read counts, so the served rows and the served count disagree.`;
   }
-  return `${String(rows)} session${rows === 1 ? '' : 's'}${matching}, most recent first.`;
+  return `${String(rows)} session${rows === 1 ? '' : 's'}${matching}, ${order}.`;
 }

@@ -394,6 +394,8 @@ export function sortSessionsByRecency<T extends Pick<SessionSummaryDto, 'lastAct
 /**
  * R21 / UX-2: which band of the board a session belongs to.
  *
+ *  - `waiting` (ST-3): an agent has an open question to the user. It comes
+ *    before every other reason, because only the reader can move it on.
  *  - `attention`: something here needs a person - an agent in `error` or
  *    `unknown`, a session whose own status is either, a session whose latest
  *    ingest failed (the caller passes those ids, from the failure banners), or
@@ -406,11 +408,12 @@ export function sortSessionsByRecency<T extends Pick<SessionSummaryDto, 'lastAct
  * Bands only re-order and group the board; no card is dropped, and the order
  * inside a band stays most recent first.
  */
-export type BoardBand = 'attention' | 'running' | 'recent';
+export type BoardBand = 'waiting' | 'attention' | 'running' | 'recent';
 
-export const BOARD_BANDS: readonly BoardBand[] = ['attention', 'running', 'recent'];
+export const BOARD_BANDS: readonly BoardBand[] = ['waiting', 'attention', 'running', 'recent'];
 
 export const BOARD_BAND_LABEL: Readonly<Record<BoardBand, string>> = {
+  waiting: 'Waiting for your answer',
   attention: 'Needs attention',
   running: 'Running',
   recent: 'Recent',
@@ -419,7 +422,9 @@ export const BOARD_BAND_LABEL: Readonly<Record<BoardBand, string>> = {
 export function boardBand(
   session: Pick<SessionSummaryDto, 'id' | 'status' | 'statusCounts' | 'partial'>,
   failedSessionIds: ReadonlySet<string>,
+  waitsOnUser: boolean,
 ): BoardBand {
+  if (waitsOnUser) return 'waiting';
   const counts = session.statusCounts;
   const needsLook = (status: AgentStatus) => {
     const count = bucketCount(counts, status);

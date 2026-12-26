@@ -5,6 +5,10 @@
  * for as long as no answer is read, which for an interrupted or abandoned
  * agent is forever; only while the agent is `working` does it describe the
  * present.
+ *
+ * ST-3 - an open question to the user is one of those calls, so "waiting on
+ * you" is read here too and never written to the status. A permission prompt
+ * leaves no call that tells it apart from a running tool; it is not flagged.
  */
 import type { OpenToolCallDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
@@ -18,13 +22,35 @@ interface OpenCallRow {
   readonly tool_name: string | null;
   readonly called_at: string | null;
   readonly open_count: number;
+  readonly waiting_on_user: number;
+  readonly waiting_since: string | null;
 }
 
+/** The tool that asks the user a question; its call stays open until they answer. */
+const QUESTION_CALL = `tc.tool_name IS 'AskUserQuestion'`;
+
 /**
- * One row per working agent of `sessionIds` with an unanswered call, longest
- * open first. An agent with several is described by the latest one and the
+ * True for a session `s` that has a flagged agent, by the same rule as
+ * `waitingOnUser` below. CROSS JOIN for the same reason: agents first.
+ */
+export const SESSION_WAITS_ON_USER = `EXISTS (
+  SELECT 1
+  FROM agents ag
+  CROSS JOIN tool_calls tc
+  WHERE ag.session_id = s.id
+    AND ag.status = 'working'
+    AND tc.session_id = ag.session_id
+    AND tc.agent_id = ag.id
+    AND tc.result_recorded = 0
+    AND ${QUESTION_CALL}
+)`;
+
+/**
+ * One row per working agent of `sessionIds` with an unanswered call: the ones
+ * that wait on the user first, then longest open first. An agent with several is described by the latest one and the
  * count: a call left unanswered earlier in the run must not hide the current
- * one. `called_at` is stored in one canonical form, so text order is time order.
+ * one. The question flag looks at all of them, because a question can have a
+ * later call beside it. `called_at` is stored in one canonical form, so text order is time order.
  *
  * CROSS JOIN fixes the join order. Left to itself SQLite reads every call of
  * every listed session and then looks at the agent; the working agents are few
@@ -42,6 +68,9 @@ export function listOpenToolCalls(
            ag.session_id, ag.id AS agent_id, ag.type, ag.subagent_type, ag.description,
            tc.tool_name, tc.called_at,
            COUNT(*) OVER (PARTITION BY ag.session_id, ag.id) AS open_count,
+           MAX(${QUESTION_CALL}) OVER (PARTITION BY ag.session_id, ag.id) AS waiting_on_user,
+           MIN(CASE WHEN ${QUESTION_CALL} THEN tc.called_at END)
+             OVER (PARTITION BY ag.session_id, ag.id) AS waiting_since,
            ROW_NUMBER() OVER (
              PARTITION BY ag.session_id, ag.id
              ORDER BY tc.called_at DESC NULLS LAST, tc.tool_use_id ASC
@@ -54,10 +83,11 @@ export function listOpenToolCalls(
            AND tc.agent_id = ag.id
            AND tc.result_recorded = 0
        )
-       SELECT session_id, agent_id, type, subagent_type, description, tool_name, called_at, open_count
+       SELECT session_id, agent_id, type, subagent_type, description, tool_name, called_at,
+         open_count, waiting_on_user, waiting_since
        FROM open_calls
        WHERE position = 1
-       ORDER BY called_at ASC NULLS LAST, agent_id ASC`,
+       ORDER BY waiting_on_user DESC, called_at ASC NULLS LAST, agent_id ASC`,
     )
     .all(...sessionIds) as OpenCallRow[];
   return rows.map((row) => ({
@@ -69,5 +99,7 @@ export function listOpenToolCalls(
     tool: row.tool_name,
     calledAt: row.called_at,
     openCount: row.open_count,
+    waitingOnUser: row.waiting_on_user === 1,
+    waitingSince: row.waiting_since,
   }));
 }

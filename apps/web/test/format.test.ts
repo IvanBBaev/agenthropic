@@ -382,7 +382,13 @@ describe('open tool calls (ST-2)', () => {
   const now = new Date(2026, 10, 14, 10, 7).getTime();
   const at = (day: number, hour: number, minute: number): string =>
     new Date(2026, 10, day, hour, minute).toISOString();
-  const call = { tool: 'Bash', calledAt: at(14, 10, 3), openCount: 1 };
+  const call = {
+    tool: 'Bash',
+    calledAt: at(14, 10, 3),
+    openCount: 1,
+    waitingOnUser: false,
+    waitingSince: null,
+  };
 
   it('names the tool, since when and for how long', () => {
     expect(openCallText(call, now)).toBe('in Bash since 10:03 (4m)');
@@ -397,6 +403,14 @@ describe('open tool calls (ST-2)', () => {
     );
     expect(openCallText({ ...call, openCount: 3 }, now)).toBe(
       'in Bash since 10:03 (4m), and 2 more open calls',
+    );
+  });
+
+  it('says the agent waits for an answer, since the question and not the latest call (ST-3)', () => {
+    const waiting = { ...call, waitingOnUser: true, waitingSince: at(14, 9, 7) };
+    expect(openCallText(waiting, now)).toBe('waiting for your answer since 09:07 (1h 00m)');
+    expect(openCallText({ ...waiting, waitingSince: null, openCount: 2 }, now)).toBe(
+      'waiting for your answer, call time not recorded, and 1 more open call',
     );
   });
 

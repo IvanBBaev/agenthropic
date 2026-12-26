@@ -76,7 +76,7 @@ describe('LiveView', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(`/api/sessions?limit=${String(SESSION_LIMIT)}`);
+    expect(url).toBe(`/api/sessions?limit=${String(SESSION_LIMIT)}&sort=waiting`);
     expect(init.headers).toEqual({ Authorization: 'Bearer secret-token' });
     expect(url.includes('secret-token')).toBe(false);
   });
@@ -1700,5 +1700,58 @@ describe('LiveView - what a working agent is inside (ST-2)', () => {
     expect(screen.getByTestId(`provenance-${session.id}`).textContent).toContain(
       'outcome causes, tokens and cost',
     );
+  });
+});
+
+describe('LiveView - sessions that wait for an answer (ST-3)', () => {
+  const asking = sessionSummary({
+    id: 'aaaaaaaa-1111-2222-3333-444444444444',
+    lastActivityAt: '2026-07-01T10:00:00.000Z',
+    statusCounts: statusCounts({ working: 2 }),
+  });
+  const failed = sessionSummary({
+    id: 'bbbbbbbb-1111-2222-3333-444444444444',
+    status: 'error',
+    lastActivityAt: '2026-07-29T10:00:00.000Z',
+    statusCounts: statusCounts({ error: 1 }),
+  });
+  const cardIds = (): (string | null)[] =>
+    [...document.querySelectorAll('li.card')].map((card) => card.getAttribute('data-band'));
+
+  it('lists the session first, marks the line, and moves it back when the agent stops', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        200,
+        sessionList([asking, failed], {
+          openCalls: [
+            openToolCall({ waitingOnUser: true, waitingSince: '2026-07-01T09:58:00.000Z' }),
+            openToolCall({ agentId: 'agent-child' }),
+          ],
+        }),
+      ),
+    );
+    renderView();
+    await screen.findByRole('list', { name: 'waiting for your answer sessions' });
+    expect(cardIds()).toEqual(['waiting', 'attention']);
+    expect(screen.getByTestId('band-waiting').textContent).toBe('Waiting for your answer (1)');
+    expect(screen.getByTestId('board-scope').textContent).toBe(
+      '2 sessions, waiting for your answer first, then most recent.',
+    );
+    const marked = document.querySelectorAll('li.waits-on-user');
+    expect(marked).toHaveLength(1);
+    expect(marked[0]?.textContent).toMatch(/^main waiting for your answer since /);
+
+    act(() => {
+      MockEventSource.latest().emit('agent-status-changed', {
+        type: 'agent-status-changed',
+        sessionId: asking.id,
+        agentId: 'agent-main',
+        status: 'completed',
+        previousStatus: 'working',
+        occurredAt: new Date().toISOString(),
+      });
+    });
+    expect(cardIds()).toEqual(['attention', 'running']);
+    expect(screen.getByTestId('board-scope').textContent).toBe('2 sessions, most recent first.');
   });
 });
