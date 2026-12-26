@@ -102,6 +102,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the most agents that used tokens in one minute. It is served by the new
   `GET /api/sessions/:id/throughput`. Usage without a timestamp or without a known agent
   is reported as such. No migration.
+- **Session models.** The session detail has a Models panel: each model the session ran on,
+  with its tokens, cost and unpriced tokens, and the session's totals. It reads the
+  existing `GET /api/sessions/:id`, so there is no API change and no migration.
 - **Session tools.** The session detail has a Tools panel: for each agent, the tools it
   called, how often, and how many calls were flagged as errors, were interrupted, timed out
   or have no result. An outcome the transcript does not record is shown as not recorded,

@@ -460,6 +460,25 @@ existed when it was written:
   different sessions. (Until this change every row carried its own "analyse" button with a
   selection separate from the tree's.)
 
+### Models: what each model used
+
+*Added 2026-12-26.* Under the tree, the selected session gets a **Models** panel - the
+browser side of `GET /api/sessions/:id`
+([API reference](api.md#response-payloads-field-by-field)). One row per model, costliest
+first, with an **All models** row when there is more than one. It is read once when a
+session is selected, has its own **Refresh models** button and age line, and does not
+follow the stream.
+
+- **Tokens** are input, output, cache writes and cache reads together, for all usage of the
+  session, including usage that no agent claims.
+- **Cost** is those tokens at the API's list prices. On a subscription plan that is not what
+  you are billed.
+- **Unpriced** tokens have no price row in force. They are in the token count and not in the
+  cost, and a line above the table names their models.
+- **The totals are the server's.** The All models row and the summary print the session's own
+  totals; the page adds nothing up. When part of the transcript could not be read, or usage
+  records were excluded, the panel says so.
+
 ### Tools: what each agent called
 
 *Added 2026-12-23.* Under the tree, the selected session gets a **Tools** panel - the
