@@ -235,6 +235,14 @@ reports the agent's real terminal state.
 > observed. See
 > [the status lifecycle](../architecture/ingest-reconciliation.md#81-the-status-lifecycle-as-built).
 
+**What a working agent is inside** *(added 2026-12-26)*. A card lists each working agent that
+has a tool call with no recorded answer, with the tool and since when:
+`Explore in Bash since 10:03 (4m)`. An agent with several such calls names the latest and
+counts the rest. An agent in any other status has no line, and the line goes away when a
+status frame moves the agent out of `working`. The list comes from the snapshot fetch, so a
+call that was answered a moment ago stays until the next one. The card also shows when the
+session started, when it was last seen and the time between the two.
+
 **AMENDED 2026-09-23 (J-4).** The sentence above - "the row shows `~ n unpriced`" - described a
 two-way rendering, and that was what the code did when it was written: the clause was gated on
 `unpricedTokens > 0`, so a count that arrived non-finite (`NaN`, `Infinity`) failed that test in
@@ -377,6 +385,13 @@ reader and a cut label is not the whole text. The models are the ones the agent'
 usage records name: what ran, not what a spawn asked for. The global DAG adds the same
 two facts to each node's hover title, and the Cost page's burners table prints the
 description in front of the type and id and has a **Models** column.
+
+**Inside a tool, and when it ran** *(added 2026-12-26)*. A working node with an unanswered
+tool call has a third line, such as `in Bash · 4m`, and the list under the diagram gives the
+whole tool name and the clock time. The session's start, last seen instant and duration are
+above the diagram; those of each agent are in the **Start, end and duration** disclosure and
+in the node's hover title. The end is worded `last seen` because it is the last record that
+names the agent: for an agent still working it is not an end.
 
 **Naming a session** *(added 2026-12-09)*. Wherever a session is listed — the Live board,
 this list, the Cost page's top sessions and the "Changed since" panel — it is named by the

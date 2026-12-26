@@ -423,7 +423,7 @@ sets `additionalProperties: false`, so a field not listed here cannot appear.
 *(Amended 2026-10-08: the honesty fields landed 2026-10-05 and were missing from these
 lists.)*
 
-**`GET /api/sessions`** → `{ sessions, total, limit, offset }`. Each session summary is
+**`GET /api/sessions`** → `{ sessions, total, limit, offset, openCalls }`. Each session summary is
 `id`, `title`, `projectSlug`, `status`, `startedAt`, `lastActivityAt` (the last five
 nullable; `title` is the session title Claude Code generated, added 2026-12-09, and is a
 name rather than an identity — two sessions can share one),
@@ -447,11 +447,22 @@ the session id, the project slug **or** the title, matched literally, so `%` and
 not wildcards; case is folded for ASCII only). Both are 1–256 characters and combine with AND. `total` then counts the
 matching sessions, and `limit`/`offset` page through those.
 
+`openCalls` *(added 2026-12-26)* lists what the working agents of the returned sessions are
+inside: one row per agent whose stored status is `working` and that has at least one recorded
+tool call with no recorded answer, longest open first. A row is `{ sessionId, agentId,
+agentType, subagentType, agentDescription, tool, calledAt, openCount }`. `tool` and
+`calledAt` describe the agent's **latest** unanswered call and are nullable; `openCount`
+counts all of its unanswered calls. An agent in any other status has no row, because an
+interrupted agent keeps its unanswered call forever. No tool input or output is stored or
+served.
+
 **`GET /api/sessions/:id`** → the same summary shape plus `edgeCount` and `models`, a
 per-model array of `{ model, tokens, costUsd, unpricedTokens }`.
 
-**`GET /api/sessions/:id/tree`** → `{ sessionId, agents, edges, agentCount, edgeCount,
-unattributed, partial, usageRecordsDropped }`. Each agent node carries `id`, `sessionId`, `type`, `subagentType`,
+**`GET /api/sessions/:id/tree`** → `{ sessionId, startedAt, lastActivityAt, agents, edges,
+agentCount, edgeCount, openCalls, unattributed, partial, usageRecordsDropped }`. `startedAt`
+and `lastActivityAt` (nullable) are the session's own, and `openCalls` holds the same rows as
+on the session list, for this session *(all three added 2026-12-26)*. Each agent node carries `id`, `sessionId`, `type`, `subagentType`,
 `description`, `models`, `status`, `outcomeCause`, `parentAgentId`, `firstSeenAt`,
 `lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens` — `outcomeCause` (nullable) names
 *why* a terminal status was assigned, so a watchdog `unknown` and a hook-reported one are

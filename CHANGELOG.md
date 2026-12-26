@@ -112,6 +112,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CLI takes the second rate as `--input-long`, `--output-long`, `--cache-read-long`,
   `--cache-write-5m-long` and `--cache-write-1h-long`, and shows it in `list` and `audit`.
 
+- **What a working agent is inside.** A working agent with a tool call that has no recorded
+  answer names the tool and since when (`in Bash since 10:03 (4m)`), on its Live card and
+  under its node in the session tree. Agents in any other status show nothing.
+  `/api/sessions` and `/api/sessions/:id/tree` return the calls in a new `openCalls` array.
+- **Start, end and duration.** Sessions and agents show when they started, when they were
+  last seen and the time between the two; the agents' times are in a list under the session
+  tree and in the node titles. The tree response has two new nullable fields, `startedAt`
+  and `lastActivityAt`.
 - **System status.** A strip under the header shows, on every view, when the transcripts
   were last read, whether the corpus is in trouble, how old the last backup is, and whether
   hook deliveries arrive. The new System page (`#/system`) explains those four and lists
