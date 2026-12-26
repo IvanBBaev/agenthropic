@@ -44,6 +44,9 @@ const agentNode: AgentNodeDto = {
   description: 'Map the ingest pipeline',
   models: ['claude-opus-5-5', 'claude-haiku-5-5'],
   status: 'working',
+  statusSource: 'own_transcript',
+  statusAt: '2026-07-11T00:05:00Z',
+  endedAs: null,
   outcomeCause: 'concurrency_limit',
   parentAgentId: 'agent-0',
   firstSeenAt: '2026-07-11T00:00:00Z',
@@ -69,6 +72,8 @@ const sessionSummary: SessionSummaryDto = {
   title: null,
   projectSlug: 'demo',
   status: 'active',
+  statusSource: 'hook',
+  statusAt: '2026-07-11T01:00:00Z',
   startedAt: '2026-07-11T00:00:00Z',
   lastActivityAt: '2026-07-11T01:00:00Z',
   agentCount: 2,
@@ -153,6 +158,9 @@ describe('graph schemas', () => {
         description: null,
         models: [],
         status: null,
+        statusSource: null,
+        statusAt: null,
+        endedAs: null,
         outcomeCause: null,
         parentAgentId: null,
         firstSeenAt: null,
@@ -179,6 +187,38 @@ describe('graph schemas', () => {
   it('rejects an agent node with negative tokens or extra properties', () => {
     expect(Value.Check(AgentNodeSchema, { ...agentNode, totalTokens: -1 })).toBe(false);
     expect(Value.Check(AgentNodeSchema, { ...agentNode, secret: true })).toBe(false);
+  });
+
+  it('holds the status source, its instant and the ending to the stored words (ST-1)', () => {
+    const list = (over: Record<string, unknown>) => ({
+      sessions: [{ ...sessionSummary, ...over }],
+      total: 1,
+      limit: 50,
+      offset: 0,
+      openCalls: [],
+    });
+    for (const statusSource of [
+      'hook',
+      'sidecar',
+      'parent_transcript',
+      'own_transcript',
+      'watchdog',
+    ]) {
+      expect(Value.Check(AgentNodeSchema, { ...agentNode, statusSource })).toBe(true);
+      expect(Value.Check(SessionListResponseSchema, list({ statusSource }))).toBe(true);
+    }
+    for (const endedAs of ['completed', 'failed', 'killed']) {
+      expect(Value.Check(AgentNodeSchema, { ...agentNode, endedAs })).toBe(true);
+    }
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, statusSource: 'guess' })).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, endedAs: 'stopped' })).toBe(false);
+    expect(Value.Check(SessionListResponseSchema, list({ statusSource: 'guess' }))).toBe(false);
+    // Null is said, never left out: "not recorded" is not "not sent".
+    const withoutSource: Record<string, unknown> = { ...agentNode };
+    delete withoutSource.statusSource;
+    expect(Value.Check(AgentNodeSchema, withoutSource)).toBe(false);
+    // A session has no ending of its own.
+    expect(Value.Check(SessionListResponseSchema, list({ endedAs: 'killed' }))).toBe(false);
   });
 
   it('accepts every persisted outcome cause and rejects an unknown one', () => {

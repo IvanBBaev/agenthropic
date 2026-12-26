@@ -18,10 +18,12 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import {
+  AgentEndedAsSchema,
   AgentOutcomeCauseSchema,
   AgentStatusSchema,
   AgentTypeSchema,
   OrchestrationEdgeSourceSchema,
+  StatusSourceSchema,
   nullable,
 } from './common';
 
@@ -50,6 +52,15 @@ export const AgentNodeSchema = Type.Object(
      */
     models: Type.Array(Type.String()),
     status: nullable(AgentStatusSchema),
+    /**
+     * The evidence `status` rests on, and the instant that evidence is about.
+     * NULL source: the row was not written since the column was added, so
+     * nothing is known. A source with a NULL instant had no readable time.
+     */
+    statusSource: nullable(StatusSourceSchema),
+    statusAt: nullable(Type.String()),
+    /** How the run ended; NULL while no ending is recorded. */
+    endedAs: nullable(AgentEndedAsSchema),
     /**
      * Why the run ended, when a parent-side outcome was observed. NULL means
      * "no outcome was observed" - which is the honest reading for the vast

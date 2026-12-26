@@ -131,6 +131,19 @@ describe('GET /api/cost/top-agents', () => {
     expect(body.zeroUsageCount).toBe(1);
   });
 
+  it('serves the status source and the ending of a listed agent (ST-1)', async () => {
+    seed(temp.db);
+    temp.db
+      .prepare(
+        `UPDATE agents SET status_source = 'sidecar', status_at = ?, ended_as = 'killed'
+         WHERE id = 'a-alpha'`,
+      )
+      .run(AT2);
+    const [killed, unwritten] = (await get()).entries;
+    expect(killed).toMatchObject({ statusSource: 'sidecar', statusAt: AT2, endedAs: 'killed' });
+    expect(unwritten).toMatchObject({ statusSource: null, statusAt: null, endedAs: null });
+  });
+
   it('counts only the usage inside the window, both days inclusive', async () => {
     seed(temp.db);
     const first = await get(`?to=${D1}`);

@@ -72,6 +72,8 @@ export function sessionSummary(overrides: Partial<SessionSummaryDto> = {}): Sess
     title: null,
     projectSlug: 'agenthropic',
     status: 'working',
+    statusSource: null,
+    statusAt: null,
     startedAt: '2026-07-29T10:00:00.000Z',
     lastActivityAt: '2026-07-29T10:05:00.000Z',
     agentCount: 3,
@@ -167,6 +169,9 @@ export function agentNode(overrides: Partial<AgentNodeDto> = {}): AgentNodeDto {
     description: null,
     models: [],
     status: 'working',
+    statusSource: null,
+    statusAt: null,
+    endedAs: null,
     // NULL is the honest default: "no parent-side outcome was observed", not
     // a claim that the agent finished cleanly. A fixture that defaulted to a
     // cause would put a reason on every agent in every test.

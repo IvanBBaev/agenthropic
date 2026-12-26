@@ -65,8 +65,8 @@ export function getTopAgents(
   const candidates = ranked.filter((row) => row.tokens >= cutoff);
 
   const agentRow = db.prepare(
-    `SELECT id, session_id, type, subagent_type, description, status, outcome_cause,
-            parent_agent_id, first_seen_at, last_seen_at
+    `SELECT id, session_id, type, subagent_type, description, status, status_source,
+            status_at, ended_as, outcome_cause, parent_agent_id, first_seen_at, last_seen_at
      FROM agents WHERE id = ? AND session_id = ?`,
   );
   const cost = db.prepare(

@@ -472,6 +472,10 @@ button:disabled {
   color: var(--status-completed);
 }
 
+.status-killed {
+  color: var(--text-muted);
+}
+
 .status-unknown {
   color: var(--status-unknown);
 }
@@ -499,6 +503,11 @@ button:disabled {
 .session-status {
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* Where a status comes from, after its chip (ST-1). It may wrap. */
+.status-evidence {
+  font-size: 0.8rem;
 }
 
 /* Categorical series slots - the validated dark-mode order, fixed, never

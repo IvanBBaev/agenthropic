@@ -38,9 +38,9 @@
  * `unrecognisedStatusMeta`). Both are answered here the way those two answer
  * them, in their words, so a reader learns the convention once.
  */
-import type { OrchestrationEdgeSource } from '../dto';
-import { quoteRawValue } from '../format';
-import { UNRECOGNISED_STATUS_LABEL } from './status';
+import type { OrchestrationEdgeSource, StatusSource } from '../dto';
+import { formatLocalClock, localDayLabel, quoteRawValue, UNREADABLE_TIMESTAMP } from '../format';
+import { agentStatusMeta, UNRECOGNISED_STATUS_LABEL, type StatusMeta } from './status';
 
 /**
  * The one source that is an OBSERVATION: the parent's own `tool_use` block
@@ -150,3 +150,73 @@ export const EDGE_PROVENANCE_LEGEND = [
   `┄ inferred (${INFERRED_EDGE_SOURCES.join(', ')})`,
   `⋯ ${UNRECOGNISED_STATUS_LABEL} (the raw word in quotes, or "${ABSENT_EDGE_SOURCE_REASON}")`,
 ].join(' ');
+
+/**
+ * What each status source is called on screen (ST-1). Keyed by the schema
+ * union, so a source added there does not compile until it has words here.
+ * `at` introduces the instant and says what it is the instant OF, because it is
+ * not always the time of the status: a sidecar flag carries no time of its own,
+ * and the watchdog's is the last activity before the silence.
+ */
+const STATUS_SOURCE_WORDS: Readonly<Record<StatusSource, { from: string; at: string }>> = {
+  hook: { from: 'from a hook', at: '' },
+  sidecar: { from: 'from its sidecar file', at: 'last message ' },
+  parent_transcript: { from: "from its parent's transcript", at: '' },
+  own_transcript: { from: 'from its own transcript', at: '' },
+  watchdog: { from: 'from the watchdog', at: 'silent since ' },
+};
+
+export const ABSENT_STATUS_SOURCE_REASON = 'no source word sent';
+
+/** The status fields of an agent node or a session summary, as served. */
+export interface ServedStatus {
+  readonly status: unknown;
+  readonly statusSource: unknown;
+  readonly statusAt: unknown;
+  /** Agents only: a session has no recorded ending of its own. */
+  readonly endedAs?: unknown;
+}
+
+export interface StatusWithSource {
+  readonly meta: StatusMeta;
+  /** Where the status comes from and when, or null when the store does not say. */
+  readonly evidence: string | null;
+  /** Both as one phrase: `done (from a hook, 14:05)`. */
+  readonly text: string;
+}
+
+function instantText(statusAt: unknown, nowMs: number): string {
+  if (typeof statusAt !== 'string') return 'time not recorded';
+  const at = Date.parse(statusAt);
+  if (Number.isNaN(at)) return UNREADABLE_TIMESTAMP;
+  const day = localDayLabel(at, nowMs);
+  return `${day === 'Today' ? '' : `${day} `}${formatLocalClock(at)}`;
+}
+
+function evidenceText(source: unknown, statusAt: unknown, nowMs: number): string | null {
+  // A row not written since the columns were added. Nothing is known about it,
+  // so nothing is said.
+  if (source === null) return null;
+  const when = instantText(statusAt, nowMs);
+  if (typeof source === 'string' && Object.hasOwn(STATUS_SOURCE_WORDS, source)) {
+    const { from, at } = STATUS_SOURCE_WORDS[source as StatusSource];
+    return `${from}, ${typeof statusAt === 'string' ? at : ''}${when}`;
+  }
+  const raw = typeof source === 'string' ? quoteRawValue(source) : ABSENT_STATUS_SOURCE_REASON;
+  return `source ${UNRECOGNISED_STATUS_LABEL} (${raw}), ${when}`;
+}
+
+/**
+ * The one place that says what a status is, where it comes from and when. The
+ * Live board, the session list, the session tree and the global DAG all print
+ * this, so the same row reads the same on each of them.
+ */
+export function statusWithSource(served: ServedStatus, nowMs: number): StatusWithSource {
+  const meta = agentStatusMeta(served.status, served.endedAs);
+  const evidence = evidenceText(served.statusSource, served.statusAt, nowMs);
+  return {
+    meta,
+    evidence,
+    text: evidence === null ? meta.label : `${meta.label} (${evidence})`,
+  };
+}

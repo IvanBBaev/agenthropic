@@ -114,7 +114,8 @@ import {
   outcomeCauseLine,
   sortSessionsByRecency,
 } from './live-model';
-import { AGENT_STATUSES, NO_FIGURE_META, STATUS_META, statusMeta } from './status';
+import { AGENT_STATUSES, NO_FIGURE_META, STATUS_META } from './status';
+import { StatusChip } from './StatusSource';
 import type { ViewProps } from './types';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { SessionName } from './SessionName';
@@ -646,7 +647,6 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
   const waitingFirst = [...bandOf.values()].includes('waiting');
   const renderCard = (session: BoardSession, band: BoardBand) => {
     const recency = formatRelativeTime(session.lastActivityAt, nowMs);
-    const sessionStatus = statusMeta(session.status);
     const patches = livePatchCount(session);
     const causeLine = outcomeCauseLine(session.outcomeCauseCounts);
     const openCalls = openCallsOf(session, board.openCalls);
@@ -665,12 +665,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
               {projectLabel(session.projectSlug)}
             </span>
           </a>
-          <span
-            className={`session-status ${sessionStatus.className}`}
-            data-testid={`session-status-${session.id}`}
-          >
-            <span aria-hidden="true">{sessionStatus.symbol}</span> {sessionStatus.label}
-          </span>
+          <StatusChip served={session} nowMs={nowMs} testId={`session-status-${session.id}`} />
           <span className="muted card-recency">{recency ?? 'no timestamp'}</span>
         </div>
         <div className="card-buckets" aria-label={`status counts for ${session.id}`}>

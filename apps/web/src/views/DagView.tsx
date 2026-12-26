@@ -415,6 +415,7 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         onScaleChange={setScale}
         describedBy={chartDescribedBy}
         asOf={asOf}
+        nowMs={nowMs}
       />
       <p className="chart-summary" id={DAG_SUMMARY_ID}>
         {summary}

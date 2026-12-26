@@ -29,7 +29,7 @@
  * visible", and that was believed to be true because the EDGE provenance is.
  * It was not true of the figures. Both fetches here run once - the list on
  * mount, the tree on selection - and nothing re-ran either, so the view kept
- * painting `statusMeta(agent.status)` as a hard claim about the present: a
+ * painting the status of an agent as a hard claim about the present: a
  * session selected while it was running showed its subagents `working` for as
  * long as the tab stayed open, while the live board one click away showed them
  * finished or errored. Two views of one database disagreeing, with the wrong
@@ -101,12 +101,13 @@ import { isAgentStatusChangedEvent } from './live-model';
 import { describeAgentGraph } from './chart-summary';
 import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
-import { edgeProvenance, EDGE_PROVENANCE_LEGEND } from './provenance';
+import { edgeProvenance, EDGE_PROVENANCE_LEGEND, statusWithSource } from './provenance';
 import { customPeriodError } from './cost/scope';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { ThroughputPanel } from './session/ThroughputPanel';
 import { snapshotAge } from './snapshot';
-import { statusMeta, UNRECOGNISED_STATUS_LABEL } from './status';
+import { UNRECOGNISED_STATUS_LABEL } from './status';
+import { agentsWithSource, StatusChip, StatusSourceList } from './StatusSource';
 import type { ViewProps } from './types';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
@@ -327,9 +328,12 @@ type TreeState =
 /**
  * UX-3: the tree after one `agent-status-changed` frame. Only the named node's
  * status moves - the frame carries no tokens or dollars, so those stay as read
- * and the caller counts the patch. `null` when the frame names no node in this
- * tree (an agent first seen after the read): there is nothing to patch, and the
- * caller re-reads instead of drawing a node it has no row for.
+ * and the caller counts the patch. The frame does not name its evidence either,
+ * and the source, instant and ending of the read belong to the old status, so
+ * they are cleared: the node says no source until the next read. `null` when the
+ * frame names no node in this tree (an agent first seen after the read): there
+ * is nothing to patch, and the caller re-reads instead of drawing a node it has
+ * no row for.
  */
 export function patchTreeStatus(
   tree: SessionTreeDto,
@@ -339,7 +343,11 @@ export function patchTreeStatus(
   if (!tree.agents.some((agent) => agent.id === agentId)) return null;
   return {
     ...tree,
-    agents: tree.agents.map((agent) => (agent.id === agentId ? { ...agent, status } : agent)),
+    agents: tree.agents.map((agent) =>
+      agent.id === agentId
+        ? { ...agent, status, statusSource: null, statusAt: null, endedAs: null }
+        : agent,
+    ),
   };
 }
 
@@ -651,6 +659,8 @@ function TreePanel({
     const when = sessionWhenText(agent.firstSeenAt, agent.lastSeenAt, nowMs);
     return when === null ? [] : [{ agent, when }];
   });
+  const sourced = agentsWithSource(tree.agents);
+  const sourcesId = `tree-status-sources-${tree.sessionId}`;
   const whenOf = new Map(timed.map(({ agent, when }) => [agent.id, when]));
   const timesId = `tree-agent-times-${tree.sessionId}`;
   const sessionWhen = sessionWhenText(tree.startedAt, tree.lastActivityAt, nowMs);
@@ -663,6 +673,7 @@ function TreePanel({
   const describedBy = [
     chartDescribedBy,
     ...(inside.length > 0 ? [insideId] : []),
+    ...(sourced.length > 0 ? [sourcesId] : []),
     ...(named.length > 0 ? [namesId] : []),
     ...(timed.length > 0 ? [timesId] : []),
     ...(outcomes.length > 0 ? [outcomesId] : []),
@@ -768,14 +779,14 @@ function TreePanel({
           })}
           {layout.nodes.map((placed) => {
             const agent = placed.node;
-            const meta = statusMeta(agent.status);
+            const { meta, text: statusText } = statusWithSource(agent, nowMs);
             const cause = outcomeCauseText(agent.outcomeCause);
             const call = insideOf.get(agent.id);
             const when = whenOf.get(agent.id);
             return (
               <g key={agent.id} className={meta.className} data-testid={`tree-node-${agent.id}`}>
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
@@ -820,6 +831,14 @@ function TreePanel({
             ))}
           </ul>
         </div>
+      )}
+      {sourced.length > 0 && (
+        <StatusSourceList
+          agents={sourced}
+          nowMs={nowMs}
+          id={sourcesId}
+          testId="tree-status-sources"
+        />
       )}
       {named.length > 0 && (
         <details className="caveat-details" data-testid="tree-agent-names">
@@ -1225,7 +1244,6 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
                 </li>
               ),
               ...group.sessions.map((session) => {
-                const meta = statusMeta(session.status);
                 const when = sessionWhenText(session.startedAt, session.lastActivityAt, nowMs);
                 return (
                   <li key={session.id} className="session-item">
@@ -1241,9 +1259,7 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
                       <span className={session.projectSlug === null ? 'muted' : undefined}>
                         {projectLabel(session.projectSlug)}
                       </span>{' '}
-                      <span className={`session-status ${meta.className}`}>
-                        <span aria-hidden="true">{meta.symbol}</span> {meta.label}
-                      </span>{' '}
+                      <StatusChip served={session} nowMs={nowMs} />{' '}
                       <span className="muted">
                         {session.agentCount} agent{session.agentCount === 1 ? '' : 's'} ·{' '}
                         {formatUsd(session.totalCostUsd)}

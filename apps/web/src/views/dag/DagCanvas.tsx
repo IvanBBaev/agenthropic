@@ -51,8 +51,8 @@ import {
   zoomLabel,
   zoomStep,
 } from '../layout/viewport';
-import { edgeProvenance } from '../provenance';
-import { statusMeta } from '../status';
+import { edgeProvenance, statusWithSource } from '../provenance';
+import { agentsWithSource, StatusSourceList } from '../StatusSource';
 import { unpricedTitleSuffix } from '../unpriced';
 import { runningIds, type DagPicture, type FoldBadge } from './picture';
 
@@ -124,6 +124,8 @@ export interface DagCanvasProps {
   readonly describedBy: string;
   /** Appended to every node's hover text once the read is aged; empty before. */
   readonly asOf: string;
+  /** The clock the day of a status source is worded against. */
+  readonly nowMs: number;
 }
 
 export function DagCanvas({
@@ -136,6 +138,7 @@ export function DagCanvas({
   onScaleChange,
   describedBy,
   asOf,
+  nowMs,
 }: DagCanvasProps) {
   const { layout } = picture;
   const boxRef = useRef<HTMLDivElement>(null);
@@ -247,6 +250,7 @@ export function DagCanvas({
 
   const canFold = new Set(picture.foldTargets.map((agent) => agent.id));
   const titles = sessionTitles(dag);
+  const sourced = agentsWithSource(dag.nodes);
   const nothingToFold = graph.foldable.length === 0;
 
   return (
@@ -370,6 +374,14 @@ export function DagCanvas({
           </ul>
         </details>
       )}
+      {sourced.length > 0 && (
+        <StatusSourceList
+          agents={sourced}
+          nowMs={nowMs}
+          id="dag-status-sources"
+          testId="dag-status-source-list"
+        />
+      )}
       <div
         ref={boxRef}
         className="chart-scroll chart-zoom"
@@ -410,7 +422,7 @@ export function DagCanvas({
           })}
           {layout.nodes.map((placed) => {
             const agent = placed.node;
-            const meta = statusMeta(agent.status);
+            const { meta, text: statusText } = statusWithSource(agent, nowMs);
             const foldable = canFold.has(agent.id);
             const isFolded = foldable && folded.has(agent.id);
             const badge = picture.badges.get(agent.id);
@@ -426,7 +438,7 @@ export function DagCanvas({
                 onClick={foldable ? () => toggle(agent.id) : undefined}
               >
                 <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${title === null ? '' : ` "${title}"`} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
+                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${title === null ? '' : ` "${title}"`} - ${statusText} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
                 </title>
                 {foldable && <circle className="node-hit" cx={placed.x} cy={placed.y} r={14} />}
                 {isFolded && (

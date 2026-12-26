@@ -11,6 +11,9 @@
         "synthetic-model-b"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-19T11:00:12.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-19T11:00:01.000Z",
@@ -29,6 +32,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-17T13:55:04.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": "33333333-4444-4555-8666-777777777777",
       "firstSeenAt": "2026-01-17T13:55:00.000Z",
@@ -47,6 +53,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-16T09:00:04.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-16T09:00:00.000Z",
@@ -65,6 +74,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T15:00:13.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-22T15:00:00.000Z",
@@ -83,6 +95,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T15:00:14.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-22T15:00:01.000Z",
@@ -101,6 +116,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-20T10:00:08.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-20T10:00:00.000Z",
@@ -119,6 +137,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-15T10:00:05.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-15T10:00:00.000Z",
@@ -137,6 +158,9 @@
         "synthetic-model-a"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-21T09:00:04.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-21T09:00:00.000Z",
@@ -155,6 +179,9 @@
         "synthetic-model-b"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-16T09:00:08.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": "22222222-3333-4444-8555-666666666666",
       "firstSeenAt": "2026-01-16T09:00:05.001Z",
@@ -173,6 +200,9 @@
         "synthetic-model-b"
       ],
       "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-16T09:00:08.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": "22222222-3333-4444-8555-666666666666",
       "firstSeenAt": "2026-01-16T09:00:05.003Z",

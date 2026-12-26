@@ -69,6 +69,39 @@ export const AgentStatusSchema = Type.Union([
 
 export type AgentStatus = Static<typeof AgentStatusSchema>;
 
+/**
+ * Which evidence the stored status rests on (ST-1). Mirrors the migration-40
+ * CHECK on `agents.status_source` and `sessions.status_source`:
+ *
+ * - `hook`: a Stop or SubagentStop hook the server received.
+ * - `sidecar`: the finished flag in the agent's sidecar file.
+ * - `parent_transcript`: the parent's record of how the spawn ended.
+ * - `own_transcript`: the agent's own records.
+ * - `watchdog`: no evidence arrived for too long, so the status is `unknown`.
+ */
+export const StatusSourceSchema = Type.Union([
+  Type.Literal('hook'),
+  Type.Literal('sidecar'),
+  Type.Literal('parent_transcript'),
+  Type.Literal('own_transcript'),
+  Type.Literal('watchdog'),
+]);
+
+export type StatusSource = Static<typeof StatusSourceSchema>;
+
+/**
+ * How a finished agent ended (ST-1), mirroring the migration-40 CHECK on
+ * `agents.ended_as`. A killed agent has status `completed`, so this is the only
+ * field that tells it from one that finished its work.
+ */
+export const AgentEndedAsSchema = Type.Union([
+  Type.Literal('completed'),
+  Type.Literal('failed'),
+  Type.Literal('killed'),
+]);
+
+export type AgentEndedAs = Static<typeof AgentEndedAsSchema>;
+
 export const AgentTypeSchema = Type.Union([Type.Literal('main'), Type.Literal('subagent')]);
 
 export type AgentType = Static<typeof AgentTypeSchema>;

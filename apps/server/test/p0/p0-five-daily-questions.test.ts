@@ -131,6 +131,12 @@ const ERROR_SESSION = 'a9c0de00-1111-4222-8333-444444444444';
 const SWEEP_AT_MS = Date.parse('2026-04-02T00:00:30.000Z');
 const SWEEP_THRESHOLD_MS = 60_000;
 
+/**
+ * When the two hooks below arrive. Fixed, because the instant a status rests on
+ * is served since ST-1, and the recordings must not change with the clock.
+ */
+const HOOK_RECEIVED_AT = '2026-04-02T00:00:40.000Z';
+
 /** Every endpoint an answer below is read from, plus the hook receiver. */
 const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/sessions' },
@@ -524,8 +530,9 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
     });
     await registerHookRoutes(app, {
       eventStore: new SqliteEventStore(db),
+      now: () => new Date(HOOK_RECEIVED_AT),
       applyStatus: (hookName, payload) => {
-        applyHookLiveness(db, hookName, payload);
+        applyHookLiveness(db, hookName, payload, HOOK_RECEIVED_AT);
       },
     });
     await app.ready();

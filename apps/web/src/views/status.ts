@@ -6,7 +6,7 @@
  * - every status pairs its symbol + word (the shell legend vocabulary) with
  * the color class.
  */
-import type { AgentStatus } from '../dto';
+import type { AgentEndedAs, AgentStatus } from '../dto';
 import { quoteRawValue } from '../format';
 
 /** Every persisted status, in board display order. */
@@ -36,6 +36,19 @@ export const STATUS_META: Readonly<Record<AgentStatus, StatusMeta>> = {
   error: { symbol: '✕', label: 'error', className: 'status-error' },
   unknown: { symbol: '▲', label: 'unknown', className: 'status-unknown' },
 };
+
+/**
+ * An agent that was killed. Its stored status is `completed`, because it is over
+ * and will not go on, so `done` with a tick would claim it finished its work.
+ * It gets its own word, symbol and class (ST-1).
+ */
+export const KILLED_META: StatusMeta = {
+  symbol: '■',
+  label: 'killed',
+  className: 'status-killed',
+};
+
+const KILLED: AgentEndedAs = 'killed';
 
 /**
  * A null persisted status is NOT the same honest state as 'unknown' (which
@@ -132,6 +145,15 @@ export function statusMeta(status: unknown): StatusMeta {
   if (status === null) return NULL_STATUS_META;
   if (isAgentStatus(status)) return STATUS_META[status];
   return typeof status === 'string' ? unrecognisedStatusMeta(status) : ABSENT_STATUS_META;
+}
+
+/**
+ * `statusMeta` for an agent, whose recorded ending can change the word: a
+ * `completed` agent that was killed reads `killed`. Any other status keeps its
+ * own word, whatever the ending field says.
+ */
+export function agentStatusMeta(status: unknown, endedAs: unknown): StatusMeta {
+  return status === 'completed' && endedAs === KILLED ? KILLED_META : statusMeta(status);
 }
 
 /**

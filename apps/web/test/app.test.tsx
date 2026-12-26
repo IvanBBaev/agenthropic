@@ -8,7 +8,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '../src/App';
-import { ABSENT_STATUS_META, ABSENT_STATUS_REASON, NO_FIGURE_META } from '../src/views/status';
+import {
+  ABSENT_STATUS_META,
+  ABSENT_STATUS_REASON,
+  KILLED_META,
+  NO_FIGURE_META,
+} from '../src/views/status';
 import {
   costSummary,
   deferred,
@@ -753,6 +758,8 @@ describe('shell with a stored token', () => {
     // borrowing.
     const legend = screen.getByLabelText('uncertainty legend');
     expect(legend.textContent).toContain(`${NO_FIGURE_META.symbol} ${NO_FIGURE_META.label}`);
+    // ST-1: a killed agent is stored as completed, so its glyph needs a line too.
+    expect(legend.textContent).toContain(`${KILLED_META.symbol} ${KILLED_META.label}`);
     expect(legend.textContent).toContain('observed');
     expect(legend.textContent).toContain('inferred');
     expect(legend.textContent).toContain('unpriced');

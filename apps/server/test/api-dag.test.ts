@@ -44,6 +44,23 @@ describe('/api/dag/global (WP-U4)', () => {
     temp.cleanup();
   });
 
+  it('serves the status source and the ending of each node (ST-1)', async () => {
+    temp.db.exec(`
+      UPDATE agents SET status_source = 'sidecar', status_at = '2026-07-10T02:00:00Z',
+        ended_as = 'killed' WHERE id = 'g-sub1';
+    `);
+    const response = await app.inject({ method: 'GET', url: '/api/dag/global', headers: AUTH });
+    const { nodes } = response.json();
+    expect(nodes[3]).toMatchObject({
+      id: 'g-sub1',
+      status: 'completed',
+      statusSource: 'sidecar',
+      statusAt: '2026-07-10T02:00:00Z',
+      endedAs: 'killed',
+    });
+    expect(nodes[2]).toMatchObject({ statusSource: null, statusAt: null, endedAs: null });
+  });
+
   it('requires auth (401 without a token)', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/dag/global' });
     expect(response.statusCode).toBe(401);

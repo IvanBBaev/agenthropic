@@ -4,7 +4,7 @@
  * a data fact, never a UI reconstruction).
  */
 import { Type, type Static } from '@sinclair/typebox';
-import { nullable } from './common';
+import { nullable, StatusSourceSchema } from './common';
 import { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './graph';
 import { ModelCostSchema, SessionHonestyFields } from './cost';
 import { OpenToolCallSchema } from './open-calls';
@@ -63,6 +63,9 @@ export const SessionSummarySchema = Type.Object(
     title: SessionTitleSchema,
     projectSlug: nullable(Type.String()),
     status: nullable(Type.String()),
+    /** The evidence `status` rests on and its instant - see `AgentNodeSchema`. */
+    statusSource: nullable(StatusSourceSchema),
+    statusAt: nullable(Type.String()),
     startedAt: nullable(Type.String()),
     lastActivityAt: nullable(Type.String()),
     agentCount: Type.Integer({ minimum: 0 }),

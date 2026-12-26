@@ -16,6 +16,8 @@ export type {
   AgentDelegationSavingsDto,
   AgentNodeDto,
   AgentStatus,
+  AgentEndedAs,
+  StatusSource,
   AgentStatusChangedEvent,
   AgentToolDto,
   AgentToolsDto,

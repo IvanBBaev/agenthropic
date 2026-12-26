@@ -17,6 +17,7 @@ import {
   ABSENT_STATUS_REASON,
   AGENT_STATUSES,
   NO_FIGURE_META,
+  KILLED_META,
   NULL_STATUS_META,
   STATUS_META,
   UNRECOGNISED_STATUS_LABEL,
@@ -60,6 +61,7 @@ import { VIEWS } from './views/index';
  */
 const LEGEND_STATUSES = [
   ...AGENT_STATUSES.map((status) => `${STATUS_META[status].symbol} ${STATUS_META[status].label}`),
+  `${KILLED_META.symbol} ${KILLED_META.label}`,
   `${NULL_STATUS_META.symbol} ${NULL_STATUS_META.label}`,
   `${UNRECOGNISED_STATUS_SYMBOL} ${UNRECOGNISED_STATUS_LABEL} (the raw word in quotes, or "${ABSENT_STATUS_REASON}")`,
 ].join(' ');

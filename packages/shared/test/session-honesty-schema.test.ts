@@ -25,6 +25,8 @@ const summary: SessionSummaryDto = {
   title: null,
   projectSlug: null,
   status: null,
+  statusSource: null,
+  statusAt: null,
   startedAt: null,
   lastActivityAt: null,
   agentCount: 1,

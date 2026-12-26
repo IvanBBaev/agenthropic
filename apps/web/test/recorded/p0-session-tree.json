@@ -13,6 +13,9 @@
         "synthetic-model-a"
       ],
       "status": "waiting",
+      "statusSource": "hook",
+      "statusAt": "2026-04-02T00:00:40.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-04-02T00:00:00.000Z",
@@ -31,6 +34,9 @@
         "synthetic-model-a"
       ],
       "status": "working",
+      "statusSource": "own_transcript",
+      "statusAt": "2026-04-02T00:00:03.000Z",
+      "endedAs": null,
       "outcomeCause": null,
       "parentAgentId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "firstSeenAt": "2026-04-02T00:00:02.000Z",
@@ -49,6 +55,9 @@
         "synthetic-model-a"
       ],
       "status": "completed",
+      "statusSource": "hook",
+      "statusAt": "2026-04-02T00:00:40.000Z",
+      "endedAs": "completed",
       "outcomeCause": null,
       "parentAgentId": "d1d1a001",
       "firstSeenAt": "2026-04-02T00:00:04.000Z",

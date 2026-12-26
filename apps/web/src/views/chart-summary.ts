@@ -15,13 +15,13 @@ import { formatTokens, formatUsd } from '../format';
 import type { CostFlowLayout, FlowNode } from './layout/cost-flow';
 import { isPlaceableEdge } from './layout/layered';
 import { edgeProvenance, type EdgeProvenanceKind } from './provenance';
-import { statusMeta, UNRECOGNISED_STATUS_LABEL } from './status';
+import { agentStatusMeta, UNRECOGNISED_STATUS_LABEL } from './status';
 
 /** `n label` phrases in first-seen order, e.g. `2 working, 1 unknown`. */
 function tallyStatuses(agents: readonly AgentNodeDto[]): string {
   const counts = new Map<string, number>();
   for (const agent of agents) {
-    const label = statusMeta(agent.status).label;
+    const label = agentStatusMeta(agent.status, agent.endedAs).label;
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
   return [...counts].map(([label, count]) => `${String(count)} ${label}`).join(', ');

@@ -117,7 +117,8 @@
  *     forward: a string is safe to leave unchecked when it is only ever
  *     RENDERED, and is not when something COMPARES or BUCKETS on it.
  *
- *   - enum membership (`status`, `source`, `outcomeCause`) - the views already
+ *   - enum membership (`status`, `source`, `outcomeCause`, and since ST-1
+ *     `statusSource` and `endedAs`, see `provenance.ts`) - the views already
  *     funnel an unrecognised value into an explicit "unknown" bucket, which is
  *     rule 2 again;
  *

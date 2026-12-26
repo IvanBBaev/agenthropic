@@ -70,6 +70,8 @@ function sessionSummarySelect(idCount: number): string {
     s.title AS title,
     s.project_slug AS project_slug,
     s.status AS status,
+    s.status_source AS status_source,
+    s.status_at AS status_at,
     s.started_at AS started_at,
     s.last_activity_at AS last_activity_at,
     COALESCE(a.agent_count, 0) AS agent_count,
@@ -102,6 +104,8 @@ interface SessionSummaryRow {
   readonly title: string | null;
   readonly project_slug: string | null;
   readonly status: string | null;
+  readonly status_source: string | null;
+  readonly status_at: string | null;
   readonly started_at: string | null;
   readonly last_activity_at: string | null;
   readonly agent_count: number;
@@ -154,6 +158,8 @@ function toSessionSummary(row: SessionSummaryRow): SessionSummaryDto {
     title: row.title,
     projectSlug: row.project_slug,
     status: row.status,
+    statusSource: row.status_source as SessionSummaryDto['statusSource'],
+    statusAt: row.status_at,
     startedAt: row.started_at,
     lastActivityAt: row.last_activity_at,
     agentCount: row.agent_count,
@@ -358,6 +364,9 @@ export interface AgentNodeRow {
   readonly subagent_type: string | null;
   readonly description: string | null;
   readonly status: string | null;
+  readonly status_source: string | null;
+  readonly status_at: string | null;
+  readonly ended_as: string | null;
   readonly outcome_cause: string | null;
   readonly parent_agent_id: string | null;
   readonly first_seen_at: string | null;
@@ -386,6 +395,10 @@ export function toAgentNode(
     description: row.description,
     models: [...models],
     status: row.status as AgentNodeDto['status'],
+    // CHECK-constrained by migration 40; NULL is served as NULL, never guessed.
+    statusSource: row.status_source as AgentNodeDto['statusSource'],
+    statusAt: row.status_at,
+    endedAs: row.ended_as as AgentNodeDto['endedAs'],
     // Served as persisted. NULL is "no outcome was observed", not "succeeded",
     // and the six causes stay distinct - see AgentNodeSchema.
     outcomeCause: row.outcome_cause as AgentNodeDto['outcomeCause'],
@@ -506,7 +519,8 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
        SELECT
          ag.id AS id, ag.session_id AS session_id, ag.type AS type,
          ag.subagent_type AS subagent_type, ag.description AS description,
-         ag.status AS status,
+         ag.status AS status, ag.status_source AS status_source,
+         ag.status_at AS status_at, ag.ended_as AS ended_as,
          ag.outcome_cause AS outcome_cause,
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,

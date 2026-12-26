@@ -149,6 +149,41 @@ describe('session endpoints (WP-U3)', () => {
     expect(zeroLimit.statusCode).toBe(400);
   });
 
+  it('serves where a status comes from, and null for a row that holds none (ST-1)', async () => {
+    temp.db.exec(`
+      UPDATE sessions SET status_source = 'own_transcript', status_at = '2026-07-10T02:00:00Z'
+        WHERE id = 'session-a';
+      UPDATE agents SET status_source = 'parent_transcript', status_at = '2026-07-10T01:00:00Z',
+        ended_as = 'killed' WHERE id = 'a-sub1';
+      UPDATE agents SET status_source = 'watchdog' WHERE id = 'a-main';
+    `);
+    const get = async (url: string) =>
+      (await app.inject({ method: 'GET', url, headers: AUTH })).json();
+
+    const [sessionB, sessionA] = (await get('/api/sessions')).sessions;
+    const stored = { statusSource: 'own_transcript', statusAt: '2026-07-10T02:00:00Z' };
+    expect(sessionA).toMatchObject(stored);
+    expect(sessionB).toMatchObject({ statusSource: null, statusAt: null });
+    expect(await get('/api/sessions/session-a')).toMatchObject(stored);
+
+    const tree = await get('/api/sessions/session-a/tree');
+    const fields = new Map(
+      tree.agents.map((agent: Record<string, unknown>) => [
+        agent.id,
+        [agent.status, agent.statusSource, agent.statusAt, agent.endedAs],
+      ]),
+    );
+    expect(fields.get('a-sub1')).toEqual([
+      'completed',
+      'parent_transcript',
+      '2026-07-10T01:00:00Z',
+      'killed',
+    ]);
+    // A source without an instant keeps the instant null.
+    expect(fields.get('a-main')).toEqual(['working', 'watchdog', null, null]);
+    expect(fields.get('a-sub2')).toEqual([null, null, null, null]);
+  });
+
   it('narrows the list by exact status and an id/project search, counting only matches (UX-12)', async () => {
     temp.db.exec(`
       INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status) VALUES
