@@ -677,6 +677,23 @@ layout upgrade is separately deferred).
 > old way, and 4,600 by 4,740 px the new way. The session tree (§2) still uses the layered
 > layout alone, unwrapped.
 
+**Filters and search** (2026-12-26). The form at the top limits which agents are read: by a
+text in the agent's description, type or id, by status, by exact project, by exact session
+id (the sessions of the current picture are suggested, with their titles) and by the days
+of last activity. **Filter** applies it and **Clear filter** goes back to the default.
+
+- The default range is **Recent**: the 90 UTC days that end on the newest day with recorded
+  activity, not on today. **All time** reads the whole store and
+  **Custom days** takes a first day, a last day or both. The limit of 1000 agents applies
+  on top of any range.
+- The *Scope* line says what the server applied, the default range included, and how many
+  of the recorded agents that is. An agent with no recorded date is left out of every
+  range but All time.
+- **When an agent's parent does not match**, the agent is drawn without that edge, as if it
+  stood alone. It is not joined to another agent, because no such link is recorded. The
+  *Scope* line counts the edges that were left out and the agents drawn without their
+  parent. To see a whole tree, filter by its session and choose All time.
+
 **Moving around in it** (2026-12-22). The picture sits in a box that scrolls, with a row of
 controls above it:
 

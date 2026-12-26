@@ -302,7 +302,7 @@ column names the route that actually shipped.)*
 | `GET /sessions/:id/tree` | The session-scoped subagent tree (daily Q1/Q3/Q5) | Query over `orchestration_edges`, joined to `agents` | `WP-U3` — fixed path: "`GET /sessions/:id/tree` built from a query over `orchestration_edges` (proven, not reconstruction)" | `GET /api/sessions/:id/tree` — note the `/api` prefix |
 | Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset&status&q&project&from&to&sort` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
 | Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel&from&to&project` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows, optionally inside the summary's scope), `GET /api/cost/delegation-leakage?from&to&project` (subagent usage that ran on its parent's model - see below) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
-| Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
+| Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit&project&from&to&status&session&q&range` — returns nodes, edges, a `counts` block whose `truncated` flag the client must surface, and the `scope` it was limited to |
 | Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No raw-row endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows. *(Amended 2026-12-22: `GET /api/sessions/:id/throughput` serves one session's usage over time, split into four token kinds per agent - see below.)* |
 | Events _(planned shape)_ | Read access to normalized `events` (and, where exposed, `events_raw`) for a session/agent | `events`, `events_raw` | Implied by `WP-U2`'s Read API foundation over the projection; no dedicated WP names an events-listing endpoint explicitly | `GET /api/sessions/:id/events?limit&offset` (WP-D5). Serves the normalized `events` table only — `events_raw` is never exposed |
 
@@ -929,15 +929,48 @@ of the corpus) have none there. `scope` echoes what was applied. Its `undatedExc
 the agent usage with no timestamp that a day window leaves out; its dollars are always
 `0`, because usage with no date has no dated price, and all of it is in `unpricedTokens`.
 
-**`GET /api/dag/global`** → `{ nodes, edges, sessions, counts }`, where `counts` is
-`{ totalSessions, totalAgents, totalEdges, returnedAgents, returnedEdges, truncated }`.
+**`GET /api/dag/global`** → `{ nodes, edges, sessions, counts, scope }`, where `counts` is
+`{ totalSessions, totalAgents, totalEdges, edgesAcrossScope, returnedAgents, returnedEdges, truncated }`.
 Returned-versus-total is reported separately, and `truncated` flips when the node cap cut
 the response short — a client that renders the DAG without surfacing that flag is showing
-a partial graph as if it were the whole one. `totalEdges` is a count over the whole
-`orchestration_edges` table, which carries no foreign key: an edge naming an agent id with
+a partial graph as if it were the whole one. The totals are of the scope (below), before
+the node cap. `totalEdges` is a count over `orchestration_edges`, which carries no foreign key: an edge naming an agent id with
 no stored row is counted but can never be returned, so `returnedEdges` can fall short of
 `totalEdges` while `truncated` is `false`. The flag speaks only for the node cap; the edge
 gap is read from the two edge counts.
+
+*(Since 2026-12-26.)* The read can be limited, and every parameter is optional:
+
+| Parameter | Takes | Limits the agents to |
+|---|---|---|
+| `project` | An exact project slug | Those of the project's sessions |
+| `session` | An exact session id | Those of that session |
+| `status` | `working`, `waiting`, `completed`, `error` or `unknown` | Those with that status |
+| `q` | 1 to 256 characters | Those with the text in their description, type or id. ASCII letters match in either case; `%` and `_` are ordinary characters |
+| `from`, `to` | `YYYY-MM-DD` | Those last active on these UTC days, both included; either one may stand alone |
+| `range` | `recent` (default) or `all` | See the default range below. Cannot be combined with `from` or `to` |
+
+Filters combine with AND. A day the calendar does not have, a `from` after `to`, an
+unknown `status` or `range` and an empty value are a `400`. A project or session that is
+not recorded is an empty graph, not an error.
+
+**The default range.** With no `from`, `to` or `range`, the response covers the 90 UTC
+days that end on the newest day with activity among the agents the other filters select.
+It ends on recorded activity, not on today, so a project that has been quiet for a year
+still shows its last three months. **This changed the bare request**: before, it covered the
+whole store, which is now `range=all`. An agent with no recorded date is on no day, so any
+window leaves it out; when none of the selected agents has a date there is no window.
+
+`scope` echoes what was applied: `{ range, from, to, project, status, session, q,
+recordedAgents }`, with `range` `custom` when days were given and the default range's days
+filled in. `recordedAgents` is every agent in the store, so `totalAgents` below it means
+the scope left some out.
+
+**An agent whose parent is outside the scope** is returned, and its `parentAgentId` still
+names the recorded parent. The edge between them is not returned, because one of its ends
+is not in `nodes`. The parent is not added, and the agent is not attached to a grandparent
+that is in the scope, because no such edge is recorded. `edgesAcrossScope` counts the
+edges left out this way, on either end; they are not in `totalEdges`.
 
 `sessions` names the sessions the returned nodes belong to: one `{ id, title }` for each
 distinct `sessionId` in `nodes`, in node order. `title` is the same stored title that

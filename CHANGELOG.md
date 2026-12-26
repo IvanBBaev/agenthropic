@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the Sessions view. The hover text has the id and the whole title. The same links are a
   list above the picture, for a reader who cannot click it. `/api/dag/global` gains
   `sessions`, one `{ id, title }` for each session the returned nodes belong to.
+- **Global DAG: filters, search and a default range.** The DAG has a filter form: agent
+  description, type or id, status, project, session and days of last activity.
+  `/api/dag/global` takes the same as `q`, `status`, `project`, `session`, `from` and `to`,
+  and returns `scope`, what it applied, and `counts.edgesAcrossScope`. **With no range
+  asked it now covers the 90 days up to the newest activity, not the whole store**;
+  `range=all`, or All time in the form, brings that back. An agent whose parent is filtered
+  out is drawn without that edge and is never attached to another agent; the page says how
+  many edges and parents are missing.
 - **Agent names and models.** A subagent is now named by the short description its
   spawner gave it (read from the `agent-<hex>.meta.json` sidecar) instead of by its type
   alone, so several agents of one type in a session can be told apart: under the node in
