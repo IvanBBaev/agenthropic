@@ -469,16 +469,16 @@ The DESIGN §4 schema quoted above sketched a four-value `CHECK` constraint; **a
 | `unknown` | Watchdog-assigned: the agent's stop evidence never arrived within the window. A visible, honest state — never hidden, never mapped onto `working`. | Migration 4 (as built); roadmap Phase 3 |
 
 *(As built, the table above describes the vocabulary; who may speak each word is the part
-worth knowing. Ingest asserts `'working'` — or `'error'` when the transcript itself records a
-`terminated_early` outcome cause (migration 17) — because reading a transcript otherwise
-proves activity and never termination. `'waiting'` comes from the `Stop` hook and means
-"the main agent is idle right now" — `Stop` fires at the end of every turn, so reading it
-as an ending would be a lie. `'completed'` comes only from `SubagentStop`. `'unknown'`
-comes only from the watchdog. The consequence, stated rather than hidden: **with no hooks
-installed nothing ever reports `'completed'`** — agents go `'working'` → `'unknown'`, which
-is the honest reading of the evidence available. Observed terminals are sticky; an inferred
-state reverts only when the JSONL timestamps strictly advance. Full lifecycle:
-[hook ingestion](../architecture/hooks.md).)*
+worth knowing. Ingest asserts `'working'`, because a transcript that stopped growing proves
+activity and never termination, unless a file states an ending: then it stores `'completed'`
+or `'error'` (migration 40). `'waiting'` means "the main agent is idle right now". It comes
+from the `Stop` hook, which fires at the end of every turn, or from a transcript whose last
+main-agent message ended the turn. `'completed'` also comes from the `SubagentStop` hook.
+`'unknown'` comes only from the watchdog. An agent whose ending neither a hook nor a file
+states goes `'working'` → `'unknown'`. Each status is stored with the instant of its
+evidence and the later instant wins, so activity after an ending reads as a resumed agent.
+Full lifecycle: [hook ingestion](../architecture/hooks.md) and
+[ingest & reconciliation](../architecture/ingest-reconciliation.md).)*
 
 > **Open item — the `unknown` status.** *(Resolved as built — kept for the record.)* The
 > roadmap and the underlying build plan describe

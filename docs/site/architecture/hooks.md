@@ -333,14 +333,17 @@ an inference. The remaining five causes (`user_interrupt`, `concurrency_limit`,
 `permission_failed`, `dispatch_unavailable`, `unclassified`) are stored and never promoted,
 which keeps the bucket narrow; before migration 17 the `'error'` status had no producer
 anywhere in `src/`, so an operator reading zero errors was reading a bucket structurally
-incapable of being non-empty. `'completed'` still has no ingest-side producer at all, so the
-paragraph below - with no hooks installed, nothing ever reports `'completed'` - remains
-exactly true.
+incapable of being non-empty.
 
-This is the piece of the design that most needs stating plainly rather than hiding:
-**with no hooks installed, nothing ever reports `'completed'`.** Agents go `'working'` →
-`'unknown'`. That is not a defect to be papered over; it is the honest reading of the
-evidence the system actually has, and it is why `'unknown'` is a first-class status in
+**AMENDED 2026-12-26 (migration 40).** Ingest now also stores `'completed'`, when a file
+*states* that the run ended: the agent's sidecar, its parent's transcript or its own. It
+stores `'waiting'` for a main agent whose last message ended the turn. So **with no hooks
+installed, a subagent whose ending is recorded is still reported as `'completed'`**. The
+sources and the order between them are in
+[ingest & reconciliation](ingest-reconciliation.md).
+
+An agent for which no file states an ending still goes `'working'` → `'unknown'`. That is
+the honest reading of the evidence, and it is why `'unknown'` is a first-class status in
 the `CHECK` constraint rather than a `NULL` or a softened `'completed'`. `'unknown'` is
 rendered as `'unknown'` in the UI, never as anything friendlier.
 
@@ -350,22 +353,22 @@ primitive: a hook can move the `status` of a row **the parser already created**,
 nothing else — it cannot create an agent, delete one, re-parent one, add an edge, or
 touch token usage. A hook naming an agent this server has never parsed is stored as raw
 liveness and changes no row at all. The transcript remains the sole structural authority;
-hooks only ever answer the one question the transcript structurally cannot.
+hooks only ever say that a run or a turn ended.
 
 One more refusal belongs to that rule, added 2026-09. The main agent's id **is** the session
 uuid, so a `SubagentStop` whose resolved agent id equals the session id is naming the main
 agent - and a subagent-stop can never speak for the main agent. `resolveHookStatusTarget`
 returns `null` for that delivery: it is stored as raw liveness and moves no row, because
-accepting it would stamp a sticky `'completed'` on the main agent and mirror it onto the
+accepting it would stamp a false `'completed'` on the main agent and mirror it onto the
 session. The same refusal covers the `M-13` replay path, which resolves stored payloads
 through the same function; the replay still calls `mirrorMainAgentStatus` afterwards, where
 it is a guarded no-op for a subagent target, kept deliberately so the live and replay paths
 cannot drift apart.
 
-Two details keep that rule from quietly costing accuracy. Terminals are **sticky**: the
-upserts refuse to resurrect an observed terminal as `'working'` just because the same
-transcript bytes were re-read, and only revert an *inferred* state when the JSONL
-timestamps strictly advance. And a subagent that starts and finishes inside a single poll
+Two details keep that rule from quietly costing accuracy. Every status is
+stored with the instant of its evidence, and the later instant wins: re-reading the same
+transcript bytes never turns an ending back into `'working'`, while activity after the
+ending does, because the agent was resumed. And a subagent that starts and finishes inside a single poll
 interval fires its `SubagentStop` *before* ingest has ever parsed its transcript — CD-1
 correctly makes that delivery change no row, which without a second step would lose the
 verdict forever and leave the watchdog to age a genuinely-completed agent to `'unknown'`.

@@ -659,7 +659,7 @@ disagree or arrive out of order, which one wins, per field":
 |---|---|---|
 | Token counts (final) | **JSONL, always** | Ground-truth invariant — never inferred, never hook-estimated (DESIGN §3; concept-analysis-v2 §5). |
 | Interim liveness ("working"/"waiting") | Hooks | Only hooks fire sub-second; JSONL is not live. |
-| Final session/agent state | JSONL | The durable record of what actually happened, once available. *(As built: JSONL proves **activity**, never **termination** — see the status lifecycle below.)* |
+| Final session/agent state | JSONL | The durable record of what actually happened, once available. *(As built: a file that stopped growing proves **activity**, never **termination**; an ending is read only from a record that states it — see the status lifecycle below.)* |
 | `token_usage.agent_id` | Deterministic backfill | May be `NULL` at first write (a token row can arrive before the owning agent is known) — resolved once the agent is known, never guessed (CD-3). |
 
 `WP-IN9` implements the backfill side of this: **"Reconciliation precedence + deterministic
@@ -693,53 +693,66 @@ can never appear falsely alive forever; it can only ever fail toward visible unc
 
 ### 8.1 The status lifecycle, as built
 
-The precedence table's "final session/agent state → JSONL" row needed one correction the
-design did not anticipate. **A transcript proves that activity happened; it never proves that
-it stopped.** `ParsedAgent.endedAt` is the timestamp of the *last record seen so far* — a file
-that has stopped growing is indistinguishable from one whose next line has not been flushed
-yet. Deriving `completed` from it marked every agent finished the first time its transcript
-was read, while the agent was still running. Ingest therefore asserts exactly one status:
+*Rewritten 2026-12-26 (migration 40). Before it, ingest asserted only `working`, plus
+`error` for one recorded cause, so nothing reported `completed` without hooks.*
 
-| Status | Written by | On what evidence |
+**A transcript that stopped growing never proves that the agent stopped.**
+`ParsedAgent.endedAt` is the timestamp of the *last record seen so far*, and a finished file
+looks the same as one whose next line has not been flushed yet. No ending is ever read from
+silence. What a transcript can do is *state* an ending, in a record written when the run
+ended. The parser collects those records per agent (`resolveAgentRuns` in
+`packages/core/src/parser/agent-outcome.ts`), and each status is stored with its source and
+the instant of its evidence:
+
+| Evidence | Stored source | Status |
 |---|---|---|
-| `working` | ingest (`ingest-session.ts`) | A transcript was read — activity, and nothing more. |
-| `waiting` | `Stop` hook | The main agent finished a turn and is idle. `Stop` fires **per turn**, not at session end (see `hooks/README.md`), so it can never mean `completed`. |
-| `completed` | `SubagentStop` hook | An identified subagent terminated. The only observation of an ending the system has. |
-| `error` | — | Reserved. v1 never guesses it. |
-| `unknown` | the watchdog | No activity for `DASHBOARD_WATCHDOG_MINUTES`. |
+| `SubagentStop` hook | `hook` | `completed` |
+| `Stop` hook. It fires **per turn**, not at session end (see `hooks/README.md`) | `hook` | `waiting` |
+| `finished: true` in the `agent-<hex>.meta.json` sidecar. The flag has no timestamp, so it is placed at the agent's last message, and counts only when that message is finished (`end_turn` or `stop_sequence`) | `sidecar` | `completed` |
+| A `task_status` attachment for a `local_agent`, or a task notification that Claude Code itself wrote into the parent transcript, as a message or, while the parent is busy, as a `queued_command` attachment | `parent_transcript` | `completed`; `failed` gives `error`; `killed` or `stopped` gives `completed` |
+| The result of a synchronous `Agent` call | `parent_transcript` | `completed` |
+| A spawn result that says the agent was terminated early by an API error | `parent_transcript` | `error` |
+| An answered `SubagentHandback` call with no further work after it. Its result is in the subagent's own transcript | `own_transcript` | `completed` |
+| The main agent's last message is an `end_turn` | `own_transcript` | `waiting`, as a `Stop` hook gives it |
+| Any other activity | `own_transcript` | `working` |
+| No activity for `DASHBOARD_WATCHDOG_MINUTES` | `watchdog` | `unknown` |
 
-**AMENDED 2026-09-23 (J-7).** Two rows of the table above are stale. `error` is no longer
-reserved. Migration 17 added `agents.outcome_cause`, and ingest now promotes an agent to
-`error` when the transcript's terminal record *states* the one cause that cannot be read as
-anything but a failure: `terminated_early` ("Agent terminated early due to an API error").
-The other five causes are recorded in the column and deliberately never promoted -
-`user_interrupt` is a human pressing stop, `concurrency_limit` / `permission_failed` /
-`dispatch_unavailable` describe a spawn that was refused so no agent ever ran, and
-`unclassified` is unrecognised error text that is likelier benign than fatal. This does not
-weaken the sentence above the table: ingest still never derives a terminal from silence or
-from `endedAt`. What the original text missed is that a transcript can *state* an ending as
-well as evidence activity, and a stated failure is an observation rather than an inference.
-`completed` still has no ingest-side producer, so the consequence stated below is unchanged.
-The `working` row's attribution is also stale: `LIVENESS_STATUS` and the promotion rule live
-in `apps/server/src/ingest/normalize-session.ts`; `ingest-session.ts` writes the projection
-the normalizer produced. See [`glossary.md`](glossary.md) for the outcome cause and
-[`data-model.md`](data-model.md) for the column and its `CHECK`.
+Five readings are deliberately not made:
 
-**Consequence, stated rather than hidden: with no hooks installed, nothing ever reports
-`completed`.** Agents go `working` → `unknown`. That is the honest reading of the evidence
-available, and `unknown` is displayed as `unknown` — never softened into something friendlier.
+- `stop_reason` alone is never a failure, and in a subagent it is not an ending either.
+- A killed run is not an error: somebody stopped it. Its status is `completed`, and
+  `agents.ended_as` keeps `killed`.
+- A `user_interrupt` result says that the caller stopped waiting, not that the agent ended.
+  It is kept in `outcome_cause` and sets no status. A refused spawn ran no agent, so none
+  failed.
+- A notification counts only when the record says Claude Code wrote it: `origin.kind` on a
+  message, `commandMode` on a queued one. The same text quoted in a prompt is ignored.
+- The `[Request interrupted by user]` record that closes a stopped subagent's transcript is
+  not activity. It is written just after the parent's notice and would otherwise undo it.
 
-Precedence between the three writers is one rule, enforced in SQL inside the upsert
-(`db/agents.ts`, mirrored in `db/sessions.ts`):
+**Precedence.** Hooks, transcripts and the watchdog arrive in any order, so the order of
+arrival decides nothing. The rule is one SQL condition used by both upserts
+(`apps/server/src/db/status-evidence.ts`), and it compares instants:
 
-1. **Observed terminals are sticky.** Once `completed` or `error`, no later ingest downgrades it.
-2. **Inferred states yield to fresh evidence.** `working`/`waiting`/`unknown` are replaced only
-   when the incoming activity anchor (`last_seen_at` / `last_activity_at`) **strictly advances** —
-   this is the concrete answer to OPEN-2's "unknown → revert" blank.
-3. **An unchanged replay changes nothing.** Rule 2 makes re-reading an untouched transcript a
-   no-op on `status`, which is what keeps the P0 byte-identical double-replay proof green while
-   status itself is time-sensitive. All wall-clock dependence lives behind the watchdog's
-   injected clock; the ingest path stays clock-free.
+1. **Later evidence wins, whatever it says.** Agents are resumed, so activity after an
+   ending makes that ending old news. This also holds for an ending a hook observed.
+2. **At the same instant an ending beats activity**, and never the other way round.
+3. **Any recorded ending replaces the watchdog's `unknown`**, whatever its instant. Activity
+   replaces it only when it is later than the start of the silence.
+4. **Of two endings the later stands.** At one instant the stored one stands. When
+   one parse finds several at one instant, `failed` ranks above `killed` and `killed` above
+   `completed`.
+5. **An unchanged replay changes nothing.** The parse path never reads the wall clock.
+
+The watchdog sweeps only agents without a recorded ending, so `completed` and `error` never
+age to `unknown`. With no hooks installed, a subagent that ended is therefore still reported
+as ended. An agent for which no file states an ending goes `working` → `unknown`, and that is
+displayed as `unknown`.
+
+Two known limits. A resumed agent whose sidecar still says `finished: true` reads as
+`completed` between two turns of the new run, because the flag has no instant of its own to
+compare. And a `SubagentStop` received after a failure record is the later evidence, so the
+hook's `completed` stands over the `error`.
 
 Hooks stay within CD-1: the status applier is UPDATE-only by construction (`applyAgentStatus`),
 so a hook can move the `status` column of a row the parser already created and nothing else —
@@ -750,7 +763,7 @@ Since 2026-09 the hook resolver (`resolveHookStatusTarget` in
 `apps/server/src/hooks/liveness-status.ts`) refuses one further delivery: a `SubagentStop` whose resolved
 agent id is the **session** id. The main agent's id is the session uuid, so such a firing
 names the main agent, which a subagent-stop cannot speak for; it is stored as liveness and
-changes no row rather than stamping a sticky `completed` on the main agent and mirroring it
+changes no row rather than stamping a false `completed` on the main agent and mirroring it
 onto the session. The stored-payload replay resolves through the same function and therefore
 inherits the refusal.
 

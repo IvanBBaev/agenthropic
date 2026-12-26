@@ -44,7 +44,7 @@ constraint, and invariant named in the tables is sourced.
 | `events_raw` | Substrate | **Built** (migration 1) | Immutable, idempotency-keyed landing zone — as built, for **hook deliveries only** (JSONL never lands here) | CD-2, CD-4, `WP-D4` |
 | `events` | Normalized | **Built** (migration 3) | As built: the **hook liveness timeline** — identifiers only, FK-linked to `events_raw`, written in the same transaction | CD-4, `WP-D5` |
 | `sessions` | Projection | **Built** (migration 2) | One row per Claude Code session | `WP-D6` |
-| `agents` | Projection | **Built** (migration 4; `outcome_cause` added by 17) | Self-referential subagent tree — a data fact, not a UI reconstruction; as built the `status` CHECK carries **five** values incl. `'unknown'`, and a nullable six-value `outcome_cause` says *why* an agent ended | DESIGN §4, `WP-D6`, `WP-U13` |
+| `agents` | Projection | **Built** (migration 4; `outcome_cause` added by 17, `status_source`, `status_at` and `ended_as` by 40) | Self-referential subagent tree — a data fact, not a UI reconstruction; as built the `status` CHECK carries **five** values incl. `'unknown'`, and a nullable six-value `outcome_cause` says *why* an agent ended | DESIGN §4, `WP-D6`, `WP-U13` |
 | `orchestration_edges` | Projection (moat) | **Built** (migration 5; rebuilt by migration 13, indexed by 12) | Persisted, per-instance parent→child edges; the source every tree/DAG view queries; as built derived from JSONL via **five** provenance-tagged join paths | DESIGN §4/§6, CD-4, `WP-D7`, `WP-IN8` |
 | `token_usage` | Projection | **Built** (migration 6; attribution repaired by 8, indexed by 10, `occurred_at` canonicalized and guarded by 15) | Ground-truth token rows — as built one row per `(message_id, bucket)` over five priced buckets; never pruned | DESIGN §4, CD-3/CD-4, `WP-D8` |
 | `token_usage_rollup` | Derived (work already done) | **Built** (migration 16) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, rate_effective_from)` — tokens and the resolved pricing row, never dollars — kept exact by triggers on both `token_usage` and `model_pricing`; the table `GET /api/cost/summary` reads; equal to a direct grouped scan by construction and pinned to it by an equivalence suite | review M-19, `WP-U4` |
@@ -126,6 +126,7 @@ leaves the schema byte-identical.
 | 37 | `model-pricing-opus-5-6-sonnet-5-6` | Ten explicit rate rows: `claude-opus-5-6`, a model id the real corpus showed as unpriced, and `claude-sonnet-5-6` from the same page before its first use (2026-12-24); the same rule for a rate an operator already set |
 | 38 | `long-prompt-rates` | The second price tier of a model whose long prompts cost more (`claude-haiku-5-5`, over 100,000 tokens): `model_pricing.usd_per_mtok_long`, `token_usage.long_prompt`, `long_tokens` on both usage rollups and the matching pair on `pricing_audit`, plus ten triggers rewritten to maintain them |
 | 39 | `ledger-delete-clock` | `ingest_clock.deletes`, moved by one `AFTER DELETE` trigger on each of `sessions`, `agents`, `token_usage` and `orchestration_edges`. A delete stamps no `ingest_seq`, so this counter is what tells the read caches that rows are gone, whichever connection removed them |
+| 40 | `status-evidence` | `status_source` (CHECK: `hook`, `sidecar`, `parent_transcript`, `own_transcript`, `watchdog`) and `status_at` on `agents` and on `sessions`, all nullable: which evidence a status came from and the instant that evidence is about. `ended_as` on `agents` only (CHECK: `completed`, `failed`, `killed`): what ended the run |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -526,6 +527,31 @@ keeps a stored description over an incoming `NULL`, like `outcome_cause` and
 sidecar is written once at spawn, so there is no "the description was removed" for a
 `NULL` to mean. Like `sessions.title`, the column is not in migration 22's `ingest_seq`
 trigger.
+
+**Amended 2026-12-26 (migration 40).** A status now carries its evidence, on `agents` and
+on `sessions`:
+
+```sql
+status_source TEXT CHECK (status_source IS NULL OR status_source IN
+  ('hook', 'sidecar', 'parent_transcript', 'own_transcript', 'watchdog')),
+status_at     TEXT
+-- agents only
+ended_as      TEXT CHECK (ended_as IS NULL OR ended_as IN ('completed', 'failed', 'killed'))
+```
+
+`status_source` is the producer the stored status came from. `status_at` is the instant the
+evidence is *about*, not the instant it was read: a transcript record's own timestamp, the
+time a hook was received, or, for the watchdog, the last activity its silence is measured
+from. Both are `NULL` on a row that has not been written since the migration. A source with
+a `NULL` instant is legal: the watchdog also marks an agent that has no readable stamp.
+`ended_as` says what ended the run, and is `NULL` while the status is not an ending. It exists
+because a killed run has the status `completed`: the column is the only place that tells the
+two apart. A main agent has no recorded ending of its own, so `sessions` has no such column.
+`status`, `status_source`, `status_at` and `ended_as` are always written together, and a
+session carries the first three values of its main agent. The columns hold no text from a transcript. Like
+`description`, they are not in migration 22's `ingest_seq` triggers. No API response carries
+them yet. The rule that picks between two pieces of evidence is in
+[ingest and reconciliation](ingest-reconciliation.md#81-the-status-lifecycle-as-built).
 
 **The model an agent ran on is deliberately not a column.** The sidecar has a `model` key,
 but it holds the alias the spawner *requested* (`opus`, `inherit`, a full id) and only on

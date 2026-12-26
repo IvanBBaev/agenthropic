@@ -152,9 +152,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   id, title or project and filtered by session status and exact project. "Show more
   sessions" takes it from 50 rows to at most 200. Live updates keep the filter and the row
   count, and a session that no longer matches leaves the list.
+- **Status from transcript evidence.** An agent's ending is now read from the files Claude
+  Code writes and not only from hooks: the `finished` flag of its sidecar, the records its
+  parent's transcript keeps about it, and its own hand-back. A subagent that ended is
+  reported as `completed` or `error` without any hook installed, and a main agent whose
+  last message ended its turn as `waiting`. Evidence is ordered by its instant, so a
+  resumed agent reads as working again after an earlier ending. Migration 40 stores the
+  source of each status, the instant of its evidence and what ended the agent (completed,
+  failed or killed); no API field carries them yet.
 
 ### Changed
 
+- **Replay checkpoint revision 11.** The first start after the upgrade re-reads the corpus
+  once, so that finished sessions get their recorded endings. Agents that failed in the past
+  become `error` in that pass. An armed alert rule on `error` fires for each such agent last
+  seen since the rule was armed.
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice
   one per session - set in rows, the most recently active first, and a layer of more than
   ten agents wraps onto further rows. Before, the whole read was one layered picture, with
