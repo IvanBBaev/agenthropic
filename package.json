@@ -35,6 +35,7 @@
   "scripts": {
     "start": "node scripts/check-node-version.mjs && pnpm --filter @agenthropic/web build && pnpm --filter @agenthropic/server start",
     "hooks:install": "node hooks/install.mjs",
+    "cli": "node scripts/check-node-version.mjs && pnpm --silent --dir apps/server exec tsx bin/cli.ts",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
