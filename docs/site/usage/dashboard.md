@@ -597,6 +597,11 @@ controls above it:
   draws the whole read again. The same toggles are listed as buttons under *Fold or unfold
   one agent*, because the picture is an image to assistive technology and a click on it
   cannot be the only way.
+- **Open a session** — the label under an agent is the title of its session, cut to 20
+  characters, or the short session id when no title is recorded. Click it to open that
+  session in the Sessions view; the hover text has the id and the whole title. *Open a
+  session of this read* lists the same links outside the picture, including the sessions
+  of agents that are folded away.
 
 A fold changes what is drawn, never what is counted. The folded agent carries a ring and
 the number it hides — `+12`, or `+12 (2 running)` — and a note above the picture gives the

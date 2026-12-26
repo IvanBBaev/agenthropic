@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cost summary's top sessions and the changed-session rows. It is stored by migration
   31 after the label storage rule: credential shapes masked, one line, at most 120
   characters. The first start after the upgrade re-reads the whole corpus once.
+- **Global DAG: links to the sessions.** The label under an agent is now the title of its
+  session, or the short session id when no title is recorded, and it opens that session in
+  the Sessions view. The hover text has the id and the whole title. The same links are a
+  list above the picture, for a reader who cannot click it. `/api/dag/global` gains
+  `sessions`, one `{ id, title }` for each session the returned nodes belong to.
 - **Agent names and models.** A subagent is now named by the short description its
   spawner gave it (read from the `agent-<hex>.meta.json` sidecar) instead of by its type
   alone, so several agents of one type in a session can be told apart: under the node in

@@ -833,7 +833,7 @@ of the corpus) have none there. `scope` echoes what was applied. Its `undatedExc
 the agent usage with no timestamp that a day window leaves out; its dollars are always
 `0`, because usage with no date has no dated price, and all of it is in `unpricedTokens`.
 
-**`GET /api/dag/global`** → `{ nodes, edges, counts }`, where `counts` is
+**`GET /api/dag/global`** → `{ nodes, edges, sessions, counts }`, where `counts` is
 `{ totalSessions, totalAgents, totalEdges, returnedAgents, returnedEdges, truncated }`.
 Returned-versus-total is reported separately, and `truncated` flips when the node cap cut
 the response short — a client that renders the DAG without surfacing that flag is showing
@@ -842,6 +842,10 @@ a partial graph as if it were the whole one. `totalEdges` is a count over the wh
 no stored row is counted but can never be returned, so `returnedEdges` can fall short of
 `totalEdges` while `truncated` is `false`. The flag speaks only for the node cap; the edge
 gap is read from the two edge counts.
+
+`sessions` names the sessions the returned nodes belong to: one `{ id, title }` for each
+distinct `sessionId` in `nodes`, in node order. `title` is the same stored title that
+`/api/sessions` serves, and is `null` when none is recorded.
 
 Each node carries the same fields as a session-tree node - `id`, `sessionId`, `type`,
 `subagentType`, `description`, `models`, `status`, `outcomeCause`, `parentAgentId`,
