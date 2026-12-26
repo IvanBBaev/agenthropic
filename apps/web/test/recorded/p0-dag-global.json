@@ -163,6 +163,24 @@
       "unpricedTokens": 0
     },
     {
+      "id": "a9c0de00-1111-4222-8333-444444444444",
+      "sessionId": "a9c0de00-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-20T10:00:00.000Z",
+      "lastSeenAt": "2026-01-20T10:00:08.000Z",
+      "totalTokens": 1544,
+      "costUsd": 0.001544,
+      "unpricedTokens": 0
+    },
+    {
       "id": "de1e7ed2",
       "sessionId": "a9c0de00-1111-4222-8333-444444444444",
       "type": "subagent",
@@ -196,24 +214,6 @@
       "lastSeenAt": "2026-01-20T10:00:08.000Z",
       "totalTokens": 143,
       "costUsd": 0.000143,
-      "unpricedTokens": 0
-    },
-    {
-      "id": "a9c0de00-1111-4222-8333-444444444444",
-      "sessionId": "a9c0de00-1111-4222-8333-444444444444",
-      "type": "main",
-      "subagentType": null,
-      "description": null,
-      "models": [
-        "synthetic-model-a"
-      ],
-      "status": "unknown",
-      "outcomeCause": null,
-      "parentAgentId": null,
-      "firstSeenAt": "2026-01-20T10:00:00.000Z",
-      "lastSeenAt": "2026-01-20T10:00:06.000Z",
-      "totalTokens": 1544,
-      "costUsd": 0.001544,
       "unpricedTokens": 0
     },
     {

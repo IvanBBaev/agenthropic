@@ -104,7 +104,7 @@
       "outcomeCause": null,
       "parentAgentId": null,
       "firstSeenAt": "2026-01-20T10:00:00.000Z",
-      "lastSeenAt": "2026-01-20T10:00:06.000Z",
+      "lastSeenAt": "2026-01-20T10:00:08.000Z",
       "totalTokens": 1544,
       "costUsd": 0.001544,
       "unpricedTokens": 0
