@@ -11,8 +11,9 @@
 > binding then and are binding now.**
 
 > **Update — 2026-12.** A fifth view, [System status](#e-system-status-can-the-figures-be-trusted-right-now)
-> (`#/system`), was added after this page was written. "Four views" below means the four
-> of the original plan.
+> (`#/system`), was added after this page was written, and then a sixth,
+> [Limits](#f-limits-how-much-was-used-per-minute) (`#/limits`). "Four views" below means
+> the four of the original plan.
 
 > **Update — 2026-07 (as built).** All four views described below are built and
 > shipped in `apps/web`. What actually runs: a React SPA behind a hand-rolled hash router
@@ -1191,6 +1192,30 @@ Three rules hold in both places. A field the server did not send reads **not rep
 never zero. The hook figures count from the last server start, so `none arrived since start`
 is normal until a Claude Code session runs. When a refresh fails, the last report stays on
 screen with its age, and nothing in the strip is shown as good until a new one arrives.
+
+## (f) Limits: how much was used per minute?
+
+*Added 2026-12-26.* Providers count limits per minute and per window, so this page
+(`#/limits`) sets the usage of all sessions out the same way. It comes from
+[`GET /api/throughput`](api.md). **It shows what was used. It does not know the limits of
+your plan, so it cannot say how much is left**, and the page says so at the top.
+
+- **Window**: the last 6 hours, 24 hours (the default), 3 days or 7 days.
+- **Five figures at the top, all per UTC minute**: the busiest minute of fresh input, of
+  output, of cache reads and of requests, and the most agents that worked in one minute.
+  Each names its minute, and a kind with nothing recorded reads **none**.
+- **Three charts**: tokens per minute, for one token kind at a time (the **Draw** list),
+  requests per minute, and agents working at once. In a longer window a bar covers more
+  than one minute; its height is then the busiest single minute inside it, never a sum or
+  an average, so it can be read against a per-minute limit.
+- **A request** is one API message with recorded tokens. Failed attempts are not counted
+  here; the Live page charts them.
+- **An agent waiting on a long tool call is not counted** in that minute, as on the
+  session's Throughput panel.
+- **What is missing is said**: usage with no timestamp, and sessions that could not be read.
+
+The page is read when it opens, when the window changes and on **Refresh throughput**. It
+does not follow the stream, so it prints the age of the read.
 
 ## Partial sessions and excluded usage records
 

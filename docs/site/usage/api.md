@@ -15,15 +15,16 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Eighteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-26). Seventeen `GET`
+> - **Nineteen routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-26). Eighteen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
->   `/api/cost/top-agents` and since 2026-12-26 `/api/cost/delegation-leakage`) and one
+>   `/api/cost/top-agents` and since 2026-12-26 `/api/cost/delegation-leakage` and
+>   `/api/throughput`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -569,6 +570,38 @@ ingest rejected, like the tree.
   changed since the last read, 57 ms from the cache, and a 783 kB payload. These are CPU
   times, because the machine was swapping during the measurement and its wall-clock times
   say nothing about the query; the session tree cost 2.1 s of CPU in the same run.
+
+**`GET /api/throughput`** → `{ from, until, bucketSeconds, buckets, tokens, requests,
+peakMinute, untimedUsage, coverage }`.
+
+*(Added 2026-12-26.)* Tokens per minute, requests per minute and agents working at once,
+over all sessions, inside one bounded window. It says what was used. It holds no plan limit
+and no remaining headroom, because the server has no such figure.
+
+- **Parameters.** `hours` is a whole number from 1 to 168 (seven days), default 24. `until`
+  is an ISO-8601 instant with a zone, or a bare UTC date; it defaults to now. Anything else
+  is a `400`. The window is `hours` whole hours that end with the UTC minute holding
+  `until`, that minute included: `from` is inclusive and the returned `until` is exclusive.
+- **`buckets`** covers the whole window, idle stretches included. Each is `{ at, tokens,
+  requests, busiest }`. `tokens` keeps `input`, `output`, `cacheRead` and `cacheWrite` apart.
+  `busiest` is the highest single minute inside the bucket for each of `freshInput`,
+  `output`, `cacheRead`, `requests` and `agents`; the five need not be the same minute.
+  `bucketSeconds` follows the window by the same rule as the session route.
+- **A request** is one API message with at least one recorded token. Failed attempts carry
+  no tokens and are not counted; they are in `/api/errors`.
+- **Agents** are counted as on the session route: an agent counts in a minute when tokens
+  were recorded for it in that minute. Usage that no agent of its session claims is in the
+  tokens and the requests, and is not an agent.
+- **`peakMinute`** is always per UTC minute: `freshInput`, `output` and `cacheRead` as
+  `{ at, tokens }`, `requests` as `{ at, requests }` and `agents` as `{ at, agents }`, each
+  `null` when the window has none. Ties go to the earliest minute.
+- **`untimedUsage`** is `true` when the ledger holds usage with no timestamp. Such usage
+  belongs to no minute, so it is in no figure, whatever the window. `coverage` counts the
+  sessions ingest could not read, as on the cost summary.
+- **Read cost.** The rows are read through the index on the usage time, so the work follows
+  the window and not the size of the ledger. Nothing is cached. Measured on synthetic data
+  (100,000 usage rows and 20,000 requests inside seven days): about 0.1 s of CPU for the
+  whole seven days, 0.02 s for one day, and a payload of 57 to 67 kB.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

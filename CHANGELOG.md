@@ -112,6 +112,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the most agents that used tokens in one minute. It is served by the new
   `GET /api/sessions/:id/throughput`. Usage without a timestamp or without a known agent
   is reported as such. No migration.
+- **Limits page.** A new page (`#/limits`) shows tokens per minute, requests per minute and
+  agents working at once over all sessions, for the last 6 hours to 7 days, with the
+  busiest minute of each. It shows what was used; it does not know the limits of your plan
+  and says so. It is served by the new `GET /api/throughput`, which takes `hours` (1 to 168,
+  default 24) and `until`. Usage without a timestamp is reported as left out. No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.
