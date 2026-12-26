@@ -181,6 +181,8 @@ export function SessionEventsPanel({
             agent tree, the tokens and the cost never come from them. Times are when this server
             received the event, in your local time, because a hook sends no time of its own. A
             delivery that never arrived is not listed, so a gap is not proof that nothing happened.
+            Stored events are deleted once they are older than the server's retention period, 90
+            days unless it is set otherwise, so an old session can look empty or start late.
           </CaveatDetails>
         </div>
         {page.events.length > 0 && <EventsTable page={page} sessionId={sessionId} nowMs={nowMs} />}

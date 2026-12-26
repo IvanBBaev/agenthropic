@@ -119,6 +119,9 @@ describe('reading the timeline', () => {
     await renderEvents(sessionEvents({ events: [] }));
     expect(text('session-events-summary')).toContain('No hook events stored for this session.');
     expect(text('session-events-summary')).toContain('says nothing about whether its agents ran');
+    expect(text('session-events-summary')).toContain(
+      "Stored events are deleted once they are older than the server's retention period, 90 days unless it is set otherwise, so an old session can look empty or start late.",
+    );
     expect(screen.queryByRole('table')).toBeNull();
     expect(screen.queryByRole('group', { name: 'hook event pages' })).toBeNull();
   });
