@@ -27,6 +27,7 @@ import type {
   OrchestrationEdgeDto,
   ProjectCostDto,
   SessionCostDto,
+  SessionDetailDto,
   SessionListDto,
   SessionPartialDto,
   SessionOutcomeCauseCountsDto,
@@ -77,6 +78,19 @@ export function sessionSummary(overrides: Partial<SessionSummaryDto> = {}): Sess
     outcomeCauseCounts: outcomeCauseCounts(),
     partial: null,
     usageRecordsDropped: 0,
+    ...overrides,
+  };
+}
+
+/** `GET /api/sessions/:id`: two priced models whose rows add up to the totals. */
+export function sessionDetail(overrides: Partial<SessionDetailDto> = {}): SessionDetailDto {
+  return {
+    ...sessionSummary(),
+    edgeCount: 2,
+    models: [
+      { model: 'claude-opus-4-8', tokens: 1000, costUsd: 0.4, unpricedTokens: 0 },
+      { model: 'claude-haiku-4-5', tokens: 200, costUsd: 0.02, unpricedTokens: 0 },
+    ],
     ...overrides,
   };
 }
@@ -821,15 +835,20 @@ export function sessionToolsWith(): SessionToolsDto {
 }
 
 /**
- * A fetch stub for a SessionsView test that is NOT about the Tools panel (the
- * `withQuietApiErrors` pattern): the panel's own request is answered with an
- * empty profile of the session it names, and every other request goes to
+ * A fetch stub for a SessionsView test that is NOT about the Models or the Tools
+ * panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
-export function withQuietSessionTools(
+export function withQuietSessionPanels(
   inner: (input: unknown, init?: unknown) => unknown,
 ): (input: unknown, init?: unknown) => unknown {
   return (input, init) => {
+    const detail = /^\/api\/sessions\/([^/?]+)$/.exec(String(input));
+    if (detail !== null) {
+      const id = decodeURIComponent(detail[1]!);
+      return Promise.resolve(jsonResponse(200, sessionDetail({ id, models: [] })));
+    }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null
       ? inner(input, init)

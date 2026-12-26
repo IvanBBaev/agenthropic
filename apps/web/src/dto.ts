@@ -46,6 +46,7 @@ export type {
   OrchestrationEdgeSource,
   ProjectCostDto,
   SessionCostDto,
+  SessionDetailDto,
   SessionIngestedEvent,
   SessionListDto,
   SessionPartialDto,

@@ -11,6 +11,7 @@ import {
   fetchCostSummary,
   fetchSessionTools,
   fetchGlobalDag,
+  fetchSessionDetail,
   fetchSessions,
   fetchSessionTree,
   fetchTopAgents,
@@ -25,6 +26,7 @@ import {
   costSummary,
   globalDag,
   jsonResponse,
+  sessionDetail,
   sessionList,
   sessionSummary,
   sessionThroughput,
@@ -360,6 +362,20 @@ describe('fetchSessions', () => {
   });
 });
 
+describe('fetchSessionDetail', () => {
+  it('URL-encodes the session id and returns the breakdown unchanged', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionDetail()));
+    const result = await fetchSessionDetail('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx');
+    expect(result).toEqual({ kind: 'ok', data: sessionDetail() });
+  });
+
+  it('refuses a body with no per-model rows', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionDetail(), models: undefined }));
+    expect((await fetchSessionDetail('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchSessionTree', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionTree()));
@@ -661,6 +677,7 @@ const LEAKY_FAILURES: ReadonlyArray<readonly [string, () => void]> = [
 const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => Promise<unknown>]> =
   [
     ['fetchSessions', (token) => fetchSessions(token, { limit: 10, offset: 5 })],
+    ['fetchSessionDetail', (token) => fetchSessionDetail(token, 'session-1')],
     ['fetchSessionTree', (token) => fetchSessionTree(token, 'session-1')],
     ['fetchGlobalDag', (token) => fetchGlobalDag(token, 100)],
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],

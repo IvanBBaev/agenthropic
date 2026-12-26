@@ -41,6 +41,7 @@ import type {
   CostSummaryDto,
   GlobalDagDto,
   HealthDto,
+  SessionDetailDto,
   SessionListDto,
   SessionSort,
   SessionThroughputDto,
@@ -56,6 +57,7 @@ import {
   isCostSummary,
   isGlobalDag,
   isHealthReport,
+  isSessionDetail,
   isSessionList,
   isSessionThroughput,
   isSessionTools,
@@ -467,6 +469,20 @@ export function fetchSessions(
   }
   const query = params.size > 0 ? `?${params.toString()}` : '';
   return getJson<SessionListDto>(`/api/sessions${query}`, token, isSessionList, signal);
+}
+
+/** GET /api/sessions/:id - the session's totals and its per-model breakdown (SES-2). */
+export function fetchSessionDetail(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionDetailDto>> {
+  return getJson<SessionDetailDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}`,
+    token,
+    isSessionDetail,
+    signal,
+  );
 }
 
 /** GET /api/sessions/:id/tree - the PERSISTED agent tree for one session. */

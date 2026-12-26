@@ -51,6 +51,7 @@ import {
   OrchestrationEdgeDtoSchema,
   ProjectCostSchema,
   SessionCostSchema,
+  SessionDetailSchema,
   SessionListResponseSchema,
   SessionOutcomeCauseCountsSchema,
   SessionPartialSchema,
@@ -69,6 +70,7 @@ import {
   isCostAnalysis,
   isCostSummary,
   isGlobalDag,
+  isSessionDetail,
   isSessionList,
   isSessionThroughput,
   isSessionTools,
@@ -120,6 +122,14 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [
       fixtures.sessionList(),
       fixtures.sessionList([fixtures.sessionSummary()], { openCalls: [fixtures.openToolCall()] }),
+    ],
+  },
+  {
+    name: 'sessionDetail',
+    schema: SessionDetailSchema,
+    samples: () => [
+      fixtures.sessionDetail(),
+      fixtures.sessionDetail({ partial: fixtures.OVERSIZE_PARTIAL, models: [] }),
     ],
   },
   {
@@ -384,7 +394,7 @@ const NOT_A_DTO = new Set([
   'textResponse',
   'deferred',
   'withQuietApiErrors',
-  'withQuietSessionTools',
+  'withQuietSessionPanels',
   'rowBudget',
 ]);
 
@@ -403,7 +413,7 @@ describe('web fixture builders match the shared schemas (QA-11)', () => {
 
 // --- 2. recorded P0 payloads -------------------------------------------------
 
-/** Every route `api.ts` guards: its recording, its schema and its guard. */
+/** The recorded routes `api.ts` guards: each one's recording, its schema and its guard. */
 const GUARDED_ROUTES: ReadonlyArray<{
   readonly recording: string;
   readonly schema: TSchema;
@@ -553,6 +563,13 @@ describe('the web guards are never stricter than the shared schemas (ARC-10)', (
     { label: `recorded ${route.recording}`, body: readRecording(route.recording), ...route },
     { ...FIXTURE_PAYLOADS[index]!, schema: route.schema, guard: route.guard },
   ]);
+  // SES-2: `/api/sessions/:id` has no P0 recording, so only its fixture is walked.
+  cases.push({
+    label: 'fixture sessionDetail',
+    body: { ...fixtures.sessionDetail({ partial: fixtures.OVERSIZE_PARTIAL }) },
+    schema: SessionDetailSchema,
+    guard: isSessionDetail,
+  });
 
   it.each(cases)(
     '$label: no mutation the schema accepts is refused by the guard',

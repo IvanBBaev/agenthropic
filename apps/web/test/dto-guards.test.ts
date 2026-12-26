@@ -23,6 +23,7 @@ import {
   isCostAnalysis,
   isCostSummary,
   isGlobalDag,
+  isSessionDetail,
   isSessionList,
   isSessionTools,
   isSessionTree,
@@ -47,6 +48,7 @@ import {
   projectCost,
   branchBreakdown,
   branchCost,
+  sessionDetail,
   sessionList,
   sessionSummary,
   sessionTree,
@@ -184,6 +186,38 @@ describe('isSessionList', () => {
       true,
     );
     expect(isSessionList(body(sessionList([sessionSummary({ status: 7 as never })])))).toBe(true);
+  });
+});
+
+describe('isSessionDetail', () => {
+  it('accepts a session with models and one with none', () => {
+    expect(isSessionDetail(body(sessionDetail()))).toBe(true);
+    expect(isSessionDetail(body(sessionDetail({ models: [] })))).toBe(true);
+  });
+
+  it.each([
+    'models',
+    'totalTokens',
+    'totalCostUsd',
+    'unpricedTokens',
+    'partial',
+    'usageRecordsDropped',
+  ] as const)('refuses a body with no `%s`', (key) => {
+    expect(isSessionDetail(omit(sessionDetail(), key))).toBe(false);
+  });
+
+  it.each(['tokens', 'costUsd', 'unpricedTokens'] as const)(
+    'refuses a model row with no `%s`',
+    (key) => {
+      const row = omit(sessionDetail().models[0]!, key);
+      expect(isSessionDetail(body({ ...sessionDetail(), models: [row] }))).toBe(false);
+    },
+  );
+
+  it('accepts a body without the fields no view reads from it', () => {
+    for (const key of ['agentCount', 'statusCounts', 'edgeCount'] as const) {
+      expect(isSessionDetail(omit(sessionDetail(), key))).toBe(true);
+    }
   });
 });
 

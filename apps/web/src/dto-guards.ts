@@ -348,6 +348,21 @@ export function isSessionList(body: Record<string, unknown>): boolean {
   );
 }
 
+const SESSION_DETAIL_NUMBERS = ['totalTokens', 'totalCostUsd', 'unpricedTokens'] as const;
+
+/**
+ * `GET /api/sessions/:id` - the per-model breakdown of one session (SES-2). The
+ * rest of the summary it carries (`agentCount`, `statusCounts`, `edgeCount`) is
+ * read by no view from here, so it is not checked (rule 2).
+ */
+export function isSessionDetail(body: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(body, SESSION_DETAIL_NUMBERS) &&
+    hasHonesty(body) &&
+    isArrayOfRecords(body['models'], hasCostRowNumbers)
+  );
+}
+
 const SESSION_TREE_NUMBERS = ['agentCount', 'edgeCount'] as const;
 
 /** `GET /api/sessions/:id/tree` - the persisted subagent tree for one session. */

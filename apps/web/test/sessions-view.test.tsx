@@ -27,7 +27,7 @@ import {
   sessionList,
   sessionSummary,
   sessionTree,
-  withQuietSessionTools,
+  withQuietSessionPanels,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -39,9 +39,9 @@ beforeEach(() => {
   MockEventSource.reset();
   fetchMock.mockReset();
   onAuthRejected.mockReset();
-  // The Tools panel reads its own route; answered quietly here so every
-  // response and call count below stays the list's and the tree's.
-  vi.stubGlobal('fetch', withQuietSessionTools(fetchMock));
+  // The Models and Tools panels read their own routes; answered quietly here so
+  // every response and call count below stays the list's and the tree's.
+  vi.stubGlobal('fetch', withQuietSessionPanels(fetchMock));
   vi.stubGlobal('EventSource', MockEventSource);
   sse = createSseClient('secret-token');
 });
@@ -86,6 +86,19 @@ describe('SessionsView', () => {
     expect(url).toBe(`/api/sessions?limit=${String(SESSION_LIST_LIMIT)}`);
     expect(init.headers).toEqual({ Authorization: 'Bearer secret-token' });
     expect(screen.getByText('Select a session to see its persisted agent tree.')).toBeDefined();
+  });
+
+  it('mounts one Models and one Tools panel for the selected session, under distinct keys', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    routeFetch();
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: /agenthropic/ }));
+    await screen.findByTestId('session-models-summary');
+    expect(screen.getAllByTestId('session-models')).toHaveLength(1);
+    expect(screen.getAllByTestId('session-tools')).toHaveLength(1);
+    // Two siblings under one key make React warn and can duplicate a panel.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   it('loads and draws the persisted tree on selection: solid observed, dashed inferred, legend', async () => {
