@@ -155,6 +155,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   id, title or project and filtered by session status and exact project. "Show more
   sessions" takes it from 50 rows to at most 200. Live updates keep the filter and the row
   count, and a session that no longer matches leaves the list.
+- **Pricing drift panel.** The Cost page ends with the report of `/api/cost/reconciliation`:
+  how many sessions carry Claude Code's own cost record, and for how many of them its cost
+  is outside what our price table allows, which means a rate is probably wrong. Sessions
+  outside the band are listed with the figures of each model; those with no rate or that
+  cannot be checked are folded below. The panel always covers the whole corpus and feeds
+  no total on the page.
 - **Status from transcript evidence.** An agent's ending is now read from the files Claude
   Code writes and not only from hooks: the `finished` flag of its sidecar, the records its
   parent's transcript keeps about it, and its own hand-back. A subagent that ended is

@@ -1058,6 +1058,31 @@ whose corpus was merely missing. Naming the wrong cause is worse than naming non
 sends the reader to fix something that is not broken. The full list of answers that
 endpoint can give is on [the API reference](api.md#the-seven-answers-of-the-cost-analysis-endpoint).
 
+### Pricing drift: does Claude Code agree with our price table?
+
+Claude Code writes its own running cost into some transcripts. The last panel of the Cost
+page shows what the server finds when it prices the tokens of that same record with this
+project's dated rates. It is an alarm for a wrong rate, not a second cost figure: it
+compares, and nothing on it feeds a total elsewhere on the page.
+
+It always covers all projects and all time, whatever scope the page has. The tiles count the
+checked sessions by verdict:
+
+- **Outside the band**: Claude Code's cost is lower or higher than our rates allow. A rate in
+  the price table is probably wrong. These sessions are listed with their models.
+- **No rate**: a model of the session is not in our price table.
+- **Cannot be checked**: the record cannot settle the question, for example because web
+  searches are billed per request.
+- **In band**: no drift. These sessions are counted, not listed.
+
+The band is the lowest and highest cost the tokens can have. The record does not say when each
+token was used, so a rate that changed during the session leaves a range. Where both ends print
+the same, one figure is shown. The "Our ledger" column is this page's own cost for the session.
+It does not have to match: Claude Code also counts calls that it never writes to the transcript.
+The server sends at most 50 sessions, the worst verdicts first, and the panel says so when
+some are left out. A failed read of this report leaves the rest of the page in place.
+[The API reference](api.md) describes the response.
+
 ## (e) System status: can the figures be trusted right now?
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
