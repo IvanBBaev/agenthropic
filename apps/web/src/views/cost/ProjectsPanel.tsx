@@ -6,13 +6,22 @@
  * by the project filter - the list has to keep naming the other projects while
  * one is selected, or there would be nothing to switch to.
  */
-import type { CostSummaryDto } from '../../dto';
+import type { CostSummaryDto, ProjectCostDto } from '../../dto';
 import { formatTokens, projectLabel } from '../../format';
 import { UsdCell } from '../UsdCell';
 import { perProjectCsv } from './export';
 import { CsvExportControl } from './ExportControls';
 import { isWindowed, windowText } from './scope';
 import { UnpricedCell, plural } from './shared';
+import { SortableTh, useTableSort } from './table-controls';
+
+const PROJECT_COLUMNS = {
+  project: (row: ProjectCostDto) => row.projectSlug,
+  sessions: (row: ProjectCostDto) => row.sessions,
+  tokens: (row: ProjectCostDto) => row.tokens,
+  cost: (row: ProjectCostDto) => row.costUsd,
+  unpriced: (row: ProjectCostDto) => row.unpricedTokens,
+};
 
 export function PerProjectTable({
   summary,
@@ -26,6 +35,7 @@ export function PerProjectTable({
 }) {
   const { scope, perProject } = summary;
   const window = windowText(scope);
+  const { sorted, sort } = useTableSort(perProject, PROJECT_COLUMNS);
   return (
     <>
       <h2>Per project</h2>
@@ -38,9 +48,9 @@ export function PerProjectTable({
       ) : (
         <>
           <p className="muted" data-testid="perproject-scope">
-            {plural(perProject.length, 'project')} with usage, {window}, costliest first. The
-            project filter does not narrow this list, so the others stay listed while one is
-            selected.
+            {plural(perProject.length, 'project')} with usage, {window}
+            {sort.state === null ? ', costliest first' : ''}. The project filter does not narrow
+            this list, so the others stay listed while one is selected.
             {perProject.some((row) => row.projectSlug === null) &&
               ' "project unknown" gathers usage whose session carries no project; it cannot be selected.'}
           </p>
@@ -51,16 +61,26 @@ export function PerProjectTable({
           >
             <thead>
               <tr>
-                <th>Project</th>
-                <th className="num">Sessions</th>
-                <th className="num">Tokens</th>
-                <th className="num">Cost</th>
-                <th className="num">Unpriced</th>
+                <SortableTh sort={sort} column="project">
+                  Project
+                </SortableTh>
+                <SortableTh sort={sort} column="sessions" numeric>
+                  Sessions
+                </SortableTh>
+                <SortableTh sort={sort} column="tokens" numeric>
+                  Tokens
+                </SortableTh>
+                <SortableTh sort={sort} column="cost" numeric>
+                  Cost
+                </SortableTh>
+                <SortableTh sort={sort} column="unpriced" numeric>
+                  Unpriced
+                </SortableTh>
                 <th>Scope</th>
               </tr>
             </thead>
             <tbody>
-              {perProject.map((row) => {
+              {sorted.map((row) => {
                 const selected = row.projectSlug !== null && row.projectSlug === scope.project;
                 return (
                   // A null slug is unique in the list (the server groups by

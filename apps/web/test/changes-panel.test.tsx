@@ -6,7 +6,7 @@
  * swallowed into an empty list; a residue or blind-spot count dropped.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   ABSENT_CHANGE_REASON,
   CHANGES_LIMIT,
@@ -144,6 +144,10 @@ describe('ChangesPanel', () => {
       ),
     );
     const list = await screen.findByRole('list', { name: 'changed sessions' });
+    // CST-1: a changed session opens from its row.
+    expect(within(list).getAllByRole('link')[0]!.getAttribute('href')).toMatch(
+      /^#\/sessions\/[^/]+$/,
+    );
     const items = list.querySelectorAll('li');
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toBe(

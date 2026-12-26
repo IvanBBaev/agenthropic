@@ -39,6 +39,7 @@ import type {
   ToolCallCountsDto,
   TopAgentsDto,
 } from '../src/dto';
+import type { RowBudget } from '../src/views/cost/table-controls';
 
 export function statusCounts(
   overrides: Partial<SessionStatusCountsDto> = {},
@@ -317,6 +318,11 @@ export const OVERSIZE_PARTIAL: SessionPartialDto = {
   reason: 'main-transcript-oversize',
   skippedBytes: 73_400_320,
 };
+
+/** The size control of a top-N cost table, at rest: nothing asked for, nothing pending. */
+export function rowBudget(overrides: Partial<RowBudget> = {}): RowBudget {
+  return { requested: 10, pending: false, onRequest: () => undefined, ...overrides };
+}
 
 /**
  * `GET /api/cost/top-agents` (UX-7). The default is the empty corpus; with

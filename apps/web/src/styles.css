@@ -1069,6 +1069,42 @@ g[data-fold] {
   text-decoration: underline;
 }
 
+/* A column header that sorts (CST-1): it reads as the header it is until it is
+   hovered, focused or sorted. The arrow is drawn from `aria-sort`, with empty
+   alternative text - the attribute already announces the direction. */
+.sort-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+.sort-button:hover,
+.sort-button:focus-visible {
+  text-decoration: underline;
+}
+
+th[aria-sort='ascending'] .sort-button::after {
+  content: ' \25B2';
+  content: ' \25B2' / '';
+}
+
+th[aria-sort='descending'] .sort-button::after {
+  content: ' \25BC';
+  content: ' \25BC' / '';
+}
+
+/* The "show more" row under a top-N table. */
+.table-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .row-selected {
   background: var(--bg-selected);
 }

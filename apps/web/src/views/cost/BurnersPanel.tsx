@@ -3,6 +3,7 @@
  * in UX-16 (2026-11-19).
  */
 import type { TopAgentsDto } from '../../dto';
+import { sessionHash } from '../../router';
 import {
   agentDescription,
   agentModelsText,
@@ -12,7 +13,8 @@ import {
 } from '../../format';
 import { UsdCell } from '../UsdCell';
 import { isScoped, isWindowed, scopeNote } from './scope';
-import { UnpricedCell } from './shared';
+import { BURNERS_ROWS_CAP, TOP_BURNERS_N, UnpricedCell } from './shared';
+import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
 
 // The burners table has its own state machine: it rides a second endpoint
 // (/api/cost/top-agents), and a failure there must degrade ONE section, not take
@@ -24,14 +26,41 @@ export type BurnersState =
 
 const plural = (count: number): string => (count === 1 ? '' : 's');
 
+/** A served agent and its place in the server's ranking, which sorting keeps. */
+interface RankedAgent {
+  readonly rank: number;
+  readonly agent: TopAgentsDto['entries'][number];
+}
+
+const BURNER_COLUMNS = {
+  // By what the cell leads with: the spawn's description, else the type.
+  agent: ({ agent }: RankedAgent) =>
+    agentDescription(agent.description) ?? agentTypeLabel(agent.subagentType, agent.type),
+  models: ({ agent }: RankedAgent) => agentModelsText(agent.models),
+  session: ({ agent }: RankedAgent) => agent.sessionId,
+  tokens: ({ agent }: RankedAgent) => agent.totalTokens,
+  cost: ({ agent }: RankedAgent) => agent.costUsd,
+  unpriced: ({ agent }: RankedAgent) => agent.unpricedTokens,
+};
+
 /**
  * The M-8 burners table. The server ranks every persisted agent in the scope
  * (UX-7), so nothing here is a slice; the panel states what the list is the top
  * of, what is not in it, and - from the scope the answer echoes, never from the
  * form - which days and project it covers.
  */
-function BurnersPanel({ ranking }: { readonly ranking: TopAgentsDto }) {
+function BurnersPanel({
+  ranking,
+  budget,
+}: {
+  readonly ranking: TopAgentsDto;
+  readonly budget: RowBudget;
+}) {
   const { entries, rankedCount, zeroUsageCount, scope } = ranking;
+  const { sorted, sort } = useTableSort(
+    entries.map((agent, index): RankedAgent => ({ rank: index + 1, agent })),
+    BURNER_COLUMNS,
+  );
   const scoped = isScoped(scope);
   const within = scoped ? ' in this scope' : '';
   const undated = scope.undatedExcluded.tokens;
@@ -70,18 +99,30 @@ function BurnersPanel({ ranking }: { readonly ranking: TopAgentsDto }) {
         <thead>
           <tr>
             <th className="num">#</th>
-            <th>Agent</th>
-            <th>Models</th>
-            <th>Session</th>
-            <th className="num">Tokens</th>
-            <th className="num">Cost</th>
-            <th className="num">Unpriced</th>
+            <SortableTh sort={sort} column="agent">
+              Agent
+            </SortableTh>
+            <SortableTh sort={sort} column="models">
+              Models
+            </SortableTh>
+            <SortableTh sort={sort} column="session">
+              Session
+            </SortableTh>
+            <SortableTh sort={sort} column="tokens" numeric>
+              Tokens
+            </SortableTh>
+            <SortableTh sort={sort} column="cost" numeric>
+              Cost
+            </SortableTh>
+            <SortableTh sort={sort} column="unpriced" numeric>
+              Unpriced
+            </SortableTh>
           </tr>
         </thead>
         <tbody>
-          {entries.map((agent, index) => (
+          {sorted.map(({ agent, rank }) => (
             <tr key={agent.id}>
-              <td className="num">{index + 1}</td>
+              <td className="num">{rank}</td>
               <td>
                 {/* The spawn's description first when one was recorded - it is
                     what tells two agents of one type apart - then the type and
@@ -100,7 +141,9 @@ function BurnersPanel({ ranking }: { readonly ranking: TopAgentsDto }) {
                   was not served, and it says so rather than staying blank. */}
               <td>{agentModelsText(agent.models) ?? 'not recorded'}</td>
               <td>
-                <code>{shortId(agent.sessionId)}</code>
+                <a href={sessionHash(agent.sessionId)} title="Open this session's agent tree">
+                  <code>{shortId(agent.sessionId)}</code>
+                </a>
               </td>
               <td className="num">{formatTokens(agent.totalTokens)}</td>
               <UsdCell costUsd={agent.costUsd} />
@@ -109,12 +152,27 @@ function BurnersPanel({ ranking }: { readonly ranking: TopAgentsDto }) {
           ))}
         </tbody>
       </table>
+      <ShowMore
+        noun="agents"
+        listed={entries.length}
+        total={rankedCount}
+        base={TOP_BURNERS_N}
+        cap={BURNERS_ROWS_CAP}
+        budget={budget}
+        sorted={sort.state !== null}
+      />
     </>
   );
 }
 
 /** The "Top agent burners" section, in each state of its read. */
-export function BurnersSection({ burners }: { readonly burners: BurnersState }) {
+export function BurnersSection({
+  burners,
+  budget,
+}: {
+  readonly burners: BurnersState;
+  readonly budget: RowBudget;
+}) {
   return (
     <>
       <h2>Top agent burners</h2>
@@ -124,7 +182,7 @@ export function BurnersSection({ burners }: { readonly burners: BurnersState }) 
           <span className="status-error">✕</span> Could not load agent burners: {burners.message}
         </p>
       )}
-      {burners.kind === 'ready' && <BurnersPanel ranking={burners.ranking} />}
+      {burners.kind === 'ready' && <BurnersPanel ranking={burners.ranking} budget={budget} />}
     </>
   );
 }

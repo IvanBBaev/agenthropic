@@ -27,6 +27,7 @@ import {
   costSummary,
   jsonResponse,
   topAgents,
+  rowBudget,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -37,7 +38,14 @@ afterEach(() => {
 });
 
 function renderTable(summary: CostSummaryDto, describedBy?: string) {
-  return render(<PerBranchTable summary={summary} costHonestyDescribedBy={describedBy} />);
+  return render(
+    <PerBranchTable
+      summary={summary}
+      costHonestyDescribedBy={describedBy}
+      onPickProject={vi.fn()}
+      budget={rowBudget()}
+    />,
+  );
 }
 
 const table = () => screen.getByRole('table', { name: 'cost per branch' });

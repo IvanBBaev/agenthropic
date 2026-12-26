@@ -3,7 +3,15 @@
  * Split out of CostView.tsx in UX-16 (2026-11-19).
  */
 import type { CostSummaryDto } from '../../dto';
-import { formatTokens, formatUsd, hasVisibleText, nameOrBlank, projectLabel } from '../../format';
+import { sessionHash } from '../../router';
+import {
+  formatTokens,
+  formatUsd,
+  hasVisibleText,
+  nameOrBlank,
+  projectLabel,
+  shortId,
+} from '../../format';
 import { isReadableDay } from '../cost-windows';
 import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { NO_FIGURE_META } from '../status';
@@ -12,7 +20,12 @@ import { UsdCell } from '../UsdCell';
 import { perDayCsv, perModelCsv, topSessionsCsv } from './export';
 import { CsvExportControl } from './ExportControls';
 import { isScoped, totalPhrase } from './scope';
-import { plural, UnpricedCell, USD_EPSILON } from './shared';
+import { COST_ROWS_CAP, COST_TOP_N, plural, UnpricedCell, USD_EPSILON } from './shared';
+import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
+
+type ModelCostDto = CostSummaryDto['perModel'][number];
+type DayCostDto = CostSummaryDto['perDay'][number];
+type SessionCostDto = CostSummaryDto['topSessions'][number];
 
 /**
  * Width of a day's bar, or `null` when the served cost is not something a bar
@@ -81,11 +94,32 @@ function dayLabel(day: string): string {
  * glyph is `aria-hidden` and carries no meaning of its own - the words beside
  * it do - so a screen-reader user and a sighted one are told the same thing.
  */
-function DayCell({ day }: { readonly day: string }) {
-  if (day === 'unknown' || isReadableDay(day)) {
-    // The muted class stays on 'unknown' alone. It is the one day string that
-    // is legitimately not a date, and it has read that way since WP-U9.
-    return <td className={day === 'unknown' ? 'muted' : undefined}>{day}</td>;
+function DayCell({
+  day,
+  onPick,
+}: {
+  readonly day: string;
+  /** Narrow the page to this day; `undefined` when it already is. */
+  readonly onPick: ((day: string) => void) | undefined;
+}) {
+  // The muted class stays on 'unknown' alone. It is the one day string that
+  // is legitimately not a date, and it has read that way since WP-U9. No
+  // window can name it, so it is not a control either.
+  if (day === 'unknown') return <td className="muted">{day}</td>;
+  if (isReadableDay(day)) {
+    if (onPick === undefined) return <td>{day}</td>;
+    return (
+      <td>
+        <button
+          type="button"
+          className="link-button"
+          title="Show only this day"
+          onClick={() => onPick(day)}
+        >
+          {day}
+        </button>
+      </td>
+    );
   }
   return (
     <td data-testid="perday-unreadable-day">
@@ -125,6 +159,13 @@ function ModelCell({ model }: { readonly model: string }) {
   );
 }
 
+const MODEL_COLUMNS = {
+  model: (row: ModelCostDto) => row.model,
+  tokens: (row: ModelCostDto) => row.tokens,
+  cost: (row: ModelCostDto) => row.costUsd,
+  unpriced: (row: ModelCostDto) => row.unpricedTokens,
+};
+
 /** The "Per model" section. */
 export function PerModelTable({
   summary,
@@ -133,6 +174,7 @@ export function PerModelTable({
   readonly summary: CostSummaryDto;
   readonly costHonestyDescribedBy: string | undefined;
 }) {
+  const { sorted, sort } = useTableSort(summary.perModel, MODEL_COLUMNS);
   return (
     <>
       <h2>Per model</h2>
@@ -150,14 +192,22 @@ export function PerModelTable({
         >
           <thead>
             <tr>
-              <th>Model</th>
-              <th className="num">Tokens</th>
-              <th className="num">Cost</th>
-              <th className="num">Unpriced</th>
+              <SortableTh sort={sort} column="model">
+                Model
+              </SortableTh>
+              <SortableTh sort={sort} column="tokens" numeric>
+                Tokens
+              </SortableTh>
+              <SortableTh sort={sort} column="cost" numeric>
+                Cost
+              </SortableTh>
+              <SortableTh sort={sort} column="unpriced" numeric>
+                Unpriced
+              </SortableTh>
             </tr>
           </thead>
           <tbody>
-            {summary.perModel.map((model) => (
+            {sorted.map((model) => (
               <tr key={model.model}>
                 <ModelCell model={model.model} />
                 <td className="num">{formatTokens(model.tokens)}</td>
@@ -175,14 +225,28 @@ export function PerModelTable({
   );
 }
 
+const DAY_COLUMNS = {
+  // ISO days sort as text. 'unknown' and a day this page cannot read have no
+  // place in that order, so they go last whichever way it runs.
+  day: (row: DayCostDto) => (isReadableDay(row.day) ? row.day : null),
+  tokens: (row: DayCostDto) => row.tokens,
+  cost: (row: DayCostDto) => row.costUsd,
+  unpriced: (row: DayCostDto) => row.unpricedTokens,
+};
+
 /** The "Per day" section, with its notice for days no bar can express. */
 export function PerDayTable({
   summary,
   costHonestyDescribedBy,
+  onPickDay,
 }: {
   readonly summary: CostSummaryDto;
   readonly costHonestyDescribedBy: string | undefined;
+  /** Narrow the page to one UTC day. */
+  readonly onPickDay: (day: string) => void;
 }) {
+  const { sorted, sort } = useTableSort(summary.perDay, DAY_COLUMNS);
+  const { from, to } = summary.scope;
   // AMENDED 2026-09-02 (F-15). The `Math.max(0, ...)` seed stays load-bearing
   // - spreading an empty `perDay` without it yields -Infinity - but the spread
   // now takes finite costs only. A single unreadable day used to poison the
@@ -230,15 +294,23 @@ export function PerDayTable({
         >
           <thead>
             <tr>
-              <th>Day</th>
-              <th className="num">Tokens</th>
-              <th className="num">Cost</th>
-              <th className="num">Unpriced</th>
+              <SortableTh sort={sort} column="day">
+                Day
+              </SortableTh>
+              <SortableTh sort={sort} column="tokens" numeric>
+                Tokens
+              </SortableTh>
+              <SortableTh sort={sort} column="cost" numeric>
+                Cost
+              </SortableTh>
+              <SortableTh sort={sort} column="unpriced" numeric>
+                Unpriced
+              </SortableTh>
               <th aria-hidden="true"></th>
             </tr>
           </thead>
           <tbody>
-            {summary.perDay.map((day) => {
+            {sorted.map((day) => {
               const barWidth = dailyBarWidth(day.costUsd, maxDailyCost);
               return (
                 // `key` stays the served day. Duplicate days would make a
@@ -249,7 +321,10 @@ export function PerDayTable({
                 // the producer rules out for one that reorders badly on every
                 // refetch.
                 <tr key={day.day}>
-                  <DayCell day={day.day} />
+                  <DayCell
+                    day={day.day}
+                    onPick={from === day.day && to === day.day ? undefined : onPickDay}
+                  />
                   <td className="num">{formatTokens(day.tokens)}</td>
                   <UsdCell costUsd={day.costUsd} />
                   <UnpricedCell tokens={day.unpricedTokens} />
@@ -273,21 +348,34 @@ export function PerDayTable({
   );
 }
 
+const SESSION_COLUMNS = {
+  // By what the cell shows: the title, or the id of a session without one.
+  session: (row: SessionCostDto) => row.title ?? row.sessionId,
+  project: (row: SessionCostDto) => row.projectSlug,
+  tokens: (row: SessionCostDto) => row.tokens,
+  cost: (row: SessionCostDto) => row.costUsd,
+  unpriced: (row: SessionCostDto) => row.unpricedTokens,
+};
+
 /**
  * The "Top sessions" section: the scope sentence and the table, whose session
- * ids pick the session the analysis below reprices.
+ * names pick the session the analysis below reprices. "Open" beside a name
+ * leaves the page for that session's own view.
  */
 export function TopSessionsTable({
   summary,
   costHonestyDescribedBy,
   analysedSessionId,
   onAnalyse,
+  budget,
 }: {
   readonly summary: CostSummaryDto;
   readonly costHonestyDescribedBy: string | undefined;
   readonly analysedSessionId: string | null;
   readonly onAnalyse: (sessionId: string) => void;
+  readonly budget: RowBudget;
 }) {
+  const { sorted, sort } = useTableSort(summary.topSessions, SESSION_COLUMNS);
   // CV-5: what the top-sessions table covers, in dollars, and what it does
   // not. Both are arithmetic on the served payload - no second endpoint is
   // consulted, so neither figure can be fresher or staler than the rows.
@@ -434,15 +522,25 @@ export function TopSessionsTable({
         >
           <thead>
             <tr>
-              <th>Session</th>
-              <th>Project</th>
-              <th className="num">Tokens</th>
-              <th className="num">Cost</th>
-              <th className="num">Unpriced</th>
+              <SortableTh sort={sort} column="session">
+                Session
+              </SortableTh>
+              <SortableTh sort={sort} column="project">
+                Project
+              </SortableTh>
+              <SortableTh sort={sort} column="tokens" numeric>
+                Tokens
+              </SortableTh>
+              <SortableTh sort={sort} column="cost" numeric>
+                Cost
+              </SortableTh>
+              <SortableTh sort={sort} column="unpriced" numeric>
+                Unpriced
+              </SortableTh>
             </tr>
           </thead>
           <tbody>
-            {summary.topSessions.map((session) => (
+            {sorted.map((session) => (
               <tr
                 key={session.sessionId}
                 aria-selected={session.sessionId === analysedSessionId}
@@ -457,7 +555,14 @@ export function TopSessionsTable({
                     }}
                   >
                     <SessionName id={session.sessionId} title={session.title} />
-                  </button>
+                  </button>{' '}
+                  <a
+                    href={sessionHash(session.sessionId)}
+                    title="Open this session's agent tree"
+                    aria-label={`Open session ${shortId(session.sessionId)}`}
+                  >
+                    Open
+                  </a>
                   <PartialBadge partial={session.partial} lead=" " />
                   <DroppedUsageNote count={session.usageRecordsDropped} lead=" " />
                 </td>
@@ -472,6 +577,15 @@ export function TopSessionsTable({
           </tbody>
         </table>
       )}
+      <ShowMore
+        noun="sessions"
+        listed={listedSessionCount}
+        total={summary.sessionCount}
+        base={COST_TOP_N}
+        cap={COST_ROWS_CAP}
+        budget={budget}
+        sorted={sort.state !== null}
+      />
       {listedSessionCount > 0 && (
         <CsvExportControl
           table="sessions"

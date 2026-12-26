@@ -13,7 +13,7 @@ import {
 } from '../chart-summary';
 import { computeCostFlow, type CostFlowLayout, type FlowNode } from '../layout/cost-flow';
 import { isScoped, totalPhrase } from './scope';
-import { COST_HONESTY_ID } from './shared';
+import { COST_HONESTY_ID, COST_TOP_N } from './shared';
 
 /**
  * Id of the prose text alternative for the sankey. role="img" hides the SVG
@@ -115,7 +115,13 @@ export function FlowPanel({
   readonly summary: CostSummaryDto;
   readonly hasCostHonesty: boolean;
 }) {
-  const flow = computeCostFlow(summary);
+  // CST-1: the session table can list up to fifty rows, and a node each would
+  // be unreadable at this height. The picture keeps the costliest few; the
+  // layout already folds every dollar it does not draw into "other sessions".
+  const flow = computeCostFlow({
+    ...summary,
+    topSessions: summary.topSessions.slice(0, COST_TOP_N),
+  });
   return (
     <>
       <h2>Cost flow</h2>

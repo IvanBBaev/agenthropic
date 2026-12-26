@@ -38,6 +38,7 @@ import {
   projectLabel,
   quoteRawValue,
 } from '../format';
+import { sessionHash } from '../router';
 import { snapshotAge } from './snapshot';
 import { UNRECOGNISED_STATUS_LABEL } from './status';
 import { SessionName } from './SessionName';
@@ -192,7 +193,9 @@ function ChangesResult({
         <ul className="muted" aria-label="changed sessions">
           {sessions.map((session) => (
             <li key={session.id}>
-              <SessionName id={session.id} title={session.title} />{' '}
+              <a href={sessionHash(session.id)} title="Open this session's agent tree">
+                <SessionName id={session.id} title={session.title} />
+              </a>{' '}
               {projectLabel(session.projectSlug)} - {changeKindText(session.change)} at{' '}
               {session.changedAt} · {plural(session.agentsAppeared, 'agent')} appeared ·{' '}
               {formatTokens(session.tokensAdded)} tokens · {formatUsd(session.costAddedUsd)} added

@@ -7,7 +7,8 @@
  * names - so a session that changed branch is counted under each branch it ran
  * on, with what it spent there. Unlike the per-project list this one IS
  * narrowed by the project filter: it answers "what did the branches of this
- * scope cost", and has no selecting to do.
+ * scope cost". A row's project narrows the page to that project; the server
+ * has no branch filter, so its branch does not.
  *
  * `branches: null` is the server withholding the breakdown, and it is rendered
  * as that sentence - never as an empty table, which would say "no branch has
@@ -19,7 +20,8 @@ import { UsdCell } from '../UsdCell';
 import { branchesCsv } from './export';
 import { CsvExportControl } from './ExportControls';
 import { isScoped, scopeNote, totalPhrase } from './scope';
-import { UnpricedCell, USD_EPSILON } from './shared';
+import { COST_ROWS_CAP, TOP_BRANCHES_N, UnpricedCell, USD_EPSILON } from './shared';
+import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
 
 /** `1 branch` / `2 branches` - `plural` in `shared.tsx` only ever adds an `s`. */
 function branchCount(count: number): string {
@@ -35,14 +37,57 @@ function rowKey(row: BranchCostDto): string {
   return JSON.stringify([row.projectSlug, row.gitBranch]);
 }
 
+/**
+ * The project half of a row, and the way to narrow the page to it. A missing
+ * project cannot be selected, and the selected one has nothing left to narrow.
+ */
+function ProjectCell({
+  project,
+  onPick,
+}: {
+  readonly project: string | null;
+  readonly onPick: ((project: string) => void) | undefined;
+}) {
+  if (project === null || onPick === undefined) return <td>{projectLabel(project)}</td>;
+  return (
+    <td>
+      <button
+        type="button"
+        className="link-button"
+        title="Show only this project"
+        onClick={() => onPick(project)}
+      >
+        {projectLabel(project)}
+      </button>
+    </td>
+  );
+}
+
+const BRANCH_COLUMNS = {
+  project: (row: BranchCostDto) => row.projectSlug,
+  branch: (row: BranchCostDto) => row.gitBranch,
+  sessions: (row: BranchCostDto) => row.sessions,
+  tokens: (row: BranchCostDto) => row.tokens,
+  cost: (row: BranchCostDto) => row.costUsd,
+  unpriced: (row: BranchCostDto) => row.unpricedTokens,
+};
+
+const NO_BRANCH_ROWS: readonly BranchCostDto[] = [];
+
 export function PerBranchTable({
   summary,
   costHonestyDescribedBy,
+  onPickProject,
+  budget,
 }: {
   readonly summary: CostSummaryDto;
   readonly costHonestyDescribedBy: string | undefined;
+  /** Narrow the page to one project. There is no branch filter to narrow to. */
+  readonly onPickProject: (project: string) => void;
+  readonly budget: RowBudget;
 }) {
   const { scope, branches, totals } = summary;
+  const { sorted, sort } = useTableSort(branches?.top ?? NO_BRANCH_ROWS, BRANCH_COLUMNS);
   if (branches === null) {
     return (
       <>
@@ -79,7 +124,7 @@ export function PerBranchTable({
           <p className="muted" data-testid="perbranch-scope">
             {hasMore
               ? `The ${String(top.length)} costliest of ${branchCount(count)} with usage, ${scopeNote(scope)}. The rows account for ${formatUsd(shownUsd)} of the ${formatUsd(totals.costUsd)} ${totalPhrase(scope)}`
-              : `${branchCount(count)} with usage, ${scopeNote(scope)}, costliest first`}
+              : `${branchCount(count)} with usage, ${scopeNote(scope)}${sort.state === null ? ', costliest first' : ''}`}
             {hasMore && outsideUsd > USD_EPSILON
               ? `; the other ${formatUsd(outsideUsd)} is on the ${branchCount(count - top.length)} this table does not list.`
               : '.'}{' '}
@@ -98,18 +143,33 @@ export function PerBranchTable({
           >
             <thead>
               <tr>
-                <th>Project</th>
-                <th>Branch</th>
-                <th className="num">Sessions</th>
-                <th className="num">Tokens</th>
-                <th className="num">Cost</th>
-                <th className="num">Unpriced</th>
+                <SortableTh sort={sort} column="project">
+                  Project
+                </SortableTh>
+                <SortableTh sort={sort} column="branch">
+                  Branch
+                </SortableTh>
+                <SortableTh sort={sort} column="sessions" numeric>
+                  Sessions
+                </SortableTh>
+                <SortableTh sort={sort} column="tokens" numeric>
+                  Tokens
+                </SortableTh>
+                <SortableTh sort={sort} column="cost" numeric>
+                  Cost
+                </SortableTh>
+                <SortableTh sort={sort} column="unpriced" numeric>
+                  Unpriced
+                </SortableTh>
               </tr>
             </thead>
             <tbody>
-              {top.map((row) => (
+              {sorted.map((row) => (
                 <tr key={rowKey(row)}>
-                  <td>{projectLabel(row.projectSlug)}</td>
+                  <ProjectCell
+                    project={row.projectSlug}
+                    onPick={row.projectSlug === scope.project ? undefined : onPickProject}
+                  />
                   <td>
                     {row.gitBranch === null ? (
                       <span className="muted">{branchLabel(null)}</span>
@@ -125,6 +185,15 @@ export function PerBranchTable({
               ))}
             </tbody>
           </table>
+          <ShowMore
+            noun="branches"
+            listed={top.length}
+            total={count}
+            base={TOP_BRANCHES_N}
+            cap={COST_ROWS_CAP}
+            budget={budget}
+            sorted={sort.state !== null}
+          />
           <CsvExportControl table="per-branch" file={csv} testId="export-per-branch" />
         </>
       )}

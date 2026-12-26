@@ -381,6 +381,7 @@ const NOT_A_DTO = new Set([
   'deferred',
   'withQuietApiErrors',
   'withQuietSessionTools',
+  'rowBudget',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {

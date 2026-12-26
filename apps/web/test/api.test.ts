@@ -403,6 +403,12 @@ describe('fetchCostSummary', () => {
     expect(lastRequest().url).toBe('/api/cost/summary?topN=5');
   });
 
+  it('appends the branchN param only when given', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, costSummary()));
+    await fetchCostSummary('secret-token', 5, undefined, { project: 'agenthropic' }, 20);
+    expect(lastRequest().url).toBe('/api/cost/summary?topN=5&project=agenthropic&branchN=20');
+  });
+
   it('sends each part of the scope that was given, and none that was not', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costSummary()));
     await fetchCostSummary('secret-token', 5, undefined, {});

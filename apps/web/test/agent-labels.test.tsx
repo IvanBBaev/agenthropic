@@ -32,6 +32,7 @@ import {
   sessionSummary,
   sessionTree,
   topAgents,
+  rowBudget,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -277,7 +278,10 @@ describe('global DAG - names and models in the node title', () => {
 describe('burners table - names and models', () => {
   function rows(nodes: readonly AgentNodeDto[]): string[][] {
     render(
-      <BurnersSection burners={{ kind: 'ready', ranking: topAgents({ entries: [...nodes] }) }} />,
+      <BurnersSection
+        burners={{ kind: 'ready', ranking: topAgents({ entries: [...nodes] }) }}
+        budget={rowBudget()}
+      />,
     );
     const table = screen.getByRole('table', { name: 'top agents by token burn' });
     return Array.from(table.querySelectorAll('tbody tr')).map((row) =>
@@ -292,6 +296,7 @@ describe('burners table - names and models', () => {
           kind: 'ready',
           ranking: topAgents({ entries: [agentNode({ totalTokens: 10 })] }),
         }}
+        budget={rowBudget()}
       />,
     );
     const headers = Array.from(

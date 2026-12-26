@@ -18,6 +18,21 @@ export const COST_TOP_N = 5;
 export const TOP_BURNERS_N = 10;
 
 /**
+ * Branches the per-branch table opens with. It mirrors the server's default for
+ * a summary read without `branchN`, which is how the page asks for this size.
+ */
+export const TOP_BRANCHES_N = 10;
+
+/**
+ * The most rows the server returns for each top-N table: `MAX_COST_TOP_N` for
+ * the sessions and the branches, `MAX_TOP_AGENTS` for the burners. Mirrored,
+ * not imported - the bridge to `@agenthropic/shared` is type-only so that no
+ * schema code reaches the browser bundle - and pinned by a test.
+ */
+export const COST_ROWS_CAP = 50;
+export const BURNERS_ROWS_CAP = 100;
+
+/**
  * Id of the partial-sessions / dropped-usage / unreadable-line note under the
  * totals row. It qualifies every total on the page, so each group, table and
  * figure that prints one names it (F-18) - and only while it is rendered.

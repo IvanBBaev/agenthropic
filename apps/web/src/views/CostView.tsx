@@ -51,6 +51,12 @@
  * server ranks every agent inside it (`/api/cost/top-agents`), where the page
  * used to rank a recency slice of the global DAG. Only the local-time strip
  * stays whole-corpus.
+ *
+ * AMENDED 2026-12-26 (CST-1): every table sorts, and the three that list the
+ * top of a longer ranking can ask for more rows (cost/table-controls.tsx). The
+ * sizes are state here because they are parameters of the reads. They outlive
+ * a change of scope: a reader who asked for fifty sessions meant it. Rows drill
+ * down too - a day or a branch's project narrows the scope, a session opens.
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchTopAgents } from '../api';
@@ -67,7 +73,13 @@ import { costQueryOf, isWholeQuery, isWindowed, utcDayOf, WHOLE_CORPUS } from '.
 import type { CostScopeChoice } from './cost/scope';
 import { SummaryExportControl } from './cost/ExportControls';
 import { CostScopeForm, CostScopeNote } from './cost/ScopeBar';
-import { COST_HONESTY_ID, COST_TOP_N, REFRESH_LABEL, TOP_BURNERS_N } from './cost/shared';
+import {
+  COST_HONESTY_ID,
+  COST_TOP_N,
+  REFRESH_LABEL,
+  TOP_BRANCHES_N,
+  TOP_BURNERS_N,
+} from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { snapshotAge } from './snapshot';
@@ -82,7 +94,15 @@ type CostState =
   // `observedAtMs` is not decoration: without it the view cannot tell a day
   // with no spend from a day the snapshot predates. See the F-1 note in
   // cost/KpiStrip.tsx (WindowKpis).
-  | { readonly kind: 'ready'; readonly summary: CostSummaryDto; readonly observedAtMs: number };
+  // `topN` and `branchN` are the sizes this summary was read with, which is how
+  // a table knows that a larger one is still on its way.
+  | {
+      readonly kind: 'ready';
+      readonly summary: CostSummaryDto;
+      readonly observedAtMs: number;
+      readonly topN: number;
+      readonly branchN: number;
+    };
 
 export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<CostState>({ kind: 'loading' });
@@ -90,8 +110,14 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   // read under one scope is never shown under another.
   const [burners, setBurners] = useState<{
     readonly choice: CostScopeChoice;
+    readonly topN: number;
     readonly state: BurnersState;
   } | null>(null);
+  // The rows asked for of each top-N table. A new size re-reads its endpoint
+  // and leaves the rows on screen until the answer is in.
+  const [topN, setTopN] = useState(COST_TOP_N);
+  const [branchN, setBranchN] = useState(TOP_BRANCHES_N);
+  const [burnersN, setBurnersN] = useState(TOP_BURNERS_N);
   const [savings, setSavings] = useState<SavingsState>({ kind: 'loading' });
   // The savings read IN the applied scope, keyed by the choice it answers so a
   // previous scope's estimate is never shown under a newer choice, and a reply
@@ -130,7 +156,13 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     // it asked for, and the captions keep naming it, because they are written
     // from the scope the server echoes and not from the word "today".
     const query = costQueryOf(choice, utcDayOf(readNowMs()));
-    void fetchCostSummary(token, COST_TOP_N, controller.signal, query).then((result) => {
+    void fetchCostSummary(
+      token,
+      topN,
+      controller.signal,
+      query,
+      branchN === TOP_BRANCHES_N ? undefined : branchN,
+    ).then((result) => {
       if (controller.signal.aborted) return;
       if (result.kind === 'unauthorized') {
         onAuthRejected();
@@ -140,28 +172,38 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         // Stamped here, at the moment the rows arrive - not at render, where
         // it would drift, and not from the ticking store, whose reading can be
         // half a minute old and so can name the wrong UTC day near midnight.
-        setState({ kind: 'ready', summary: result.data, observedAtMs: readNowMs() });
+        setState({
+          kind: 'ready',
+          summary: result.data,
+          observedAtMs: readNowMs(),
+          topN,
+          branchN,
+        });
         setProjects(result.data.perProject);
       }
     });
     return () => controller.abort();
-  }, [token, reload, onAuthRejected, replayEpoch, choice]);
+  }, [token, reload, onAuthRejected, replayEpoch, choice, topN, branchN]);
 
   useEffect(() => {
     const controller = new AbortController();
     const query = costQueryOf(choice, utcDayOf(readNowMs()));
-    void fetchTopAgents(token, TOP_BURNERS_N, controller.signal, query).then((result) => {
+    void fetchTopAgents(token, burnersN, controller.signal, query).then((result) => {
       if (controller.signal.aborted) return;
       if (result.kind === 'unauthorized') {
         onAuthRejected();
       } else if (result.kind === 'error') {
-        setBurners({ choice, state: { kind: 'error', message: result.message } });
+        setBurners({ choice, topN: burnersN, state: { kind: 'error', message: result.message } });
       } else {
-        setBurners({ choice, state: { kind: 'ready', ranking: result.data } });
+        setBurners({
+          choice,
+          topN: burnersN,
+          state: { kind: 'ready', ranking: result.data },
+        });
       }
     });
     return () => controller.abort();
-  }, [token, reload, onAuthRejected, replayEpoch, choice]);
+  }, [token, reload, onAuthRejected, replayEpoch, choice, burnersN]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -207,6 +249,8 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
 
   const sectionBurners: BurnersState =
     burners?.choice === choice ? burners.state : { kind: 'loading' };
+
+  const pickProject = (project: string | null) => setChoice((current) => ({ ...current, project }));
 
   const scopeForm = <CostScopeForm applied={choice} projects={projects} onApply={setChoice} />;
 
@@ -312,16 +356,40 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
       <PerProjectTable
         summary={summary}
         costHonestyDescribedBy={costHonestyDescribedBy}
-        onPick={(project) => setChoice((current) => ({ ...current, project }))}
+        onPick={pickProject}
       />
-      <PerBranchTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
-      <PerDayTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
-      <BurnersSection burners={sectionBurners} />
+      <PerBranchTable
+        summary={summary}
+        costHonestyDescribedBy={costHonestyDescribedBy}
+        onPickProject={pickProject}
+        budget={{ requested: branchN, pending: state.branchN !== branchN, onRequest: setBranchN }}
+      />
+      <PerDayTable
+        summary={summary}
+        costHonestyDescribedBy={costHonestyDescribedBy}
+        onPickDay={(day) =>
+          setChoice((current) => ({
+            ...current,
+            period: 'custom',
+            customFrom: day,
+            customTo: day,
+          }))
+        }
+      />
+      <BurnersSection
+        burners={sectionBurners}
+        budget={{
+          requested: burnersN,
+          pending: burners?.topN !== burnersN,
+          onRequest: setBurnersN,
+        }}
+      />
       <TopSessionsTable
         summary={summary}
         costHonestyDescribedBy={costHonestyDescribedBy}
         analysedSessionId={analysedSessionId}
         onAnalyse={setAnalysedSessionId}
+        budget={{ requested: topN, pending: state.topN !== topN, onRequest: setTopN }}
       />
 
       <h2>Session analysis</h2>

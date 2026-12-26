@@ -503,19 +503,23 @@ export function fetchGlobalDag(
  * GET /api/cost/summary - totals, per-model, per-day, per-project and top-N
  * sessions, optionally inside a window of UTC days and one project (`scope`).
  * An absent bound or project is simply not sent: the server reads a missing
- * parameter as "no limit", and an empty one as a malformed request.
+ * parameter as "no limit", and an empty one as a malformed request. `topN` and
+ * `branchN` size the session and the branch list; absent, the server's own
+ * defaults apply.
  */
 export function fetchCostSummary(
   token: string,
   topN?: number,
   signal?: AbortSignal,
   scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
+  branchN?: number,
 ): Promise<ApiResult<CostSummaryDto>> {
   const params = new URLSearchParams();
   if (topN !== undefined) params.set('topN', String(topN));
   if (scope.from !== undefined) params.set('from', scope.from);
   if (scope.to !== undefined) params.set('to', scope.to);
   if (scope.project !== undefined) params.set('project', scope.project);
+  if (branchN !== undefined) params.set('branchN', String(branchN));
   const query = params.size === 0 ? '' : `?${params.toString()}`;
   return getJson<CostSummaryDto>(`/api/cost/summary${query}`, token, isCostSummary, signal);
 }
