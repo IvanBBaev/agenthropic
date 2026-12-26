@@ -9,6 +9,10 @@
  * reach the terminal log through a usage error.
  */
 import { DOCTOR_COMMAND } from './doctor';
+import { USAGE_EXIT_CODE } from './read-command';
+import { SESSIONS_COMMAND } from './sessions';
+import { TODAY_COMMAND } from './today';
+import { TOP_COMMAND } from './top';
 
 export interface CliContext {
   readonly env: Record<string, string | undefined>;
@@ -21,6 +25,8 @@ export interface CliContext {
 export interface CliResult {
   readonly exitCode: number;
   readonly lines: readonly string[];
+  /** The lines say why there is no answer; they go to stderr, so a script reads only data. */
+  readonly failed?: true;
 }
 
 export interface CliCommand {
@@ -29,10 +35,12 @@ export interface CliCommand {
   readonly run: (args: readonly string[], context: CliContext) => Promise<CliResult>;
 }
 
-/** A command line that could not be understood; a failed check is 1. */
-export const USAGE_EXIT_CODE = 2;
-
-export const COMMANDS: readonly CliCommand[] = [DOCTOR_COMMAND];
+export const COMMANDS: readonly CliCommand[] = [
+  DOCTOR_COMMAND,
+  TODAY_COMMAND,
+  SESSIONS_COMMAND,
+  TOP_COMMAND,
+];
 
 function usage(): string[] {
   return [

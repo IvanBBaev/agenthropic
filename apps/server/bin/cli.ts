@@ -17,8 +17,8 @@ runCommandLine(process.argv.slice(2), {
   cwd: process.cwd(),
   fetchImpl: fetch,
 }).then(
-  ({ exitCode, lines }) => {
-    console.log(lines.join('\n'));
+  ({ exitCode, lines, failed }) => {
+    (failed ? console.error : console.log)(lines.join('\n'));
     process.exitCode = exitCode;
   },
   (error: unknown) => {

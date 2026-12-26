@@ -5,8 +5,7 @@
  * Three rules shape the code:
  *
  *   - The token is read from the environment, sent only to the loopback API and
- *     never printed. A failed request is reported by its kind, never by the
- *     error's own message, because an HTTP client may quote a header there.
+ *     never printed (`loopback-api.ts`).
  *   - A hook is named by the base name of its script, never by its command.
  *   - What cannot be judged is a warning that says so, not a pass. Only a
  *     failed check changes the exit code.
@@ -22,7 +21,7 @@ import {
   buildHookCommand,
   classifyHookCommand,
 } from '../../../../hooks/install.mjs';
-import { DEFAULT_DB_PATH, HOST, parsePort } from '../config';
+import { DEFAULT_DB_PATH } from '../config';
 import {
   claudeSettingsPath,
   readTranscriptRetention,
@@ -30,6 +29,7 @@ import {
 } from '../corpus/transcript-retention';
 import { defaultJournalPath } from '../retention/journal';
 import { lookUpRuntime, readHookSettings, type HookSettings } from './hook-settings';
+import { askApi, readPort } from './loopback-api';
 import type { CliCommand, CliContext } from './run';
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
@@ -51,21 +51,13 @@ function check(name: string, status: CheckStatus, ...details: string[]): Check {
 
 // --- token -------------------------------------------------------------------
 
-interface TokenResult {
-  readonly token: string | undefined;
-  readonly check: Check;
-}
-
-function checkToken(env: CliContext['env']): TokenResult {
+function checkToken(env: CliContext['env']): Check {
   try {
-    const token = requireDashboardToken(env);
-    return {
-      token,
-      check: check('token', 'ok', 'DASHBOARD_TOKEN is set and has a usable shape'),
-    };
+    requireDashboardToken(env);
+    return check('token', 'ok', 'DASHBOARD_TOKEN is set and has a usable shape');
   } catch (error) {
     // The server's own boot message; it states lengths, never the value.
-    return { token: undefined, check: check('token', 'fail', (error as Error).message) };
+    return check('token', 'fail', (error as Error).message);
   }
 }
 
@@ -136,24 +128,6 @@ function checkHooksInstalled(
 
 // --- hooks delivered ---------------------------------------------------------
 
-/** Node sends `fetch` through a proxy when told to, and this request carries the token. */
-function usesEnvironmentProxy(env: CliContext['env']): boolean {
-  return (
-    env['NODE_USE_ENV_PROXY'] === '1' || (env['NODE_OPTIONS'] ?? '').includes('--use-env-proxy')
-  );
-}
-
-/** Why a request failed, in fixed words: the error's own message may quote a header. */
-function requestFailure(error: unknown): string {
-  const { name, cause } = error as { name?: unknown; cause?: { code?: unknown } };
-  if (name === 'TimeoutError') {
-    return `did not answer within ${HEALTH_TIMEOUT_MS / 1000} seconds`;
-  }
-  return cause?.code === 'ECONNREFUSED'
-    ? 'refused the connection: the server is not running on that port'
-    : 'could not be asked';
-}
-
 function judgeDeliveries(counts: NonNullable<HealthDto['hookDeliveries']>): Check {
   const name = 'hooks delivered';
   const { stored, duplicate, unauthorized, rejected, failed } = counts;
@@ -177,56 +151,18 @@ function judgeDeliveries(counts: NonNullable<HealthDto['hookDeliveries']>): Chec
     : check(name, 'ok', summary);
 }
 
-async function checkHooksDelivered(
-  context: CliContext,
-  token: string | undefined,
-  port: number | undefined,
-): Promise<Check> {
+async function checkHooksDelivered(context: CliContext): Promise<Check> {
   const name = 'hooks delivered';
-  if (port === undefined || port === 0) {
-    return check(name, 'fail', 'DASHBOARD_PORT is not a port the API can be asked on');
+  const answer = await askApi(context, '/api/health', HEALTH_TIMEOUT_MS);
+  if (answer.state === 'not-asked') {
+    return check(name, 'warn', `not checked: ${answer.reason}`);
   }
-  if (token === undefined) {
-    return check(name, 'warn', 'not checked: the API needs a usable token');
+  if (answer.state === 'failed') {
+    return check(name, 'fail', answer.reason);
   }
-  if (usesEnvironmentProxy(context.env)) {
-    return check(
-      name,
-      'warn',
-      'not checked: Node is set to use a proxy (NODE_USE_ENV_PROXY or --use-env-proxy), ' +
-        'and the token must not leave this machine',
-    );
-  }
-  const api = `the API on ${HOST}:${port}`;
-  let body: unknown;
-  try {
-    const response = await context.fetchImpl(`http://${HOST}:${port}/api/health`, {
-      headers: { authorization: `Bearer ${token}` },
-      redirect: 'error',
-      signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
-    });
-    if (response.status === 401) {
-      return check(
-        name,
-        'fail',
-        `${api} refused DASHBOARD_TOKEN: the server was started with another token`,
-      );
-    }
-    if (response.status !== 200) {
-      return check(name, 'fail', `${api} answered with status ${response.status}`);
-    }
-    body = await response.json().catch((error: unknown) => {
-      if (error instanceof SyntaxError) {
-        return null;
-      }
-      throw error;
-    });
-  } catch (error) {
-    return check(name, 'fail', `${api} ${requestFailure(error)}`);
-  }
-  const counts = (body as { hookDeliveries?: unknown } | null)?.hookDeliveries;
+  const counts = (answer.body as { hookDeliveries?: unknown } | null)?.hookDeliveries;
   if (!Value.Check(HealthSchema.properties.hookDeliveries, counts)) {
-    return check(name, 'fail', `${api} answered without hook delivery counts`);
+    return check(name, 'fail', `${answer.api} answered without hook delivery counts`);
   }
   return judgeDeliveries(counts);
 }
@@ -343,23 +279,13 @@ function checkTranscriptRetention(settingsPath: string): Check {
 
 // --- the command -------------------------------------------------------------
 
-function readPort(env: CliContext['env']): number | undefined {
-  try {
-    return parsePort(env['DASHBOARD_PORT']);
-  } catch {
-    return undefined;
-  }
-}
-
 export async function runChecks(context: CliContext): Promise<readonly Check[]> {
-  const { token, check: tokenCheck } = checkToken(context.env);
-  const port = readPort(context.env);
   const settingsPath = claudeSettingsPath(context.env, context.homedir);
   const settings = readHookSettings(settingsPath);
   return [
-    tokenCheck,
-    checkHooksInstalled(settings, settingsPath, port),
-    await checkHooksDelivered(context, token, port),
+    checkToken(context.env),
+    checkHooksInstalled(settings, settingsPath, readPort(context.env)),
+    await checkHooksDelivered(context),
     checkHookRuntimes(settings, context),
     checkFileModes(context),
     checkTranscriptRetention(settingsPath),
