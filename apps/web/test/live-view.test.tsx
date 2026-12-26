@@ -6,12 +6,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-import {
-  ingestedSessionId,
-  LiveView,
-  SESSION_LIMIT,
-  toIngestFailureNotice,
-} from '../src/views/LiveView';
+import { ingestedSessionId, LiveView, toIngestFailureNotice } from '../src/views/LiveView';
+import { SESSION_LIMIT } from '../src/views/live/board-filter';
 // M-10: the cadence now belongs to the app-wide clock, not to this view.
 import { CLOCK_INTERVAL_MS } from '../src/clock';
 import { INGEST_REFETCH_INTERVAL_MS } from '../src/coalesce';

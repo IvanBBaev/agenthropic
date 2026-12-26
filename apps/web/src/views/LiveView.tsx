@@ -56,6 +56,12 @@
  * rendering its response as current then presented a snapshot that is knowingly
  * incomplete, with nothing on the page saying so. One refetch once the response
  * has landed settles which side of the read the transition fell on.
+ *
+ * AMENDED 2026-12-26 (LIV-1): the read carries a filter and a row count (see
+ * live/board-filter.ts), and every refetch above repeats them, so paging and
+ * filters hold while the stream runs. A status frame patches buckets and never
+ * the session's own status, so under a status filter it is also a reason to
+ * re-read: only the server can say that a session left the filter.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions } from '../api';
@@ -79,6 +85,16 @@ import { sessionHash } from '../router';
 import { CaveatDetails } from './caveats';
 import { ChangesPanel } from './ChangesPanel';
 import { ApiErrorsPanel } from './live/ApiErrorsPanel';
+import { BoardFilterForm } from './live/BoardFilterForm';
+import type { BoardFilter, BoardQuery } from './live/board-filter';
+import {
+  BOARD_ROWS_MAX,
+  boardFilterText,
+  boardScopeText,
+  FIRST_BOARD_QUERY,
+  moreRows,
+  SESSION_LIMIT,
+} from './live/board-filter';
 import type { BoardBand, BoardSession } from './live-model';
 import {
   applyAgentStatusChange,
@@ -97,9 +113,6 @@ import type { ViewProps } from './types';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { SessionName } from './SessionName';
 import { UnpricedNote } from './unpriced';
-
-/** Page size for the board snapshot (server max is far above this). */
-export const SESSION_LIMIT = 50;
 
 /**
  * Shape of an `ingest-failed` payload the board can render. The frame rides
@@ -195,6 +208,8 @@ type BoardState =
        * observation it describes.
        */
       readonly covers: number;
+      /** The filter and row count this read asked for (LIV-1). */
+      readonly query: BoardQuery;
     };
 
 /**
@@ -214,6 +229,10 @@ function refetchClause(board: BoardState, observation: number): string {
 export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps) {
   const [board, setBoard] = useState<BoardState>({ kind: 'loading' });
   const [reload, setReload] = useState(0);
+  // LIV-1: what the next read asks for. A new filter starts again from the
+  // first page - the old row count described other rows.
+  const [query, setQuery] = useState<BoardQuery>(FIRST_BOARD_QUERY);
+  const applyFilter = (filter: BoardFilter) => setQuery({ filter, limit: SESSION_LIMIT });
   // One banner per failed session (a retry replaces its predecessor), kept
   // until dismissed or superseded by a successful ingest - never toast-and-gone.
   const [failures, setFailures] = useState<readonly IngestFailureNotice[]>([]);
@@ -289,44 +308,49 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     fetchInFlightRef.current = true;
     const covers = observationRef.current;
     const controller = new AbortController();
-    void fetchSessions(token, { limit: SESSION_LIMIT }, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      fetchInFlightRef.current = false;
-      if (result.kind === 'unauthorized') {
-        onAuthRejected();
-      } else if (result.kind === 'error') {
-        applyBoard({ kind: 'error', message: result.message });
-      } else {
-        applyBoard({
-          kind: 'ready',
-          sessions: result.data.sessions,
-          openCalls: result.data.openCalls,
-          total: result.data.total,
-          fetchedAtMs: readNowMs(),
-          covers,
-        });
-        if (missedWhileLoadingRef.current) {
-          // LV-9: a status frame was dropped while this response was in the
-          // air, and the response may have been read before that transition was
-          // persisted. Settle it the way the board settles every other
-          // disagreement.
-          // AMENDED 2026-09-30 (RR2): "bounded to one extra fetch per mount"
-          // no longer holds - the flag is now armed by ANY read in flight, not
-          // by the first one alone. It is bounded to one extra fetch per read
-          // that a status frame overlapped, and the re-read is itself a read
-          // that a later frame may overlap.
-          missedWhileLoadingRef.current = false;
-          setReload((value) => value + 1);
+    void fetchSessions(token, { limit: query.limit, ...query.filter }, controller.signal).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        fetchInFlightRef.current = false;
+        if (result.kind === 'unauthorized') {
+          onAuthRejected();
+        } else if (result.kind === 'error') {
+          applyBoard({ kind: 'error', message: result.message });
+        } else {
+          applyBoard({
+            kind: 'ready',
+            sessions: result.data.sessions,
+            openCalls: result.data.openCalls,
+            total: result.data.total,
+            fetchedAtMs: readNowMs(),
+            covers,
+            query,
+          });
+          if (missedWhileLoadingRef.current) {
+            // LV-9: a status frame was dropped while this response was in the
+            // air, and the response may have been read before that transition was
+            // persisted. Settle it the way the board settles every other
+            // disagreement.
+            // AMENDED 2026-09-30 (RR2): "bounded to one extra fetch per mount"
+            // no longer holds - the flag is now armed by ANY read in flight, not
+            // by the first one alone. It is bounded to one extra fetch per read
+            // that a status frame overlapped, and the re-read is itself a read
+            // that a later frame may overlap.
+            missedWhileLoadingRef.current = false;
+            setReload((value) => value + 1);
+          }
         }
-      }
-    });
+      },
+    );
     return () => controller.abort();
-  }, [token, reload, onAuthRejected, applyBoard]);
+  }, [token, reload, onAuthRejected, applyBoard, query]);
 
   useEffect(() => {
     // UX-15: an active session ingests several times a second; its frames are
     // folded into at most one re-read per interval, the last one never lost.
-    const ingestRefetch = createCoalescer(() => setReload((current) => current + 1));
+    // LIV-1: status frames that need a re-read share it. With a filter on, most
+    // of the frames are about sessions this board does not hold.
+    const streamRefetch = createCoalescer(() => setReload((current) => current + 1));
     const unsubscribeIngest = sse.subscribe('session-ingested', (event) => {
       const sessionId = ingestedSessionId(event.data);
       if (sessionId !== null) {
@@ -335,7 +359,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
         setFailures((current) => current.filter((notice) => notice.sessionId !== sessionId));
       }
       // New persisted data exists; refetch instead of guessing its summary.
-      ingestRefetch.request();
+      streamRefetch.request();
     });
     const unsubscribeFailed = sse.subscribe('ingest-failed', (event) => {
       const notice = toIngestFailureNotice(event.data);
@@ -384,10 +408,13 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
       }
       const result = applyAgentStatusChange(current.sessions, event.data);
       if (!result.matched) {
-        setReload((value) => value + 1);
+        streamRefetch.request();
         return;
       }
       applyBoard({ ...current, sessions: result.sessions });
+      // LIV-1: the session's own status may have changed with its agent's, and
+      // then it no longer belongs under this filter.
+      if (current.query.filter.status !== '') streamRefetch.request();
     });
     const unsubscribeGap = sse.onFrameGap((gap) => {
       // What the gap CONTAINED is unknowable, so the notice claims only what
@@ -405,7 +432,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
       setReload((value) => value + 1);
     });
     return () => {
-      ingestRefetch.cancel();
+      streamRefetch.cancel();
       unsubscribeIngest();
       unsubscribeFailed();
       unsubscribeStatus();
@@ -552,10 +579,22 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     </>
   );
 
+  // The second child of the section in every state, so React keeps the draft.
+  const slugs =
+    board.kind === 'ready' ? board.sessions.flatMap(({ projectSlug }) => projectSlug ?? []) : [];
+  const filterForm = (
+    <BoardFilterForm
+      applied={query.filter}
+      projects={[...new Set(slugs)].sort()}
+      onApply={applyFilter}
+    />
+  );
+
   if (board.kind === 'loading') {
     return (
       <section aria-label="live status board">
         {failureBanners}
+        {filterForm}
         <p className="muted">Loading sessions…</p>
         {changes}
       </section>
@@ -565,6 +604,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     return (
       <section aria-label="live status board">
         {failureBanners}
+        {filterForm}
         <p className="empty-state">
           <span className="status-error">✕</span> Could not load sessions: {board.message}
         </p>
@@ -580,6 +620,11 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
   // One age for the whole snapshot: every non-bucket figure on every card was
   // read in the same response.
   const snapshotAge = formatRelativeMs(board.fetchedAtMs, nowMs);
+
+  // LIV-1: the cards answer the query they were read with, which is not the one
+  // just asked for until its read lands.
+  const pending = board.query !== query;
+  const matching = boardFilterText(board.query.filter);
 
   // R21 / UX-2: the board is split into bands (see `boardBand`). A session
   // with a failure banner up is in the attention band whatever its buckets say.
@@ -709,36 +754,22 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
   return (
     <section aria-label="live status board">
       {failureBanners}
+      {filterForm}
+      {pending && (
+        <p className="muted" role="status">
+          Reading the sessions… What is below is from the previous read.
+        </p>
+      )}
       {sessions.length === 0 ? (
         <p className="empty-state">
-          No sessions ingested yet. The board fills when the ingest watcher persists a session, if
-          ingest is enabled.
+          {matching === ''
+            ? 'No sessions ingested yet. The board fills when the ingest watcher persists a session, if ingest is enabled.'
+            : `No sessions${matching}. Read ${snapshotAge}.`}
         </p>
       ) : (
         <>
-          {/*
-            A2 (2026-09-23). This was a two-way test, and `>` is not a total
-            partition of two served numbers. `dto-guards.ts` checks that
-            `total` is a number, not that it is a sane one, so a `total` that
-            arrives NaN or Infinity fails `>` as quietly as an equal one does -
-            and the else arm is an ASSERTION: "1 session, most recent first."
-            says this board holds the corpus. A page of 50 rows then presents
-            itself as the whole database while the figure that would have
-            contradicted it is the one that could not be read.
-
-            `total < sessions.length` is the same contradiction CV-5 states at
-            the foot of the cost table: the server cannot serve more rows than
-            it counts, so a payload that does is disagreeing with itself, and
-            the view says so rather than picking the number it prefers.
-          */}
           <p className="muted" data-testid="board-scope">
-            {!Number.isFinite(board.total)
-              ? 'Most recent first. The session count served with these rows came back unreadable, so whether this page is the whole corpus or a slice of it is unknown.'
-              : board.total > sessions.length
-                ? `Showing ${String(sessions.length)} of ${String(board.total)} sessions (most recent first).`
-                : board.total < sessions.length
-                  ? `Most recent first. These rows outnumber the ${String(board.total)} sessions the same read counts, so the served rows and the served count disagree.`
-                  : `${String(sessions.length)} session${sessions.length === 1 ? '' : 's'}, most recent first.`}
+            {boardScopeText(sessions.length, board.total, board.query.filter)}
           </p>
           <ul className="board-bands" aria-label="sessions">
             {BOARD_BANDS.map((band) => {
@@ -759,6 +790,17 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
               );
             })}
           </ul>
+          {board.total > sessions.length &&
+            (board.query.limit < BOARD_ROWS_MAX ? (
+              <button type="button" className="load-older" onClick={() => setQuery(moreRows)}>
+                Show more sessions
+              </button>
+            ) : (
+              <p className="muted" data-testid="board-cap">
+                The board lists at most {BOARD_ROWS_MAX} sessions. Search or filter to reach older
+                ones.
+              </p>
+            ))}
         </>
       )}
       {changes}
