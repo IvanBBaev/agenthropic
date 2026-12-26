@@ -111,6 +111,7 @@ export {
   SessionSummarySchema,
   SessionTitleSchema,
   SessionListResponseSchema,
+  SESSION_SORT_KEYS,
   SessionDetailSchema,
   SessionTreeResponseSchema,
 } from './schemas/sessions';
@@ -119,6 +120,7 @@ export type {
   SessionOutcomeCauseCountsDto,
   SessionSummaryDto,
   SessionListDto,
+  SessionSort,
   SessionDetailDto,
   SessionTreeDto,
 } from './schemas/sessions';

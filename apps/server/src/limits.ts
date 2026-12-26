@@ -19,10 +19,19 @@ export const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
  * (`/api/sessions/:id`), the `topTierModel` query, and the session / agent ids
  * lifted out of a hook payload. Real values are UUIDs (36 characters), short
  * agent hex ids and model names well under 64, so 256 never refuses a real one.
+ * The `project` filters share it: a slug is a directory name, which the file
+ * system itself stops at 255.
  * It is also Fastify's `maxParamLength`: the router answers a longer path
  * parameter with 414 before the route schema runs.
  */
 export const MAX_ID_LENGTH = 256;
+
+/**
+ * The shape of a UTC calendar day in a query string. The pattern only fixes
+ * the spelling; the handler then refuses a day the calendar does not have
+ * (`2026-02-30`), which the pattern cannot see.
+ */
+export const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 /**
  * The deepest container nesting a hook payload may have: at most this many

@@ -51,6 +51,7 @@ export type {
   SessionPartialDto,
   SessionStatusCountsDto,
   SessionOutcomeCauseCountsDto,
+  SessionSort,
   SessionSummaryDto,
   SessionThroughputDto,
   SessionTreeDto,

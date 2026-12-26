@@ -16,6 +16,8 @@ import { createSseClient, type SseClient } from '../src/sse';
 import { jsonResponse, sessionList, sessionSummary } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
+const NONE = { search: '', status: '', project: '', from: '', to: '' };
+
 const fetchMock = vi.fn();
 let sse: SseClient;
 
@@ -98,9 +100,20 @@ describe('session list filter and paging (UX-12)', () => {
   });
 
   it('names the applied filter in the reader’s terms', () => {
-    expect(filterText({ search: 'abc', status: '' })).toBe('matching “abc”');
-    expect(filterText({ search: '', status: 'error' })).toBe('with status error');
-    expect(filterText({ search: 'abc', status: 'error' })).toBe('matching “abc” with status error');
+    expect(filterText({ ...NONE, search: 'abc' })).toBe('matching “abc”');
+    expect(filterText({ ...NONE, status: 'error' })).toBe('with status error');
+    expect(filterText({ ...NONE, search: 'abc', status: 'error' })).toBe(
+      'matching “abc” with status error',
+    );
+    expect(filterText({ ...NONE, status: 'error', project: 'p' })).toBe(
+      'with status error in project p',
+    );
+    const [from, to] = ['2026-07-01', '2026-07-03'];
+    expect(filterText({ ...NONE, from })).toBe('last active from 2026-07-01 (UTC)');
+    expect(filterText({ ...NONE, to })).toBe('last active up to 2026-07-03 (UTC)');
+    expect(filterText({ ...NONE, from, to })).toBe(
+      'last active from 2026-07-01 up to 2026-07-03 (UTC)',
+    );
   });
 
   it('sends the trimmed search and the status, says the count is of matches, and clears', async () => {
@@ -234,6 +247,120 @@ describe('session list filter and paging (UX-12)', () => {
     await waitFor(() =>
       expect(listUrls().at(-1)).toBe(
         `/api/sessions?limit=${String(SESSION_LIST_LIMIT)}&status=waiting`,
+      ),
+    );
+  });
+});
+
+describe('project and day filters and the list order (SES-1)', () => {
+  const change = (label: string | RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  /** Three rows of a corpus of `total`, whatever was asked for. */
+  function serveRows(total: number, limit = 50): void {
+    const rows = [
+      sessionSummary({ id: 's-1', projectSlug: 'proj-b', totalTokens: 1_234_567 }),
+      sessionSummary({ id: 's-2', projectSlug: null }),
+      sessionSummary({ id: 's-3', projectSlug: 'proj-a' }),
+      sessionSummary({ id: 's-4', projectSlug: 'proj-b' }),
+    ];
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(jsonResponse(200, sessionList(rows, { total, limit }))),
+    );
+  }
+
+  it('asks for the project and the days, says so, and clears them together', async () => {
+    serveRows(9);
+    const { container } = renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    const suggested = Array.from(container.querySelectorAll('datalist option'), (option) =>
+      option.getAttribute('value'),
+    );
+    expect(suggested).toEqual(['proj-a', 'proj-b']);
+
+    change('filter sessions by project', ' proj-b ');
+    change(/Active from/, '2026-07-01');
+    change(/^to \(UTC\)/, '2026-07-03');
+    fireEvent.click(getButton('Filter'));
+    await waitFor(() =>
+      expect(listUrls().at(-1)).toBe(
+        '/api/sessions?limit=50&project=proj-b&from=2026-07-01&to=2026-07-03',
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('list-truncation').textContent).toContain(
+        'sessions in project proj-b last active from 2026-07-01 up to 2026-07-03 (UTC)',
+      ),
+    );
+
+    fireEvent.click(getButton('Clear filter'));
+    await waitFor(() => expect(listUrls().at(-1)).toBe('/api/sessions?limit=50'));
+    expect(screen.getByLabelText<HTMLInputElement>('filter sessions by project').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>(/Active from/).value).toBe('');
+  });
+
+  it('refuses an inside-out window in the form, without a request', async () => {
+    serveRows(4);
+    renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    const before = listUrls().length;
+    change(/Active from/, '2026-07-03');
+    change(/^to \(UTC\)/, '2026-07-01');
+    fireEvent.click(getButton('Filter'));
+    expect(screen.getByRole('alert').textContent).toBe('The first day is after the last day.');
+    expect(listUrls()).toHaveLength(before);
+
+    change(/^to \(UTC\)/, '2026-07-04');
+    fireEvent.click(getButton('Filter'));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(listUrls()).toHaveLength(before + 1));
+  });
+
+  it('re-reads at once under another order, from the first page and without day headings', async () => {
+    serveRows(500);
+    renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    expect(screen.getAllByTestId('session-day').length).toBeGreaterThan(0);
+    fireEvent.click(getButton('Load older sessions'));
+    await waitFor(() => expect(listUrls().at(-1)).toBe('/api/sessions?limit=100'));
+
+    change(/Order by/, 'tokens');
+    await waitFor(() => expect(listUrls().at(-1)).toBe('/api/sessions?limit=50&sort=tokens'));
+    await waitFor(() => expect(screen.queryByTestId('session-day')).toBeNull());
+    expect(sessionRows()).toHaveLength(4);
+    expect(sessionRows()[0]?.textContent).toContain('1.2M tokens');
+    expect(screen.getByTestId('list-truncation').textContent).toContain(
+      'the server pages by tokens, most first, so this is the top of that order',
+    );
+    expect(queryButton('Load older sessions')).toBeNull();
+    for (let press = 0; press < 3; press += 1) {
+      fireEvent.click(getButton('Load more sessions'));
+      const limit = String((press + 2) * SESSION_LIST_LIMIT);
+      await waitFor(() =>
+        expect(listUrls().at(-1)).toBe(`/api/sessions?limit=${limit}&sort=tokens`),
+      );
+    }
+    await waitFor(() =>
+      expect(screen.getByTestId('list-cap').textContent).toContain('to reach the other sessions'),
+    );
+
+    change(/Order by/, 'duration');
+    await waitFor(() => expect(listUrls().at(-1)).toBe('/api/sessions?limit=50&sort=duration'));
+    await waitFor(() => expect(sessionRows()[0]?.textContent).not.toContain('tokens'));
+  });
+
+  it('names the order when the served count is unreadable', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse(200, sessionList([sessionSummary({ id: 's-1' })], { total: Number.NaN })),
+      ),
+    );
+    renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    change(/Order by/, 'agents');
+    await waitFor(() =>
+      expect(screen.getByTestId('list-truncation-unknown').textContent).toContain(
+        'the whole corpus or the top of that order is unknown',
       ),
     );
   });

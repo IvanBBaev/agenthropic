@@ -198,6 +198,21 @@ describe('fetchSessions', () => {
     expect(lastRequest().url).toBe('/api/sessions?limit=25&offset=50');
   });
 
+  it('sends the project, days and order it was given, encoded, and no empty one (SES-1)', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, sessionList())));
+    await fetchSessions('secret-token', {
+      project: '-Users-a b&c',
+      from: '2026-07-01',
+      to: '2026-07-03',
+      sort: 'tokens',
+    });
+    expect(lastRequest().url).toBe(
+      '/api/sessions?project=-Users-a+b%26c&from=2026-07-01&to=2026-07-03&sort=tokens',
+    );
+    await fetchSessions('secret-token', { project: '', from: '', to: '' });
+    expect(lastRequest().url).toBe('/api/sessions');
+  });
+
   it('maps 401 to the unauthorized arm', async () => {
     fetchMock.mockResolvedValue(jsonResponse(401, { error: 'Unauthorized.' }));
     expect(await fetchSessions('secret-token')).toEqual({ kind: 'unauthorized' });

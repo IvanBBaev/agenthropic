@@ -69,7 +69,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions, fetchSessionTree } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import { createCoalescer } from '../coalesce';
-import type { AgentNodeDto, OpenToolCallDto, SessionSummaryDto, SessionTreeDto } from '../dto';
+import type {
+  AgentNodeDto,
+  OpenToolCallDto,
+  SessionSort,
+  SessionSummaryDto,
+  SessionTreeDto,
+} from '../dto';
 import {
   agentDescription,
   agentDescriptionTitlePart,
@@ -96,6 +102,7 @@ import { describeAgentGraph } from './chart-summary';
 import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
 import { edgeProvenance, EDGE_PROVENANCE_LEGEND } from './provenance';
+import { customPeriodError } from './cost/scope';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { ThroughputPanel } from './session/ThroughputPanel';
 import { snapshotAge } from './snapshot';
@@ -116,8 +123,8 @@ export const SESSION_LIST_LIMIT = 50;
  * MAX_PAGE_LIMIT, mirrored because the web bundle has no runtime dependency on
  * the shared package (see dto.ts). "Load older" grows the ONE read up to this
  * cap rather than appending offset pages, so every row on screen still comes
- * from a single response with a single age; past the cap, the search and
- * status filter are the way to reach older sessions.
+ * from a single response with a single age; past the cap, a narrower filter is
+ * the way to reach the other sessions.
  */
 export const SESSION_LIST_MAX = 200;
 
@@ -130,41 +137,76 @@ export function sessionListLimit(pages: number): number {
 export interface SessionFilter {
   readonly search: string;
   readonly status: string;
+  /** SES-1: the exact project slug. */
+  readonly project: string;
+  /** SES-1: first and last UTC day of the last activity, both inclusive. */
+  readonly from: string;
+  readonly to: string;
 }
 
-const NO_FILTER: SessionFilter = { search: '', status: '' };
+const NO_FILTER: SessionFilter = { search: '', status: '', project: '', from: '', to: '' };
+
+/**
+ * SES-1: the orders the list offers. `wording` finishes "the server orders
+ * them by ..." for the orders whose head is not the newest session.
+ */
+const SESSION_SORTS: Readonly<
+  Record<SessionSort, { readonly label: string; readonly wording: string }>
+> = {
+  recent: { label: 'Most recent activity', wording: 'most recent activity first' },
+  tokens: { label: 'Most tokens', wording: 'tokens, most first' },
+  agents: { label: 'Most agents', wording: 'agent count, most first' },
+  duration: { label: 'Longest duration', wording: 'duration, longest first' },
+};
 
 /** The session statuses the filter offers, in the board's order. */
 const FILTER_STATUSES = ['working', 'waiting', 'completed', 'error', 'unknown'] as const;
 
 function isFiltered(filter: SessionFilter): boolean {
-  return filter.search !== '' || filter.status !== '';
+  return Object.values(filter).some((value) => value !== '');
 }
 
-/** "matching “abc” with status error" - the filter as the reader set it. */
+/** "matching “abc” with status error in project x" - the filter as the reader set it. */
 export function filterText(filter: SessionFilter): string {
   const parts: string[] = [];
   if (filter.search !== '') parts.push(`matching “${filter.search}”`);
   if (filter.status !== '') parts.push(`with status ${filter.status}`);
+  if (filter.project !== '') parts.push(`in project ${filter.project}`);
+  if (filter.from !== '' || filter.to !== '') {
+    const from = filter.from === '' ? '' : ` from ${filter.from}`;
+    const to = filter.to === '' ? '' : ` up to ${filter.to}`;
+    parts.push(`last active${from}${to} (UTC)`);
+  }
   return parts.join(' ');
 }
 
 function SessionFilterForm({
   applied,
+  projects,
   onApply,
 }: {
   readonly applied: SessionFilter;
+  /** SES-1: the slugs of the rows on screen, offered as suggestions. */
+  readonly projects: readonly string[];
   readonly onApply: (filter: SessionFilter) => void;
 }) {
   const [search, setSearch] = useState(applied.search);
   const [status, setStatus] = useState(applied.status);
+  const [project, setProject] = useState(applied.project);
+  const [from, setFrom] = useState(applied.from);
+  const [to, setTo] = useState(applied.to);
+  const [error, setError] = useState<string | null>(null);
   return (
     <form
       className="session-filter"
       aria-label="filter sessions"
       onSubmit={(event) => {
         event.preventDefault();
-        onApply({ search: search.trim(), status });
+        const refusal = customPeriodError(from, to);
+        setError(refusal);
+        if (refusal === null) {
+          onApply({ search: search.trim(), status, project: project.trim(), from, to });
+        }
       }}
     >
       <input
@@ -187,6 +229,27 @@ function SessionFilterForm({
           </option>
         ))}
       </select>{' '}
+      <input
+        type="text"
+        aria-label="filter sessions by project"
+        placeholder="Exact project"
+        list="session-filter-projects"
+        maxLength={256}
+        value={project}
+        onChange={(event) => setProject(event.target.value)}
+      />
+      <datalist id="session-filter-projects">
+        {projects.map((slug) => (
+          <option key={slug} value={slug} />
+        ))}
+      </datalist>{' '}
+      <label>
+        Active from (UTC){' '}
+        <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+      </label>{' '}
+      <label>
+        to (UTC) <input type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+      </label>{' '}
       <button type="submit">Filter</button>
       {isFiltered(applied) && (
         <>
@@ -196,12 +259,21 @@ function SessionFilterForm({
             onClick={() => {
               setSearch('');
               setStatus('');
+              setProject('');
+              setFrom('');
+              setTo('');
+              setError(null);
               onApply(NO_FILTER);
             }}
           >
             Clear filter
           </button>
         </>
+      )}
+      {error !== null && (
+        <p role="alert" className="empty-state session-filter-error">
+          {error}
+        </p>
       )}
     </form>
   );
@@ -216,6 +288,8 @@ type ListState =
       readonly total: number;
       /** UX-12: the filter this read was taken under (not the one being typed). */
       readonly filter: SessionFilter;
+      /** SES-1: the order this read was asked for. */
+      readonly sort: SessionSort;
       /** UX-12: the row count this read asked for. */
       readonly limit: number;
       /**
@@ -876,6 +950,13 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     setListPages(1);
     setListFilter(next);
   };
+  // SES-1: the order applies at once, apart from the filter form's draft. The
+  // pages start again for the same reason they do under a new filter.
+  const [listSort, setListSort] = useState<SessionSort>('recent');
+  const applySort = (next: SessionSort) => {
+    setListPages(1);
+    setListSort(next);
+  };
   const listLimit = sessionListLimit(listPages);
   const refreshTree = () => setTreeReload((value) => value + 1);
 
@@ -884,7 +965,7 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     const filter = listFilter;
     void fetchSessions(
       token,
-      { limit: listLimit, status: filter.status, search: filter.search },
+      { limit: listLimit, ...filter, ...(listSort === 'recent' ? {} : { sort: listSort }) },
       controller.signal,
     ).then((result) => {
       if (controller.signal.aborted) return;
@@ -898,6 +979,7 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
           sessions: result.data.sessions,
           total: result.data.total,
           filter,
+          sort: listSort,
           limit: listLimit,
           fetchedAtMs: readNowMs(),
         });
@@ -909,7 +991,7 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     // ViewProps). The tree effect below deliberately does not follow it: a
     // session is ingested whole, so an open tree is not a partial read, and
     // re-reading it would blank the pane under the reader.
-  }, [token, listReload, onAuthRejected, replayEpoch, listLimit, listFilter]);
+  }, [token, listReload, onAuthRejected, replayEpoch, listLimit, listFilter, listSort]);
 
   useEffect(() => {
     if (selectedId === null) {
@@ -1030,7 +1112,13 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     </div>
   );
 
-  const filterForm = <SessionFilterForm applied={list.filter} onApply={applyFilter} />;
+  const filterForm = (
+    <SessionFilterForm
+      applied={list.filter}
+      projects={[...new Set(list.sessions.flatMap(({ projectSlug }) => projectSlug ?? []))].sort()}
+      onApply={applyFilter}
+    />
+  );
 
   if (list.sessions.length === 0) {
     // UX-12: an empty FILTERED read says nothing about whether the corpus is
@@ -1056,6 +1144,12 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
   // UX-12: more rows exist past this read. "Load older" asks the next read for
   // a longer page until the server's cap; past it, only a narrower filter can
   // bring older sessions into a single read.
+  const recentFirst = list.sort === 'recent';
+  // SES-1: a day heading names one contiguous run only while the rows are in
+  // activity order; under any other order the same day would head many runs.
+  const groups = recentFirst
+    ? groupSessionsByLocalDay(list.sessions, nowMs)
+    : [{ label: null, sessions: list.sessions }];
   const moreExist = Number.isFinite(list.total) && list.total > list.sessions.length;
 
   return (
@@ -1064,9 +1158,22 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
         <div>
           <h2>Sessions</h2>
           {filterForm}
+          <label className="session-sort">
+            Order by{' '}
+            <select
+              value={listSort}
+              onChange={(event) => applySort(event.target.value as SessionSort)}
+            >
+              {Object.entries(SESSION_SORTS).map(([key, { label }]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           {listProvenance}
           {/* SV-1 (2026-09-07): the denominator is not a bare count. The
-              endpoint pages by most recent activity (SESSION_PAGE_ORDER), so
+              endpoint pages by most recent activity (unless SES-1's order says otherwise), so
               the rows NOT shown are the least recently active rather than an
               arbitrary remainder, and both figures were taken in the one read
               the line above dates. Saying only "1 of 80" let a reader who
@@ -1084,13 +1191,17 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
           {!Number.isFinite(list.total) ? (
             <p className="muted" data-testid="list-truncation-unknown">
               The session count served with this list came back unreadable, so whether these rows
-              are the whole corpus or its newest slice is unknown.
+              are the whole corpus or {recentFirst ? 'its newest slice' : 'the top of that order'}{' '}
+              is unknown.
             </p>
           ) : list.total > list.sessions.length ? (
             <p className="muted" data-testid="list-truncation">
-              Showing {list.sessions.length} of {list.total} {filteredNoun} - the server pages by
-              most recent activity first, so this is the newest slice as of that read: the rest are
-              older, and a session started since is in neither figure.
+              Showing {list.sessions.length} of {list.total} {filteredNoun} - the server pages by{' '}
+              {SESSION_SORTS[list.sort].wording}, so this is{' '}
+              {recentFirst
+                ? 'the newest slice as of that read: the rest are older'
+                : 'the top of that order as of that read: the rest rank below it'}
+              , and a session started since is in neither figure.
             </p>
           ) : list.total < list.sessions.length ? (
             <p className="muted" data-testid="list-count-disagreement">
@@ -1100,10 +1211,12 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
             </p>
           ) : null}
           <ul className="session-list" aria-label="session list">
-            {groupSessionsByLocalDay(list.sessions, nowMs).flatMap((group) => [
-              <li key={`day-${group.label}`} className="session-day" data-testid="session-day">
-                {group.label}
-              </li>,
+            {groups.flatMap((group) => [
+              group.label !== null && (
+                <li key={`day-${group.label}`} className="session-day" data-testid="session-day">
+                  {group.label}
+                </li>
+              ),
               ...group.sessions.map((session) => {
                 const meta = statusMeta(session.status);
                 const when = sessionWhenText(session.startedAt, session.lastActivityAt, nowMs);
@@ -1127,6 +1240,8 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
                       <span className="muted">
                         {session.agentCount} agent{session.agentCount === 1 ? '' : 's'} ·{' '}
                         {formatUsd(session.totalCostUsd)}
+                        {/* SES-1: the row carries the figure it is ranked by. */}
+                        {list.sort === 'tokens' && ` · ${formatTokens(session.totalTokens)} tokens`}
                       </span>
                       {/* A3 (2026-09-23): see views/unpriced.tsx. */}
                       <UnpricedNote tokens={session.unpricedTokens} lead=" · " />
@@ -1155,12 +1270,12 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
                 className="load-older"
                 onClick={() => setListPages((value) => value + 1)}
               >
-                Load older sessions
+                {recentFirst ? 'Load older sessions' : 'Load more sessions'}
               </button>
             ) : (
               <p className="muted" data-testid="list-cap">
                 {SESSION_LIST_MAX} rows is the most one read serves. Search by id or project, or
-                filter by status, to reach older sessions.
+                filter by status or day, to reach {recentFirst ? 'older' : 'the other'} sessions.
               </p>
             ))}
         </div>

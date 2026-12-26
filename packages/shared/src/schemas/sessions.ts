@@ -78,7 +78,16 @@ export const SessionSummarySchema = Type.Object(
 
 export type SessionSummaryDto = Static<typeof SessionSummarySchema>;
 
-/** `GET /api/sessions` response (recent-first, capped limit/offset). */
+/**
+ * The orders `GET /api/sessions` can answer in (SES-1), largest first and
+ * `recent` when the request names none. A closed set: the server maps each key
+ * to its own ordering, so no text from a request reaches the SQL.
+ */
+export const SESSION_SORT_KEYS = ['recent', 'tokens', 'agents', 'duration'] as const;
+
+export type SessionSort = (typeof SESSION_SORT_KEYS)[number];
+
+/** `GET /api/sessions` response (recent-first by default, capped limit/offset). */
 export const SessionListResponseSchema = Type.Object(
   {
     sessions: Type.Array(SessionSummarySchema),

@@ -42,6 +42,7 @@ import type {
   GlobalDagDto,
   HealthDto,
   SessionListDto,
+  SessionSort,
   SessionThroughputDto,
   SessionToolsDto,
   SessionTreeDto,
@@ -445,6 +446,13 @@ export function fetchSessions(
     readonly status?: string;
     /** UX-12: id / project-slug substring (`q`); empty means no search. */
     readonly search?: string;
+    /** SES-1: exact project slug; empty means every project. */
+    readonly project?: string;
+    /** SES-1: first and last UTC day of the last activity, both inclusive. */
+    readonly from?: string;
+    readonly to?: string;
+    /** SES-1: the order of the list; absent means most recent activity first. */
+    readonly sort?: SessionSort;
   } = {},
   signal?: AbortSignal,
 ): Promise<ApiResult<SessionListDto>> {
@@ -453,6 +461,10 @@ export function fetchSessions(
   if (options.offset !== undefined) params.set('offset', String(options.offset));
   if (options.status !== undefined && options.status !== '') params.set('status', options.status);
   if (options.search !== undefined && options.search !== '') params.set('q', options.search);
+  for (const key of ['project', 'from', 'to', 'sort'] as const) {
+    const value = options[key];
+    if (value !== undefined && value !== '') params.set(key, value);
+  }
   const query = params.size > 0 ? `?${params.toString()}` : '';
   return getJson<SessionListDto>(`/api/sessions${query}`, token, isSessionList, signal);
 }

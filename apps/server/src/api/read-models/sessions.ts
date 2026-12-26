@@ -12,6 +12,7 @@ import {
   type SessionDetailDto,
   type SessionEventsDto,
   type SessionPartialDto,
+  type SessionSort,
   type SessionSummaryDto,
   type SessionTreeDto,
 } from '@agenthropic/shared';
@@ -186,11 +187,28 @@ function toSessionSummary(row: SessionSummaryRow): SessionSummaryDto {
  * remembers a session by). `instr` rather than `LIKE`, so a `%` or `_` the
  * reader types is matched literally instead of as a wildcard. `lower()` folds
  * ASCII only, so a non-ASCII title matches in the case it was written in.
+ *
+ * SES-1: `project` is the exact slug. `from` and `to` are UTC calendar days,
+ * both inclusive, over the instant the list is ordered by - the last activity,
+ * or the start when no activity is recorded. A session with neither is on no
+ * day, so either bound leaves it out.
  */
 export interface SessionListFilter {
   readonly status?: string;
   readonly search?: string;
+  readonly project?: string;
+  readonly from?: string;
+  readonly to?: string;
 }
+
+/**
+ * The instant a session was last seen active, in canonical text. SA-Z1: these
+ * columns are not canonicalized (see the timestamp-regime note at the top of
+ * `changes.ts`), and as raw text '...T00:00:00Z' sorts above
+ * '...T00:00:00.500Z' and an offset spelling sorts by its local wall clock.
+ * NULL when there is no timestamp, or one strftime cannot parse.
+ */
+const ACTIVITY_INSTANT = canonicalInstant('COALESCE(s.last_activity_at, s.started_at)');
 
 function sessionFilterWhere(filter: SessionListFilter): { sql: string; params: string[] } {
   const clauses: string[] = [];
@@ -206,6 +224,20 @@ function sessionFilterWhere(filter: SessionListFilter): { sql: string; params: s
     );
     params.push(filter.search, filter.search, filter.search);
   }
+  if (filter.project !== undefined) {
+    clauses.push('s.project_slug = ?');
+    params.push(filter.project);
+  }
+  if (filter.from !== undefined) {
+    clauses.push(`${ACTIVITY_INSTANT} >= ?`);
+    params.push(filter.from);
+  }
+  if (filter.to !== undefined) {
+    // 'U' is the character after the 'T' every canonical instant carries, so
+    // this keeps the whole of the last day and nothing of the next.
+    clauses.push(`${ACTIVITY_INSTANT} < ? || 'U'`);
+    params.push(filter.to);
+  }
   return { sql: clauses.length === 0 ? '' : `WHERE ${clauses.join(' AND ')}`, params };
 }
 
@@ -218,38 +250,51 @@ export function countSessions(db: SqliteDatabase, filter: SessionListFilter = {}
   return row.c;
 }
 
-// SA-Z1: recent-first by INSTANT, not by stored text. These columns are not
-// canonicalized (see the timestamp-regime note at the top of `changes.ts`), and as raw text
-// '...T00:00:00Z' sorts above '...T00:00:00.500Z' and an offset spelling sorts
-// by its local wall clock - the list head would not be the latest session.
-// NULL (no timestamp, or one strftime cannot parse) sorts last under DESC.
-const SESSION_PAGE_ORDER = `${canonicalInstant('COALESCE(s.last_activity_at, s.started_at)')} DESC, s.id ASC`;
+// SA-Z1: recent-first by INSTANT, not by stored text, or the list head would
+// not be the latest session. NULL sorts last under DESC. The id settles a tie,
+// so two pages never share a session or skip one.
+const RECENT_FIRST = `${ACTIVITY_INSTANT} DESC, s.id ASC`;
 
-/** Recent-first page of session summaries (WP-U3). */
+// Milliseconds from the first record to the last; NULL (sorted last) when an
+// end is missing, unreadable or before the start.
+const SESSION_SPAN = 'ROUND((julianday(s.last_activity_at) - julianday(s.started_at)) * 86400000)';
+
+/**
+ * The ordering behind each sort key (SES-1), ties broken recent-first. Every
+ * leading key is one index seek per session - the rollup's primary key, the
+ * agents' session index - so a sorted page never reads `token_usage`.
+ */
+const SESSION_ORDERS: Readonly<Record<SessionSort, string>> = {
+  recent: RECENT_FIRST,
+  tokens: `COALESCE((SELECT SUM(r.tokens) FROM token_usage_rollup r WHERE r.session_id = s.id), 0) DESC, ${RECENT_FIRST}`,
+  agents: `(SELECT COUNT(*) FROM agents n WHERE n.session_id = s.id) DESC, ${RECENT_FIRST}`,
+  duration: `CASE WHEN ${SESSION_SPAN} >= 0 THEN ${SESSION_SPAN} END DESC, ${RECENT_FIRST}`,
+};
+
+/** One page of session summaries, recent-first unless `sort` says otherwise (WP-U3). */
 export function listSessions(
   db: SqliteDatabase,
   limit: number,
   offset: number,
   filter: SessionListFilter = {},
+  sort: SessionSort = 'recent',
 ): SessionSummaryDto[] {
-  // Resolve WHICH sessions are on this page before pricing anything: the
-  // ordering key lives entirely on `sessions`, so the page is knowable without
-  // reading a single `token_usage` row. Pricing the whole usage table only to
-  // return one page of it is what made this endpoint scale with corpus size
-  // instead of page size.
+  // Resolve WHICH sessions are on this page before pricing anything: no
+  // ordering reads a `token_usage` row, so the page is knowable without one.
+  // Pricing the whole usage table only to return one page of it is what made
+  // this endpoint scale with corpus size instead of page size.
   const where = sessionFilterWhere(filter);
+  const order = SESSION_ORDERS[sort];
   const ids = (
     db
-      .prepare(
-        `SELECT s.id AS id FROM sessions s ${where.sql} ORDER BY ${SESSION_PAGE_ORDER} LIMIT ? OFFSET ?`,
-      )
+      .prepare(`SELECT s.id AS id FROM sessions s ${where.sql} ORDER BY ${order} LIMIT ? OFFSET ?`)
       .all(...where.params, limit, offset) as Array<{ id: string }>
   ).map((row) => row.id);
   if (ids.length === 0) {
     return [];
   }
   const rows = db
-    .prepare(`${sessionSummarySelect(ids.length)} ORDER BY ${SESSION_PAGE_ORDER}`)
+    .prepare(`${sessionSummarySelect(ids.length)} ORDER BY ${order}`)
     .all(...ids, ...ids, ...ids) as SessionSummaryRow[];
   return rows.map(toSessionSummary);
 }

@@ -33,6 +33,7 @@ import {
   MAX_DAG_NODE_LIMIT,
   MAX_PAGE_LIMIT,
   MAX_PAGE_OFFSET,
+  SESSION_SORT_KEYS,
   SessionDetailSchema,
   SessionEventsResponseSchema,
   SessionListResponseSchema,
@@ -41,6 +42,7 @@ import {
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   type SessionRejectedErrorDto,
+  type SessionSort,
 } from '@agenthropic/shared';
 import {
   PricingError,
@@ -54,7 +56,7 @@ import { readSnapshot } from '../db/read-snapshot';
 import type { SubstrateLookup, SubstrateProvider } from './substrate-provider';
 import { rejectionResponse, type IngestRejection } from './ingest-rejections';
 import { getCostReconciliation } from './cost-reconciliation';
-import { MAX_ID_LENGTH } from '../limits';
+import { MAX_ID_LENGTH, UTC_DAY_PATTERN } from '../limits';
 import {
   ISO_INSTANT_PATTERN,
   type CostSummaryFilter,
@@ -124,12 +126,22 @@ const PageQuerySchema = Type.Object(PageQueryProperties, { additionalProperties:
  * substring search `q` (session id or project slug); `total` then counts the
  * matching sessions. The events page keeps the bare pagination schema: these
  * filters belong to the list, not to one session's event page.
+ *
+ * SES-1 (2026-12-26): `project` (an exact slug) and an inclusive `from`/`to`
+ * window of UTC days carry the names and the rules they have on the cost
+ * summary; here the window is over the session's last activity. `sort` is a
+ * closed set, so the read model picks an ordering by key and never sees text
+ * from the request.
  */
 const SessionListQuerySchema = Type.Object(
   {
     ...PageQueryProperties,
     status: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
     q: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    sort: Type.Optional(Type.Unsafe<SessionSort>({ type: 'string', enum: [...SESSION_SORT_KEYS] })),
   },
   { additionalProperties: false },
 );
@@ -140,13 +152,6 @@ const SessionParamsSchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
-/**
- * The shape of a UTC calendar day in a query string. The pattern only fixes
- * the spelling; the handler then refuses a day the calendar does not have
- * (`2026-02-30`), which the pattern cannot see.
- */
-const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 /**
  * `/api/cost/summary` (amended 2026-12-19): besides `topN`, an optional day
@@ -348,11 +353,15 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         },
       },
     },
-    async (request) => {
-      const { limit, offset, status, q } = request.query;
-      const filter = { status, search: q };
+    async (request, reply) => {
+      const { limit, offset, status, q, sort } = request.query;
+      const scope = costFilterOf(request.query);
+      if ('error' in scope) {
+        return reply.code(400).send({ error: scope.error });
+      }
+      const filter = { status, search: q, ...scope };
       return readSnapshot(db, () => {
-        const sessions = listSessions(db, limit, offset, filter);
+        const sessions = listSessions(db, limit, offset, filter, sort);
         return {
           sessions,
           total: countSessions(db, filter),

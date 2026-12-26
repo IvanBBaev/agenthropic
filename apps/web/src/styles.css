@@ -691,6 +691,35 @@ button:disabled {
   min-width: 0;
 }
 
+.session-filter input[type='date'] {
+  flex: 0 1 auto;
+}
+
+.session-filter label,
+.session-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.session-filter-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.session-sort {
+  margin: 0 0 0.75rem;
+}
+
+.session-sort select {
+  padding: 0.4rem 0.6rem;
+  background: var(--bg-input);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.95rem;
+}
+
 .load-older {
   margin-top: 0.75rem;
 }

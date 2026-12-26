@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../src/server';
 import type { SqliteDatabase } from '../src/db/connection';
+import { MAX_ID_LENGTH } from '../src/limits';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
 
 const AUTH = { authorization: `Bearer ${TEST_TOKEN}` };
@@ -192,6 +193,103 @@ describe('session endpoints (WP-U3)', () => {
       });
       expect(response.statusCode).toBe(400);
     }
+  });
+
+  it('narrows by exact project and by inclusive UTC days of the last activity (SES-1)', async () => {
+    temp.db.exec(`
+      INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status) VALUES
+        ('c-last-ms', 'proj-a-2', '2026-07-01T00:00:00Z', '2026-07-12T23:59:59.999Z', 'active'),
+        ('d-next-day', 'proj-c', '2026-07-01T00:00:00Z', '2026-07-13T00:00:00Z', 'active'),
+        ('e-offset', 'proj-c', NULL, '2026-07-12T23:30:00-01:00', 'active'),
+        ('f-started-only', 'proj-c', '2026-07-11T05:00:00Z', NULL, 'active'),
+        ('g-undated', NULL, NULL, NULL, 'active');
+    `);
+    const ids = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/sessions?${query}`,
+        headers: AUTH,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.total).toBe(body.sessions.length);
+      return body.sessions.map((session: { id: string }) => session.id);
+    };
+    expect(await ids('project=proj-a')).toEqual(['session-a']);
+    expect(await ids('project=PROJ-A')).toEqual([]);
+    expect(await ids('from=2026-07-12&to=2026-07-12')).toEqual(['c-last-ms', 'session-b']);
+    expect(await ids('from=2026-07-13')).toEqual(['e-offset', 'd-next-day']);
+    expect(await ids('to=2026-07-11')).toEqual(['f-started-only', 'session-a']);
+    expect(await ids('project=proj-c&to=2026-07-11&status=active')).toEqual(['f-started-only']);
+  });
+
+  it('orders by tokens, agents and duration, ties recent-first, across pages (SES-1)', async () => {
+    temp.db.exec(`
+      INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status) VALUES
+        ('c-long', 'p', '2026-07-01T00:00:00+02:00', '2026-07-01T00:00:00Z', 'active'),
+        ('d-backwards', 'p', '2026-07-20T00:00:00Z', '2026-07-19T00:00:00Z', 'active'),
+        ('e-undated', 'p', NULL, NULL, 'active');
+      INSERT INTO token_usage (session_id, agent_id, message_id, model, bucket, tokens, is_compaction_baseline, occurred_at) VALUES
+        ('c-long', NULL, 'x1', 'mystery-model', 'input', 2000000, 0, '2026-07-01T00:00:00Z');
+      INSERT INTO agents (id, session_id, type, status) VALUES ('b-main', 'session-b', 'main', 'working');
+    `);
+    const ids = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/sessions?${query}`,
+        headers: AUTH,
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json().sessions.map((session: { id: string }) => session.id);
+    };
+    const recent = ['d-backwards', 'session-b', 'session-a', 'c-long', 'e-undated'];
+    expect(await ids('')).toEqual(recent);
+    expect(await ids('sort=recent')).toEqual(recent);
+    const byTokens = await ids('sort=tokens');
+    expect(byTokens.slice(0, 2)).toEqual(['c-long', 'session-a']);
+    expect(byTokens.at(-1)).toBe('e-undated');
+    expect(await ids('sort=agents')).toEqual([
+      'session-a',
+      'session-b',
+      'd-backwards',
+      'c-long',
+      'e-undated',
+    ]);
+    // c-long and session-a both ran two hours; an end before its start is no duration.
+    expect(await ids('sort=duration')).toEqual([
+      'session-a',
+      'c-long',
+      'session-b',
+      'd-backwards',
+      'e-undated',
+    ]);
+    expect(await ids('sort=agents&limit=2&offset=1')).toEqual(['session-b', 'd-backwards']);
+  });
+
+  it('refuses a day the calendar lacks, an inside-out window and an unknown order (SES-1)', async () => {
+    const refusal = async (query: string) => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/sessions?${query}`,
+        headers: AUTH,
+      });
+      expect(res.statusCode).toBe(400);
+      return res.json().error as string;
+    };
+    expect(await refusal('from=2026-02-30')).toBe(
+      'The `from` parameter must be a UTC calendar day, YYYY-MM-DD.',
+    );
+    expect(await refusal('to=2026-13-01')).toBe(
+      'The `to` parameter must be a UTC calendar day, YYYY-MM-DD.',
+    );
+    expect(await refusal('from=2026-07-02&to=2026-07-01')).toBe(
+      'The `from` day must not be after the `to` day.',
+    );
+    await refusal('from=yesterday');
+    await refusal('project=');
+    await refusal(`project=${'p'.repeat(MAX_ID_LENGTH + 1)}`);
+    await refusal('sort=cost');
+    await refusal(`sort=${encodeURIComponent('s.id; DROP TABLE sessions')}`);
   });
 
   it('serves the stored title on the list and the detail, and null when none was recorded', async () => {
