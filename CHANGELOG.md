@@ -148,6 +148,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `to` (`YYYY-MM-DD`, both ends included) and `sort` (`recent`, `tokens`, `agents`,
   `duration`). A day the calendar does not have, a `from` after `to` or an unknown `sort`
   is a `400`. A session with no recorded time is outside every day window. No migration.
+- **Live board: search, filters and more rows.** The Live board can be searched by session
+  id, title or project and filtered by session status and exact project. "Show more
+  sessions" takes it from 50 rows to at most 200. Live updates keep the filter and the row
+  count, and a session that no longer matches leaves the list.
 
 ### Changed
 

@@ -205,7 +205,7 @@ reports the agent's real terminal state.
 > **As built:** `LiveView` renders **all five** buckets for every session, including
 > the ones sitting at zero (they get a dimmed `bucket-zero` class rather than being
 > filtered out) — a board that hides empty buckets would let a reader infer "no
-> errors" from an absent error count. It fetches `GET /api/sessions` (page size 50)
+> errors" from an absent error count. It fetches `GET /api/sessions` (50 rows at first)
 > and then stays live off three typed SSE frames: `session-ingested` triggers a
 > refetch, `agent-status-changed` patches the affected session's counts in place and
 > falls back to a refetch when the patch does not match anything it is holding, and
@@ -242,6 +242,17 @@ counts the rest. An agent in any other status has no line, and the line goes awa
 status frame moves the agent out of `working`. The list comes from the snapshot fetch, so a
 call that was answered a moment ago stays until the next one. The card also shows when the
 session started, when it was last seen and the time between the two.
+
+**Finding a session on the board** *(added 2026-12-26)*. The form above the cards filters by
+search text (session id, title or project), by session status and by exact project; nothing is
+read until you press **Filter**. The board starts with 50 sessions, and **Show more sessions**
+adds 50 at a time up to 200, the most one read of `/api/sessions` returns. Past that the board
+says so, and a filter is the way to older sessions. "Show more" re-reads the whole list with
+more rows, so all cards have the same age. Each re-read a live update causes repeats the filter
+and the row count: a new session that matches appears, and one that no longer matches leaves
+the list. A new filter starts again from 50. The status filter compares the session's own
+status, not the counts of its agents, so a session filtered as `done` can still show another
+count.
 
 **AMENDED 2026-09-23 (J-4).** The sentence above - "the row shows `~ n unpriced`" - described a
 two-way rendering, and that was what the code did when it was written: the clause was gated on
