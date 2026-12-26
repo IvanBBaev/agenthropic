@@ -21,6 +21,7 @@ import {
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
+  isCostReconciliation,
   isCostSummary,
   isGlobalDag,
   isSessionDetail,
@@ -41,6 +42,8 @@ import {
   agentSavings,
   compactionSegment,
   costAnalysis,
+  costReconciliation,
+  driftSession,
   costScope,
   costSummary,
   globalDag,
@@ -641,6 +644,57 @@ describe('isTopAgents', () => {
     'refuses a ranking with no `%s`',
     (key) => {
       expect(isTopAgents(omit(ranking, key))).toBe(false);
+    },
+  );
+});
+
+describe('isCostReconciliation', () => {
+  const report = costReconciliation({ sessions: [driftSession()] });
+  const [session] = report.sessions;
+  const [model] = session!.models;
+  const withSession = (row: unknown) => body({ ...report, sessions: [row] });
+  const withModel = (row: unknown) => withSession({ ...session, models: [row] });
+
+  it('accepts a report, the honest empty one and a model with no band', () => {
+    expect(isCostReconciliation(body(report))).toBe(true);
+    expect(isCostReconciliation(body(costReconciliation()))).toBe(true);
+    expect(
+      isCostReconciliation(withModel({ ...model, computedLowUsd: null, computedHighUsd: null })),
+    ).toBe(true);
+  });
+
+  it('leaves the verdict and reason words to the panel', () => {
+    expect(isCostReconciliation(withSession({ ...session, verdict: 'odd', reason: 7 }))).toBe(true);
+  });
+
+  it.each([
+    'sessionsWithCostState',
+    'sessionsReconciled',
+    'reportedUsd',
+    'malformedRecords',
+    'skipped',
+    'verdicts',
+    'sessions',
+  ] as const)('refuses a report with no `%s`', (key) => {
+    expect(isCostReconciliation(omit(report, key))).toBe(false);
+  });
+
+  it('refuses a half-sent count block', () => {
+    expect(isCostReconciliation(body({ ...report, skipped: { noSpan: 0 } }))).toBe(false);
+    expect(isCostReconciliation(body({ ...report, verdicts: { drift: 0 } }))).toBe(false);
+  });
+
+  it.each(['sessionId', 'reportedUsd', 'ledgerUsd', 'models'] as const)(
+    'refuses a session with no `%s`',
+    (key) => {
+      expect(isCostReconciliation(withSession(omit(session!, key)))).toBe(false);
+    },
+  );
+
+  it.each(['model', 'reportedUsd', 'computedLowUsd', 'computedHighUsd'] as const)(
+    'refuses a model with no `%s`',
+    (key) => {
+      expect(isCostReconciliation(withModel(omit(model!, key)))).toBe(false);
     },
   );
 });

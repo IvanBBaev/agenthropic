@@ -20,6 +20,7 @@ import type {
   ChangesDto,
   CompactionSegmentDto,
   CostAnalysisDto,
+  CostReconciliationDto,
   CostScopeDto,
   CostSummaryDto,
   GlobalDagDto,
@@ -27,6 +28,7 @@ import type {
   OrchestrationEdgeDto,
   ProjectCostDto,
   SessionCostDto,
+  SessionCostReconciliationDto,
   SessionDetailDto,
   SessionListDto,
   SessionPartialDto,
@@ -393,6 +395,51 @@ export function aggregateSavings(
       project: null,
       undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
     },
+    ...overrides,
+  };
+}
+
+/**
+ * `GET /api/cost/reconciliation` (CST-2). Defaults to the honest empty report:
+ * no session carries a cost record, so nothing was compared.
+ */
+export function costReconciliation(
+  overrides: Partial<CostReconciliationDto> = {},
+): CostReconciliationDto {
+  return {
+    isAdvisory: true,
+    tolerance: 1e-6,
+    sessionsWithCostState: 0,
+    sessionsReconciled: 0,
+    skipped: { noValidRecord: 0, noSpan: 0, unreadable: 0 },
+    verdicts: { drift: 0, unpriced: 0, unverifiable: 0, inBand: 0 },
+    reportedUsd: 0,
+    malformedRecords: 0,
+    sessions: [],
+    ...overrides,
+  };
+}
+
+/** One session of that report: a single model whose figure is above the band. */
+export function driftSession(
+  overrides: Partial<SessionCostReconciliationDto> = {},
+): SessionCostReconciliationDto {
+  return {
+    sessionId: 'drift-session-1',
+    verdict: 'drift',
+    reason: null,
+    reportedUsd: 3,
+    ledgerUsd: 1.75,
+    models: [
+      {
+        model: 'claude-opus-4-8',
+        verdict: 'drift',
+        reason: null,
+        reportedUsd: 3,
+        computedLowUsd: 1.5,
+        computedHighUsd: 2,
+      },
+    ],
     ...overrides,
   };
 }

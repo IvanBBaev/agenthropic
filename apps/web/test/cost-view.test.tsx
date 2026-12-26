@@ -16,6 +16,7 @@ import {
   agentNode,
   changes,
   aggregateSavings,
+  costReconciliation,
   costAnalysis,
   costSummary,
   deferred,
@@ -65,6 +66,7 @@ function routeFetch(
     analysis?: Response;
     savings?: Response;
     changes?: Response;
+    reconciliation?: Response;
   } = {},
 ) {
   fetchMock.mockImplementation((url: string) => {
@@ -80,6 +82,9 @@ function routeFetch(
     }
     if (url.includes('/api/cost/delegation-savings')) {
       return Promise.resolve(responses.savings ?? jsonResponse(200, aggregateSavings()));
+    }
+    if (url === '/api/cost/reconciliation') {
+      return Promise.resolve(responses.reconciliation ?? jsonResponse(200, costReconciliation()));
     }
     return Promise.resolve(responses.summary ?? jsonResponse(200, richSummary()));
   });
@@ -357,13 +362,13 @@ describe('CostView', () => {
     await screen.findByLabelText('totals');
 
     expect(screen.getByTestId('analysis-prompt').textContent).toContain('Pick a session above');
-    // Exactly five requests may leave on mount: the summary, the burners, the
-    // aggregate savings and - since R21 (UX-8) - the local today and 7-day
-    // windows. The count is asserted, not just the absence of a cost-analysis
+    // Exactly six requests may leave on mount: the summary, the burners, the
+    // aggregate savings, the local today and 7-day windows (R21, UX-8) and the
+    // pricing drift report (CST-2). The count is asserted, not just the absence of a cost-analysis
     // URL, so another always-on endpoint has to be justified here. Waited for,
     // because the strip's reads leave from effects of the ready render.
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(fetchMock).toHaveBeenCalledTimes(6);
     });
     expect(fetchMock.mock.calls.every(([url]) => !String(url).includes('cost-analysis'))).toBe(
       true,
@@ -2570,7 +2575,7 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     expect(fetchMock.mock.calls).toHaveLength(callsAfterMount);
   });
 
-  it('re-reads all five endpoints and re-stamps when Refresh is used', async () => {
+  it('re-reads all six endpoints and re-stamps when Refresh is used', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.UTC(2026, 7, 15, 12, 0, 0));
     routeFetch();
@@ -2581,19 +2586,20 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(AGED_MS);
     });
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Refresh costs' }));
       await vi.advanceTimersByTimeAsync(0);
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(10);
-    const urls = fetchMock.mock.calls.slice(5).map((call) => String(call[0]));
+    expect(fetchMock).toHaveBeenCalledTimes(12);
+    const urls = fetchMock.mock.calls.slice(6).map((call) => String(call[0]));
     expect(urls.filter((url) => url.startsWith('/api/changes'))).toHaveLength(2);
     expect(urls.some((url) => url.startsWith('/api/cost/summary'))).toBe(true);
     expect(urls.some((url) => url.includes('/api/cost/top-agents'))).toBe(true);
     expect(urls.some((url) => url.includes('/api/cost/delegation-savings'))).toBe(true);
+    expect(urls).toContain('/api/cost/reconciliation');
     const refreshed = screen.getByTestId('cost-provenance');
     expect(refreshed.textContent).toContain('Read just now.');
     expect(refreshed.getAttribute('class')).toBe('muted card-provenance');
@@ -2603,10 +2609,11 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     routeFetch();
     renderView();
     await screen.findByTestId('cost-provenance');
-    // The local-time strip mounts with the ready page and its passive effects
-    // can flush after the find resolves; let its two reads leave first.
+    // The local-time strip and the pricing drift panel mount with the ready
+    // page and their passive effects can flush after the find resolves; let
+    // their three reads leave first.
     await waitFor(() => {
-      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(fetchMock).toHaveBeenCalledTimes(6);
     });
     const pending = deferred<Response>();
     const signals: AbortSignal[] = [];
@@ -2618,11 +2625,11 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refresh costs' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh costs' }));
 
-    // The first refresh's five reads (three since KK3, two local windows since
-    // R21) are cancelled by the second.
-    expect(signals).toHaveLength(10);
-    expect(signals.slice(0, 5).every((signal) => signal.aborted)).toBe(true);
-    expect(signals.slice(5).some((signal) => signal.aborted)).toBe(false);
+    // The first refresh's six reads (three since KK3, two local windows since
+    // R21, the pricing drift report since CST-2) are cancelled by the second.
+    expect(signals).toHaveLength(12);
+    expect(signals.slice(0, 6).every((signal) => signal.aborted)).toBe(true);
+    expect(signals.slice(6).some((signal) => signal.aborted)).toBe(false);
   });
 
   it('points the "not measured" tile at the Refresh control, not a page reload', async () => {
@@ -2651,6 +2658,15 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
     expect(today).not.toContain('reload');
   });
 
+  it('keeps the page when only the pricing drift report fails (CST-2)', async () => {
+    routeFetch({ reconciliation: jsonResponse(500, { error: 'Internal server error.' }) });
+    renderView();
+
+    await screen.findByText(/Could not load pricing drift: Internal server error\./);
+    expect(screen.getByLabelText('totals')).toBeTruthy();
+    expect(screen.queryByText(/Could not load cost summary/)).toBeNull();
+  });
+
   it('offers a retry that actually re-reads after a failed summary fetch', async () => {
     let summaryCalls = 0;
     fetchMock.mockImplementation((url: string) => {
@@ -2660,6 +2676,9 @@ describe('CostView provenance, refresh and retry (KK3)', () => {
         return Promise.resolve(jsonResponse(200, aggregateSavings()));
       }
       if (url.startsWith('/api/changes')) return Promise.resolve(jsonResponse(200, changes()));
+      if (url === '/api/cost/reconciliation') {
+        return Promise.resolve(jsonResponse(200, costReconciliation()));
+      }
       summaryCalls += 1;
       return Promise.resolve(
         summaryCalls === 1

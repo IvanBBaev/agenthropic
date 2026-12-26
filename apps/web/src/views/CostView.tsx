@@ -57,6 +57,9 @@
  * sizes are state here because they are parameters of the reads. They outlive
  * a change of scope: a reader who asked for fifty sessions meant it. Rows drill
  * down too - a day or a branch's project narrows the scope, a session opens.
+ *
+ * AMENDED 2026-12-26 (CST-2): the page ends with the pricing drift panel. It
+ * reads for itself, so its failure stays its own (cost/PricingDriftPanel.tsx).
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchTopAgents } from '../api';
@@ -67,6 +70,7 @@ import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
 import { MonthKpis } from './cost/MonthKpis';
+import { PricingDriftPanel } from './cost/PricingDriftPanel';
 import { PerProjectTable } from './cost/ProjectsPanel';
 import { SavingsSection, type SavingsState } from './cost/SavingsPanel';
 import { costQueryOf, isWholeQuery, isWindowed, utcDayOf, WHOLE_CORPUS } from './cost/scope';
@@ -405,6 +409,12 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
           onAuthRejected={onAuthRejected}
         />
       )}
+      <PricingDriftPanel
+        token={token}
+        onAuthRejected={onAuthRejected}
+        replayEpoch={replayEpoch}
+        reload={reload}
+      />
     </section>
   );
 }

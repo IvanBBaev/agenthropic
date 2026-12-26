@@ -38,6 +38,7 @@ import type {
   ApiErrorReportDto,
   ChangesDto,
   CostAnalysisDto,
+  CostReconciliationDto,
   CostSummaryDto,
   GlobalDagDto,
   HealthDto,
@@ -54,6 +55,7 @@ import {
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
+  isCostReconciliation,
   isCostSummary,
   isGlobalDag,
   isHealthReport,
@@ -595,6 +597,22 @@ export function fetchTopAgents(
     `/api/cost/top-agents?${params.toString()}`,
     token,
     isTopAgents,
+    signal,
+  );
+}
+
+/**
+ * GET /api/cost/reconciliation (CST-2) - the pricing drift alarm. Whole corpus
+ * only: the route takes no window and no project.
+ */
+export function fetchCostReconciliation(
+  token: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<CostReconciliationDto>> {
+  return getJson<CostReconciliationDto>(
+    '/api/cost/reconciliation',
+    token,
+    isCostReconciliation,
     signal,
   );
 }

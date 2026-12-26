@@ -582,6 +582,52 @@ export function isTopAgents(body: Record<string, unknown>): boolean {
   );
 }
 
+const RECONCILIATION_NUMBERS = [
+  'sessionsWithCostState',
+  'sessionsReconciled',
+  'reportedUsd',
+  'malformedRecords',
+] as const;
+const RECONCILIATION_SKIPS = ['noValidRecord', 'noSpan', 'unreadable'] as const;
+const RECONCILIATION_VERDICTS = ['drift', 'unpriced', 'unverifiable', 'inBand'] as const;
+
+function isNumberOrNull(value: unknown): boolean {
+  return value === null || typeof value === 'number';
+}
+
+/**
+ * The pricing drift report (CST-2). Every count decides a sentence, and every
+ * dollar reaches a formatter. A band edge may be null (nothing to compare with),
+ * but an absent one is refused: it would print as "no band", which is an answer.
+ * The ids are read through (`shortId`, `nameOrBlank`), so they must be strings;
+ * the verdict and reason words are left alone (rule 2), the panel quotes them.
+ */
+export function isCostReconciliation(body: Record<string, unknown>): boolean {
+  const skipped = recordAt(body, 'skipped');
+  const verdicts = recordAt(body, 'verdicts');
+  return (
+    hasNumbers(body, RECONCILIATION_NUMBERS) &&
+    skipped !== null &&
+    hasNumbers(skipped, RECONCILIATION_SKIPS) &&
+    verdicts !== null &&
+    hasNumbers(verdicts, RECONCILIATION_VERDICTS) &&
+    isArrayOfRecords(
+      body['sessions'],
+      (session) =>
+        typeof session['sessionId'] === 'string' &&
+        hasNumbers(session, ['reportedUsd', 'ledgerUsd']) &&
+        isArrayOfRecords(
+          session['models'],
+          (model) =>
+            typeof model['model'] === 'string' &&
+            hasNumbers(model, ['reportedUsd']) &&
+            isNumberOrNull(model['computedLowUsd']) &&
+            isNumberOrNull(model['computedHighUsd']),
+        ),
+    )
+  );
+}
+
 const COMPACTION_NUMBERS = ['naiveUsd', 'repricedUsd', 'deltaUsd', 'compactionCount'] as const;
 const SEGMENT_NUMBERS = ['usd', 'index'] as const;
 

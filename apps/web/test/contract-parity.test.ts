@@ -44,6 +44,7 @@ import {
   ChangesResponseSchema,
   CompactionSegmentSchema,
   CostAnalysisSchema,
+  CostReconciliationSchema,
   CostScopeSchema,
   CostSummaryResponseSchema,
   GlobalDagResponseSchema,
@@ -51,6 +52,7 @@ import {
   OrchestrationEdgeDtoSchema,
   ProjectCostSchema,
   SessionCostSchema,
+  SessionCostReconciliationSchema,
   SessionDetailSchema,
   SessionListResponseSchema,
   SessionOutcomeCauseCountsSchema,
@@ -68,6 +70,7 @@ import {
   isApiErrorReport,
   isChanges,
   isCostAnalysis,
+  isCostReconciliation,
   isCostSummary,
   isGlobalDag,
   isSessionDetail,
@@ -241,6 +244,16 @@ const BUILDERS: ReadonlyArray<{
     name: 'aggregateSavings',
     schema: AggregateDelegationSavingsSchema,
     samples: () => [fixtures.aggregateSavings()],
+  },
+  {
+    name: 'costReconciliation',
+    schema: CostReconciliationSchema,
+    samples: () => [fixtures.costReconciliation()],
+  },
+  {
+    name: 'driftSession',
+    schema: SessionCostReconciliationSchema,
+    samples: () => [fixtures.driftSession()],
   },
   {
     name: 'topAgents',
@@ -569,6 +582,13 @@ describe('the web guards are never stricter than the shared schemas (ARC-10)', (
     body: { ...fixtures.sessionDetail({ partial: fixtures.OVERSIZE_PARTIAL }) },
     schema: SessionDetailSchema,
     guard: isSessionDetail,
+  });
+  // CST-2: `/api/cost/reconciliation` has no P0 recording either.
+  cases.push({
+    label: 'fixture costReconciliation',
+    body: { ...fixtures.costReconciliation({ sessions: [fixtures.driftSession()] }) },
+    schema: CostReconciliationSchema,
+    guard: isCostReconciliation,
   });
 
   it.each(cases)(
