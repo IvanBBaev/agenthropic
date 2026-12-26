@@ -58,6 +58,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The first start after the upgrade re-reads the whole corpus once to fill the branches
   in; until a session has been re-read its usage is listed under "no branch recorded".
   The list cannot be filtered by branch, and the scope form has no branch field.
+- **Cost tables you can work with.** Every table on the Cost page sorts by any column, and a
+  third click brings back the served order. The branch, agent and session tables have a
+  "show more" button, up to the server's limits (50 branches, 100 agents, 50 sessions). A
+  day or a project in a table narrows the page to it. Top sessions, agent burners and the
+  rows of the "Changed since" panel link to their session. No API change.
 - **Global DAG: zoom, pan and fold.** The picture can be drawn larger or smaller (buttons,
   Ctrl or Cmd + wheel, `+` / `-` / `0` with the picture focused, "Fit width"), panned by
   scrolling or by dragging, and folded: clicking an agent keeps it and leaves out what is

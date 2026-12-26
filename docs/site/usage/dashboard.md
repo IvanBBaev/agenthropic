@@ -277,7 +277,7 @@ was recorded.
 window printed as the server served it. Nothing is requested until you submit a day — the
 endpoint has no default lower bound and the page does not invent one. It renders whatever
 state the board is in, because a board that failed to load says nothing about the delta
-endpoint.
+endpoint. Each listed session links to its agent tree *(since 2026-12-26)*.
 
 ### "API errors" — was it me, or was it the API?
 
@@ -875,14 +875,36 @@ Unlike the per-project table it is narrowed by both the window and the project.
   upgrade everything starts there and moves to its branch as the one-time re-read of the
   corpus reaches each session.
 - **`HEAD`** is the name git gives a detached checkout. It is shown as recorded.
-- **A slice says so.** The table shows the ten costliest branches. When there are more,
+- **A slice says so.** The table opens with the ten costliest branches. When there are more,
   the sentence above it states how many there are, how much of the scope's total the
   rows account for, and how much is on the branches it does not list.
 - **"The per-branch breakdown is withheld"** means the server found that its per-branch
   table and its cost rollup do not list the same usage. It then shows no per-branch
   figure instead of one it cannot stand behind. The rest of the page is unaffected. This
   does not happen in a healthy database; if you see it, the database needs attention.
-- The table cannot be filtered or clicked: there is no branch filter yet.
+- There is no branch filter yet. Clicking the project in a row narrows the page to that
+  project, not to that branch.
+
+### Sorting, more rows and drilling down
+
+*(Added 2026-12-26.)* The tables on the page can be worked with, not only read.
+
+- **Sort.** Click a column header to sort by it: numbers start with the largest, text with
+  A. A second click reverses the order and a third brings back the order the server sent. A
+  row whose value is missing or unreadable goes last in both directions. Sorting reorders
+  only the rows listed.
+- **Show more.** The per-branch, top-agents and top-sessions tables open with the top 10, 10
+  and 5 rows. When there are more, a button under the table doubles the number, up to 50
+  branches, 50 sessions and 100 agents, which is the most the server returns. At that limit
+  the page says so. While such a table is sorted and still incomplete, a line under it says
+  that the order covers the listed rows only.
+- **Drill down.** A day in the per-day table sets the scope to that day, and a project in the
+  per-project or per-branch table sets it to that project. **Clear scope** goes back.
+- **Open the session.** A row of the top-sessions table and of the agent burners links to its
+  session. Clicking the session itself in the top-sessions table still opens the cost
+  analysis under it.
+- **The cost flow does not grow.** It draws the five costliest sessions however many the table
+  lists.
 
 ### Downloading the figures: CSV and JSON
 
@@ -921,7 +943,8 @@ already on screen. Nothing else is read, so a file holds exactly what the page s
   table hold the costliest rows only. When there are more, the file is named
   `…-sessions-top-5-of-51-…` and the button reads *(top 5 of 51)*. There is no note row
   and no notes column: a note row breaks parsers and moves when you sort, and a notes
-  column repeats one sentence on every row as if it were data.
+  column repeats one sentence on every row as if it were data. **Show more** makes the file
+  longer too. Sorting does not change it: the rows are written in the order served.
 - **No table, no file.** A table the page does not show (no rows in this scope) has no
   button, and neither does a withheld per-branch breakdown. The sentence in its place says
   why.
@@ -947,7 +970,7 @@ Three scope facts are printed above the table rather than left for the reader to
 - which scope the ranking covers, from the server's answer, and inside a day window how
   many agent tokens carry no timestamp and are left out;
 - how many agents are listed, out of how many with recorded usage in the scope (the table
-  shows the top 10 — **PROVISIONAL**, chosen to answer "who burned the most?" without
+  opens with the top 10 — **PROVISIONAL**, chosen to answer "who burned the most?" without
   becoming a second DAG view), and how many were **not ranked for zero recorded tokens**:
   a burner list of non-burners is noise, but making them silently vanish is a different
   problem, so the count is disclosed;
