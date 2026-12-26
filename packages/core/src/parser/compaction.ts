@@ -18,7 +18,34 @@
  *   time would silently corrupt cost segmentation.
  * - TOLERATE a missing/malformed `compactMetadata` (`trigger`/`preTokens`
  *   become `null`) and ignore every record that is not a compact boundary.
+ *
+ * THE COMPACTION LOG (2026-12-26) is a second reader of the same records,
+ * {@link extractCompactions}: it runs over the parser's own transcripts, keeps
+ * the record's identity, and adds the tokens after and the duration. The
+ * extractor above serves the cost segmentation and is unchanged.
+ *
+ * MEASURED on the author's corpus (2026-12-26, 5,326 `.jsonl` files, keys,
+ * numbers and counts only): 11,025 boundary records in 3,176 files, 5,116 on
+ * main transcripts and 5,909 on subagent ones. Every one had a string `uuid`
+ * and `timestamp` and, in `compactMetadata`:
+ *
+ *   field        records  over the 11,023 distinct records
+ *   trigger       11,025  `auto` on all; `manual` was never seen
+ *   preTokens     11,025  92,012 to 391,560, median 117,034
+ *   postTokens    11,025  3,918 to 84,736, median 17,190, never above preTokens
+ *   durationMs    11,025  8 to 3,675,537, median 62,041
+ *
+ * All the numbers were non-negative integers. Two records repeated a `uuid`,
+ * each within its own file with the same values; none repeated across files.
+ *
+ * NOT READ: `cumulativeDroppedTokens` (on every record) is a different figure
+ * from what one compaction dropped: it equals `preTokens - postTokens` on 3,127
+ * distinct records and exceeds it on the other 7,896. A reader that wants the dropped
+ * tokens subtracts. The lists and message references also held in
+ * `compactMetadata`, the record's `content` and the summary that follows it
+ * never leave this module.
  */
+import { canonicalizeTimestamp } from '../time';
 import { classifyRelativePath, SubstrateError } from './parse-session';
 import type { SessionSubstrate } from './substrate';
 
@@ -118,4 +145,122 @@ export function extractCompactionBoundaries(substrate: SessionSubstrate): Compac
   }
 
   return boundaries;
+}
+
+/** One compaction of one transcript's context, as recorded. */
+export interface ParsedCompaction {
+  /** The record's own `uuid`: its identity and the dedupe key. */
+  readonly uuid: string;
+  /** Null for the main transcript (the main agent), else the subagent's hex - like usage. */
+  readonly agentId: string | null;
+  /** The record's `timestamp`, canonicalized: when the boundary was RECORDED. */
+  readonly recordedAt: string;
+  /** `compactMetadata.trigger`, verbatim (e.g. `auto`); null when it is not one short word. */
+  readonly trigger: string | null;
+  /** `compactMetadata.preTokens`: the context size before; null when not recorded. */
+  readonly tokensBefore: number | null;
+  /** `compactMetadata.postTokens`: the context size after; null when not recorded. */
+  readonly tokensAfter: number | null;
+  /** `compactMetadata.durationMs`; null when not recorded, which is not zero. */
+  readonly durationMs: number | null;
+}
+
+/** What the parser read of a session's compactions. */
+export interface ParsedCompactions {
+  /** One entry per distinct compaction, in transcript order (main first). */
+  readonly compactions: ParsedCompaction[];
+  /** Boundary records left out: no usable `uuid`, or no readable `timestamp`. */
+  readonly unreadable: number;
+}
+
+/** The slice of a transcript this reader needs - the parser's own `Transcript`. */
+export interface CompactionTranscript {
+  /** `sessionId` for the main transcript, the hex for an agent transcript. */
+  readonly owner: string;
+  readonly isMain: boolean;
+  readonly records: readonly unknown[];
+}
+
+/** One short word: the trigger is an enumerated value, never free text. */
+const TRIGGER_WORD = /^[A-Za-z][\w-]{0,31}$/;
+
+/** The boundary records of one transcript, in line order. */
+function boundaryRecords(transcript: CompactionTranscript): Record<string, unknown>[] {
+  return transcript.records
+    .filter(isJsonRecord)
+    .filter((record) => record['type'] === 'system' && record['subtype'] === 'compact_boundary');
+}
+
+/** A string a reader could see, verbatim; null otherwise. */
+function visibleWord(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
+}
+
+/** A non-negative safe integer; null otherwise (a fraction is not rounded). */
+function count(value: unknown): number | null {
+  return Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : null;
+}
+
+/** The canonical instant of `value`, or null when it is not one. */
+function instant(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    return canonicalizeTimestamp(value, 'compact_boundary timestamp');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Every compaction of a session, attributed to the transcript that holds it
+ * (parser-spec 5.1) and deduplicated by record `uuid`. `forkParents` maps an
+ * inline fork's hex to its resolved parent agent id (the parser's own map, see
+ * `parseSession`): a fork opens with a verbatim copy of its parent's records
+ * (parser-spec 5.3), so a `uuid` that also sits on that parent is the parent's
+ * compaction. Of any other repeat the first transcript read keeps the record.
+ * Copies ACROSS sessions are the writer's to settle.
+ *
+ * Unlike {@link extractCompactionBoundaries} it never throws: a record that
+ * cannot be identified or placed in time is left out and counted.
+ */
+export function extractCompactions(
+  transcripts: readonly CompactionTranscript[],
+  forkParents: ReadonlyMap<string, string> = new Map(),
+): ParsedCompactions {
+  const parents = new Set(forkParents.values());
+  const uuidsByParent = new Map<string, Set<unknown>>();
+  for (const transcript of transcripts) {
+    if (!parents.has(transcript.owner)) continue;
+    const uuids = boundaryRecords(transcript).map((record) => record['uuid']);
+    uuidsByParent.set(transcript.owner, new Set(uuids));
+  }
+  const seen = new Set<string>();
+  const compactions: ParsedCompaction[] = [];
+  let unreadable = 0;
+  for (const transcript of transcripts) {
+    const forkParent = forkParents.get(transcript.owner);
+    const parentUuids = forkParent === undefined ? undefined : uuidsByParent.get(forkParent);
+    for (const record of boundaryRecords(transcript)) {
+      const uuid = visibleWord(record['uuid']);
+      const recordedAt = instant(record['timestamp']);
+      if (uuid === null || recordedAt === null) {
+        unreadable += 1;
+        continue;
+      }
+      if (seen.has(uuid) || parentUuids?.has(uuid) === true) continue;
+      seen.add(uuid);
+      const metadata = isJsonRecord(record['compactMetadata']) ? record['compactMetadata'] : {};
+      const trigger = metadata['trigger'];
+      compactions.push({
+        uuid,
+        agentId: transcript.isMain ? null : transcript.owner,
+        recordedAt,
+        trigger: typeof trigger === 'string' && TRIGGER_WORD.test(trigger) ? trigger : null,
+        tokensBefore: count(metadata['preTokens']),
+        tokensAfter: count(metadata['postTokens']),
+        durationMs: count(metadata['durationMs']),
+      });
+    }
+  }
+  return { compactions, unreadable };
 }
