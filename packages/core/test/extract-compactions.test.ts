@@ -6,6 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { extractCompactions, type CompactionTranscript } from '../src/parser/compaction';
 
+const CUT_1 = '0b0b0b03-0000-4000-8000-000000000001';
+const CUT_2 = '0b0b0b03-0000-4000-8000-000000000002';
+const CUT_3 = '0b0b0b03-0000-4000-8000-000000000003';
 const SESSION = 'e0e0e0e0-1111-4222-8333-444444444444';
 const AGENT = 'a1a1a1a1';
 const FORK = 'f2f2f2f2';
@@ -25,7 +28,7 @@ function boundary(record: Record<string, unknown> = {}): Record<string, unknown>
   return {
     type: 'system',
     subtype: 'compact_boundary',
-    uuid: 'cut-1',
+    uuid: CUT_1,
     timestamp: AT,
     content: 'private content',
     compactMetadata: METADATA,
@@ -47,7 +50,7 @@ describe('extractCompactions', () => {
     expect(result).toEqual({
       compactions: [
         {
-          uuid: 'cut-1',
+          uuid: CUT_1,
           agentId: null,
           recordedAt: AT,
           trigger: 'auto',
@@ -63,13 +66,13 @@ describe('extractCompactions', () => {
 
   it('attributes a boundary to the transcript that holds it, in transcript order', () => {
     const { compactions } = extractCompactions([
-      transcript(SESSION, [boundary(), boundary({ uuid: 'cut-2' })]),
-      transcript(AGENT, [boundary({ uuid: 'cut-3', agentId: 'somebody-else' })]),
+      transcript(SESSION, [boundary(), boundary({ uuid: CUT_2 })]),
+      transcript(AGENT, [boundary({ uuid: CUT_3, agentId: 'somebody-else' })]),
     ]);
     expect(compactions.map((c) => [c.uuid, c.agentId])).toEqual([
-      ['cut-1', null],
-      ['cut-2', null],
-      ['cut-3', AGENT],
+      [CUT_1, null],
+      [CUT_2, null],
+      [CUT_3, AGENT],
     ]);
   });
 
@@ -109,7 +112,7 @@ describe('extractCompactions', () => {
     ['out of range', { trigger: '', preTokens: -1, postTokens: 1.5, durationMs: 2 ** 60 }],
   ])('keeps the compaction with null fields when the metadata is %s', (_name, metadata) => {
     expect(only(metadata)).toEqual({
-      uuid: 'cut-1',
+      uuid: CUT_1,
       agentId: null,
       recordedAt: AT,
       trigger: null,
@@ -129,14 +132,15 @@ describe('extractCompactions', () => {
   it('counts a record it cannot identify or place in time, and never throws', () => {
     const records = [
       boundary({ uuid: undefined }),
-      boundary({ uuid: '  ' }),
+      boundary({ uuid: 'free text' }),
+      boundary({ uuid: `${CUT_1} and more` }),
       boundary({ timestamp: undefined }),
       boundary({ timestamp: 'yesterday' }),
-      boundary({ uuid: 'cut-2' }),
+      boundary({ uuid: CUT_2 }),
     ];
     const result = extractCompactions([transcript(SESSION, records)]);
-    expect(result.unreadable).toBe(4);
-    expect(result.compactions.map((c) => c.uuid)).toEqual(['cut-2']);
+    expect(result.unreadable).toBe(5);
+    expect(result.compactions.map((c) => c.uuid)).toEqual([CUT_2]);
   });
 
   it('counts a repeated uuid once, for the first transcript read', () => {
@@ -149,15 +153,12 @@ describe('extractCompactions', () => {
 
   it("leaves a fork's copy to its parent, also when the fork is read first", () => {
     const { compactions } = extractCompactions(
-      [
-        transcript(FORK, [boundary(), boundary({ uuid: 'cut-2' })]),
-        transcript(AGENT, [boundary()]),
-      ],
+      [transcript(FORK, [boundary(), boundary({ uuid: CUT_2 })]), transcript(AGENT, [boundary()])],
       new Map([[FORK, AGENT]]),
     );
     expect(compactions.map((c) => [c.uuid, c.agentId])).toEqual([
-      ['cut-2', FORK],
-      ['cut-1', AGENT],
+      [CUT_2, FORK],
+      [CUT_1, AGENT],
     ]);
   });
 

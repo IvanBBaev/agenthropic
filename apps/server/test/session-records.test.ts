@@ -4,12 +4,13 @@
  * fixture stores end to end.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ParsedSession, PricingEntry } from '@agenthropic/core';
+import type { ParsedSession, PricingEntry, SessionSubstrate } from '@agenthropic/core';
 import {
   getFixture,
   SESSION_RECORDS_AGENT_ID,
   SESSION_RECORDS_SESSION_ID,
 } from '@agenthropic/test-fixtures';
+import type { SessionPartialDto } from '@agenthropic/shared';
 import { openDatabase } from '../src/db/connection';
 import * as records from '../src/db/session-records';
 import { insertToolCalls } from '../src/db/tool-calls';
@@ -224,17 +225,55 @@ describe('one ingest of the session-records fixture', () => {
   const MAIN = SESSION_RECORDS_SESSION_ID;
   const CHILD = SESSION_RECORDS_AGENT_ID;
 
-  function ingest(): void {
-    const result = ingestSession(getFixture('session-records'), {
+  function ingest(
+    substrate: SessionSubstrate = getFixture('session-records'),
+    partial: SessionPartialDto | null = null,
+  ): void {
+    const result = ingestSession(substrate, {
       db: temp.db,
       pricing,
       instance: 'local',
       hostId: 'test-host',
       projectSlug: 'test-slug',
       now: () => AT,
+      partial,
     });
     expect(result.ok).toBe(true);
   }
+
+  const MAIN_FILE = `${MAIN}.jsonl`;
+  const OVERSIZE: SessionPartialDto = { reason: 'main-transcript-oversize', skippedBytes: 1 };
+
+  /** The fixture with its child turned into an inline fork: a copy of the main lines, then its own. */
+  function forked(copied: (line: string) => boolean = () => true): SessionSubstrate {
+    const files = getFixture('session-records').files;
+    const history = files.find((file) => file.relativePath === MAIN_FILE)!.lines.filter(copied);
+    return {
+      files: files.map((file) => {
+        if (file.relativePath === MAIN_FILE) return file;
+        return file.relativePath.endsWith('.meta.json')
+          ? { ...file, lines: [JSON.stringify({ ...JSON.parse(file.lines[0]!), isFork: true })] }
+          : { ...file, lines: [...history, ...file.lines] };
+      }),
+    };
+  }
+
+  /** What the corpus reader hands over when the main transcript is over the read cap. */
+  function withoutMain(substrate: SessionSubstrate): SessionSubstrate {
+    return { files: substrate.files.filter((file) => file.relativePath !== MAIN_FILE) };
+  }
+
+  const credentialKind = (): unknown =>
+    temp.db.prepare('SELECT credential_kind FROM sessions').pluck().get();
+
+  /** `[agent, result recorded, result instant]` of the `Bash` call. */
+  const bashCall = (): unknown =>
+    temp.db
+      .prepare(
+        "SELECT agent_id, result_recorded, result_at FROM tool_calls WHERE tool_name = 'Bash'",
+      )
+      .raw()
+      .get();
 
   /** Every row of every table but the hook evidence itself. */
   function everything(): Record<string, unknown[]> {
@@ -303,6 +342,57 @@ describe('one ingest of the session-records fixture', () => {
     ingest();
     other.close();
     expect(everything()).toEqual(before);
+  });
+
+  it('keeps what the main transcript gave when a partial pass could not read it', () => {
+    ingest();
+    const before = TABLES.map(all);
+    const calls = all('tool_calls');
+    ingest(withoutMain(getFixture('session-records')), OVERSIZE);
+    expect(temp.db.prepare('SELECT partial_reason FROM sessions').pluck().get()).toBe(
+      OVERSIZE.reason,
+    );
+    expect(TABLES.map(all)).toEqual(before);
+    expect(all('tool_calls')).toEqual(calls);
+    expect(credentialKind()).toBe('subscription_login');
+  });
+
+  it('fills the tables from the child alone when the first pass is partial, then completes them', () => {
+    ingest(withoutMain(getFixture('session-records')), OVERSIZE);
+    expect(all('hook_runs')).toMatchObject([{ agent_id: CHILD, event: 'Stop' }]);
+    expect(all('limit_refusals')).toMatchObject([{ agent_id: CHILD }]);
+    expect(all('usage_limit_snapshots')).toEqual([]);
+    expect(all('compactions')).toMatchObject([{ agent_id: CHILD, trigger_word: 'auto' }]);
+    expect(credentialKind()).toBe('not_recorded');
+    ingest();
+    expect(TABLES.map((table) => all(table).length)).toEqual([3, 2, 2, 2]);
+    expect(credentialKind()).toBe('subscription_login');
+  });
+
+  it("stores a fork's copy of its parent's records once, under the parent", () => {
+    ingest();
+    const before = TABLES.map(all);
+    const call = bashCall();
+    expect(call).toEqual([MAIN, 1, expect.any(String)]);
+    ingest(forked());
+    expect(TABLES.map(all)).toEqual(before);
+    expect(bashCall()).toEqual(call);
+  });
+
+  it('reads a fork copy as the fork own while the parent transcript is unread, and a whole pass gives it back', () => {
+    ingest(forked());
+    const whole = TABLES.map(all);
+    const call = bashCall();
+    // This copy stops before the result of the Bash call.
+    const cut = forked((line) => !line.includes('tool_result'));
+    ingest(withoutMain(cut), OVERSIZE);
+    expect(new Set(all('hook_runs').map((row) => row['agent_id']))).toEqual(new Set([CHILD]));
+    expect(TABLES.map((table) => all(table).length)).toEqual(whole.map((rows) => rows.length));
+    expect(bashCall()).toEqual([CHILD, 0, null]);
+    expect(credentialKind()).toBe('subscription_login');
+    ingest(forked());
+    expect(TABLES.map(all)).toEqual(whole);
+    expect(bashCall()).toEqual(call);
   });
 
   it('changes nothing on a second pass when the hooks came first and the watchdog ran between', () => {

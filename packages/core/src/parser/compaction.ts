@@ -47,6 +47,7 @@
  */
 import { canonicalizeTimestamp } from '../time';
 import { classifyRelativePath, SubstrateError } from './parse-session';
+import { recordUuid } from './record-uuid';
 import type { SessionSubstrate } from './substrate';
 
 /** One `compact_boundary` context reset, attributed to its owning transcript. */
@@ -191,11 +192,6 @@ function boundaryRecords(transcript: CompactionTranscript): Record<string, unkno
     .filter((record) => record['type'] === 'system' && record['subtype'] === 'compact_boundary');
 }
 
-/** A string a reader could see, verbatim; null otherwise. */
-function visibleWord(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
-}
-
 /** A non-negative safe integer; null otherwise (a fraction is not rounded). */
 function count(value: unknown): number | null {
   return Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : null;
@@ -241,7 +237,7 @@ export function extractCompactions(
     const forkParent = forkParents.get(transcript.owner);
     const parentUuids = forkParent === undefined ? undefined : uuidsByParent.get(forkParent);
     for (const record of boundaryRecords(transcript)) {
-      const uuid = visibleWord(record['uuid']);
+      const uuid = recordUuid(record['uuid']);
       const recordedAt = instant(record['timestamp']);
       if (uuid === null || recordedAt === null) {
         unreadable += 1;

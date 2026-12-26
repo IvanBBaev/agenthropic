@@ -7,6 +7,11 @@
 import { describe, expect, it } from 'vitest';
 import { extractHookRuns, hookLabel, type HookRunTranscript } from '../src/parser/hook-runs';
 
+const RUN_1 = '0b0b0b01-0000-4000-8000-000000000001';
+const RUN_2 = '0b0b0b01-0000-4000-8000-000000000002';
+const KEPT = '0b0b0b01-0000-4000-8000-000000000003';
+const OF_PARENT = '0b0b0b01-0000-4000-8000-000000000004';
+const OF_FORK = '0b0b0b01-0000-4000-8000-000000000005';
 const SESSION = 'e0e0e0e0-1111-4222-8333-444444444444';
 const AGENT = 'a1a1a1a1';
 const AT = '2026-12-20T10:00:00.000Z';
@@ -16,7 +21,7 @@ function hook(
   attachment: Record<string, unknown>,
   record: Record<string, unknown> = {},
 ): Record<string, unknown> {
-  return { type: 'attachment', uuid: 'run-1', timestamp: AT, attachment, ...record };
+  return { type: 'attachment', uuid: RUN_1, timestamp: AT, attachment, ...record };
 }
 
 const SUCCESS = {
@@ -46,7 +51,7 @@ describe('extractHookRuns', () => {
     expect(result).toEqual({
       runs: [
         {
-          uuid: 'run-1',
+          uuid: RUN_1,
           agentId: null,
           recordedAt: AT,
           event: 'PreToolUse',
@@ -149,23 +154,25 @@ describe('extractHookRuns', () => {
       transcript(SESSION, [
         hook(SUCCESS, { uuid: undefined }),
         hook(SUCCESS, { uuid: ' ' }),
+        hook(SUCCESS, { uuid: 'free text' }),
+        hook(SUCCESS, { uuid: `${RUN_1} and more` }),
         hook(SUCCESS, { timestamp: undefined }),
         hook(SUCCESS, { timestamp: 'yesterday' }),
-        hook(SUCCESS, { uuid: 'kept', timestamp: '2026-12-20T12:00:00+02:00' }),
+        hook(SUCCESS, { uuid: KEPT, timestamp: '2026-12-20T12:00:00+02:00' }),
       ]),
     ]);
-    expect(unreadable).toBe(4);
-    expect(runs.map((r) => [r.uuid, r.recordedAt])).toEqual([['kept', AT]]);
+    expect(unreadable).toBe(6);
+    expect(runs.map((r) => [r.uuid, r.recordedAt])).toEqual([[KEPT, AT]]);
   });
 
   it('attributes a run to its transcript and keeps one entry per uuid', () => {
     const { runs } = extractHookRuns([
       transcript(SESSION, [hook(SUCCESS), hook(SUCCESS)]),
-      transcript(AGENT, [hook(SUCCESS), hook(SUCCESS, { uuid: 'run-2' })]),
+      transcript(AGENT, [hook(SUCCESS), hook(SUCCESS, { uuid: RUN_2 })]),
     ]);
     expect(runs.map((r) => [r.uuid, r.agentId])).toEqual([
-      ['run-1', null],
-      ['run-2', AGENT],
+      [RUN_1, null],
+      [RUN_2, AGENT],
     ]);
   });
 
@@ -174,11 +181,11 @@ describe('extractHookRuns', () => {
       null,
       { type: 'user' },
       hook(SUCCESS, { uuid: undefined }),
-      hook(SUCCESS, { uuid: 'of-parent' }),
+      hook(SUCCESS, { uuid: OF_PARENT }),
     ]);
     const fork = transcript('f0f0f0f0', [
-      hook(SUCCESS, { uuid: 'of-parent' }),
-      hook(SUCCESS, { uuid: 'of-fork' }),
+      hook(SUCCESS, { uuid: OF_PARENT }),
+      hook(SUCCESS, { uuid: OF_FORK }),
     ]);
     for (const order of [
       [parent, fork],
@@ -187,8 +194,8 @@ describe('extractHookRuns', () => {
       const { runs } = extractHookRuns(order, new Map([['f0f0f0f0', 'b0b0b0b0']]));
       expect(new Map(runs.map((r) => [r.uuid, r.agentId]))).toEqual(
         new Map([
-          ['of-parent', 'b0b0b0b0'],
-          ['of-fork', 'f0f0f0f0'],
+          [OF_PARENT, 'b0b0b0b0'],
+          [OF_FORK, 'f0f0f0f0'],
         ]),
       );
     }
@@ -217,6 +224,31 @@ describe('hookLabel', () => {
     ['curl -s https://host.example/install.sh', 'curl'],
     ['TOKEN="a b" runner send', 'runner'],
   ])('names %s as %s', (command, label) => {
+    expect(hookLabel(command)).toBe(label);
+  });
+
+  it.each([
+    ['KEY=abc\\ def cmd', 'cmd'],
+    ['KEY="a\\"b c" cmd', 'cmd'],
+    ['KEY="x y" cmd', 'cmd'],
+    ['KEY="${ROOT}/x" cmd', 'cmd'],
+    ['KEY="$(id -u)" OTHER=${ROOT} cmd "$PRIVATE"', 'cmd'],
+    ['KEY="unterminated', null],
+    ["KEY='unterminated value", null],
+    ["KEY=$'a\\'b c d\\'e' cmd", null],
+    ['KEY="$(echo "a b c")" cmd', null],
+    ['KEY="${X:-"a b c"}" cmd', null],
+    ['KEY=${X:-a b c} cmd', null],
+    ['KEY=`echo a b c` cmd', null],
+    ['KEY=(a b c) cmd', null],
+    ['KEY=$(echo a b c) cmd', null],
+    ['"KEY=/x/value.sh" cmd', 'cmd'],
+    ['runner "a\\"b.sh"', 'runner'],
+    ['runner "open /x/value.sh', 'runner'],
+    ['export KEY=/x/value.sh', 'export'],
+    ['/with\\ space/go.sh', 'go.sh'],
+    ['bash "$(git rev-parse)/x/go.sh"', 'go.sh'],
+  ])('takes no part of a value for a name: %s', (command, label) => {
     expect(hookLabel(command)).toBe(label);
   });
 

@@ -45,13 +45,14 @@
  * 1,308 repeats, all between subagent transcripts of one session. Copies ACROSS
  * sessions are the writer's to settle.
  *
- * UNREADABLE RECORDS: one with no usable `uuid` cannot be deduplicated and one
+ * UNREADABLE RECORDS: one whose `uuid` is missing or not uuid-shaped cannot be deduplicated and one
  * with no readable `timestamp` cannot be placed in time. Both are left out and
  * counted in `unreadable`. The corpus above held none.
  *
  * Pure: no I/O, never throws.
  */
 import { canonicalizeTimestamp } from '../time';
+import { recordUuid } from './record-uuid';
 
 /** How a hook run ended. */
 export type HookRunOutcome = 'success' | 'error' | 'cancelled';
@@ -126,8 +127,17 @@ const CALL_ID = /^[\x21-\x7e]{1,128}$/;
 /** What Claude Code writes in `command` when it does not name one: a position, not a script. */
 const UNNAMED_HOOK = /^command hook(?: \d+)?$/;
 
-/** A shell word: quoted runs and plain characters, up to a space or a shell operator. */
-const SHELL_WORD = /(?:"[^"]*"|'[^']*'|[^\s"';&|()<>])+/g;
+/**
+ * The next shell word, after any spaces and operators: double quotes, single
+ * quotes, escapes, plain characters. It matches nothing where this module cannot
+ * tell where the word ends: an unbalanced quote, a backtick, `$'...'`, or an
+ * expansion with quotes of its own.
+ */
+const NEXT_WORD =
+  /[\s;&|()<>]*((?:"(?:[^"\\$`]|\\[^]|\$\([^()"'`\\]*\)|\$\{[^{}"'`\\]*\}|\$(?![({]))*"|'[^']*'|\\[^]|[^\s"'\\$`;&|()<>]|\$\{[^{}\s"'`\\]*\}|\$(?!["'{]))+)(?=[\s;&|()<>]|$)/y;
+
+/** An escaped character that would otherwise end a word or a quote, or a quote mark. */
+const QUOTING = /\\(["'`$\s])|["']/g;
 
 const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
 
@@ -174,27 +184,44 @@ function baseName(word: string): string {
 }
 
 /**
+ * The words of a command that are not environment assignments, unquoted, up to
+ * the first place the words cannot be told apart. Reading on from there could
+ * take a part of a quoted or assigned value for a name.
+ */
+function commandWords(command: string): string[] {
+  const words: string[] = [];
+  NEXT_WORD.lastIndex = 0;
+  for (;;) {
+    const next = NEXT_WORD.exec(command)?.[1];
+    if (next === undefined) return words;
+    const word = next.replace(QUOTING, (_mark, escaped: string | undefined) => escaped ?? '');
+    if (!ENV_ASSIGNMENT.test(word)) words.push(word);
+    // The value goes on: `KEY=(a b)`, `KEY=$(a b)`.
+    else if (/[(<>]/.test(command.charAt(NEXT_WORD.lastIndex))) return words;
+  }
+}
+
+/**
  * The label a hook is known by: the base name of its script, never its command
  * line. It is the first word of the command that names a script file
  * (`node /x/guard.js --flag` is `guard.js`; a wrapper wins over the script it is
  * given). A command naming no script file is known by the program it runs
- * (`/opt/bin/my-hook check` is `my-hook`). Options, URLs and leading
- * environment assignments are never read as a name, nor is a word holding
- * anything but name characters, so inline code and expansions yield no label.
- * Null when nothing qualifies, and for the "command hook 1" placeholder.
+ * (`/opt/bin/my-hook check` is `my-hook`). Options, URLs and environment
+ * assignments are never read as a name, nor is a word holding anything but name
+ * characters, so inline code and expansions yield no label. Null when nothing
+ * qualifies, when the words before the program cannot be told apart, and for
+ * the "command hook 1" placeholder.
  */
 export function hookLabel(command: unknown): string | null {
   if (typeof command !== 'string' || UNNAMED_HOOK.test(command.trim())) return null;
-  const words = (command.match(SHELL_WORD) ?? []).map((word) => word.replace(/["']/g, ''));
-  const start = words.findIndex((word) => !ENV_ASSIGNMENT.test(word));
-  if (start === -1) return null;
+  const words = commandWords(command);
+  if (words[0] === undefined) return null;
   const names = words
-    .slice(start)
     .filter((word) => !word.startsWith('-') && !word.includes('://'))
     .map(baseName);
   const script = names.find((name) => SCRIPT_NAME.test(name));
   if (script !== undefined) return script;
-  const program = baseName(words[start]!);
+  const program = baseName(words[0]);
   return PLAIN_NAME.test(program) ? program : null;
 }
 
@@ -213,7 +240,7 @@ function runUuids(transcript: HookRunTranscript): Set<string> {
   for (const raw of transcript.records) {
     const record = asRecord(raw);
     if (record === undefined || hookRunOf(record) === undefined) continue;
-    const uuid = visibleWord(record['uuid']);
+    const uuid = recordUuid(record['uuid']);
     if (uuid !== null) uuids.add(uuid);
   }
   return uuids;
@@ -243,7 +270,7 @@ export function extractHookRuns(
       const record = asRecord(raw);
       const run = record === undefined ? undefined : hookRunOf(record);
       if (record === undefined || run === undefined) continue;
-      const uuid = visibleWord(record['uuid']);
+      const uuid = recordUuid(record['uuid']);
       const recordedAt = instant(record['timestamp']);
       if (uuid === null || recordedAt === null) {
         unreadable += 1;

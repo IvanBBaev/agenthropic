@@ -30,7 +30,7 @@ export { extractCostState } from './parser/cost-state';
 export { AI_TITLE_RECORD_TYPE, extractSessionTitle } from './parser/session-title';
 export { extractCredentialKind, REQUEST_ROUTE_RECORD_TYPE } from './parser/credential-kind';
 export type { CredentialKind } from './parser/credential-kind';
-export { extractHookRuns } from './parser/hook-runs';
+export { extractHookRuns, hookLabel } from './parser/hook-runs';
 export type { ParsedHookRun, ParsedHookRuns } from './parser/hook-runs';
 export { extractUsageLimits } from './parser/usage-limits';
 export type {

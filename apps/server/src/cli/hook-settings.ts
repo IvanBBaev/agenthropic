@@ -8,6 +8,7 @@
  */
 import { accessSync, constants, readFileSync, statSync } from 'node:fs';
 import { basename, delimiter, isAbsolute, join } from 'node:path';
+import { hookLabel } from '@agenthropic/core';
 
 export interface ConfiguredHook {
   readonly event: string;
@@ -35,17 +36,10 @@ function asArray(value: unknown): readonly unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** A shell word: quoted runs and plain characters, up to a space or an operator. */
-const SHELL_WORD = /(?:"[^"]*"|'[^']*'|[^\s"'\\;&|()<>`])+/g;
-
-/** The same word at one position, only when a space, an operator or the end follows it. */
+/** The next shell word, only when a space, an operator or the end follows it. */
 const NEXT_WORD = /\s*((?:"[^"]*"|'[^']*'|[^\s"'\\;&|()<>`])+)(?=[\s;&|<>]|$)/y;
 
 const ENV_ASSIGNMENT = /^[A-Za-z_]\w*=/;
-
-const SCRIPT_NAME = /^[\w.-]{1,90}\.(?:[cm]?[jt]s|py|sh|bash|zsh|rb|pl|php|lua|ps1|exe)$/i;
-
-const PLAIN_NAME = /^[\w.+-]{1,60}$/;
 
 const EVENT_NAME = /^\w{1,40}$/;
 
@@ -53,18 +47,9 @@ function unquote(word: string): string {
   return word.replace(/["']/g, '');
 }
 
-/** The base name of the script a command names, else of the program it starts. */
+/** The label the ingest stores for the same command, so both name a hook alike. */
 export function hookScriptName(command: string): string {
-  const script = (command.match(SHELL_WORD) ?? [])
-    .map(unquote)
-    .filter((word) => !word.startsWith('-') && !word.includes('://') && !ENV_ASSIGNMENT.test(word))
-    .map((word) => basename(word))
-    .find((name) => SCRIPT_NAME.test(name));
-  if (script !== undefined) {
-    return script;
-  }
-  const program = basename(hookRuntimeWord(command) ?? '');
-  return PLAIN_NAME.test(program) ? program : 'unnamed hook';
+  return hookLabel(command) ?? 'unnamed hook';
 }
 
 /** Words that run the program named after them. */

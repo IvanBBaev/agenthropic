@@ -8,6 +8,11 @@ import { extractUsageLimits, type UsageLimitTranscript } from '../src/parser/usa
 
 const SESSION = 'e0e0e0e0-1111-4222-8333-444444444444';
 const PARENT = 'a1a1a1a1';
+const REFUSAL_1 = '0b0b0b02-0000-4000-8000-000000000001';
+const REFUSAL_2 = '0b0b0b02-0000-4000-8000-000000000002';
+const USAGE_1 = '0b0b0b02-0000-4000-8000-000000000003';
+const USAGE_2 = '0b0b0b02-0000-4000-8000-000000000004';
+const USAGE_3 = '0b0b0b02-0000-4000-8000-000000000005';
 const FORK = 'b2b2b2b2';
 const AT = '2026-12-20T10:00:00.000Z';
 const RESET = '2026-12-20T15:00:00.000Z';
@@ -29,7 +34,7 @@ function refusal(
 ): Record<string, unknown> {
   return {
     type: 'assistant',
-    uuid: 'refusal-1',
+    uuid: REFUSAL_1,
     timestamp: AT,
     message: { content: [{ type: 'text', text: 'private refusal text' }] },
     quotaLimits: { ...QUOTA, ...quota },
@@ -52,7 +57,7 @@ function snapshot(limits: unknown, record: Record<string, unknown> = {}): Record
   return {
     type: 'system',
     subtype: 'local_command',
-    uuid: 'usage-1',
+    uuid: USAGE_1,
     timestamp: AT,
     content: 'private command output',
     usageReport: { rate_limits: { limits }, session: { total_cost_usd: 1 } },
@@ -74,7 +79,7 @@ describe('extractUsageLimits: refusals', () => {
       ...EMPTY,
       refusals: [
         {
-          uuid: 'refusal-1',
+          uuid: REFUSAL_1,
           agentId: null,
           occurredAt: AT,
           window: 'five_hour',
@@ -97,7 +102,7 @@ describe('extractUsageLimits: refusals', () => {
     };
     expect(read(refusal(bad)).refusals).toEqual([
       {
-        uuid: 'refusal-1',
+        uuid: REFUSAL_1,
         agentId: null,
         occurredAt: AT,
         window: null,
@@ -137,7 +142,7 @@ describe('extractUsageLimits: /usage snapshots', () => {
       ...EMPTY,
       snapshots: [
         {
-          uuid: 'usage-1',
+          uuid: USAGE_1,
           agentId: null,
           recordedAt: AT,
           limits: [
@@ -187,13 +192,13 @@ describe('extractUsageLimits: /usage snapshots', () => {
   it('keeps a snapshot that listed no limits', () => {
     const none = [
       snapshot([]),
-      snapshot(null, { uuid: 'usage-2' }),
-      snapshot([], { uuid: 'usage-3', usageReport: { rate_limits: null } }),
+      snapshot(null, { uuid: USAGE_2 }),
+      snapshot([], { uuid: USAGE_3, usageReport: { rate_limits: null } }),
     ];
     expect(read(...none).snapshots.map(({ uuid, limits }) => [uuid, limits])).toEqual([
-      ['usage-1', []],
-      ['usage-2', []],
-      ['usage-3', []],
+      [USAGE_1, []],
+      [USAGE_2, []],
+      [USAGE_3, []],
     ]);
   });
 });
@@ -219,20 +224,21 @@ describe('extractUsageLimits: records', () => {
     const records = [
       refusal({}, { uuid: undefined }),
       refusal({}, { timestamp: 'yesterday' }),
-      snapshot([WEEKLY], { uuid: ' ' }),
+      refusal({}, { uuid: `${REFUSAL_1} and more` }),
+      snapshot([WEEKLY], { uuid: 'free text' }),
       snapshot([WEEKLY], { timestamp: 5 }),
     ];
-    expect(read(...records)).toEqual({ ...EMPTY, unreadable: 4 });
+    expect(read(...records)).toEqual({ ...EMPTY, unreadable: 5 });
   });
 
   it('attributes a record to the transcript it sits in, not to its own agentId', () => {
     const result = extractUsageLimits([
       transcript(SESSION, [refusal({}, { agentId: PARENT })]),
-      transcript(PARENT, [refusal({}, { uuid: 'refusal-2' }), snapshot([WEEKLY])]),
+      transcript(PARENT, [refusal({}, { uuid: REFUSAL_2 }), snapshot([WEEKLY])]),
     ]);
     expect(result.refusals.map(({ uuid, agentId }) => [uuid, agentId])).toEqual([
-      ['refusal-1', null],
-      ['refusal-2', PARENT],
+      [REFUSAL_1, null],
+      [REFUSAL_2, PARENT],
     ]);
     expect(result.snapshots.map(({ agentId }) => agentId)).toEqual([PARENT]);
   });
@@ -251,14 +257,14 @@ describe('extractUsageLimits: records', () => {
   it("leaves a fork's copy to its resolved parent even when the fork is read first", () => {
     const result = extractUsageLimits(
       [
-        transcript(FORK, [refusal(), refusal({}, { uuid: 'refusal-2' })]),
+        transcript(FORK, [refusal(), refusal({}, { uuid: REFUSAL_2 })]),
         transcript(PARENT, [refusal()]),
       ],
       new Map([[FORK, PARENT]]),
     );
     expect(result.refusals.map(({ uuid, agentId }) => [uuid, agentId])).toEqual([
-      ['refusal-2', FORK],
-      ['refusal-1', PARENT],
+      [REFUSAL_2, FORK],
+      [REFUSAL_1, PARENT],
     ]);
   });
 

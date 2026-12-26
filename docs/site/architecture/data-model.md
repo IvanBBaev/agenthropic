@@ -1305,10 +1305,27 @@ writes into a transcript beside the conversation. They share one shape:
 - **Every word passes the label storage rule** (`apps/server/src/ingest/label.ts`): masked,
   one line, at most 120 characters. `NULL` means the record did not carry the field.
 - **Each has two indexes**, `(session_id, instant)` and `(instant)`.
-- **Not in the `ingest_seq` trigger** (migration 22), for the reason `tool_calls` is not.
-  Retention has no rule for these tables, so their rows do not expire.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `tool_calls` is not. A
+  pass that changes only hook runs, `tool_calls.result_at` or `sessions.credential_kind` may
+  leave `ingest_seq` where it was, so a reader must not key a cache or a change feed on it for
+  these facts.
 
-A record without a `uuid` or a readable `timestamp` is not stored.
+A record is stored only when its `uuid` has the shape of a uuid and its `timestamp` is
+readable; the parser counts the others.
+
+Known limits:
+
+- **Nothing bounds these tables.** Retention has no rule for them, so their rows do not
+  expire, and `hook_runs` is by far the largest.
+- **A partial pass** (the main transcript is over the read cap) leaves the main agent's rows
+  as they are. When an inline fork of the main agent holds a copy of its records, the copies
+  count as the fork's until the next whole pass, and a copy of a call that stops before the
+  result sets `result_at` to `NULL`, as it does `result_recorded` to 0.
+- **A commit by another connection** between the check for stored rows and the write
+  transaction makes the pass compare every record of the session under the write lock. The
+  result is the same; the lock is held longer.
+- **A record that two subagents repeat** belongs to the transcript that is read first, and
+  subagent files are read in directory order. The usage ledger does the same.
 
 ### `hook_runs`
 
@@ -1356,6 +1373,10 @@ CREATE TABLE limit_refusals (
   each refused by the same limit. The limit belongs to the account, so **one limit hit is one
   distinct pair of `limit_window` and `resets_at`, across sessions**. A count of rows is a
   count of refused requests and must not be shown as a count of limits reached.
+- **Two accounts are not told apart.** The record names none, so two accounts refused in the
+  same window with the same reset time count as one hit.
+- **Either half of the pair can be `NULL`** when the record did not carry it. A reader must
+  decide what such a row counts as instead of letting a comparison drop it.
 
 ### `usage_limit_snapshots`
 

@@ -51,6 +51,7 @@
  * Pure: no I/O, never throws.
  */
 import { canonicalizeTimestamp } from '../time';
+import { recordUuid } from './record-uuid';
 
 /** One request the API refused because a usage limit was reached. */
 export interface ParsedLimitRefusal {
@@ -229,7 +230,7 @@ export function extractUsageLimits(
     for (const raw of transcript.records) {
       const found = limitRecordOf(raw);
       if (found === undefined) continue;
-      const uuid = visibleWord(found.record['uuid']);
+      const uuid = recordUuid(found.record['uuid']);
       const at = instant(found.record['timestamp']);
       if (uuid === null || at === null) {
         unreadable += 1;
