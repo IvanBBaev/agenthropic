@@ -176,6 +176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   excluded and quarantined sessions, usage collisions, skipped files by reason, and format
   drift by Claude Code version. It all comes from `/api/health` as it was already served; a
   field the server leaves out reads "not reported", never zero.
+- **Transcript-retention warning.** Claude Code deletes transcripts older than its
+  `cleanupPeriodDays`, and the dashboard cannot rebuild a session from a deleted
+  transcript. The System page now says how long they are kept, and it and the status strip
+  warn when that is below 365 days. `/api/health` gains the optional `transcriptRetention`
+  (`source`, `days`, `recommendedMinDays`), the reading the server already took at boot. A
+  setting that is not found or not readable is stated as such, without a number.
 - **Sessions list: more filters and an order.** The list can be narrowed to one project
   (an exact slug) and to a window of UTC days over the last activity, next to the search
   and the status filter, and ordered by most recent activity, most tokens, most agents or

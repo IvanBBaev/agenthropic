@@ -1209,6 +1209,16 @@ opens, again every 30 seconds, and once more when a corpus replay ends.
   not fully read, by the Claude Code version that wrote them, and how many sessions each
   version wrote.
 
+*Added 2026-12-26.* The System page also has a **transcripts** line: how long Claude Code keeps
+the files this dashboard reads. Claude Code deletes transcripts older than its
+`cleanupPeriodDays`, and after that the dashboard can no longer rebuild those sessions from
+them. Below 365 days the line is a warning, and only then the strip shows it too. When the
+setting is not found, the line says that Claude Code's default applies, and when it cannot be
+read, it says so; neither is a warning, because there is no number to judge. The server log and
+`doctor` do warn in those two cases. The setting is read when the server starts. The dashboard
+never changes it: [raise it in Claude Code's settings](getting-started.md#6-install-the-claude-code-hooks-and-reach-the-ui-over-a-tunnel)
+and restart the server.
+
 Three rules hold in both places. A field the server did not send reads **not reported**,
 never zero. The hook figures count from the last server start, so `none arrived since start`
 is normal until a Claude Code session runs. When a refresh fails, the last report stays on

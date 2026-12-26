@@ -124,7 +124,7 @@ carries `Content-Security-Policy`, `X-Frame-Options: DENY` and
 
 `/api/health` is auth-gated like everything else — there is no unauthenticated probe
 path — and it answers `200` with a payload whose schema declares two required fields and
-twenty-two optional ones *(amended 2026-11-19: the count had not kept up with the fields added since R11; six until 2026-11-08)*:
+twenty-three optional ones *(amended 2026-12-26 for `transcriptRetention`, and 2026-11-19: the count had not kept up with the fields added since R11; six until 2026-11-08)*:
 
 | Field | Type | Always present? | Meaning |
 |---|---|---|---|
@@ -146,6 +146,7 @@ twenty-two optional ones *(amended 2026-11-19: the count had not kept up with th
 | `lastMirrorError` | string | no | The message of the most recent mirror copy, if that copy failed. Omitted once a later copy succeeds, and when no mirror is configured. *(Added 2026-11-19, OPS-17.)* |
 | `dbBytes`, `walBytes` | integer | no | Size of the database file and of its `-wal` file in bytes, read at request time. `walBytes` is `0` when there is no WAL file. *(Added 2026-11-08, R11.)* |
 | `hookDeliveries` | `{ stored, duplicate, unauthorized, rejected, failed }` | no | Hook deliveries since boot: `stored` added an `events_raw` row, `duplicate` was a redelivery that added none, `unauthorized` was a `401` (a hook holding a stale or missing token — the one failure the hook itself never shows, because it runs with `\|\| true`), `rejected` any other `4xx`, `failed` a `5xx`. *(Added 2026-11-08, R11.)* |
+| `transcriptRetention` | `{ source, days?, recommendedMinDays }` | no | How long Claude Code keeps the transcripts, read once when the server starts; a later change shows after a restart. `source` is `"settings"` (`days` is the `cleanupPeriodDays` found), `"default"` (the setting was not found, so Claude Code's own default applies) or `"unreadable"` (the server log says why). `days` is present only for `"settings"`. Below `recommendedMinDays` (`365`) the dashboard warns. The path of the settings file is never sent. *(Added 2026-12-26, SYS-2.)* |
 | `rssBytes` | integer | no | Resident set size of the server process in bytes, read at request time. *(Added 2026-11-19, OPS-20.)* |
 | `eventLoopLagP99Ms`, `eventLoopLagMaxMs` | number | no | How late the event loop ran a 20 ms sampling timer, in milliseconds past the 20 ms: the 99th percentile and the worst sample over the last complete 60 s window (the current window until one completes). Omitted until the first sample. *(Added 2026-11-19, OPS-20.)* |
 | `sseClients` | integer | no | Open `/api/stream` connections right now. Present together with `rssBytes`. *(Added 2026-11-19, OPS-20.)* |
