@@ -4,15 +4,18 @@
  *
  * jsdom tests prove the components; the P0 proofs prove the server. Neither
  * proves that the shipped bundle boots under the server's CSP, signs in, routes
- * and draws the numbers it was handed. This one test does, end to end:
+ * and draws the numbers it was handed. These two tests do, end to end:
  *
- * - every route of the router renders a known session, a dollar figure or a
- *   DAG edge (the four views plus the session detail route `#/sessions/<id>`,
- *   which is the fifth screen a user reaches);
+ * - every route of the router renders a known session, a dollar figure, a DAG
+ *   edge or a health fact (the five views plus the session detail route
+ *   `#/sessions/<id>`);
  * - one SSE update arrives over the wire AND changes the page without a
  *   reload: a new session is written to the corpus mid-test, an observing
  *   EventSource opened in the page receives its `session-ingested` frame, and
  *   the Live board - refreshed only by the app's own stream - grows a card;
+ * - the filters, sorts and panels of 2026-12-26 answer on the same corpus. The
+ *   fixtures hold no hook event, no recorded cost and no open question, so
+ *   those panels are held to their empty states;
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
@@ -37,10 +40,10 @@ const KNOWN_SESSION = knownSessionId();
 const KNOWN_SHORT = `${KNOWN_SESSION.slice(0, 8)}…`;
 const KNOWN_COST = '$0.0017';
 
-/** A brand-new synthetic session, written while the page is open. */
 /** The git branch the fresh session's transcript lines name. */
 const FRESH_BRANCH = 'e2e/cost-by-branch';
 
+/** A brand-new synthetic session, written while the page is open. */
 function writeFreshSession(sessionId: string): void {
   const now = new Date().toISOString();
   const lines = [
@@ -129,14 +132,20 @@ async function openRoute(page: Page, route: string): Promise<void> {
   }, `#/${route}`);
 }
 
-test('five routes render fixture facts and one SSE update reaches the page', async ({ page }) => {
-  const consoleProblems: string[] = [];
+/** Collects every console error, warning and uncaught error of the page. */
+function watchConsole(page: Page): string[] {
+  const problems: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') {
-      consoleProblems.push(`${message.type()}: ${message.text()}`);
+      problems.push(`${message.type()}: ${message.text()}`);
     }
   });
-  page.on('pageerror', (error) => consoleProblems.push(`pageerror: ${error.message}`));
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+  return problems;
+}
+
+test('five routes render fixture facts and one SSE update reaches the page', async ({ page }) => {
+  const consoleProblems = watchConsole(page);
 
   await signIn(page);
 
@@ -400,6 +409,120 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   await expect(page.getByTestId('kpi-month')).toContainText('$0.05');
   await expect(page.getByTestId('kpi-projection')).toContainText(
     /too early to project|\$\d+\.\d{2}/,
+  );
+
+  expect(consoleProblems).toEqual([]);
+});
+
+test('the system view, the filters, the sorts and the newer panels answer', async ({ page }) => {
+  const consoleProblems = watchConsole(page);
+  await signIn(page);
+
+  // 1. The status strip is on every view and links to the System view, which
+  //    prints the same facts with their meaning. This server took no hook.
+  const strip = page.getByRole('region', { name: 'system status' });
+  await expect(strip.getByTestId('system-corpus')).toContainText('no trouble');
+  await expect(strip.getByTestId('system-hooks')).toContainText('none arrived since start');
+  await strip.getByRole('link', { name: 'System details' }).click();
+  await expect(page.getByTestId('system-read-at')).toContainText('Read');
+  await expect(page.getByTestId('fact-corpus')).toContainText('no trouble');
+  await expect(page.getByTestId('fact-ingest')).toContainText(
+    'The watcher is reading the transcripts.',
+  );
+  await expect(
+    page
+      .getByRole('table', { name: 'session coverage' })
+      .getByRole('row')
+      .filter({ hasText: 'Sessions excluded' }),
+  ).toContainText('0');
+  await expect(strip).toHaveCount(1);
+
+  // 2. Live: the filter narrows the board on the server, and clears. No
+  //    fixture leaves a question open, so the "waiting for your answer" band is
+  //    not drawn - bands with no session are left out.
+  await openRoute(page, 'live');
+  const board = page.getByRole('region', { name: 'live status board' });
+  const boardFilter = board.getByRole('form', { name: 'filter the board' });
+  await expect(board.getByTestId('band-attention')).toBeVisible();
+  await expect(board.getByTestId('band-waiting')).toHaveCount(0);
+  await boardFilter
+    .getByLabel('search the board by session id, title or project')
+    .fill(KNOWN_SESSION);
+  await boardFilter.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(board.getByTestId('band-attention')).toContainText('(1)');
+  await expect(board).toContainText(KNOWN_SHORT);
+  //    A status names where it came from: the fixture's agents stopped writing
+  //    in 2026-04 with no ending on record, so the watchdog aged them.
+  await expect(board).toContainText(/unknown\s*\(from the watchdog, silent since /);
+  await boardFilter.getByRole('button', { name: 'Clear filter' }).click();
+  await expect(board.getByTestId('band-attention')).not.toContainText('(1)');
+
+  // 3. Sessions: a filter that matches nothing says so, one that matches keeps
+  //    the known session, and "Order by" is answered by the server.
+  await openRoute(page, 'sessions');
+  const list = page.getByRole('list', { name: 'session list' });
+  const listFilter = page.getByRole('form', { name: 'filter sessions' });
+  const search = listFilter.getByLabel('search sessions by title, id or project');
+  await search.fill('no fixture is called this');
+  await listFilter.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(page.getByTestId('list-no-match')).toBeVisible();
+  await search.fill(KNOWN_SESSION);
+  await listFilter.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(list).toContainText(KNOWN_SHORT);
+  await expect(list).toContainText(/from the watchdog, silent since /);
+  await page.getByLabel('Order by').selectOption({ label: 'Most tokens' });
+  await expect(list).toContainText('1,675 tokens');
+  await listFilter.getByRole('button', { name: 'Clear filter' }).click();
+  //    The whole list, most tokens first: the 177.3k of `usage-dedup` lead.
+  await expect(list.getByText(/ tokens/).first()).toContainText('177.3k tokens');
+
+  // 4. Session detail: the tokens and cost per model, and the hook events -
+  //    none here, which the panel does not take for "nothing ran".
+  await openRoute(page, `sessions/${KNOWN_SESSION}`);
+  const models = page.getByRole('table', { name: 'session cost per model' });
+  await expect(models.getByRole('row').filter({ hasText: 'synthetic-model-a' })).toContainText(
+    '1,675',
+  );
+  await expect(page.getByTestId('session-models-summary')).toContainText(KNOWN_COST);
+  await expect(page.getByTestId('session-events-summary')).toContainText(
+    'No hook events stored for this session.',
+  );
+
+  // 5. DAG: an agent's label in the picture is a link to its session.
+  await openRoute(page, 'dag');
+  const dag = page.getByRole('img', { name: 'global orchestration dag' });
+  await dag.locator(`a[href="#/sessions/${KNOWN_SESSION}"]`).first().click();
+  await expect(
+    page.getByRole('img', { name: `agent tree for session ${KNOWN_SESSION}` }),
+  ).toBeVisible();
+
+  // 6. Cost: a column sorts both ways and returns to the served order, which
+  //    for this table is the burn rank.
+  await openRoute(page, 'cost');
+  const burners = page.getByRole('table', { name: 'top agents by token burn' });
+  const tokens = burners.getByRole('columnheader', { name: 'Tokens' });
+  const first = burners.locator('tbody tr').first();
+  await expect(first).toContainText('177.3k');
+  await tokens.getByRole('button').click();
+  await expect(tokens).toHaveAttribute('aria-sort', 'descending');
+  await expect(first).toContainText('177.3k');
+  await tokens.getByRole('button').click();
+  await expect(tokens).toHaveAttribute('aria-sort', 'ascending');
+  await expect(first).not.toContainText('177.3k');
+  await tokens.getByRole('button').click();
+  await expect(tokens).not.toHaveAttribute('aria-sort', /./);
+  await expect(first).toContainText('177.3k');
+
+  // 6b. No fixture carries Claude Code's own cost record, so there is no drift
+  //     to print. Four fixture subagents ran on the model of their parent.
+  await expect(page.getByTestId('pricing-drift')).toContainText(
+    "No session carries Claude Code's own cost record, so there is nothing to compare.",
+  );
+  const leakage = page.getByTestId('delegation-leakage');
+  await expect(leakage.getByTestId('leakage-scope')).toHaveText('Every project, all time.');
+  await expect(leakage).toContainText('by 4 subagents');
+  await expect(leakage.getByRole('table', { name: 'delegation leakage by model' })).toContainText(
+    'synthetic-model-a',
   );
 
   expect(consoleProblems).toEqual([]);
