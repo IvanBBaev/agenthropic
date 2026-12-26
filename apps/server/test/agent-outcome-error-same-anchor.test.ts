@@ -9,8 +9,9 @@
  * the row would keep 'working' next to an `outcome_cause` that contradicts it,
  * and 'error' would never be counted.
  *
- * An observed 'completed' stays sticky. Whether an error outcome should
- * override it is an open owner decision (SA-BB1 variant), so it is pinned here
+ * An observed 'completed' stands against an error at the SAME instant; a later
+ * one replaces it (DP-1, `src/db/status-evidence.ts`). Whether an error should
+ * win the tie is an open owner decision (SA-BB1 variant), so it is pinned here
  * as it stands.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

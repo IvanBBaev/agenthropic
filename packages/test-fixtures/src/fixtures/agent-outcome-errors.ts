@@ -7,10 +7,11 @@
  * `is_error: true` tool_result on the SAME parent record. `parseSession`
  * emits one `outcomes` entry per errored, structurally-anchored spawn;
  * `classifyAgentOutcomeCause` sorts each into its cause by a prefix-anchored
- * pattern; the normalizer maps only `terminated_early` onto
- * `agents.status = 'error'` (`ERROR_CAUSES` in
- * `apps/server/src/ingest/normalize-session.ts`) — every other cause,
- * including `user_interrupt` here, stays the ordinary liveness status.
+ * pattern; `terminated_early` is a failed run (`agents.status = 'error'`) and
+ * every other cause, including `user_interrupt` here, stays the ordinary
+ * liveness status. The results are stamped no earlier than the children's last
+ * record, as a parent's are: a result older than the child's activity would be
+ * evidence about an earlier run.
  *
  * THE PROPERTY THIS FIXTURE EXISTS TO PROVE: two error causes must NOT
  * collapse into the same status bucket. Of the 33 real error terminals
@@ -137,7 +138,7 @@ const mainTranscript = [
       ],
     },
     uuid: 'a9c0de00-0000-4000-8000-000000000003',
-    timestamp: '2026-01-20T10:00:06.000Z',
+    timestamp: '2026-01-20T10:00:08.000Z',
   }),
 ];
 
@@ -236,7 +237,7 @@ export const agentOutcomeErrors: Fixture = {
   name: 'agent-outcome-errors',
   description:
     'Flat layout, base join path 1, two siblings: one Agent tool_use spawn answered by an ' +
-    'is_error tool_result classified terminated_early (agents.status = "error", sticky), the ' +
+    'is_error tool_result classified terminated_early (agents.status = "error"), the ' +
     'other answered by an is_error tool_result classified user_interrupt (ordinary liveness ' +
     'status, ages to "unknown" under the watchdog, never "error"). Proves the two causes do not ' +
     'collapse into one status bucket (WP-U10).',

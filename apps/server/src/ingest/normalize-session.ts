@@ -19,95 +19,70 @@
  *  - the WP-IN10 replay checkpoint can reason about "would this session project
  *    the same rows?" because the answer is a pure function of the substrate.
  *
- * The normalizer takes NO position on liveness beyond {@link LIVENESS_STATUS}
- * (see the note there): reading a transcript proves activity, never
- * termination. The ONE exception is an OBSERVED outcome — a parent-side spawn
- * result that says in words that the agent was terminated (see
- * {@link ERROR_CAUSES}). That is not an inference from silence; it is a
- * statement in the transcript, and it is the only producer the `'error'` status
- * has ever had.
+ * The normalizer never reads an ending out of silence (see
+ * {@link LIVENESS_STATUS}). It stores the endings the files STATE: the parser
+ * resolves them per agent (`ParsedSession.statusEvidence`) and
+ * {@link VERDICT_STATUS} maps each onto a stored status.
  */
 import { canonicalizeTimestamp } from '@agenthropic/core';
-import type { ParsedAgent, ParsedSession, DedupedUsage } from '@agenthropic/core';
+import type { AgentRunVerdict, DedupedUsage, ParsedAgent, ParsedSession } from '@agenthropic/core';
 import type { AgentOutcomeCause, AgentStatus, SessionPartialDto } from '@agenthropic/shared';
 import type { AgentUpsert } from '../db/agents';
 import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
 import type { SessionUpsert } from '../db/sessions';
+import type { StatusEvidence } from '../db/status-evidence';
 import type { ToolCallRow } from '../db/tool-calls';
 import { storedLabel } from './label';
 import { storedToolName } from './tool-name';
 
 /**
- * The only status ingest asserts from reading alone (an observed ERROR_CAUSES
- * outcome asserts 'error' instead - see {@link statusForOutcome}).
+ * The status of an agent whose files state nothing about an ending.
  *
- * READING A TRANSCRIPT PROVES ACTIVITY, NEVER TERMINATION. A JSONL file that
- * has stopped growing is indistinguishable from one whose next line has not
+ * A TRANSCRIPT THAT STOPPED GROWING PROVES ACTIVITY, NEVER TERMINATION. A JSONL
+ * file that has stopped growing is indistinguishable from one whose next line has not
  * been flushed yet, so `endedAt` (which the parser always fills from the LAST
  * record's timestamp) is evidence of the most recent activity — not of an
  * ending. Deriving 'completed' from it was a confident lie: it marked every
  * agent finished the first time its transcript was read, while it was still
  * running.
  *
- * The terminal verdict belongs to whatever OBSERVES the ending:
- *   - `SubagentStop` (hook)  -> 'completed' for that subagent
- *   - `Stop` (hook)          -> 'waiting'   for the main agent (idle, per turn)
- *   - the WP-IN12 watchdog   -> 'unknown'   when activity goes stale
+ * An ending belongs to whatever OBSERVES it: a hook, or a record written when the
+ * run ended (see {@link VERDICT_STATUS}). An agent with neither goes 'working' ->
+ * 'unknown' once the watchdog finds its activity stale.
  *
- * Consequence, stated plainly rather than hidden: with NO hooks installed
- * nothing ever reports 'completed'; agents go 'working' -> 'unknown'. That is
- * the honest reading of the evidence available.
- *
- * Note the upserts do not apply this unconditionally — `db/agents.ts` and
- * `db/sessions.ts` keep observed terminals sticky and only revert an inferred
- * state when the JSONL timestamps strictly advance.
+ * The upserts do not apply any of this unconditionally: `db/status-evidence.ts`
+ * holds the rule that decides between the stored status and the incoming one.
  */
 export const LIVENESS_STATUS = 'working';
 
 /**
- * The ONE cause that becomes an 'error' status — and the reason the other four
- * do not.
+ * What each verdict of the parser is stored as. No status value is new.
  *
- * `'error'` has been in the `agents.status` CHECK, in the API's status counts
- * and in the UI's bucket since the schema was written, with NO producer
- * anywhere in `src/`. An operator reading zero errors was reading a bucket that
- * was structurally incapable of being non-empty. This set is that bucket's
- * first and only producer, and it is deliberately the narrowest honest one:
- *
- *  - `terminated_early` — "Agent terminated early due to an API error". The
- *    agent RAN and was killed by something outside the session. There is no
- *    reading of that which is not a failure. This is the whole set.
- *  - `user_interrupt` — a human pressed stop. It resolves to a REAL transcript
- *    (7 of the 9 real error results that do), so a structural "did it run?"
- *    test alone would sweep it in. Stopping your own agent is not a failure and
- *    counting it as one would more than quadruple the number.
- *  - `concurrency_limit`, `permission_failed`, `dispatch_unavailable` — the
- *    spawn was refused; no agent existed to fail. The parser emits no outcome
- *    for these on a real corpus (no transcript, no row), and if some future
- *    substrate ever pairs one with a materialized agent, this set still
- *    declines to call it an error rather than guessing.
- *  - `unclassified` — an error result on a real spawn block with unrecognised
- *    text. RECORDED (the cause column keeps it), never promoted. Among the
- *    error results that reach a real agent the benign cause outnumbers the
- *    fatal one 7 to 2, so "unknown text" is far likelier to be benign than
- *    fatal; defaulting it to 'error' would be an inflation, not caution.
- *
- * On the author's own 2555-transcript corpus this yields TWO errored agents.
- * A design that yields thirty has flattened the causes.
+ *  - `failed` is the only producer of 'error'. The parser reaches it from a
+ *    record that says the run failed, never from a `stop_reason` and never from
+ *    a refused spawn (no agent ran, so none failed).
+ *  - `killed` is 'completed': the run is over because somebody stopped it, which
+ *    is not a failure. `agents.ended_as` keeps the difference.
+ *  - `turn_ended` is what a `Stop` hook gives a main agent: 'waiting'.
  */
-const ERROR_CAUSES: ReadonlySet<AgentOutcomeCause> = new Set<AgentOutcomeCause>([
-  'terminated_early',
-]);
+const VERDICT_STATUS: Readonly<Record<AgentRunVerdict, AgentStatus>> = {
+  active: LIVENESS_STATUS,
+  turn_ended: 'waiting',
+  completed: 'completed',
+  killed: 'completed',
+  failed: 'error',
+};
 
-/**
- * The status an observed outcome asserts. Note what this is NOT: it never
- * downgrades to a terminal on the strength of silence, and it never invents
- * 'completed'. Only an outcome the transcript actually recorded moves anything,
- * and only in one direction.
- */
-function statusForOutcome(cause: AgentOutcomeCause | null): AgentStatus {
-  return cause !== null && ERROR_CAUSES.has(cause) ? 'error' : LIVENESS_STATUS;
+/** A status together with the evidence it rests on. */
+interface EvidencedStatus {
+  readonly status: AgentStatus;
+  readonly statusEvidence: StatusEvidence;
+}
+
+/** Without a parser verdict the transcript's last instant is all there is. */
+function activityUntil(at: string | null): EvidencedStatus {
+  return { status: LIVENESS_STATUS, statusEvidence: { source: 'own_transcript', at } };
 }
 
 /**
@@ -259,7 +234,7 @@ function maxLastActivity(agents: readonly ParsedAgent[]): string | null {
  * record `timestamp` verbatim (parser-spec: started/ended = first/last record
  * ts), and every column they land in — `agents.first_seen_at`/`last_seen_at`,
  * `sessions.started_at`/`last_activity_at` — is compared as TEXT by the
- * monotonic `MAX()` and the status CASE. Text order is instant order only for
+ * monotonic `MAX()` and the status rule. Text order is instant order only for
  * one shared spelling, so an offset, a missing fraction or a junk string would
  * store an anchor that misorders, and MAX would keep a wrongly "larger" one
  * forever. The min/max below compare as text too, so they run on the canonical
@@ -305,6 +280,20 @@ export function normalizeSession(
     (parsed.outcomes ?? []).map((outcome) => [outcome.agentId, outcome.cause]),
   );
 
+  const statusByAgent = new Map<string, EvidencedStatus>(
+    (parsed.statusEvidence ?? []).map((run) => [
+      run.agentId,
+      {
+        status: VERDICT_STATUS[run.verdict],
+        statusEvidence: {
+          source: run.source,
+          at: canonicalizeTimestamp(run.at, `agent "${run.agentId}" status evidence`),
+          ...(run.verdict === 'killed' ? { killed: true } : {}),
+        },
+      },
+    ]),
+  );
+
   const emittedAgentIds = new Set<string>();
   const agents: AgentUpsert[] = [];
   for (const agent of orderedAgents) {
@@ -318,7 +307,7 @@ export function normalizeSession(
       sessionId: parsed.sessionId,
       type: agent.type,
       subagentType: agent.subagentType,
-      status: statusForOutcome(outcomeCause),
+      ...(statusByAgent.get(agent.id) ?? activityUntil(agent.endedAt)),
       parentAgentId,
       firstSeenAt: agent.startedAt,
       lastSeenAt: agent.endedAt,
@@ -330,14 +319,17 @@ export function normalizeSession(
     emittedAgentIds.add(agent.id);
   }
 
+  const lastActivityAt = maxLastActivity(parsedAgents);
   return {
     sessionId: parsed.sessionId,
     session: {
       id: parsed.sessionId,
       projectSlug: options.projectSlug,
       startedAt,
-      lastActivityAt: maxLastActivity(parsedAgents),
-      status: LIVENESS_STATUS,
+      lastActivityAt,
+      // A session stands where its main agent stands. A pass without the main
+      // transcript knows only that something was active.
+      ...((main && statusByAgent.get(main.id)) ?? activityUntil(lastActivityAt)),
       partialReason: options.partial?.reason ?? null,
       partialSkippedBytes: options.partial?.skippedBytes ?? null,
       usageRecordsDropped: parsed.usageRecordsDropped ?? 0,

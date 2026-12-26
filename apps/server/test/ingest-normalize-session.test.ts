@@ -299,13 +299,79 @@ describe('normalizeSession', () => {
     });
   });
 
-  describe('observed outcomes (the only "error" producer)', () => {
+  describe('status evidence', () => {
+    const at = '2026-07-11T12:00:09+02:00';
+    const canonical = '2026-07-11T10:00:09.000Z';
+
+    it.each([
+      ['active', 'working'],
+      ['turn_ended', 'waiting'],
+      ['completed', 'completed'],
+      ['killed', 'completed'],
+      ['failed', 'error'],
+    ] as const)(
+      'stores a %s run as %s with its source and canonical instant',
+      (verdict, status) => {
+        const result = normalizeSession(
+          parsed({
+            agents: [agent('a1')],
+            statusEvidence: [{ agentId: 'a1', verdict, source: 'sidecar', at }],
+          }),
+          OPTIONS,
+        );
+        expect(result.agents[0]).toMatchObject({
+          status,
+          statusEvidence: { source: 'sidecar', at: canonical },
+        });
+        expect(result.agents[0]?.statusEvidence?.killed).toBe(verdict === 'killed' || undefined);
+        // No main agent in this pass: the session knows only that something ran.
+        expect(result.session).toMatchObject({
+          status: LIVENESS_STATUS,
+          statusEvidence: { source: 'own_transcript', at: '2026-07-11T10:00:05.000Z' },
+        });
+      },
+    );
+
+    it('gives the session the status of its main agent', () => {
+      const result = normalizeSession(
+        parsed({
+          agents: [agent(SESSION, { type: 'main', subagentType: null }), agent('a1')],
+          statusEvidence: [
+            { agentId: SESSION, verdict: 'turn_ended', source: 'own_transcript', at },
+            { agentId: 'a1', verdict: 'failed', source: 'parent_transcript', at },
+          ],
+        }),
+        OPTIONS,
+      );
+      expect(result.session).toMatchObject({
+        status: 'waiting',
+        statusEvidence: { source: 'own_transcript', at: canonical },
+      });
+    });
+
+    it('falls back to the last activity when the parser gave no evidence', () => {
+      const result = normalizeSession(parsed({ agents: [agent('a1')] }), OPTIONS);
+      expect(result.agents[0]).toMatchObject({
+        status: LIVENESS_STATUS,
+        statusEvidence: { source: 'own_transcript', at: '2026-07-11T10:00:05.000Z' },
+      });
+    });
+
+    it('refuses evidence whose instant cannot be read', () => {
+      const input = parsed({
+        agents: [agent('a1')],
+        statusEvidence: [{ agentId: 'a1', verdict: 'failed', source: 'sidecar', at: 'junk' }],
+      });
+      expect(() => normalizeSession(input, OPTIONS)).toThrow(/a1/);
+    });
+  });
+
+  describe('observed outcomes', () => {
     // `parsed.outcomes` is almost always absent or empty — see the field's own
     // doc comment on ParsedSession. This block is the one place that exercises
     // the non-empty array, so `causeByAgent`'s `.map` callback and both sides
-    // of its `?? []` actually run, and so the module doc's central claim —
-    // that `terminated_early` is the ONE cause that becomes 'error' — is
-    // pinned by a test rather than left to the comment above `ERROR_CAUSES`.
+    // of its `?? []` actually run. A cause explains; it never
+    // sets a status. The status comes from `parsed.statusEvidence`.
 
     it('records each observed cause on the matching agent row, not just the first', () => {
       const result = normalizeSession(
@@ -323,13 +389,21 @@ describe('normalizeSession', () => {
       expect(byId.get(SESSION)?.outcomeCause).toBeNull();
     });
 
-    it("marks only 'terminated_early' as 'error' — a user_interrupt agent stays live", () => {
+    it('takes the status from the evidence and not from the cause', () => {
       const result = normalizeSession(
         parsed({
           agents: [agent('killed'), agent('stopped-by-user')],
           outcomes: [
             outcome('killed', 'terminated_early'),
             outcome('stopped-by-user', 'user_interrupt'),
+          ],
+          statusEvidence: [
+            {
+              agentId: 'killed',
+              verdict: 'failed',
+              source: 'parent_transcript',
+              at: '2026-07-11T10:00:06.000Z',
+            },
           ],
         }),
         OPTIONS,

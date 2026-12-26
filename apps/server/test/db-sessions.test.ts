@@ -24,6 +24,8 @@ interface SessionRow {
  * dropped, no census known.
  */
 const WHOLE = {
+  status_source: null,
+  status_at: null,
   partial_reason: null,
   partial_skipped_bytes: null,
   usage_records_dropped: 0,

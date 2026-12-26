@@ -2,13 +2,13 @@
  * WP-IN12 - the hook half of the status lifecycle: turning an observed hook
  * firing into a LIVENESS transition on an agent that already exists.
  *
- * Why this module exists at all. Ingest can only prove that activity happened
- * (see LIVENESS_STATUS in ingest/normalize-session.ts), and the watchdog can only
- * prove that activity went stale. Neither can observe an ENDING. Hooks can:
+ * Why this module exists. A hook reports an ending the moment it happens:
  * `SubagentStop` fires when an identified subagent terminates, and `Stop` fires
- * when the main agent goes idle. That is the entire terminal signal the system
- * has, which is why "no hooks installed" honestly means "nothing ever reports
- * 'completed'".
+ * when the main agent goes idle. The transcripts record endings too (DP-1, see
+ * `core/src/parser/agent-outcome.ts`), later and not for every agent, and the
+ * watchdog can only prove that activity went stale. All three are stored with
+ * their source and instant, and the later instant wins (`db/status-evidence.ts`):
+ * a hook's instant is when it was received.
  *
  * CD-1 - HOOKS ARE LIVENESS ONLY, NEVER STRUCTURE. Every status write here goes
  * through an UPDATE-only primitive (`applyAgentStatus` live, `reconcileAgentStatus`
@@ -31,6 +31,7 @@ import { applyAgentStatus, reconcileAgentStatus } from '../db/agents';
 import type { SqliteDatabase } from '../db/connection';
 import { mirrorMainAgentStatus } from '../db/sessions';
 import { extractLivenessIds } from '../db/event-store';
+import type { StatusEvidence } from '../db/status-evidence';
 import type { AgentStatusChangedEvent } from '../ingest/ingest-events';
 
 /** Claude Code hook names that carry a liveness verdict. */
@@ -126,7 +127,7 @@ export function resolveHookStatusTarget(
     // A SubagentStop naming the session id names the MAIN agent (its id IS the
     // session uuid). SubagentStop by definition speaks for a subagent, so this
     // is not evidence that the main agent ended: accepting it would stamp a
-    // sticky 'completed' on the main agent and mirror it onto the session.
+    // false 'completed' on the main agent and mirror it onto the session.
     if (agentId === null || agentId === ids.sessionId) {
       return null;
     }
@@ -142,7 +143,7 @@ export function resolveHookStatusTarget(
  * is auth-gated, but a buggy or replayed hook can still deliver a
  * `SubagentStop` whose session id is session A while its agent id names an
  * agent row that belongs to session B. A stop can only speak for an agent of
- * the session that fired it, so accepting that one would stamp a sticky
+ * the session that fired it, so accepting that one would stamp a false
  * 'completed' on another session's agent - an ending nobody observed, the same
  * class of bug as the session-id refusal in {@link resolveHookStatusTarget}.
  * A payload with no session id cannot prove ownership and is refused by the
@@ -174,7 +175,9 @@ export function applyHookLiveness(
   db: SqliteDatabase,
   hookName: string,
   payload: unknown,
+  receivedAt: string = new Date().toISOString(),
 ): AgentStatusChangedEvent[] {
+  const evidence: StatusEvidence = { source: 'hook', at: receivedAt };
   const target = resolveHookStatusTarget(hookName, payload);
   if (target === null) {
     return [];
@@ -191,7 +194,7 @@ export function applyHookLiveness(
       if (sessionId === null || !agentBelongsToSession(db, target.agentId, sessionId)) {
         return [];
       }
-      const transition = applyAgentStatus(db, target.agentId, target.status, sessionId);
+      const transition = applyAgentStatus(db, target.agentId, target.status, sessionId, evidence);
       // No-op unless the target is a main agent - a subagent stopping says
       // nothing about whether its parent session is still working.
       //
@@ -213,7 +216,7 @@ export function applyHookLiveness(
       // the statement is a guarded UPDATE whose subselect matches nothing for a
       // subagent or an agent this server has never parsed, so CD-1 still holds -
       // a hook moves `status` and can create nothing.
-      mirrorMainAgentStatus(db, target.agentId, target.status);
+      mirrorMainAgentStatus(db, target.agentId, target.status, evidence);
       return transition === null ? [] : [transition];
     })
     .immediate();
@@ -237,7 +240,8 @@ export function applyHookLiveness(
  *    non-terminal 'waiting', so replaying a stale one would overwrite fresher
  *    liveness with an old idle verdict;
  *  - through {@link reconcileAgentStatus}, which refuses to move a row that is
- *    already terminal — replayed evidence never outranks a later verdict, and
+ *    already terminal or is about a later instant — replayed evidence never
+ *    outranks a later verdict, and
  *    a repeat reconcile of the same stored rows is a no-op.
  *
  * The lookup goes through the `events` hook projection (indexed by
@@ -268,13 +272,16 @@ export function reconcilePendingSubagentStops(
   }
   const rows = db
     .prepare(
-      `SELECT r.payload AS payload
+      `SELECT r.payload AS payload, r.received_at AS receivedAt
          FROM events e
          JOIN events_raw r ON r.id = e.raw_event_id
         WHERE e.session_id = ? AND e.event_type = ?
         ORDER BY e.id`,
     )
-    .all(sessionId, SUBAGENT_STOP_HOOK) as { payload: string }[];
+    .all(sessionId, SUBAGENT_STOP_HOOK) as {
+    payload: string;
+    receivedAt: string;
+  }[];
   // One transaction around the whole replay, for the same reason as the live
   // path: an agent row and its session mirror must never diverge. Nested
   // inside the projection transaction this is a savepoint, so a reconcile
@@ -304,16 +311,23 @@ export function reconcilePendingSubagentStops(
         if (!agentBelongsToSession(db, target.agentId, sessionId)) {
           continue;
         }
-        const transition = reconcileAgentStatus(db, target.agentId, target.status, sessionId);
+        const evidence: StatusEvidence = { source: 'hook', at: row.receivedAt };
+        const transition = reconcileAgentStatus(
+          db,
+          target.agentId,
+          target.status,
+          sessionId,
+          evidence,
+        );
         if (transition === null) {
-          // Duplicate stored stops for the same agent: the first one already
-          // moved the row to its terminal, the rest are no-ops by design.
+          // A duplicate stored stop, an ending the transcript already gave, or
+          // activity later than the stop: nothing for this stop to add.
           continue;
         }
         // Parity with the live path. The resolver refuses a SubagentStop that
         // names the session's own main agent, so for a subagent target this is a
         // guarded no-op; it stays so the two paths cannot drift.
-        mirrorMainAgentStatus(db, target.agentId, target.status);
+        mirrorMainAgentStatus(db, target.agentId, target.status, evidence);
         transitions.push(transition);
       }
       return transitions;

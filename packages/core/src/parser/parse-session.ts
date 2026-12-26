@@ -35,11 +35,15 @@
  *   parses. Skips, unknown record types, unknown usage keys and all-zero usage
  *   blocks are counted on `formatCensus`, so tolerance is never silent.
  */
-import type { AgentOutcomeCause } from '@agenthropic/shared';
 import type { DedupedUsage, TokenBuckets, UsageRow } from '../types';
 import { parseTimestampMs } from '../time';
 import { dedupeUsageByMessageId } from '../usage/dedupe';
-import { classifyAgentOutcomeCause } from './agent-outcome';
+import {
+  classifyAgentOutcomeCause,
+  resolveAgentRuns,
+  type OutcomeSubject,
+  type SpawnError,
+} from './agent-outcome';
 import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
@@ -254,6 +258,8 @@ interface AgentSidecar {
    * spawn-owner index must tell a fork's copies from the originals.
    */
   isFork: boolean;
+  /** The sidecar's `finished: true`, written when the run ends; it has no timestamp. */
+  finished: boolean;
   /**
    * The spawn's own `description` (the short label the spawner gave the
    * `Agent` call), verbatim; `undefined` when the key is absent, not a string,
@@ -411,6 +417,7 @@ function collectSidecars(files: readonly ParsedFile[]): Map<string, AgentSidecar
         !('toolUseId' in record) &&
         !('spawnDepth' in record),
       isFork: record['isFork'] === true,
+      finished: record['finished'] === true,
       description: asVisibleString(record['description']),
     });
   }
@@ -451,7 +458,7 @@ interface SpawnIndices {
   legacyProgressOwner: Map<string, string>;
   /**
    * `tool_use.id` of a MATERIALIZED `Agent`/`Workflow` spawn block -> the cause
-   * classified from the errored `tool_result` that answered it.
+   * classified from the errored `tool_result` that answered it, and its instant.
    *
    * The `toolUseOwner` membership test that populates this map is the whole
    * safety story: an `is_error` result on any OTHER tool (a failed grep, a
@@ -459,7 +466,7 @@ interface SpawnIndices {
    * its `tool_use_id` names no spawn block. Keyed by structural id, matched by
    * map lookup, never by substring (gate #5).
    */
-  failedSpawns: Map<string, AgentOutcomeCause>;
+  failedSpawns: Map<string, SpawnError>;
   /**
    * `promptId` -> every agent whose transcript carries that id on a
    * `type: 'user'` record, in first-seen order. A `promptId` names the USER
@@ -468,6 +475,11 @@ interface SpawnIndices {
    * on a single unambiguous carrier and otherwise refuses.
    */
   promptCarriers: Map<string, Set<string>>;
+}
+
+interface ErrorResult {
+  message: string;
+  at: string | undefined;
 }
 
 /**
@@ -481,7 +493,10 @@ interface SpawnIndices {
  * carried. Any other shape stores `''`, which classifies as `unclassified`:
  * the evidence is recorded, and it still never becomes an 'error'.
  */
-function collectErrorResults(record: JsonRecord | undefined, pending: Map<string, string>): void {
+function collectErrorResults(
+  record: JsonRecord | undefined,
+  pending: Map<string, ErrorResult>,
+): void {
   const blocks = asArray(asRecord(record?.['message'])?.['content']);
   if (blocks === undefined) {
     return;
@@ -496,7 +511,10 @@ function collectErrorResults(record: JsonRecord | undefined, pending: Map<string
     }
     const toolUseId = asString(block['tool_use_id']);
     if (toolUseId !== undefined) {
-      pending.set(toolUseId, asString(block['content']) ?? '');
+      pending.set(toolUseId, {
+        message: asString(block['content']) ?? '',
+        at: asString(record?.['timestamp']),
+      });
     }
   }
 }
@@ -513,7 +531,7 @@ function buildIndices(transcripts: readonly Transcript[]): SpawnIndices {
   const toolUseResultByChildHex = new Map<string, string>();
   const queueChildToToolUse = new Map<string, string>();
   const legacyProgressOwner = new Map<string, string>();
-  const pendingErrorResults = new Map<string, string>();
+  const pendingErrorResults = new Map<string, ErrorResult>();
   const promptCarriers = new Map<string, Set<string>>();
 
   for (const transcript of transcripts) {
@@ -622,10 +640,10 @@ function buildIndices(transcripts: readonly Transcript[]): SpawnIndices {
   // Order-independent by construction: the filter runs only after EVERY
   // transcript has been walked, so an error result that appears before the
   // spawn block it answers (or in a different file from it) is still matched.
-  const failedSpawns = new Map<string, AgentOutcomeCause>();
-  for (const [toolUseId, message] of pendingErrorResults) {
+  const failedSpawns = new Map<string, SpawnError>();
+  for (const [toolUseId, { message, at }] of pendingErrorResults) {
     if (toolUseOwner.has(toolUseId)) {
-      failedSpawns.set(toolUseId, classifyAgentOutcomeCause(message));
+      failedSpawns.set(toolUseId, { cause: classifyAgentOutcomeCause(message), at });
     }
   }
 
@@ -927,7 +945,7 @@ interface Timespan {
  * One exception on the END side: a {@link isAfterStopRecord} record is not
  * agent activity. Claude Code writes it after the `Stop` hooks finish, so it
  * is stamped after the turn ended; counting it would advance `last_seen_at`
- * past the hook's 'waiting' and the status CASE would read it as new work.
+ * past the hook's 'waiting' and the status rule would read it as new work.
  * Its timestamp is still validated, and it still ends the span when the
  * transcript has nothing else.
  */
@@ -1193,6 +1211,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const agents: ParsedAgent[] = [];
   const edges: ParsedEdge[] = [];
   const outcomes: ParsedAgentOutcome[] = [];
+  const subjects: OutcomeSubject[] = [];
 
   if (hasMain) {
     const span = transcriptTimespan(mainRecords, `main transcript (session "${sessionId}")`);
@@ -1203,6 +1222,12 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
       parentAgentId: null,
       startedAt: span.startedAt,
       endedAt: span.endedAt,
+    });
+    subjects.push({
+      agentId: sessionId,
+      endedAt: span.endedAt,
+      finished: false,
+      spawnError: undefined,
     });
   }
 
@@ -1238,12 +1263,23 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     // no outcome — nothing is invented for an agent that never existed. The
     // CAUSE half is the normalizer's: `user_interrupt` DOES resolve to a real
     // transcript and must not be read as a failure.
+    let spawnError: SpawnError | undefined;
     if (resolution.anchor !== null) {
-      const cause = indices.failedSpawns.get(resolution.anchor);
-      if (cause !== undefined) {
-        outcomes.push({ agentId: agentFile.hex, cause, toolUseId: resolution.anchor });
+      spawnError = indices.failedSpawns.get(resolution.anchor);
+      if (spawnError !== undefined) {
+        outcomes.push({
+          agentId: agentFile.hex,
+          cause: spawnError.cause,
+          toolUseId: resolution.anchor,
+        });
       }
     }
+    subjects.push({
+      agentId: agentFile.hex,
+      endedAt: span.endedAt,
+      finished: sidecars.get(agentFile.hex)?.finished === true,
+      spawnError,
+    });
   }
 
   // Only the ledger and the census read these: they are calls, not turns, so
@@ -1266,6 +1302,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     edges,
     usage,
     outcomes,
+    statusEvidence: resolveAgentRuns(transcripts, subjects),
     claudeCodeVersions: collectClaudeCodeVersions(files),
     usageRecordsDropped: extracted.dropped,
     formatCensus: censusFormat(

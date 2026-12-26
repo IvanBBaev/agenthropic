@@ -132,17 +132,10 @@ describe('upsertAgent (WP-D6)', () => {
     expect(child?.last_seen_at).toBe('2026-07-11T00:05:00Z');
   });
 
-  it("never lets fresh liveness un-fail a sticky 'error' row", () => {
-    // The `'error'` arm of AGENT_STATUS_CASE, pinned. It is the ONLY thing
-    // standing between a failed agent and a silent recovery, and the sequence
-    // that would cause one is ordinary rather than exotic: the parent
-    // transcript is compacted, the errored `tool_result` scrolls out of the
-    // retained window, the next re-ingest observes no outcome at all, and
-    // `statusForOutcome(null)` therefore returns liveness. `last_seen_at` has
-    // advanced meanwhile, so every condition of the "inferred states yield to
-    // fresh evidence" arm below it is satisfied. Absence of the evidence is
-    // not evidence of recovery — a terminal that was OBSERVED outranks a
-    // later reading that merely failed to observe it again.
+  it("keeps an 'error' until later activity shows that the agent was resumed", () => {
+    // The parent recorded the failure at TS. A replay that no longer observes it
+    // (the same anchor, no outcome) proves nothing new and must not un-fail the
+    // agent; activity after TS does prove a resumed run.
     insertAgent(temp.db, ROOT_ID, SESSION_ID);
     upsertAgent(temp.db, {
       id: CHILD_ID,
@@ -155,9 +148,7 @@ describe('upsertAgent (WP-D6)', () => {
       lastSeenAt: TS,
       outcomeCause: 'terminated_early',
     });
-    expect(readAgent(CHILD_ID)?.status).toBe('error');
-
-    upsertAgent(temp.db, {
+    const replay = {
       id: CHILD_ID,
       sessionId: SESSION_ID,
       type: 'subagent',
@@ -165,14 +156,13 @@ describe('upsertAgent (WP-D6)', () => {
       status: 'working',
       parentAgentId: ROOT_ID,
       firstSeenAt: TS,
-      lastSeenAt: '2026-07-11T00:09:00Z',
       outcomeCause: null,
-    });
+    } as const;
+    upsertAgent(temp.db, { ...replay, lastSeenAt: TS });
+    expect(readAgent(CHILD_ID)?.status).toBe('error');
 
-    const errored = readAgent(CHILD_ID);
-    expect(errored?.status).toBe('error');
-    // The replay is not ignored — it is only barred from the status column.
-    expect(errored?.last_seen_at).toBe('2026-07-11T00:09:00Z');
+    upsertAgent(temp.db, { ...replay, lastSeenAt: '2026-07-11T00:09:00Z' });
+    expect(readAgent(CHILD_ID)?.status).toBe('working');
   });
 
   it('does not overwrite the immutable owning session_id on conflict', () => {
@@ -204,14 +194,12 @@ describe('upsertAgent (WP-D6)', () => {
 
     const root = readAgent(ROOT_ID);
     expect(root?.session_id).toBe(SESSION_ID);
-    // Incidental to this test's subject, but worth pinning: the second upsert
-    // did NOT advance last_seen_at, so it carries no new evidence and the
-    // status CASE leaves the row alone. The status rule itself is covered in
-    // test/status-lifecycle.test.ts.
-    expect(root?.status).toBe('working');
+    // Incidental to this test's subject: at one instant an ending beats
+    // 'working' (db/status-evidence.ts, rule 2).
+    expect(root?.status).toBe('completed');
   });
 
-  it('applies a status only when last_seen_at strictly advances', () => {
+  it('applies liveness only when last_seen_at strictly advances', () => {
     const seed = {
       id: ROOT_ID,
       sessionId: SESSION_ID,
@@ -221,19 +209,19 @@ describe('upsertAgent (WP-D6)', () => {
       firstSeenAt: TS,
       outcomeCause: null,
     } as const;
-    upsertAgent(temp.db, { ...seed, status: 'working', lastSeenAt: TS });
+    upsertAgent(temp.db, { ...seed, status: 'waiting', lastSeenAt: TS });
 
     // Same anchor: nothing new happened, so nothing moves.
-    upsertAgent(temp.db, { ...seed, status: 'waiting', lastSeenAt: TS });
-    expect(readAgent(ROOT_ID)?.status).toBe('working');
+    upsertAgent(temp.db, { ...seed, status: 'working', lastSeenAt: TS });
+    expect(readAgent(ROOT_ID)?.status).toBe('waiting');
 
     // Anchor moved backwards (a truncated / rewritten tail): still no advance.
-    upsertAgent(temp.db, { ...seed, status: 'waiting', lastSeenAt: '2026-07-10T00:00:00Z' });
-    expect(readAgent(ROOT_ID)?.status).toBe('working');
+    upsertAgent(temp.db, { ...seed, status: 'working', lastSeenAt: '2026-07-10T00:00:00Z' });
+    expect(readAgent(ROOT_ID)?.status).toBe('waiting');
 
     // A NULL anchor cannot prove an advance either.
-    upsertAgent(temp.db, { ...seed, status: 'waiting', lastSeenAt: null });
-    expect(readAgent(ROOT_ID)?.status).toBe('working');
+    upsertAgent(temp.db, { ...seed, status: 'working', lastSeenAt: null });
+    expect(readAgent(ROOT_ID)?.status).toBe('waiting');
   });
 
   it('adopts the incoming status when the existing status is NULL', () => {

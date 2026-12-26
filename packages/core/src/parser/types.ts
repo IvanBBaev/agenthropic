@@ -5,6 +5,7 @@
  */
 import type { AgentOutcomeCause, OrchestrationEdgeSource } from '@agenthropic/shared';
 import type { DedupedUsage } from '../types';
+import type { AgentRunEvidence } from './agent-outcome';
 import type { ParsedApiError } from './api-errors';
 import type { ParsedCostState } from './cost-state';
 import type { FormatCensus } from './format-census';
@@ -159,6 +160,14 @@ export interface ParsedSession {
    * parser found none".
    */
   outcomes?: ParsedAgentOutcome[];
+  /**
+   * What the files say about how each agent's run stands: one resolved entry per
+   * agent, with the file it was read from and the instant it is about (see
+   * `resolveAgentRuns`). A verdict, not a stored status - the mapping is the
+   * normalizer's, as for {@link outcomes}. Optional on the type, always present
+   * on `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  statusEvidence?: AgentRunEvidence[];
   /**
    * Every distinct Claude Code `version` string seen on any record of the
    * session (main transcript, subagent transcripts and sidecars), sorted.

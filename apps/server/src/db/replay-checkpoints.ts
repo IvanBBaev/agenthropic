@@ -103,8 +103,12 @@ import type { SqliteDatabase } from './connection';
  *  - 10: the parser began reading `subagents/model-calls/calls.jsonl.record`,
  *    the compaction calls no transcript carries. A revision-9 checkpoint would
  *    leave their tokens out of every finished session's totals.
+ *  - 11: migration 40 added `status_source` and `status_at` to agents and
+ *    sessions, and the parser began reading how each run ended (the sidecar's
+ *    `finished`, the parent's `task_status` records, the agent's own hand-back).
+ *    A revision-10 checkpoint would leave every finished agent 'unknown'.
  */
-export const REPLAY_CHECKPOINT_REVISION = 10;
+export const REPLAY_CHECKPOINT_REVISION = 11;
 
 export interface ReplayCheckpointStore {
   /**

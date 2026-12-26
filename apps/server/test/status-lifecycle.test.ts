@@ -3,11 +3,11 @@
  *
  * The rule this file pins, and the reason it exists:
  *
- *   READING A TRANSCRIPT PROVES ACTIVITY, NEVER TERMINATION.
+ *   A TRANSCRIPT THAT STOPPED GROWING PROVES ACTIVITY, NEVER TERMINATION.
  *
- * Ingest may therefore only ever assert `'working'`. A terminal verdict has to
- * be OBSERVED (a `Stop` / `SubagentStop` hook) or INFERRED and marked as such
- * (the WP-IN12 watchdog's `'unknown'`). Before this file existed, ingest derived
+ * A terminal verdict has to be OBSERVED (a `Stop` / `SubagentStop` hook, or a
+ * record that states the ending) or INFERRED and marked as such (the WP-IN12
+ * watchdog's `'unknown'`). Before this file existed, ingest derived
  * status from `ParsedAgent.endedAt` — a field the parser always populates with
  * the last record's timestamp — so every agent and session was stamped
  * `'completed'` while it was still running, `'working'`/`'waiting'` were written
@@ -15,17 +15,20 @@
  * tuned nothing.
  *
  * The five states (packages/shared AgentStatusSchema — unchanged, nothing
- * widened) and their sole producers:
+ * widened) and their producers (which source wins: test/status-evidence.test.ts):
  *
  *   working    ingest    first sighting, or activity ADVANCED since last time
  *   waiting    hook      `Stop` — the main agent finished a turn and is idle
+ *              ingest    the main transcript's last message is an `end_turn`
  *   completed  hook      `SubagentStop` — an identified subagent terminated
- *   error      (no producer in v1 — reserved, never guessed)
+ *              ingest    the sidecar, the parent or the agent recorded the ending
+ *   error      ingest    the parent recorded that the run failed
  *   unknown    watchdog  no activity for DASHBOARD_WATCHDOG_MINUTES
  *
  * Two asymmetries carry the honesty rule:
- *   - an OBSERVED terminal (`completed` / `error`) is STICKY: a trailing
- *     transcript flush after `SubagentStop` must not resurrect a dead agent;
+ *   - an OBSERVED terminal (`completed` / `error`) yields only to activity that
+ *     is LATER than it: a flush of records older than the `SubagentStop` must
+ *     not resurrect a dead agent, a resumed one must come back;
  *   - an INFERRED terminal (`unknown`) and idle (`waiting`) YIELD to fresh
  *     activity evidence — that is the OPEN-2 revert rule, made concrete.
  *
@@ -153,7 +156,7 @@ describe('status lifecycle', () => {
 
   // --- ingest: activity, never termination ---------------------------------
 
-  describe('ingest never concludes completion', () => {
+  describe('ingest never concludes completion from silence', () => {
     it("writes 'working' for every agent and for the session on first sighting", () => {
       const outcome = ingestSession(getFixture('flat-tool-use'), deps());
       expect(outcome.ok).toBe(true);
@@ -168,7 +171,7 @@ describe('status lifecycle', () => {
       expect(statusOfSession(temp, SESSION_ID)).toBe('working');
     });
 
-    it("never writes 'completed' for ANY fixture — no transcript proves termination", () => {
+    it("never writes 'completed' for a fixture that records no ending", () => {
       for (const name of ['flat-tool-use', 'nested-workflow', 'depth-2-sync'] as const) {
         const fresh = createMigratedTempDb();
         try {
@@ -214,14 +217,19 @@ describe('status lifecycle', () => {
       expect(statusOfAgent(temp, SUBAGENT_ID)).toBe('unknown');
     });
 
-    it('keeps an OBSERVED terminal sticky even when a later flush advances activity', () => {
+    it('keeps an OBSERVED terminal against activity older than it, and yields to later activity', () => {
       const fixture = getFixture('flat-tool-use');
       ingestSession(fixture, deps());
-      setAgentStatus(temp.db, SESSION_ID, 'completed');
+      setAgentStatus(temp.db, SESSION_ID, 'completed', {
+        source: 'hook',
+        at: '2026-01-15T23:59:30.000Z',
+      });
 
       ingestSession(withAdvancedActivity(fixture, '2026-01-15T23:59:00.000Z'), deps());
-
       expect(statusOfAgent(temp, SESSION_ID)).toBe('completed');
+
+      ingestSession(withAdvancedActivity(fixture, '2026-01-15T23:59:45.000Z'), deps());
+      expect(statusOfAgent(temp, SESSION_ID)).toBe('working');
     });
   });
 
@@ -553,7 +561,7 @@ describe('status lifecycle', () => {
       expect(dumpAgents()).toEqual(before);
     });
 
-    it('changes ONLY the status column — never the parent, type, session or stamps', () => {
+    it('changes ONLY the status and its provenance — never the parent, type, session or stamps', () => {
       ingestSession(getFixture('flat-tool-use'), deps());
       const before = dumpAgents() as ReadonlyArray<Record<string, unknown>>;
 
@@ -567,7 +575,8 @@ describe('status lifecycle', () => {
       expect(after).toHaveLength(before.length);
       after.forEach((row, index) => {
         const original = before[index] as Record<string, unknown>;
-        expect({ ...row, status: null }).toEqual({ ...original, status: null });
+        const blank = { status: null, status_source: null, status_at: null, ended_as: null };
+        expect({ ...row, ...blank }).toEqual({ ...original, ...blank });
       });
     });
 

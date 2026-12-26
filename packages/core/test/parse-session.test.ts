@@ -3183,3 +3183,58 @@ describe('parseSession — anchorless forked skills join through their user turn
     });
   });
 });
+
+// --- how each run ended (DP-1) ----------------------------------------------
+
+describe('parseSession — statusEvidence', () => {
+  it('resolves one entry per agent, main agent first', () => {
+    const result = parseSession(getFixture('agent-outcome-errors'));
+    expect(result.statusEvidence?.map((run) => run.agentId)).toEqual(
+      result.agents.map((agent) => agent.id),
+    );
+    expect(result.statusEvidence?.find((run) => run.agentId === TERMINATED_EARLY_AGENT_ID)).toEqual(
+      {
+        agentId: TERMINATED_EARLY_AGENT_ID,
+        verdict: 'failed',
+        source: 'parent_transcript',
+        at: '2026-01-20T10:00:08.000Z',
+      },
+    );
+    expect(
+      result.statusEvidence?.find((run) => run.agentId === USER_INTERRUPT_AGENT_ID)?.verdict,
+    ).toBe('active');
+  });
+
+  it("reads the sidecar's finished flag, only when it is true and the agent is at rest", () => {
+    const fixture = getFixture('agent-outcome-errors');
+    const verdictWith = (finished: unknown, stopReason = 'end_turn') => {
+      const path = `subagents/agent-${USER_INTERRUPT_AGENT_ID}.meta.json`;
+      const lastMessage = jline({
+        type: 'assistant',
+        isSidechain: true,
+        agentId: USER_INTERRUPT_AGENT_ID,
+        timestamp: '2026-01-20T11:00:00.000Z',
+        message: { role: 'assistant', stop_reason: stopReason, content: [] },
+      });
+      const files = fixture.files.map((file) =>
+        file.relativePath === path
+          ? {
+              ...file,
+              lines: file.lines.map((line) =>
+                jline({ ...(JSON.parse(line) as Record<string, unknown>), finished }),
+              ),
+            }
+          : file.relativePath === path.replace('.meta.json', '.jsonl')
+            ? { ...file, lines: [...file.lines, lastMessage] }
+            : file,
+      );
+      return parseSession({ files }).statusEvidence?.find(
+        (run) => run.agentId === USER_INTERRUPT_AGENT_ID,
+      );
+    };
+    expect(verdictWith(true)).toMatchObject({ verdict: 'completed', source: 'sidecar' });
+    expect(verdictWith(true, 'tool_use')?.verdict).toBe('active');
+    expect(verdictWith('true')?.verdict).toBe('active');
+    expect(verdictWith(false)?.verdict).toBe('active');
+  });
+});

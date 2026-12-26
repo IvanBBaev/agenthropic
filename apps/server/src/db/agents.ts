@@ -4,20 +4,27 @@
  *
  * Idempotent replay lives in the storage engine: ON CONFLICT(id) DO UPDATE
  * refreshes the mutable projection (type, subagent_type, status, outcome_cause,
- * description, parent, and the seen-at timestamps) while leaving session_id - the immutable owning
- * session - untouched. A null incoming parent never erases a stored one. Foreign keys (session_id -> sessions, parent_agent_id
- * -> agents self) are enforced by the WP-D2 connection pragmas; the CALLER
- * guarantees the session and any referenced parent agent are inserted first.
+ * description, parent, and the seen-at timestamps) while leaving session_id -
+ * the immutable owning session - untouched. A null incoming parent never erases
+ * a stored one. Foreign keys (session_id -> sessions, parent_agent_id -> agents
+ * self) are enforced by the WP-D2 connection pragmas; the CALLER guarantees the
+ * session and any referenced parent agent are inserted first.
  *
  * `status`, `outcome_cause`, `description`, `parent_agent_id` and the seen-at
- * pair are the columns the upsert does not simply overwrite - see the status CASE, the
- * COALESCEs and the monotonic last_seen_at in
+ * pair are the columns the upsert does not simply overwrite - see the status rule
+ * (`db/status-evidence.ts`), the COALESCEs and the monotonic last_seen_at in
  * {@link upsertAgent}.
  */
 import type { AgentOutcomeCause, AgentStatus, AgentType } from '@agenthropic/shared';
 import type { AgentStatusChangedEvent } from '../ingest/ingest-events';
 import type { SqliteDatabase } from './connection';
-import { earlierInstantSql, isLaterInstantSql, laterInstantSql } from './instant-order';
+import { earlierInstantSql, laterInstantSql } from './instant-order';
+import {
+  isEndedStatus,
+  runEnding,
+  statusEvidenceAssignmentsSql,
+  type StatusEvidence,
+} from './status-evidence';
 
 export interface AgentUpsert {
   readonly id: string;
@@ -25,11 +32,17 @@ export interface AgentUpsert {
   readonly type: AgentType;
   readonly subagentType: string | null;
   /**
-   * The status to assert for a FIRST sighting or for genuinely NEW activity.
-   * It is not applied unconditionally: an already-observed terminal verdict is
-   * sticky and an unchanged replay is a no-op (see {@link upsertAgent}).
+   * What this pass's evidence says. It is not applied unconditionally: it
+   * competes with the stored status by the instant each is about, and an
+   * unchanged replay is a no-op (see `db/status-evidence.ts`).
    */
   readonly status: AgentStatus;
+  /**
+   * Where `status` came from and the instant it is about. Omitted means not
+   * known: the status then competes on `lastSeenAt` and is stored without
+   * provenance.
+   */
+  readonly statusEvidence?: StatusEvidence | null;
   readonly parentAgentId: string | null;
   readonly firstSeenAt: string | null;
   readonly lastSeenAt: string | null;
@@ -89,7 +102,9 @@ export function listWatchdogCandidates(db: SqliteDatabase): WatchdogCandidate[] 
 }
 
 /**
- * Point status update used by the watchdog; never touches any other column.
+ * Point status update; touches the status and its provenance, nothing else.
+ * With no `evidence` the provenance is cleared: a stale one would name a source
+ * for a status it never gave.
  *
  * Deliberately id-only, unlike the session-scoped {@link applyAgentStatus} and
  * {@link reconcileAgentStatus}. Those two act on an agent id that arrives in an
@@ -104,8 +119,27 @@ export function listWatchdogCandidates(db: SqliteDatabase): WatchdogCandidate[] 
  * Callers that hold an externally supplied agent id must use the scoped
  * primitives instead.
  */
-export function setAgentStatus(db: SqliteDatabase, id: string, status: AgentStatus): void {
-  db.prepare('UPDATE agents SET status = ? WHERE id = ?').run(status, id);
+export function setAgentStatus(
+  db: SqliteDatabase,
+  id: string,
+  status: AgentStatus,
+  evidence: StatusEvidence | null = null,
+): void {
+  db.prepare(
+    `UPDATE agents SET status = ?, status_source = ?, status_at = ?, ended_as = ?
+      WHERE id = ?`,
+  ).run(status, evidence?.source ?? null, evidence?.at ?? null, runEnding(status, evidence), id);
+}
+
+/**
+ * The provenance of a watchdog verdict: silence since the last activity the row
+ * holds. Not the instant of the sweep - any activity after the silence began is
+ * proof against the guess, including activity read only later.
+ */
+export function watchdogEvidence(
+  candidate: Pick<WatchdogCandidate, 'firstSeenAt' | 'lastSeenAt'>,
+): StatusEvidence {
+  return { source: 'watchdog', at: candidate.lastSeenAt ?? candidate.firstSeenAt };
 }
 
 /**
@@ -118,51 +152,22 @@ export function setAgentStatus(db: SqliteDatabase, id: string, status: AgentStat
  * 'unknown' must never replace. `IS` compares NULL stamps as equal.
  */
 export function markCandidateUnknown(db: SqliteDatabase, candidate: WatchdogCandidate): boolean {
+  const evidence = watchdogEvidence(candidate);
   const { changes } = db
     .prepare(
-      `UPDATE agents SET status = 'unknown'
+      `UPDATE agents SET status = 'unknown', status_source = ?, status_at = ?, ended_as = NULL
         WHERE id = ? AND status IS ? AND first_seen_at IS ? AND last_seen_at IS ?`,
     )
-    .run(candidate.id, candidate.status, candidate.firstSeenAt, candidate.lastSeenAt);
+    .run(
+      evidence.source,
+      evidence.at,
+      candidate.id,
+      candidate.status,
+      candidate.firstSeenAt,
+      candidate.lastSeenAt,
+    );
   return changes > 0;
 }
-
-/**
- * The status arm of the upsert, kept here so the rule is readable in one place.
- *
- * Three properties this CASE has to hold simultaneously:
- *
- *  1. OBSERVED TERMINALS ARE STICKY. Once a hook has observed a subagent stop
- *     ('completed') or an error was recorded, a later transcript flush of the
- *     SAME bytes must not resurrect it as 'working'. Reading a transcript
- *     proves activity happened, never that it is still happening.
- *  2. INFERRED STATES YIELD TO EVIDENCE. 'unknown' (watchdog guess) and
- *     'waiting' (idle between turns) revert to 'working' the moment the
- *     transcript proves NEW activity — this is the OPEN-2 revert rule.
- *  3. AN UNCHANGED REPLAY IS A NO-OP. The decision reads ONLY JSONL
- *     timestamps, never the wall clock, and requires `last_seen_at` to
- *     STRICTLY ADVANCE. Re-ingesting identical bytes therefore writes an
- *     identical row — which is what the P0 byte-identical double-replay proof
- *     pins.
- *
- * One exception to property 3: an incoming 'error' applies without an anchor
- * advance. Ingest asserts 'error' only for an OBSERVED error outcome, and that
- * outcome is read from the PARENT transcript. A killed child's own transcript
- * stops growing, so the pass that first sees the outcome carries the same
- * anchor as the pass before. The arm cannot resurrect anything: an observed
- * 'completed' is caught by the sticky arm first, and a replay of an 'error'
- * writes 'error' again.
- */
-const AGENT_STATUS_CASE = `CASE
-         WHEN agents.status IN ('completed', 'error') THEN agents.status
-         WHEN agents.status IS NULL THEN excluded.status
-         WHEN excluded.status = 'error' THEN 'error'
-         WHEN excluded.last_seen_at IS NOT NULL
-          AND (agents.last_seen_at IS NULL
-               OR ${isLaterInstantSql('excluded.last_seen_at', 'agents.last_seen_at')})
-           THEN excluded.status
-         ELSE agents.status
-       END`;
 
 export interface AgentUpsertResult {
   /** True when the row did not exist before this call — a FIRST sighting. */
@@ -181,12 +186,14 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
   db.prepare(
     `INSERT INTO agents
        (id, session_id, type, subagent_type, status, parent_agent_id, first_seen_at,
-        last_seen_at, outcome_cause, description)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        last_seen_at, outcome_cause, description, status_source, status_at, ended_as)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        type            = excluded.type,
        subagent_type   = excluded.subagent_type,
-       status          = ${AGENT_STATUS_CASE},
+       -- Status and its provenance move together or not at all, by the instant
+       -- of the evidence (db/status-evidence.ts).
+       ${statusEvidenceAssignmentsSql('agents', 'last_seen_at')},
        -- COALESCE, not overwrite: a pass re-reads only the files it COULD
        -- read. When the main (or a depth-1 parent) transcript is skipped that
        -- pass (oversize, EACCES), the child still ingests, and the normalizer
@@ -204,12 +211,12 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
        -- Monotonic non-decreasing, never overwrite: a pass that reads FEWER
        -- records for an agent (a skipped file, or duplicate-slug dedupe picking
        -- a shorter copy) must not move the anchor backwards. A regressed
-       -- anchor misorders the recent-activity lists and breaks the status
-       -- CASE's "strictly advance" rule: the next unchanged replay would read
-       -- as new activity. A NULL is absence of evidence, so the known side
-       -- wins; the pair is ordered as instants, not text (db/instant-order.ts).
+       -- anchor misorders the recent-activity lists and, for a row with no
+       -- status_at, makes the next unchanged replay read as new activity. A
+       -- NULL is absence of evidence, so the known side wins; the pair is
+       -- ordered as instants, not text (db/instant-order.ts).
        -- Every SET expression sees the PRE-update row, so the
-       -- status CASE above still compares against the stored anchor. An
+       -- status rule above still compares against the stored anchor. An
        -- identical replay writes an identical value, which keeps the P0
        -- byte-identical double-replay proof intact.
        last_seen_at    = ${laterInstantSql('excluded.last_seen_at', 'agents.last_seen_at')},
@@ -238,12 +245,16 @@ export function upsertAgent(db: SqliteDatabase, row: AgentUpsert): AgentUpsertRe
     row.lastSeenAt,
     row.outcomeCause,
     row.description ?? null,
+    row.statusEvidence?.source ?? null,
+    row.statusEvidence?.at ?? null,
+    runEnding(row.status, row.statusEvidence),
   );
   return { inserted: existing === undefined };
 }
 
 interface AgentStatusRow {
   readonly status: AgentStatus | null;
+  readonly statusAt: string | null;
 }
 
 /**
@@ -258,7 +269,7 @@ function readScopedStatus(
   sessionId: string,
 ): AgentStatusRow | undefined {
   return db
-    .prepare('SELECT status FROM agents WHERE id = ? AND session_id = ?')
+    .prepare('SELECT status, status_at AS statusAt FROM agents WHERE id = ? AND session_id = ?')
     .get(id, sessionId) as AgentStatusRow | undefined;
 }
 
@@ -272,12 +283,24 @@ function writeScopedStatus(
   id: string,
   sessionId: string,
   status: AgentStatus,
+  evidence: StatusEvidence | null,
 ): void {
-  db.prepare('UPDATE agents SET status = ? WHERE id = ? AND session_id = ?').run(
+  db.prepare(
+    `UPDATE agents SET status = ?, status_source = ?, status_at = ?, ended_as = ?
+      WHERE id = ? AND session_id = ?`,
+  ).run(
     status,
+    evidence?.source ?? null,
+    evidence?.at ?? null,
+    runEnding(status, evidence),
     id,
     sessionId,
   );
+}
+
+/** Is `stamp` a strictly later instant than `other`? False when either is missing. */
+function isLaterStamp(stamp: string | null, other: string | null): boolean {
+  return stamp !== null && other !== null && Date.parse(stamp) > Date.parse(other);
 }
 
 /**
@@ -301,12 +324,19 @@ export function applyAgentStatus(
   id: string,
   status: AgentStatus,
   sessionId: string,
+  evidence: StatusEvidence | null = null,
 ): AgentStatusChangedEvent | null {
   const row = readScopedStatus(db, id, sessionId);
-  if (row === undefined || row.status === status) {
+  if (row === undefined) {
     return null;
   }
-  writeScopedStatus(db, id, sessionId, status);
+  // Written even when the status word is unchanged: a hook that confirms a
+  // stored status is newer evidence for it, and an older transcript record read
+  // later must compete with THIS instant.
+  writeScopedStatus(db, id, sessionId, status, evidence);
+  if (row.status === status) {
+    return null;
+  }
   return {
     type: 'agent-status-changed',
     agentId: id,
@@ -320,8 +350,9 @@ export function applyAgentStatus(
  * M-13 reconcile primitive: apply a status recovered from STORED hook evidence
  * to an agent whose row was created AFTER the hook fired.
  *
- * Differs from {@link applyAgentStatus} in exactly one arm: a row that already
- * holds an OBSERVED terminal ('completed' / 'error') is left alone. The live
+ * Differs from {@link applyAgentStatus} in what it leaves alone: a row that
+ * already holds an OBSERVED terminal ('completed' / 'error'), and a row whose
+ * status is about a LATER instant than the stored hook (the agent was resumed). The live
  * hook path may move any status because its evidence is fresher than the row
  * by definition; a reconcile replays OLD evidence, so any terminal verdict
  * that landed in the meantime must win. That same arm is what makes
@@ -339,17 +370,18 @@ export function reconcileAgentStatus(
   id: string,
   status: AgentStatus,
   sessionId: string,
+  evidence: StatusEvidence | null = null,
 ): AgentStatusChangedEvent | null {
   const row = readScopedStatus(db, id, sessionId);
   if (
     row === undefined ||
-    row.status === 'completed' ||
-    row.status === 'error' ||
-    row.status === status
+    isEndedStatus(row.status) ||
+    row.status === status ||
+    isLaterStamp(row.statusAt, evidence?.at ?? null)
   ) {
     return null;
   }
-  writeScopedStatus(db, id, sessionId, status);
+  writeScopedStatus(db, id, sessionId, status, evidence);
   return {
     type: 'agent-status-changed',
     agentId: id,

@@ -6,10 +6,13 @@
  * reserve 'unknown' for exactly this sweep).
  *
  * This is the ONLY producer of 'unknown', and it is live code on every poll
- * tick: ingest asserts 'working' (activity, never termination), hooks supply
- * the observed terminals, and staleness — measured against the injected clock
- * with the DASHBOARD_WATCHDOG_MINUTES window — resolves everything neither one
- * has spoken for.
+ * tick: ingest asserts what the transcripts record (activity, a finished turn,
+ * an ending), hooks supply the endings they observe, and staleness — measured
+ * against the injected clock with the DASHBOARD_WATCHDOG_MINUTES window —
+ * resolves everything neither one has spoken for. An agent with a recorded
+ * ending is not a candidate, so silence after it never ages it. The verdict is
+ * stored with the source 'watchdog' and the last activity as its instant (DP-1),
+ * so later evidence replaces it.
  *
  * Split for testability: {@link decideWatchdogVerdict} is a pure function
  * (timestamps in, verdict out); {@link runWatchdogSweep} applies it over the
@@ -28,7 +31,12 @@
  * agents look fresher, which delays a verdict and never invents one.
  */
 import type { AgentStatus } from '@agenthropic/shared';
-import { listWatchdogCandidates, markCandidateUnknown, type WatchdogCandidate } from '../db/agents';
+import {
+  listWatchdogCandidates,
+  markCandidateUnknown,
+  watchdogEvidence,
+  type WatchdogCandidate,
+} from '../db/agents';
 import type { SqliteDatabase } from '../db/connection';
 import { mirrorMainAgentStatus } from '../db/sessions';
 import type { AgentStatusChangedEvent } from './ingest-events';
@@ -128,7 +136,7 @@ export function runWatchdogSweep(
     const marked = db
       .transaction((): boolean => {
         if (!markCandidateUnknown(db, candidate)) return false;
-        mirrorMainAgentStatus(db, candidate.id, 'unknown');
+        mirrorMainAgentStatus(db, candidate.id, 'unknown', watchdogEvidence(candidate));
         return true;
       })
       .immediate();

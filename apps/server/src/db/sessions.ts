@@ -5,12 +5,14 @@
  * slug. Idempotent: re-applying the same id refreshes the row in place via
  * ON CONFLICT(id) DO UPDATE, so re-parsing a transcript never duplicates a
  * root. Uses a named-parameter prepared statement. `last_activity_at` never
- * moves backwards and `status` follows the CASE below — see {@link upsertSession}.
+ * moves backwards and `status` moves by the instant of its evidence
+ * (`db/status-evidence.ts`).
  */
 import type { FormatCensus, ParsedCostState } from '@agenthropic/core';
 import type { AgentStatus } from '@agenthropic/shared';
 import type { SqliteDatabase } from './connection';
-import { earlierInstantSql, isLaterInstantSql, laterInstantSql } from './instant-order';
+import { earlierInstantSql, laterInstantSql } from './instant-order';
+import { statusEvidenceAssignmentsSql, type StatusEvidence } from './status-evidence';
 
 export interface SessionUpsert {
   readonly id: string;
@@ -60,31 +62,23 @@ export interface SessionUpsert {
    * its own.
    */
   readonly title?: string | null;
+  /**
+   * Where `status` came from and the instant it is about. Omitted means not
+   * known: the status then competes on `lastActivityAt` (`db/status-evidence.ts`).
+   */
+  readonly statusEvidence?: StatusEvidence | null;
 }
-
-/**
- * Same three properties as the agent status CASE in `db/agents.ts` (observed
- * terminals sticky, inferred states yield to fresh activity, an unchanged
- * replay is a no-op) — here anchored on `last_activity_at`.
- */
-const SESSION_STATUS_CASE = `CASE
-         WHEN sessions.status IN ('completed', 'error') THEN sessions.status
-         WHEN sessions.status IS NULL THEN excluded.status
-         WHEN excluded.last_activity_at IS NOT NULL
-          AND (sessions.last_activity_at IS NULL
-               OR ${isLaterInstantSql('excluded.last_activity_at', 'sessions.last_activity_at')})
-           THEN excluded.status
-         ELSE sessions.status
-       END`;
 
 export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
   db.prepare(
     `INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status,
                            partial_reason, partial_skipped_bytes, usage_records_dropped,
-                           claude_code_versions, format_census, cost_state, title)
+                           claude_code_versions, format_census, cost_state, title,
+                           status_source, status_at)
      VALUES (@id, @projectSlug, @startedAt, @lastActivityAt, @status,
              @partialReason, @partialSkippedBytes, @usageRecordsDropped,
-             @claudeCodeVersions, @formatCensus, @costState, @title)
+             @claudeCodeVersions, @formatCensus, @costState, @title,
+             @statusSource, @statusAt)
      ON CONFLICT(id) DO UPDATE SET
        project_slug     = excluded.project_slug,
        -- Honesty facts about THIS pass, not accumulations: overwritten, so a
@@ -134,16 +128,16 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
        -- endedAt over the agents a pass emitted, so a pass that reads LESS (a
        -- skipped subagent transcript, or duplicate-slug dedupe picking a
        -- shorter copy) would move it backwards. A regressed anchor misorders
-       -- the session lists and breaks the status CASE's "strictly advance"
-       -- rule: the next unchanged replay would read as new activity. A NULL is
+       -- the session lists and, for a row with no status_at, makes the next
+       -- unchanged replay read as new activity. A NULL is
        -- absence of evidence, so the known side wins; the pair is ordered as
        -- instants, not text (db/instant-order.ts). Every SET
-       -- expression sees the PRE-update row, so the status CASE below still
+       -- expression sees the PRE-update row, so the status rule below still
        -- compares against the stored anchor even though this column is
        -- assigned first. An identical replay writes an identical value, which
        -- keeps the P0 byte-identical double-replay proof intact.
        last_activity_at = ${laterInstantSql('excluded.last_activity_at', 'sessions.last_activity_at')},
-       status          = ${SESSION_STATUS_CASE}`,
+       ${statusEvidenceAssignmentsSql('sessions', 'last_activity_at')}`,
   ).run({
     id: row.id,
     projectSlug: row.projectSlug,
@@ -158,12 +152,16 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
     formatCensus: row.formatCensus == null ? null : JSON.stringify(row.formatCensus),
     costState: row.costState == null ? null : JSON.stringify(row.costState),
     title: row.title ?? null,
+    statusSource: row.statusEvidence?.source ?? null,
+    statusAt: row.statusEvidence?.at ?? null,
   });
 }
 
 /**
  * A session's status mirrors its MAIN agent's status — one rule, one place,
  * used by both the hook applier and the watchdog so the two can never drift.
+ * The provenance is mirrored with it: the session's status IS the main agent's,
+ * so it came from the same place at the same instant.
  *
  * Deliberately expressed as a single guarded UPDATE: if `agentId` is a
  * subagent (or unknown), the subselect matches nothing and the statement is a
@@ -174,10 +172,11 @@ export function mirrorMainAgentStatus(
   db: SqliteDatabase,
   agentId: string,
   status: AgentStatus,
+  evidence: StatusEvidence | null = null,
 ): void {
   db.prepare(
     `UPDATE sessions
-        SET status = ?
+        SET status = ?, status_source = ?, status_at = ?
       WHERE id = (SELECT session_id FROM agents WHERE id = ? AND type = 'main')`,
-  ).run(status, agentId);
+  ).run(status, evidence?.source ?? null, evidence?.at ?? null, agentId);
 }
