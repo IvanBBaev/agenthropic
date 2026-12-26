@@ -10,24 +10,24 @@
     }
   },
   "totals": {
-    "tokens": 198840,
-    "costUsd": 0.1988400000000001,
+    "tokens": 201690,
+    "costUsd": 0.20169000000000012,
     "unpricedTokens": 0
   },
   "perModel": [
     {
       "model": "synthetic-model-a",
-      "tokens": 117816,
-      "costUsd": 0.11781600000000002,
+      "tokens": 120666,
+      "costUsd": 0.12066600000000002,
       "unpricedTokens": 0,
       "tokenSplit": {
-        "input": 447,
-        "output": 1119,
-        "cacheRead": 115500,
+        "input": 507,
+        "output": 1209,
+        "cacheRead": 118200,
         "cacheWrite5m": 750,
         "cacheWrite1h": 0
       },
-      "cacheHitRatio": 0.9897426669066043
+      "cacheHitRatio": 0.9894773851678846
     },
     {
       "model": "synthetic-model-b",
@@ -61,17 +61,17 @@
     },
     {
       "day": "2026-01-22",
-      "tokens": 4806,
-      "costUsd": 0.0048059999999999995,
+      "tokens": 7656,
+      "costUsd": 0.007656,
       "unpricedTokens": 0,
       "tokenSplit": {
-        "input": 142,
-        "output": 164,
-        "cacheRead": 4100,
+        "input": 202,
+        "output": 254,
+        "cacheRead": 6800,
         "cacheWrite5m": 400,
         "cacheWrite1h": 0
       },
-      "cacheHitRatio": 0.8832399827660491
+      "cacheHitRatio": 0.9186706295595785
     },
     {
       "day": "2026-01-21",
@@ -175,18 +175,18 @@
   "perProject": [
     {
       "projectSlug": "-Users-synthetic-p0-project",
-      "sessions": 11,
-      "tokens": 198840,
-      "costUsd": 0.1988400000000001,
+      "sessions": 12,
+      "tokens": 201690,
+      "costUsd": 0.20169000000000012,
       "unpricedTokens": 0,
       "tokenSplit": {
-        "input": 1208,
-        "output": 1642,
-        "cacheRead": 178560,
+        "input": 1268,
+        "output": 1732,
+        "cacheRead": 181260,
         "cacheWrite5m": 17430,
         "cacheWrite1h": 0
       },
-      "cacheHitRatio": 0.905485856854532
+      "cacheHitRatio": 0.906490362976225
     }
   ],
   "topSessions": [
@@ -221,17 +221,17 @@
       "usageRecordsDropped": 0
     },
     {
-      "sessionId": "c0c0a000-1111-4222-8333-444444444444",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
       "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
-      "tokens": 2403,
-      "costUsd": 0.0024030000000000006,
+      "tokens": 2850,
+      "costUsd": 0.00285,
       "unpricedTokens": 0,
       "partial": null,
       "usageRecordsDropped": 0
     },
     {
-      "sessionId": "c0c0b000-1111-4222-8333-444444444444",
+      "sessionId": "c0c0a000-1111-4222-8333-444444444444",
       "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "tokens": 2403,
@@ -241,24 +241,24 @@
       "usageRecordsDropped": 0
     }
   ],
-  "sessionCount": 11,
+  "sessionCount": 12,
   "hasMore": true,
   "branches": {
     "top": [
       {
         "projectSlug": "-Users-synthetic-p0-project",
         "gitBranch": null,
-        "sessions": 11,
-        "tokens": 198840,
-        "costUsd": 0.1988400000000001,
+        "sessions": 12,
+        "tokens": 201690,
+        "costUsd": 0.20169000000000012,
         "unpricedTokens": 0
       }
     ],
     "count": 1,
     "hasMore": false,
     "withoutBranch": {
-      "tokens": 198840,
-      "costUsd": 0.1988400000000001,
+      "tokens": 201690,
+      "costUsd": 0.20169000000000012,
       "unpricedTokens": 0
     }
   },

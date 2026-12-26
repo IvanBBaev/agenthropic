@@ -107,6 +107,27 @@
       "unpricedTokens": 0
     },
     {
+      "id": "d2d2d2d2-1111-4222-8333-444444444444",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T09:00:09.000Z",
+      "endedAs": null,
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-22T09:00:01.000Z",
+      "lastSeenAt": "2026-01-22T09:00:09.000Z",
+      "totalTokens": 1900,
+      "costUsd": 0.0019,
+      "unpricedTokens": 0
+    },
+    {
       "id": "a9c0de00-1111-4222-8333-444444444444",
       "sessionId": "a9c0de00-1111-4222-8333-444444444444",
       "type": "main",
@@ -189,30 +210,9 @@
       "totalTokens": 1101,
       "costUsd": 0.001101,
       "unpricedTokens": 0
-    },
-    {
-      "id": "deadbe02",
-      "sessionId": "22222222-3333-4444-8555-666666666666",
-      "type": "subagent",
-      "subagentType": "general-purpose",
-      "description": null,
-      "models": [
-        "synthetic-model-b"
-      ],
-      "status": "unknown",
-      "statusSource": "watchdog",
-      "statusAt": "2026-01-16T09:00:08.000Z",
-      "endedAs": null,
-      "outcomeCause": null,
-      "parentAgentId": "22222222-3333-4444-8555-666666666666",
-      "firstSeenAt": "2026-01-16T09:00:05.003Z",
-      "lastSeenAt": "2026-01-16T09:00:08.000Z",
-      "totalTokens": 1101,
-      "costUsd": 0.001101,
-      "unpricedTokens": 0
     }
   ],
-  "rankedCount": 22,
+  "rankedCount": 24,
   "zeroUsageCount": 2,
   "scope": {
     "from": null,

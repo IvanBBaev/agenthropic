@@ -94,6 +94,37 @@
       "usageRecordsDropped": 0
     },
     {
+      "id": "d2d2d2d2-1111-4222-8333-444444444444",
+      "title": null,
+      "projectSlug": "-Users-synthetic-p0-project",
+      "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T09:00:09.000Z",
+      "startedAt": "2026-01-22T09:00:01.000Z",
+      "lastActivityAt": "2026-01-22T09:01:05.000Z",
+      "agentCount": 2,
+      "totalTokens": 2850,
+      "totalCostUsd": 0.00285,
+      "unpricedTokens": 0,
+      "statusCounts": {
+        "working": 0,
+        "waiting": 0,
+        "completed": 0,
+        "error": 0,
+        "unknown": 2
+      },
+      "outcomeCauseCounts": {
+        "concurrency_limit": 0,
+        "user_interrupt": 0,
+        "permission_failed": 0,
+        "dispatch_unavailable": 0,
+        "terminated_early": 0,
+        "unclassified": 0
+      },
+      "partial": null,
+      "usageRecordsDropped": 0
+    },
+    {
       "id": "c7a5bed0-1111-4222-8333-444444444444",
       "title": null,
       "projectSlug": "-Users-synthetic-p0-project",
@@ -342,7 +373,7 @@
       "usageRecordsDropped": 0
     }
   ],
-  "total": 11,
+  "total": 12,
   "limit": 50,
   "offset": 0,
   "openCalls": [

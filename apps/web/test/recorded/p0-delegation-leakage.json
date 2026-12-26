@@ -1,9 +1,9 @@
 {
-  "agents": 4,
-  "tokens": 1414,
-  "costUsd": 0.001414,
+  "agents": 5,
+  "tokens": 2364,
+  "costUsd": 0.0023639999999999998,
   "unpricedTokens": 0,
-  "subagentTokens": 186046,
+  "subagentTokens": 186996,
   "unresolvedTokens": 181107,
   "unresolvedAgents": 3,
   "isEstimate": true,
@@ -11,25 +11,25 @@
   "byModel": [
     {
       "model": "synthetic-model-a",
-      "agents": 4,
-      "tokens": 1414,
-      "costUsd": 0.001414,
+      "agents": 5,
+      "tokens": 2364,
+      "costUsd": 0.0023639999999999998,
       "unpricedTokens": 0
     }
   ],
   "byAgentType": [
     {
+      "agentType": "general-purpose",
+      "agents": 2,
+      "tokens": 1287,
+      "costUsd": 0.001287,
+      "unpricedTokens": 0
+    },
+    {
       "agentType": "depth1-agent",
       "agents": 1,
       "tokens": 760,
       "costUsd": 0.00076,
-      "unpricedTokens": 0
-    },
-    {
-      "agentType": "general-purpose",
-      "agents": 1,
-      "tokens": 337,
-      "costUsd": 0.00033699999999999995,
       "unpricedTokens": 0
     },
     {

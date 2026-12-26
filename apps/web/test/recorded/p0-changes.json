@@ -3,7 +3,7 @@
   "until": "2026-04-02T00:00:05.000Z",
   "interval": "(since, until]",
   "basis": "event-time",
-  "ingestCursor": 220,
+  "ingestCursor": 242,
   "lateIngested": null,
   "sessions": [
     {
@@ -46,6 +46,20 @@
       "agentsAppeared": 2,
       "tokensAdded": 2403,
       "costAddedUsd": 0.002403,
+      "unpricedTokensAdded": 0
+    },
+    {
+      "id": "d2d2d2d2-1111-4222-8333-444444444444",
+      "title": null,
+      "projectSlug": "-Users-synthetic-p0-project",
+      "status": "unknown",
+      "startedAt": "2026-01-22T09:00:01.000Z",
+      "lastActivityAt": "2026-01-22T09:01:05.000Z",
+      "changedAt": "2026-01-22T09:01:05.000Z",
+      "change": "new",
+      "agentsAppeared": 2,
+      "tokensAdded": 2850,
+      "costAddedUsd": 0.00285,
       "unpricedTokensAdded": 0
     },
     {
@@ -162,12 +176,12 @@
     }
   ],
   "totals": {
-    "sessionsNew": 11,
+    "sessionsNew": 12,
     "sessionsUpdated": 0,
     "sessionsUnknownStart": 0,
-    "agentsAppeared": 24,
-    "tokensAdded": 198840,
-    "costAddedUsd": 0.19884,
+    "agentsAppeared": 26,
+    "tokensAdded": 201690,
+    "costAddedUsd": 0.20169,
     "unpricedTokensAdded": 0,
     "tokensAddedOutsideChangedSessions": 0
   },
@@ -176,7 +190,7 @@
     "undatedAgents": 0,
     "undatedUsageRows": 0
   },
-  "total": 11,
+  "total": 12,
   "limit": 50,
   "offset": 0
 }

@@ -148,6 +148,48 @@
       "unpricedTokens": 0
     },
     {
+      "id": "d2d2d201",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "type": "subagent",
+      "subagentType": "general-purpose",
+      "description": "Synthetic subagent task: sort them.",
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T09:01:05.000Z",
+      "endedAs": null,
+      "outcomeCause": null,
+      "parentAgentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "firstSeenAt": "2026-01-22T09:01:01.000Z",
+      "lastSeenAt": "2026-01-22T09:01:05.000Z",
+      "totalTokens": 950,
+      "costUsd": 0.00095,
+      "unpricedTokens": 0
+    },
+    {
+      "id": "d2d2d2d2-1111-4222-8333-444444444444",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "type": "main",
+      "subagentType": null,
+      "description": null,
+      "models": [
+        "synthetic-model-a"
+      ],
+      "status": "unknown",
+      "statusSource": "watchdog",
+      "statusAt": "2026-01-22T09:00:09.000Z",
+      "endedAs": null,
+      "outcomeCause": null,
+      "parentAgentId": null,
+      "firstSeenAt": "2026-01-22T09:00:01.000Z",
+      "lastSeenAt": "2026-01-22T09:00:09.000Z",
+      "totalTokens": 1900,
+      "costUsd": 0.0019,
+      "unpricedTokens": 0
+    },
+    {
       "id": "c7a5bd01",
       "sessionId": "c7a5bed0-1111-4222-8333-444444444444",
       "type": "subagent",
@@ -632,6 +674,16 @@
       "instance": "p0-proof-4",
       "hostId": "p0-proof-host",
       "createdAt": "2026-03-01T12:00:00.000Z"
+    },
+    {
+      "id": 14,
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "parentAgentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "childAgentId": "d2d2d201",
+      "source": "tool_use",
+      "instance": "p0-proof-4",
+      "hostId": "p0-proof-host",
+      "createdAt": "2026-03-01T12:00:00.000Z"
     }
   ],
   "sessions": [
@@ -645,6 +697,10 @@
     },
     {
       "id": "c0c0a000-1111-4222-8333-444444444444",
+      "title": null
+    },
+    {
+      "id": "d2d2d2d2-1111-4222-8333-444444444444",
       "title": null
     },
     {
@@ -681,12 +737,12 @@
     }
   ],
   "counts": {
-    "totalSessions": 11,
-    "totalAgents": 24,
-    "totalEdges": 13,
+    "totalSessions": 12,
+    "totalAgents": 26,
+    "totalEdges": 14,
     "edgesAcrossScope": 0,
-    "returnedAgents": 24,
-    "returnedEdges": 13,
+    "returnedAgents": 26,
+    "returnedEdges": 14,
     "truncated": false
   },
   "scope": {
@@ -697,6 +753,6 @@
     "status": null,
     "session": null,
     "q": null,
-    "recordedAgents": 24
+    "recordedAgents": 26
   }
 }
