@@ -10,6 +10,7 @@ import { LiveView } from './LiveView';
 import { SessionsView } from './SessionsView';
 import { DagView } from './DagView';
 import { CostView } from './CostView';
+import { SystemView } from './SystemView';
 
 export interface ViewDefinition {
   readonly id: ViewId;
@@ -30,4 +31,5 @@ export const VIEWS: Readonly<Record<ViewId, ViewDefinition>> = {
   },
   dag: { id: 'dag', navLabel: 'DAG', title: 'Global orchestration DAG', Component: DagView },
   cost: { id: 'cost', navLabel: 'Cost', title: 'Cost and savings', Component: CostView },
+  system: { id: 'system', navLabel: 'System', title: 'System status', Component: SystemView },
 };

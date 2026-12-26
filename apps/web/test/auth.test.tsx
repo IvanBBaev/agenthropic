@@ -959,6 +959,24 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       },
     );
 
+    it('re-reads the system status when the replay is over', async () => {
+      // Its next scheduled read is half a minute away; the strip would go on
+      // saying `replaying` under a header that no longer does.
+      window.location.hash = '#/system';
+      let replayDone = false;
+      routeWith(() => (replayDone ? ok() : replaying()));
+      render(
+        <Shell token="secret-token" onLock={vi.fn()} onAuthRejected={vi.fn()} replayPollMs={5} />,
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId('fact-ingest').textContent).toContain('replaying the corpus'),
+      );
+      replayDone = true;
+      await waitFor(() =>
+        expect(screen.getByTestId('fact-ingest').textContent).not.toContain('replaying'),
+      );
+    });
+
     it('leaves an open session tree alone when the replay is over', async () => {
       // The list is missing the sessions not replayed yet; an open tree is
       // not, because a session is ingested whole. Re-reading it would blank

@@ -303,18 +303,19 @@ describe('shell with a stored token', () => {
     const probes = (): number =>
       fetchMock.mock.calls.filter(([url]) => String(url) === '/api/health').length;
 
-    // The first open is not news: the mount probe has only just answered.
+    // Two at mount: the connection probe and the system status report. The
+    // first open is not news: the mount probe has only just answered.
     act(() => source.open());
-    expect(probes()).toBe(1);
+    expect(probes()).toBe(2);
 
     routeFetch(
       sessionList(),
       healthResponse(200, { status: 'replaying', schemaVersion: 3, ingest: 'replaying' }),
     );
     act(() => source.fail());
-    expect(probes()).toBe(1);
-    act(() => source.open());
     expect(probes()).toBe(2);
+    act(() => source.open());
+    expect(probes()).toBe(3);
 
     const notice = await screen.findByTestId('replaying-notice');
     expect(notice.textContent).toContain('replaying the corpus, please wait');
@@ -800,7 +801,7 @@ describe('shell with a stored token', () => {
     expect(screen.getByRole('heading', { name: 'Cost and savings' })).toBeDefined();
   });
 
-  it('routes by hash across the four views and defaults unknown hashes to live', async () => {
+  it('routes by hash across the five views and defaults unknown hashes to live', async () => {
     routeFetch();
     render(<App />);
     await screen.findByRole('heading', { name: 'Live status' });
@@ -816,8 +817,34 @@ describe('shell with a stored token', () => {
     setHash('#/dag');
     expect(screen.getByRole('heading', { name: 'Global orchestration DAG' })).toBeDefined();
 
+    setHash('#/system');
+    expect(screen.getByRole('heading', { name: 'System status' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'System' }).getAttribute('aria-current')).toBe('page');
+
     setHash('#/bogus');
     expect(screen.getByRole('heading', { name: 'Live status' })).toBeDefined();
+  });
+
+  it('shows the system status strip on every view and shares its reading with the System view', async () => {
+    routeFetch(
+      sessionList(),
+      healthResponse(200, {
+        status: 'ok',
+        schemaVersion: 3,
+        hookDeliveries: { stored: 4, duplicate: 1, unauthorized: 0, rejected: 0, failed: 0 },
+      }),
+    );
+    render(<App />);
+    const hooks = await screen.findByTestId('system-hooks');
+    expect(hooks.textContent).toContain('5 arrived since start');
+    const reads = (): number =>
+      fetchMock.mock.calls.filter(([url]) => String(url) === '/api/health').length;
+    const before = reads();
+
+    setHash('#/system');
+    expect(screen.getByTestId('fact-hooks').textContent).toContain('5 arrived since start');
+    expect(screen.getByTestId('system-strip')).toBeDefined();
+    expect(reads()).toBe(before);
   });
 
   it('locks: clears the token, closes the stream and returns to the entry screen', async () => {

@@ -1,6 +1,6 @@
 /**
  * App shell (WP-U5): header (brand, connection chip, lock), sidebar nav for
- * the four v1.0 views (ux0-design SS1), and the routed view mount. Persistent
+ * the views (ux0-design SS1), the system status strip (SYS-1), and the routed view mount. Persistent
  * chrome carries the uncertainty legend - the honesty vocabulary is never
  * hidden behind a tooltip.
  */
@@ -23,6 +23,8 @@ import {
   UNRECOGNISED_STATUS_SYMBOL,
 } from './views/status';
 import { ErrorBoundary, SERVER_DATA_CAUSE } from './ErrorBoundary';
+import { SystemHealthContext, useSystemHealth } from './system-health';
+import { SystemStatusStrip } from './SystemStatusStrip';
 import { VIEWS } from './views/index';
 
 /**
@@ -75,7 +77,7 @@ const LEGEND_GAPS = `— observed ┄ inferred ~ unpriced ${NO_FIGURE_META.symbo
  *
  * The chip's only input is `SseConnectionState` - a property of the
  * EventSource socket and of nothing else. But it is rendered once, in the
- * persistent header, ABOVE ALL FOUR VIEWS, and three of those four never read
+ * persistent header, ABOVE EVERY VIEW, and most of them never read
  * the stream: they fetch on mount and hold that answer for as long as the
  * reader stays on them. So a bare green "live" over a Cost view whose figures
  * were computed twenty minutes ago was not a mild overstatement - it was the
@@ -500,7 +502,7 @@ export function Shell({
   const mainRef = useRef<HTMLElement>(null);
   /**
    * How many replays this shell has watched END (2026-10-05). Three of the
-   * four views fetch once and hold the answer, so a view opened mid-replay
+   * views fetch once and hold the answer, so a view opened mid-replay
    * went on showing its partial figures after the notice that excused them
    * had been taken down. Handed to the view as a prop; a view that holds a
    * corpus-wide read re-reads when it moves.
@@ -608,6 +610,8 @@ export function Shell({
 
   const chip = chipFor(health, stream, streamEverOpened, streamAttempts);
   const active = VIEWS[view];
+  // One reading for the strip and the System view, so the two never disagree.
+  const systemHealth = useSystemHealth(token, onAuthRejected, replayEpoch);
 
   /**
    * UX-14: the skip link moves focus to the view without touching the hash.
@@ -711,6 +715,7 @@ export function Shell({
           Lock
         </button>
       </header>
+      <SystemStatusStrip health={systemHealth} />
       <div className="shell-body">
         <nav className="sidebar" aria-label="views">
           {VIEW_IDS.map((id) => (
@@ -742,12 +747,14 @@ export function Shell({
               stillWorks="The navigation above still works, and the connection chip still reports the stream. The other views read the same server, so if this is a version mismatch they may be wrong in ways that do not crash."
               cause={SERVER_DATA_CAUSE}
             >
-              <active.Component
-                token={token}
-                sse={sse}
-                onAuthRejected={onAuthRejected}
-                replayEpoch={replayEpoch}
-              />
+              <SystemHealthContext.Provider value={systemHealth}>
+                <active.Component
+                  token={token}
+                  sse={sse}
+                  onAuthRejected={onAuthRejected}
+                  replayEpoch={replayEpoch}
+                />
+              </SystemHealthContext.Provider>
             </ErrorBoundary>
           )}
         </main>

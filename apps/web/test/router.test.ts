@@ -18,6 +18,7 @@ describe('parseHash', () => {
   it('tolerates a missing slash and a trailing slash', () => {
     expect(parseHash('#cost')).toBe('cost');
     expect(parseHash('#/cost/')).toBe('cost');
+    expect(parseHash('#/system/')).toBe('system');
   });
 
   it('falls back to the default view for empty and unknown hashes', () => {

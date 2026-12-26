@@ -1,7 +1,7 @@
 /**
- * Hand-rolled hash router (WP-U5). No dependency: the four v1.0 views are a
+ * Hand-rolled hash router (WP-U5). No dependency: the views are a
  * flat hub-and-spoke (ux0-design SS1), so a `#/live | #/sessions | #/dag |
- * #/cost` hash is the whole routing surface. Unknown or empty hashes fall
+ * #/cost | #/system` hash is the whole routing surface. Unknown or empty hashes fall
  * back to the live status board (the default/home view).
  *
  * AMENDED 2026-09-07 (RT-1). The fallback above was the whole answer: an
@@ -28,7 +28,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-export const VIEW_IDS = ['live', 'sessions', 'dag', 'cost'] as const;
+export const VIEW_IDS = ['live', 'sessions', 'dag', 'cost', 'system'] as const;
 
 export type ViewId = (typeof VIEW_IDS)[number];
 

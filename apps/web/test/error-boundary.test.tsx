@@ -218,6 +218,8 @@ describe('the shell survives a view that cannot read the server', () => {
     // that broke.
     expect(screen.getByRole('navigation', { name: 'views' })).toBeDefined();
     expect(screen.getByTestId('connection-chip')).toBeDefined();
+    expect(screen.getByTestId('system-strip')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'System' })).toBeDefined();
     // Named with the view's own title, the way the reader sees it in the nav
     // and the heading - not with a component name only this repo knows.
     expect(screen.getByText('The Cost and savings view stopped rendering')).toBeDefined();

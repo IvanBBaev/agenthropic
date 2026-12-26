@@ -205,6 +205,38 @@ button:disabled {
   border-bottom: 1px solid var(--border);
 }
 
+/* The system status strip (SYS-1): one line of facts under the header, on
+   every view. It wraps rather than scrolls - a fact off-screen is not shown. */
+.system-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.35rem 1rem;
+  font-size: 0.8rem;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.system-strip a {
+  color: var(--text-link);
+}
+
+.system-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1rem;
+  align-items: baseline;
+}
+
+.system-fact {
+  display: contents;
+}
+
+.system-facts dd {
+  margin: 0;
+}
+
 .brand {
   font-weight: 700;
   letter-spacing: 0.02em;

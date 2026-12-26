@@ -877,3 +877,87 @@ export function isSessionTools(body: Record<string, unknown>): boolean {
       typeof coverage['latestIngestFailed'] === 'boolean')
   );
 }
+
+// --- GET /api/health ----------------------------------------------------------
+
+const HEALTH_NUMBERS = [
+  'crossSessionUsageCollisions',
+  'sessionsExcluded',
+  'sessionsQuarantined',
+  'lastBackupAgeSeconds',
+] as const;
+
+const HEALTH_STRINGS = [
+  'ingest',
+  'lastTickAt',
+  'corpusTrouble',
+  'lastBackupAt',
+  'lastBackupError',
+  'lastMirrorError',
+] as const;
+
+const HOOK_DELIVERY_NUMBERS = [
+  'stored',
+  'duplicate',
+  'unauthorized',
+  'rejected',
+  'failed',
+] as const;
+
+const FORMAT_DRIFT_NUMBERS = [
+  'sessionsCensused',
+  'sessionsWithDrift',
+  'malformedLinesSkipped',
+] as const;
+
+/** A record whose every value is a number - an open `<name> -> count` map. */
+function isCountMap(value: unknown): boolean {
+  return isRecord(value) && hasNumbers(value, Object.keys(value));
+}
+
+function isVersionDrift(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value['zeroUsageRecords'] === 'number' &&
+    isCountMap(value['unknownRecordTypes']) &&
+    isCountMap(value['unknownUsageKeys']) &&
+    isCountMap(value['unpricedUsage'])
+  );
+}
+
+function isFormatDrift(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const byVersion = recordAt(value, 'byClaudeCodeVersion');
+  return (
+    hasNumbers(value, FORMAT_DRIFT_NUMBERS) &&
+    isCountMap(value['claudeCodeVersions']) &&
+    byVersion !== null &&
+    Object.values(byVersion).every(isVersionDrift)
+  );
+}
+
+/**
+ * `GET /api/health` as the status strip and the System view read it (SYS-1).
+ *
+ * Nearly every field is optional and its absence is an answer ("this server
+ * did not ask"), which the view prints as such. So absence is accepted, and
+ * only a field that is PRESENT in the wrong shape refuses the body: the view
+ * could not tell it from either of the two honest cases. The strings are held
+ * to being strings, because they are rendered and an object would crash the
+ * page; what they SAY is left to the renderer (enum words, timestamps).
+ */
+export function isHealthReport(body: Record<string, unknown>): boolean {
+  const absentOr = (key: string, check: (value: unknown) => boolean): boolean =>
+    body[key] === undefined || check(body[key]);
+  return (
+    typeof body['status'] === 'string' &&
+    HEALTH_NUMBERS.every((key) => absentOr(key, (value) => typeof value === 'number')) &&
+    HEALTH_STRINGS.every((key) => absentOr(key, (value) => typeof value === 'string')) &&
+    absentOr('ingestSkips', isCountMap) &&
+    absentOr(
+      'hookDeliveries',
+      (value) => isRecord(value) && hasNumbers(value, HOOK_DELIVERY_NUMBERS),
+    ) &&
+    absentOr('formatDrift', isFormatDrift)
+  );
+}

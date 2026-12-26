@@ -40,6 +40,7 @@ import type {
   CostAnalysisDto,
   CostSummaryDto,
   GlobalDagDto,
+  HealthDto,
   SessionListDto,
   SessionThroughputDto,
   SessionToolsDto,
@@ -53,6 +54,7 @@ import {
   isCostAnalysis,
   isCostSummary,
   isGlobalDag,
+  isHealthReport,
   isSessionList,
   isSessionThroughput,
   isSessionTools,
@@ -648,4 +650,17 @@ export function fetchSessionTools(
     isSessionTools,
     signal,
   );
+}
+
+/**
+ * GET /api/health (SYS-1) - the whole operational report, for the shell's
+ * status strip and the System view. Kept apart from `checkHealth`, which
+ * answers the two questions the token screen and the connection chip ask and
+ * reads nothing else: a server too old for a field below must still unlock.
+ */
+export function fetchHealthReport(
+  token: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<HealthDto>> {
+  return getJson<HealthDto>('/api/health', token, isHealthReport, signal);
 }
