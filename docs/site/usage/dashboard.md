@@ -406,7 +406,15 @@ empty filtered read says that nothing matched — it never uses the "no sessions
 yet" wording, which is a claim about the whole corpus. **Load older sessions** asks the
 next read for 50 more rows instead of appending a second page, so every row on screen
 still comes from one response with one age. One read serves at most 200 rows; past that,
-the view says so and points at the search and the status filter.
+the view says so and points at the search and the filters.
+
+The same form takes a project (the exact slug; the projects of the rows on screen are
+offered as suggestions) and a first and last **UTC** day of activity *(added 2026-12-26)*.
+A window that ends before it starts is refused in the form, before any read. **Order by**
+applies at once: most recent activity (the default), most tokens, most agents or longest
+duration. Only the default order has day headings. Under the token order each row shows
+its token total, and under every order but the default the button reads **Load more
+sessions**, because the next rows rank lower and are not necessarily older.
 
 Two further things the view renders that the text above never described, because neither
 existed when it was written:

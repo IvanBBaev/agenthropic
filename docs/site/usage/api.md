@@ -299,7 +299,7 @@ column names the route that actually shipped.)*
 | Resource | Purpose | Backing data | Source WP | As built |
 |---|---|---|---|---|
 | `GET /sessions/:id/tree` | The session-scoped subagent tree (daily Q1/Q3/Q5) | Query over `orchestration_edges`, joined to `agents` | `WP-U3` — fixed path: "`GET /sessions/:id/tree` built from a query over `orchestration_edges` (proven, not reconstruction)" | `GET /api/sessions/:id/tree` — note the `/api` prefix |
-| Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
+| Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset&status&q&project&from&to&sort` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
 | Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel&from&to&project` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows, optionally inside the summary's scope) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
 | Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
 | Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No raw-row endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows. *(Amended 2026-12-22: `GET /api/sessions/:id/throughput` serves one session's usage over time, split into four token kinds per agent - see below.)* |
@@ -446,6 +446,22 @@ Two optional query parameters narrow the list *(Amended 2026-11-19, UX-12)*: `st
 the session id, the project slug **or** the title, matched literally, so `%` and `_` are
 not wildcards; case is folded for ASCII only). Both are 1–256 characters and combine with AND. `total` then counts the
 matching sessions, and `limit`/`offset` page through those.
+
+Three more parameters narrow the list and one orders it *(added 2026-12-26)*. They combine
+with `status` and `q` by AND:
+
+- `project` is an exact project slug, 1–256 characters.
+- `from` and `to` are UTC calendar days (`YYYY-MM-DD`), both inclusive, and either may be
+  left out. The window is over the session's **last activity**, or its start when no
+  activity is recorded, so a session that began before `from` and was still active inside
+  the window is listed. A session with neither time is outside every window. The refusals
+  are those of the cost summary: a day the calendar does not have, or a `from` after `to`,
+  is a `400`.
+- `sort` is `recent` (the default: latest activity first), `tokens` (most total tokens
+  first), `agents` (most agents first) or `duration` (longest time from first to last
+  record first). Any other value is a `400`. Ties are broken by latest activity, then by
+  id. Under `duration`, a session whose start or end is missing or unreadable, or whose
+  end is before its start, comes after every session with a duration.
 
 `openCalls` *(added 2026-12-26)* lists what the working agents of the returned sessions are
 inside: one row per agent whose stored status is `working` and that has at least one recorded

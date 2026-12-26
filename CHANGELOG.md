@@ -136,6 +136,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   excluded and quarantined sessions, usage collisions, skipped files by reason, and format
   drift by Claude Code version. It all comes from `/api/health` as it was already served; a
   field the server leaves out reads "not reported", never zero.
+- **Sessions list: more filters and an order.** The list can be narrowed to one project
+  (an exact slug) and to a window of UTC days over the last activity, next to the search
+  and the status filter, and ordered by most recent activity, most tokens, most agents or
+  longest duration. `/api/sessions` takes four new optional parameters: `project`, `from`,
+  `to` (`YYYY-MM-DD`, both ends included) and `sort` (`recent`, `tokens`, `agents`,
+  `duration`). A day the calendar does not have, a `from` after `to` or an unknown `sort`
+  is a `400`. A session with no recorded time is outside every day window. No migration.
 
 ### Changed
 
