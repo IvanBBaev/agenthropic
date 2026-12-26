@@ -243,6 +243,16 @@ status frame moves the agent out of `working`. The list comes from the snapshot 
 call that was answered a moment ago stays until the next one. The card also shows when the
 session started, when it was last seen and the time between the two.
 
+**Waiting for your answer** *(added 2026-12-26)*. A session with an agent that asked you a
+question and has no answer yet is in the first band of the board, before the sessions that need
+attention, and its card says `waiting for your answer since 10:03 (4m)`. The board asks the
+server for this order, so an old question is on the first page too; filters and **Show more
+sessions** keep it. The status buckets do not change: the agent still counts as `working`, and
+the `waiting` bucket still means a turn that ended. Two limits. A permission prompt is not
+shown, because the transcript does not tell it apart from a running tool. And when the
+watchdog marks a long-silent agent `unknown`, the session leaves this band for **Needs
+attention**.
+
 **Finding a session on the board** *(added 2026-12-26)*. The form above the cards filters by
 search text (session id, title or project), by session status and by exact project; nothing is
 read until you press **Filter**. The board starts with 50 sessions, and **Show more sessions**
@@ -399,7 +409,8 @@ description in front of the type and id and has a **Models** column.
 
 **Inside a tool, and when it ran** *(added 2026-12-26)*. A working node with an unanswered
 tool call has a third line, such as `in Bash · 4m`, and the list under the diagram gives the
-whole tool name and the clock time. The session's start, last seen instant and duration are
+whole tool name and the clock time. An agent that waits for your answer reads `asks you · 4m`
+instead. The session's start, last seen instant and duration are
 above the diagram; those of each agent are in the **Start, end and duration** disclosure and
 in the node's hover title. The end is worded `last seen` because it is the last record that
 names the agent: for an agent still working it is not an end.
@@ -422,7 +433,8 @@ the view says so and points at the search and the filters.
 The same form takes a project (the exact slug; the projects of the rows on screen are
 offered as suggestions) and a first and last **UTC** day of activity *(added 2026-12-26)*.
 A window that ends before it starts is refused in the form, before any read. **Order by**
-applies at once: most recent activity (the default), most tokens, most agents or longest
+applies at once: most recent activity (the default), waiting
+for your answer first, most tokens, most agents or longest
 duration. Only the default order has day headings. Under the token order each row shows
 its token total, and under every order but the default the button reads **Load more
 sessions**, because the next rows rank lower and are not necessarily older.

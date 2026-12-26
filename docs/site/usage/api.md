@@ -457,7 +457,8 @@ with `status` and `q` by AND:
   the window is listed. A session with neither time is outside every window. The refusals
   are those of the cost summary: a day the calendar does not have, or a `from` after `to`,
   is a `400`.
-- `sort` is `recent` (the default: latest activity first), `tokens` (most total tokens
+- `sort` is `recent` (the default: latest activity first), `waiting` (sessions with an agent
+  whose `openCalls` row has `waitingOnUser: true` first, then latest activity), `tokens` (most total tokens
   first), `agents` (most agents first) or `duration` (longest time from first to last
   record first). Any other value is a `400`. Ties are broken by latest activity, then by
   id. Under `duration`, a session whose start or end is missing or unreadable, or whose
@@ -465,12 +466,20 @@ with `status` and `q` by AND:
 
 `openCalls` *(added 2026-12-26)* lists what the working agents of the returned sessions are
 inside: one row per agent whose stored status is `working` and that has at least one recorded
-tool call with no recorded answer, longest open first. A row is `{ sessionId, agentId,
-agentType, subagentType, agentDescription, tool, calledAt, openCount }`. `tool` and
+tool call with no recorded answer, rows with `waitingOnUser` first and then longest open first. A row is `{ sessionId, agentId,
+agentType, subagentType, agentDescription, tool, calledAt, openCount, waitingOnUser,
+waitingSince }`. `tool` and
 `calledAt` describe the agent's **latest** unanswered call and are nullable; `openCount`
 counts all of its unanswered calls. An agent in any other status has no row, because an
 interrupted agent keeps its unanswered call forever. No tool input or output is stored or
 served.
+
+`waitingOnUser` is `true` when **any** of the agent's unanswered calls is an
+`AskUserQuestion`, even if a later call is the one in `tool`. `waitingSince` is the time of the
+earliest such question; it is `null` when there is none or its time was not recorded. Both are
+computed on each read: the stored `status` stays `working`. The question and its options are
+not stored or served. A permission prompt is not reported here, because the transcript does
+not tell it apart from a tool that is still running.
 
 **`GET /api/sessions/:id`** → the same summary shape plus `edgeCount` and `models`, a
 per-model array of `{ model, tokens, costUsd, unpricedTokens }`.

@@ -134,6 +134,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer names the tool and since when (`in Bash since 10:03 (4m)`), on its Live card and
   under its node in the session tree. Agents in any other status show nothing.
   `/api/sessions` and `/api/sessions/:id/tree` return the calls in a new `openCalls` array.
+- **Waiting for your answer.** A session with an agent that asked you a question
+  (`AskUserQuestion`) and has no answer yet is listed first on the Live board, in a band of
+  its own, with the time of the question. The session tree marks the agent, and the Sessions
+  view has the same order. `openCalls` rows have two new fields, `waitingOnUser` and
+  `waitingSince`, and `/api/sessions` accepts `sort=waiting`. The question is never stored,
+  and permission prompts are not covered.
 - **Start, end and duration.** Sessions and agents show when they started, when they were
   last seen and the time between the two; the agents' times are in a list under the session
   tree and in the node titles. The tree response has two new nullable fields, `startedAt`
