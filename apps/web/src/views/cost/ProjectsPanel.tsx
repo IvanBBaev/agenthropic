@@ -14,6 +14,7 @@ import { CsvExportControl } from './ExportControls';
 import { isWindowed, windowText } from './scope';
 import { UnpricedCell, plural } from './shared';
 import { SortableTh, useTableSort } from './table-controls';
+import { SPLIT_COLUMNS, SplitCells, SplitHeaders } from './token-split';
 
 const PROJECT_COLUMNS = {
   project: (row: ProjectCostDto) => row.projectSlug,
@@ -21,6 +22,7 @@ const PROJECT_COLUMNS = {
   tokens: (row: ProjectCostDto) => row.tokens,
   cost: (row: ProjectCostDto) => row.costUsd,
   unpriced: (row: ProjectCostDto) => row.unpricedTokens,
+  ...SPLIT_COLUMNS,
 };
 
 export function PerProjectTable({
@@ -54,62 +56,66 @@ export function PerProjectTable({
             {perProject.some((row) => row.projectSlug === null) &&
               ' "project unknown" gathers usage whose session carries no project; it cannot be selected.'}
           </p>
-          <table
-            className="data-table"
-            aria-label="cost per project"
-            aria-describedby={costHonestyDescribedBy}
-          >
-            <thead>
-              <tr>
-                <SortableTh sort={sort} column="project">
-                  Project
-                </SortableTh>
-                <SortableTh sort={sort} column="sessions" numeric>
-                  Sessions
-                </SortableTh>
-                <SortableTh sort={sort} column="tokens" numeric>
-                  Tokens
-                </SortableTh>
-                <SortableTh sort={sort} column="cost" numeric>
-                  Cost
-                </SortableTh>
-                <SortableTh sort={sort} column="unpriced" numeric>
-                  Unpriced
-                </SortableTh>
-                <th>Scope</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sorted.map((row) => {
-                const selected = row.projectSlug !== null && row.projectSlug === scope.project;
-                return (
-                  // A null slug is unique in the list (the server groups by
-                  // slug), so the literal key cannot collide with a named one
-                  // that happens to be spelled the same: slugs are keyed "s:".
-                  <tr key={row.projectSlug === null ? 'none' : `s:${row.projectSlug}`}>
-                    <td>{projectLabel(row.projectSlug)}</td>
-                    <td className="num">{row.sessions}</td>
-                    <td className="num">{formatTokens(row.tokens)}</td>
-                    <UsdCell costUsd={row.costUsd} />
-                    <UnpricedCell tokens={row.unpricedTokens} />
-                    <td>
-                      {row.projectSlug === null ? (
-                        <span className="muted">not selectable</span>
-                      ) : selected ? (
-                        <button type="button" onClick={() => onPick(null)}>
-                          Show all projects
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => onPick(row.projectSlug)}>
-                          Show only this
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="table-scroll">
+            <table
+              className="data-table"
+              aria-label="cost per project"
+              aria-describedby={costHonestyDescribedBy}
+            >
+              <thead>
+                <tr>
+                  <SortableTh sort={sort} column="project">
+                    Project
+                  </SortableTh>
+                  <SortableTh sort={sort} column="sessions" numeric>
+                    Sessions
+                  </SortableTh>
+                  <SortableTh sort={sort} column="tokens" numeric>
+                    Tokens
+                  </SortableTh>
+                  <SortableTh sort={sort} column="cost" numeric>
+                    Cost
+                  </SortableTh>
+                  <SortableTh sort={sort} column="unpriced" numeric>
+                    Unpriced
+                  </SortableTh>
+                  <SplitHeaders sort={sort} />
+                  <th>Scope</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((row) => {
+                  const selected = row.projectSlug !== null && row.projectSlug === scope.project;
+                  return (
+                    // A null slug is unique in the list (the server groups by
+                    // slug), so the literal key cannot collide with a named one
+                    // that happens to be spelled the same: slugs are keyed "s:".
+                    <tr key={row.projectSlug === null ? 'none' : `s:${row.projectSlug}`}>
+                      <td>{projectLabel(row.projectSlug)}</td>
+                      <td className="num">{row.sessions}</td>
+                      <td className="num">{formatTokens(row.tokens)}</td>
+                      <UsdCell costUsd={row.costUsd} />
+                      <UnpricedCell tokens={row.unpricedTokens} />
+                      <SplitCells row={row} />
+                      <td>
+                        {row.projectSlug === null ? (
+                          <span className="muted">not selectable</span>
+                        ) : selected ? (
+                          <button type="button" onClick={() => onPick(null)}>
+                            Show all projects
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => onPick(row.projectSlug)}>
+                            Show only this
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <CsvExportControl
             table="per-project"
             file={perProjectCsv(summary)}

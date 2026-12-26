@@ -54,6 +54,7 @@ import {
   SessionCostSchema,
   SessionCostReconciliationSchema,
   SessionDetailSchema,
+  TokenBucketsSchema,
   SessionEventsResponseSchema,
   SessionHookEventSchema,
   SessionListResponseSchema,
@@ -251,6 +252,11 @@ const BUILDERS: ReadonlyArray<{
     name: 'projectCost',
     schema: ProjectCostSchema,
     samples: () => [fixtures.projectCost(), fixtures.projectCost({ projectSlug: null })],
+  },
+  {
+    name: 'tokenSplit',
+    schema: TokenBucketsSchema,
+    samples: () => [fixtures.tokenSplit(), fixtures.tokenSplit({ cacheRead: 5 })],
   },
   {
     name: 'sessionCost',
@@ -582,6 +588,17 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     label: 'fixture costSummary',
     body: fixtures.costSummary({
       topSessions: [fixtures.sessionCost()],
+      perModel: [{ model: 'claude-opus-5', tokens: 10, costUsd: 1, unpricedTokens: 0 }],
+      perDay: [
+        {
+          day: '2026-07-29',
+          tokens: 10,
+          costUsd: 1,
+          unpricedTokens: 0,
+          tokenSplit: fixtures.tokenSplit({ output: 10 }),
+          cacheHitRatio: null,
+        },
+      ],
       perProject: [fixtures.projectCost()],
       branches: fixtures.branchBreakdown({
         top: [fixtures.branchCost(), fixtures.branchCost({ gitBranch: null })],

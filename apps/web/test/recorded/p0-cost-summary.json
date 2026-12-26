@@ -19,13 +19,29 @@
       "model": "synthetic-model-a",
       "tokens": 117816,
       "costUsd": 0.11781600000000002,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 447,
+        "output": 1119,
+        "cacheRead": 115500,
+        "cacheWrite5m": 750,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.9897426669066043
     },
     {
       "model": "synthetic-model-b",
       "tokens": 81024,
       "costUsd": 0.08102400000000001,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 761,
+        "output": 523,
+        "cacheRead": 63060,
+        "cacheWrite5m": 16680,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.7833443062819095
     }
   ],
   "perDay": [
@@ -33,55 +49,127 @@
       "day": "2026-04-02",
       "tokens": 1675,
       "costUsd": 0.001675,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 60,
+        "output": 115,
+        "cacheRead": 1300,
+        "cacheWrite5m": 200,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.8333333333333334
     },
     {
       "day": "2026-01-22",
       "tokens": 4806,
       "costUsd": 0.0048059999999999995,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 142,
+        "output": 164,
+        "cacheRead": 4100,
+        "cacheWrite5m": 400,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.8832399827660491
     },
     {
       "day": "2026-01-21",
       "tokens": 1798,
       "costUsd": 0.0017980000000000001,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 64,
+        "output": 114,
+        "cacheRead": 1360,
+        "cacheWrite5m": 260,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.8076009501187649
     },
     {
       "day": "2026-01-20",
       "tokens": 1815,
       "costUsd": 0.0018149999999999998,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 67,
+        "output": 128,
+        "cacheRead": 1400,
+        "cacheWrite5m": 220,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.8298755186721992
     },
     {
       "day": "2026-01-19",
       "tokens": 177324,
       "costUsd": 0.177324,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 665,
+        "output": 659,
+        "cacheRead": 161000,
+        "cacheWrite5m": 15000,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.9113293521636997
     },
     {
       "day": "2026-01-18",
       "tokens": 1887,
       "costUsd": 0.001887,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 79,
+        "output": 158,
+        "cacheRead": 900,
+        "cacheWrite5m": 750,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.5205320994794679
     },
     {
       "day": "2026-01-17",
       "tokens": 3183,
       "costUsd": 0.0031829999999999996,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 19,
+        "output": 64,
+        "cacheRead": 3100,
+        "cacheWrite5m": 0,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.9939083039435717
     },
     {
       "day": "2026-01-16",
       "tokens": 4686,
       "costUsd": 0.004686,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 55,
+        "output": 131,
+        "cacheRead": 4200,
+        "cacheWrite5m": 300,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.9220636663007684
     },
     {
       "day": "2026-01-15",
       "tokens": 1666,
       "costUsd": 0.0016659999999999997,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 57,
+        "output": 109,
+        "cacheRead": 1200,
+        "cacheWrite5m": 300,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.7707129094412332
     }
   ],
   "perProject": [
@@ -90,7 +178,15 @@
       "sessions": 11,
       "tokens": 198840,
       "costUsd": 0.1988400000000001,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "tokenSplit": {
+        "input": 1208,
+        "output": 1642,
+        "cacheRead": 178560,
+        "cacheWrite5m": 17430,
+        "cacheWrite1h": 0
+      },
+      "cacheHitRatio": 0.905485856854532
     }
   ],
   "topSessions": [

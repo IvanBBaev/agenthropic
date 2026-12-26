@@ -9,25 +9,28 @@ import {
   DEFAULT_COST_TOP_BRANCHES,
   type CostSummaryDto,
   type ProjectCostDto,
+  type TokenBucket,
+  type TokenBucketsDto,
 } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { readBranchCosts } from './cost-branches';
 import { COST_USD, type TierRates, priceTokens, pricedCte } from './shared';
 import { type HonestyRow, toHonesty } from './sessions';
+import { addToSplit, cacheHitRatio, emptySplit } from './token-split';
 
 /**
  * One `token_usage_rollup` row as the cost read consumes it (WP-U4 / M-19).
  *
  * `rate_effective_from` is the rollup's stored pointer at the `model_pricing`
  * row that WON the dated-rate resolution when the ledger row was written - or
- * '' for "no rate was in force". `bucket` is carried because the rate is keyed
- * by (model, bucket): it never reaches the DTO, it only completes the price
- * lookup.
+ * '' for "no rate was in force". `bucket` completes the price lookup, because
+ * the rate is keyed by (model, bucket), and files the row's tokens in the token
+ * split of its model, day and project.
  */
 interface CostRollupRow {
   readonly session_id: string;
   readonly model: string;
-  readonly bucket: string;
+  readonly bucket: TokenBucket;
   readonly day: string;
   readonly rate_effective_from: string;
   readonly tokens: number;
@@ -43,10 +46,48 @@ interface CostBucket {
 
 function accumulate(into: Map<string, CostBucket>, key: string, add: CostBucket): void {
   const bucket = into.get(key) ?? { tokens: 0, costUsd: 0, unpricedTokens: 0 };
-  bucket.tokens += add.tokens;
-  bucket.costUsd += add.costUsd;
-  bucket.unpricedTokens += add.unpricedTokens;
+  addCost(bucket, add);
   into.set(key, bucket);
+}
+
+/** A group whose tokens are also kept apart by bucket. */
+interface SplitCostBucket extends CostBucket {
+  readonly split: TokenBucketsDto;
+}
+
+function addCost(into: CostBucket, add: CostBucket): void {
+  into.tokens += add.tokens;
+  into.costUsd += add.costUsd;
+  into.unpricedTokens += add.unpricedTokens;
+}
+
+/** `accumulate` for a group that serves its token split. */
+function accumulateSplit(
+  into: Map<string, SplitCostBucket>,
+  key: string,
+  add: CostBucket,
+  tokenBucket: TokenBucket,
+): void {
+  const bucket = into.get(key) ?? {
+    tokens: 0,
+    costUsd: 0,
+    unpricedTokens: 0,
+    split: emptySplit(),
+  };
+  addCost(bucket, add);
+  addToSplit(bucket.split, tokenBucket, add.tokens);
+  into.set(key, bucket);
+}
+
+/** The figures of a group as a summary row serves them. */
+function splitFigures({ tokens, costUsd, unpricedTokens, split }: SplitCostBucket) {
+  return {
+    tokens,
+    costUsd,
+    unpricedTokens,
+    tokenSplit: split,
+    cacheHitRatio: cacheHitRatio(split),
+  };
 }
 
 /** A `model_pricing` row with its join key derived exactly as migration 16 derives it. */
@@ -140,7 +181,7 @@ function readRateTable(db: SqliteDatabase): Map<string, TierRates> {
  */
 function rateFor(
   rates: Map<string, TierRates>,
-  row: Pick<CostRollupRow, 'model' | 'bucket' | 'rate_effective_from'>,
+  row: Pick<CostRollupRow, 'model' | 'rate_effective_from'> & { readonly bucket: string },
 ): TierRates {
   const rate = rates.get(rateKey(row.model, row.bucket, row.rate_effective_from));
   if (rate === undefined) {
@@ -280,7 +321,7 @@ function filterKey(filter: CostSummaryFilter): string {
 }
 
 /** One project's accumulator: its usage and the sessions that produced it. */
-interface ProjectBucket extends CostBucket {
+interface ProjectBucket extends SplitCostBucket {
   readonly sessionIds: Set<string>;
 }
 
@@ -552,8 +593,8 @@ export function getCostSummary(
 
   const totals: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
   const undatedExcluded: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
-  const byModel = new Map<string, CostBucket>();
-  const byDay = new Map<string, CostBucket>();
+  const byModel = new Map<string, SplitCostBucket>();
+  const byDay = new Map<string, SplitCostBucket>();
   const bySession = new Map<string, CostBucket>();
   const byProject = new Map<string | null, ProjectBucket>();
   for (const row of rollup) {
@@ -588,11 +629,12 @@ export function getCostSummary(
     // a project from, so it keeps naming the others while one is selected.
     const project = byProject.get(slug);
     if (project === undefined) {
-      byProject.set(slug, { ...add, sessionIds: new Set([row.session_id]) });
+      const split = emptySplit();
+      addToSplit(split, row.bucket, add.tokens);
+      byProject.set(slug, { ...add, split, sessionIds: new Set([row.session_id]) });
     } else {
-      project.tokens += add.tokens;
-      project.costUsd += add.costUsd;
-      project.unpricedTokens += add.unpricedTokens;
+      addCost(project, add);
+      addToSplit(project.split, row.bucket, add.tokens);
       project.sessionIds.add(row.session_id);
     }
     if (!inProject) {
@@ -601,8 +643,8 @@ export function getCostSummary(
     totals.tokens += add.tokens;
     totals.costUsd += add.costUsd;
     totals.unpricedTokens += add.unpricedTokens;
-    accumulate(byModel, row.model, add);
-    accumulate(byDay, row.day, add);
+    accumulateSplit(byModel, row.model, add, row.bucket);
+    accumulateSplit(byDay, row.day, add, row.bucket);
     accumulate(bySession, row.session_id, add);
   }
 
@@ -637,7 +679,7 @@ export function getCostSummary(
 
   const perModel = [...byModel]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byBinary(aKey, bKey))
-    .map(([model, bucket]) => ({ model, ...bucket }));
+    .map(([model, bucket]) => ({ model, ...splitFigures(bucket) }));
   // `unknown` last, then most-recent day first - the SQL's
   // `ORDER BY (day = 'unknown') ASC, day DESC`, and ISO days sort as text.
   const perDay = [...byDay]
@@ -645,7 +687,7 @@ export function getCostSummary(
       ([aKey], [bKey]) =>
         Number(aKey === 'unknown') - Number(bKey === 'unknown') || byBinary(bKey, aKey),
     )
-    .map(([day, bucket]) => ({ day, ...bucket }));
+    .map(([day, bucket]) => ({ day, ...splitFigures(bucket) }));
   // Costliest first; equal cost falls back to the slug, and the "no project"
   // group goes after every named one - it is the residue, not a project.
   const perProject: ProjectCostDto[] = [...byProject]
@@ -660,9 +702,7 @@ export function getCostSummary(
     .map(([projectSlug, bucket]) => ({
       projectSlug,
       sessions: bucket.sessionIds.size,
-      tokens: bucket.tokens,
-      costUsd: bucket.costUsd,
-      unpricedTokens: bucket.unpricedTokens,
+      ...splitFigures(bucket),
     }));
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byBinary(aKey, bKey))

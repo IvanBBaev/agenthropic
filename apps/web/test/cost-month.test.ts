@@ -7,14 +7,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { computeMonthRunRate, PROJECTION_FLOOR_MS } from '../src/views/cost-month';
-import type { DailyCostDto } from '../src/dto';
+import type { DayTotals } from '../src/views/cost-windows';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 const WHOLE = { from: null, to: null } as const;
 const EMPTY_BUCKET = { tokens: 0, costUsd: 0, unpricedTokens: 0, rows: 0, unreadableRows: 0 };
 
-function day(dayUtc: string, costUsd: number, tokens = 1000, unpricedTokens = 0): DailyCostDto {
+function day(dayUtc: string, costUsd: number, tokens = 1000, unpricedTokens = 0): DayTotals {
   return { day: dayUtc, tokens, costUsd, unpricedTokens };
 }
 

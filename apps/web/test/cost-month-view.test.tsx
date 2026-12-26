@@ -12,7 +12,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { MonthKpis } from '../src/views/cost/MonthKpis';
 import { CostView } from '../src/views/CostView';
 import { createSseClient } from '../src/sse';
-import type { CostSummaryDto, DailyCostDto } from '../src/dto';
+import type { CostSummaryDto } from '../src/dto';
+import type { DayTotals } from '../src/views/cost-windows';
 import {
   aggregateSavings,
   changes,
@@ -26,7 +27,7 @@ import { MockEventSource } from './mock-event-source';
 /** 2026-12-22 12:00 UTC: 21.5 of December's 31 days elapsed. */
 const NOON = Date.UTC(2026, 11, 22, 12);
 
-function day(dayUtc: string, costUsd: number, tokens = 1000, unpricedTokens = 0): DailyCostDto {
+function day(dayUtc: string, costUsd: number, tokens = 1000, unpricedTokens = 0): DayTotals {
   return { day: dayUtc, tokens, costUsd, unpricedTokens };
 }
 

@@ -75,6 +75,9 @@
  */
 import type { DailyCostDto } from '../dto';
 
+/** What the windows add up from a served day; they do not read its token split. */
+export type DayTotals = Pick<DailyCostDto, 'day' | 'tokens' | 'costUsd' | 'unpricedTokens'>;
+
 /**
  * One window's summed usage - the three server-shaped figures, plus the two
  * counts that say how much of the window the figures actually cover.
@@ -192,11 +195,11 @@ function addFigure(total: number, value: number): number {
 }
 
 /** True when all three figures on the row are countable, so all three counted. */
-export function isRowReadable(row: DailyCostDto): boolean {
+export function isRowReadable(row: DayTotals): boolean {
   return isCountable(row.tokens) && isCountable(row.costUsd) && isCountable(row.unpricedTokens);
 }
 
-function add(totals: WindowTotals, row: DailyCostDto): WindowTotals {
+function add(totals: WindowTotals, row: DayTotals): WindowTotals {
   return {
     tokens: addFigure(totals.tokens, row.tokens),
     costUsd: addFigure(totals.costUsd, row.costUsd),
@@ -222,7 +225,7 @@ export function costWindowsClockMs(nowMs: number, observedAtMs: number): number 
 }
 
 export function computeCostWindows(
-  perDay: readonly DailyCostDto[],
+  perDay: readonly DayTotals[],
   nowMs: number,
   observedAtMs: number,
 ): CostWindows {

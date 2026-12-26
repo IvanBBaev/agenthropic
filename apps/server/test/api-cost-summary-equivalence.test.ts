@@ -184,6 +184,33 @@ function addInto(into: Map<string, OracleTotals>, key: string, delta: OracleTota
 }
 
 /**
+ * The token split and the cache-hit ratio of a set of groups. The denominator is
+ * taken as "everything that is not output", not as the sum production writes
+ * out, so a bucket one of the two forgets shows up as a difference.
+ */
+function oracleSplit(groups: readonly OracleGroup[]): {
+  tokenSplit: CostSummaryDto['perModel'][number]['tokenSplit'];
+  cacheHitRatio: number | null;
+} {
+  const tokensOf = (bucket: string): number =>
+    groups.reduce((sum, group) => (group.bucket === bucket ? sum + group.tokens : sum), 0);
+  const cacheRead = tokensOf('cache_read');
+  const output = tokensOf('output');
+  const prompt = groups.reduce((sum, group) => sum + group.tokens, 0) - output;
+  const ratio = cacheRead / prompt;
+  return {
+    tokenSplit: {
+      input: tokensOf('input'),
+      output,
+      cacheRead,
+      cacheWrite5m: tokensOf('cache_write_5m'),
+      cacheWrite1h: tokensOf('cache_write_1h'),
+    },
+    cacheHitRatio: prompt > 0 && ratio >= 0 && ratio <= 1 ? ratio : null,
+  };
+}
+
+/**
  * THE INDEPENDENT ORACLE - the whole cost summary, re-derived in JavaScript
  * from `token_usage` and `model_pricing` and NOTHING else.
  *
@@ -324,6 +351,8 @@ function ledgerOracle(
   const byModel = new Map<string, OracleTotals>();
   const byDay = new Map<string, OracleTotals>();
   const bySession = new Map<string, OracleTotals>();
+  const inWindowGroups: OracleGroup[] = [];
+  const inScopeGroups: OracleGroup[] = [];
   for (const group of groups) {
     const delta: OracleTotals =
       group.rate === null
@@ -349,6 +378,7 @@ function ledgerOracle(
     if (!inWindow) {
       continue;
     }
+    inWindowGroups.push(group);
     const project = byProject.get(slug) ?? {
       tokens: 0,
       costUsd: 0,
@@ -366,6 +396,7 @@ function ledgerOracle(
     totals.tokens += delta.tokens;
     totals.costUsd += delta.costUsd;
     totals.unpricedTokens += delta.unpricedTokens;
+    inScopeGroups.push(group);
     addInto(byModel, group.model, delta);
     addInto(byDay, group.day, delta);
     addInto(bySession, group.sessionId, delta);
@@ -433,13 +464,21 @@ function ledgerOracle(
 
   const perModel = [...byModel]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
-    .map(([model, bucket]) => ({ model, ...bucket }));
+    .map(([model, bucket]) => ({
+      model,
+      ...bucket,
+      ...oracleSplit(inScopeGroups.filter((group) => group.model === model)),
+    }));
   const perDay = [...byDay]
     .sort(
       ([aKey], [bKey]) =>
         Number(aKey === 'unknown') - Number(bKey === 'unknown') || byText(bKey, aKey),
     )
-    .map(([day, bucket]) => ({ day, ...bucket }));
+    .map(([day, bucket]) => ({
+      day,
+      ...bucket,
+      ...oracleSplit(inScopeGroups.filter((group) => group.day === day)),
+    }));
   // Costliest first; on equal cost the named projects before the "no project"
   // group, and two named ones by slug.
   const perProject = [...byProject]
@@ -455,6 +494,7 @@ function ledgerOracle(
       tokens: bucket.tokens,
       costUsd: bucket.costUsd,
       unpricedTokens: bucket.unpricedTokens,
+      ...oracleSplit(inWindowGroups.filter((group) => slugOf(group.sessionId) === projectSlug)),
     }));
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
@@ -821,6 +861,27 @@ describe('cost summary equals an uncached scan (M-19)', () => {
     expect(midDayOnly?.costUsd).not.toBeCloseTo((2000 * 9) / 1_000_000, 12);
   });
 
+  it.each([
+    ['the transcript fixtures', () => seedRichDatabase().temp],
+    ['the scenario matrix', () => seedScenarioDatabase()],
+  ])('splits every row of %s into buckets that add up to its tokens', (_name, seed) => {
+    const { totals, perModel, perDay, perProject } = getCostSummary(seed().db, TOP_N);
+    const sumOf = (split: CostSummaryDto['perModel'][number]['tokenSplit']): number =>
+      split.input + split.output + split.cacheRead + split.cacheWrite5m + split.cacheWrite1h;
+    for (const rows of [perModel, perDay, perProject]) {
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(sumOf(row.tokenSplit)).toBe(row.tokens);
+      }
+    }
+    for (const rows of [perModel, perDay]) {
+      expect(rows.reduce((sum, row) => sum + sumOf(row.tokenSplit), 0)).toBe(totals.tokens);
+    }
+    // Guard the guard: a corpus of input tokens alone would prove one column.
+    expect(perModel.some((row) => row.tokenSplit.cacheRead > 0)).toBe(true);
+    expect(perModel.some((row) => row.tokenSplit.output > 0)).toBe(true);
+  });
+
   it('equals a re-derivation of the whole summary from the ledger itself', () => {
     // THE cutover assertion. `getCostSummary` reads `token_usage_rollup`; this
     // reads `token_usage`. If a trigger ever misses an insert, mis-resolves a
@@ -1043,12 +1104,16 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: 1234,
       costUsd: 0,
       unpricedTokens: 0,
+      tokenSplit: { input: 1234, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
     expect(summary.perModel).toContainEqual({
       model: 'model-nobody-priced',
       tokens: 700,
       costUsd: 0,
       unpricedTokens: 700,
+      tokenSplit: { input: 700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
     expect(summary).toEqual(ledgerOracle(temp.db));
   });
@@ -1070,6 +1135,8 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: undated,
       costUsd: 0,
       unpricedTokens: undated,
+      tokenSplit: { input: undated, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
     expect(summary.perDay.slice(0, -1).map((entry) => entry.day)).not.toContain('unknown');
     // The real days ahead of it are most-recent first.
@@ -1516,6 +1583,8 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: 5700,
       costUsd: 0,
       unpricedTokens: 700,
+      tokenSplit: { input: 5700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
     // The pre-epoch row is alone on its day, so the distinction is visible
     // there too rather than only in an aggregate that mixes it with others.
@@ -1524,6 +1593,8 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: 700,
       costUsd: 0,
       unpricedTokens: 700,
+      tokenSplit: { input: 700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
     // ...and the rollup stores the two rows under different rate pointers: the
     // seeded epoch, and the empty string that means "no rate was in force".
@@ -1568,6 +1639,8 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: 500_000,
       costUsd: 2,
       unpricedTokens: 0,
+      tokenSplit: { input: 0, output: 500_000, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: null,
     });
     expect(summary).toEqual(ledgerOracle(temp.db));
     expect(await servedSummary(temp.db)).toEqual(summary);
@@ -2286,7 +2359,20 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       // The bill: 1.5 Mtok at $2 + 2 Mtok at $8 = $19, on ONE day line.
       const summary = getCostSummary(temp.db, TOP_N);
       expect(summary.perDay).toEqual([
-        { day: '2026-06-01', tokens: 3_500_000, costUsd: 19, unpricedTokens: 0 },
+        {
+          day: '2026-06-01',
+          tokens: 3_500_000,
+          costUsd: 19,
+          unpricedTokens: 0,
+          tokenSplit: {
+            input: 3_500_000,
+            output: 0,
+            cacheRead: 0,
+            cacheWrite5m: 0,
+            cacheWrite1h: 0,
+          },
+          cacheHitRatio: 0,
+        },
       ]);
       expect(summary.totals).toEqual({ tokens: 3_500_000, costUsd: 19, unpricedTokens: 0 });
       expect(summary).toEqual(ledgerOracle(temp.db));

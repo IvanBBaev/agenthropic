@@ -46,6 +46,7 @@ import {
   OVERSIZE_PARTIAL,
   projectCost,
   sessionCost,
+  tokenSplit,
 } from './fixtures';
 
 /** The lines of a CSV document, without the CRLF that ends each. */
@@ -283,9 +284,9 @@ describe('per project CSV', () => {
     expect(file.sliceOf).toBeNull();
     expect(lines(file.content)).toEqual([
       PROJECT_COLUMNS.join(','),
-      'myproject,true,2,1000,3,0',
-      "'-Users-x-other,true,1,1000,1,0",
-      ',false,1,1000,0.5,10',
+      'myproject,true,2,1000,3,0,1000,0,0,0,0,0',
+      "'-Users-x-other,true,1,1000,1,0,1000,0,0,0,0,0",
+      ',false,1,1000,0.5,10,1000,0,0,0,0,0',
     ]);
     expect(csvLabel('per-project', file)).toBe('Download per-project CSV');
   });
@@ -339,21 +340,42 @@ describe('per day CSV', () => {
     expect(file.fileName).toBe('agenthropic-cost-per-day-all-time.csv');
     expect(lines(file.content)).toEqual([
       DAY_COLUMNS.join(','),
-      '2026-12-22,utc-day,100,0.5,0',
-      ',undated,20,0.01,5',
-      '2026-8-5,unreadable,1,0.0000001,0',
-      "'=bad,unreadable,1,unreadable,0",
+      '2026-12-22,utc-day,100,0.5,0,100,0,0,0,0,0',
+      ',undated,20,0.01,5,20,0,0,0,0,0',
+      '2026-8-5,unreadable,1,0.0000001,0,1,0,0,0,0,0',
+      "'=bad,unreadable,1,unreadable,0,1,0,0,0,0,0",
     ]);
   });
 });
 
 describe('per model CSV', () => {
-  it('writes each model with its tokens, dollars and unpriced tokens', () => {
+  it('writes each model with its tokens, dollars, split and cache-hit ratio', () => {
     const file = perModelCsv(
       costSummary({
         scope: costScope({ from: '2026-12-22', to: '2026-12-22' }),
         perModel: [
-          { model: 'claude-opus-4-1', tokens: 5000, costUsd: 2.5, unpricedTokens: 0 },
+          {
+            model: 'claude-opus-4-1',
+            tokens: 5000,
+            costUsd: 2.5,
+            unpricedTokens: 0,
+            tokenSplit: tokenSplit({
+              input: 500,
+              output: 1000,
+              cacheRead: 2625,
+              cacheWrite5m: 75,
+              cacheWrite1h: 800,
+            }),
+            cacheHitRatio: 0.65625,
+          },
+          {
+            model: 'claude-haiku-4',
+            tokens: 7,
+            costUsd: 1,
+            unpricedTokens: 0,
+            tokenSplit: tokenSplit({ output: 7 }),
+            cacheHitRatio: null,
+          },
           { model: '', tokens: 10, costUsd: 0, unpricedTokens: 10 },
         ],
       }),
@@ -361,8 +383,10 @@ describe('per model CSV', () => {
     expect(file.fileName).toBe('agenthropic-cost-per-model-2026-12-22.csv');
     expect(lines(file.content)).toEqual([
       MODEL_COLUMNS.join(','),
-      'claude-opus-4-1,5000,2.5,0',
-      ',10,0,10',
+      'claude-opus-4-1,5000,2.5,0,500,1000,75,800,2625,0.65625',
+      // No prompt tokens: the ratio is an empty cell, not a zero.
+      'claude-haiku-4,7,1,0,0,7,0,0,0,',
+      ',10,0,10,10,0,0,0,0,0',
     ]);
   });
 });

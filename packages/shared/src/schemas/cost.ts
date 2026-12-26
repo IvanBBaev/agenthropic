@@ -19,6 +19,40 @@ export const CostTotalsSchema = Type.Object(
 
 export type CostTotalsDto = Static<typeof CostTotalsSchema>;
 
+/** The five priced token buckets of one usage aggregate (camelCase mirror of `TokenBucket`). */
+export const TokenBucketsSchema = Type.Object(
+  {
+    input: Type.Integer({ minimum: 0 }),
+    output: Type.Integer({ minimum: 0 }),
+    cacheRead: Type.Integer({ minimum: 0 }),
+    cacheWrite5m: Type.Integer({ minimum: 0 }),
+    cacheWrite1h: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+export type TokenBucketsDto = Static<typeof TokenBucketsSchema>;
+
+/**
+ * What a group's `tokens` are made of. Spread into every row of the cost
+ * summary that serves the split (`perModel`, `perDay`, `perProject`).
+ */
+const TokenSplitFields = {
+  /** The group's tokens by bucket. The five always add up to `tokens`. */
+  tokenSplit: TokenBucketsSchema,
+  /**
+   * The cache-hit ratio: the share of the prompt tokens that was read from the
+   * prompt cache.
+   *
+   *     cacheRead / (input + cacheWrite5m + cacheWrite1h + cacheRead)
+   *
+   * Output tokens are in neither part, because a cache cannot serve them. Null
+   * when the group holds no prompt tokens: there is no ratio then, and 0 would
+   * claim that a prompt was sent and missed the cache.
+   */
+  cacheHitRatio: nullable(Type.Number({ minimum: 0, maximum: 1 })),
+};
+
 export const ModelCostSchema = Type.Object(
   {
     model: Type.String(),
@@ -31,6 +65,20 @@ export const ModelCostSchema = Type.Object(
 
 export type ModelCostDto = Static<typeof ModelCostSchema>;
 
+/** One model's usage inside the scope of the cost summary - see `perModel`. */
+export const ModelUsageCostSchema = Type.Object(
+  {
+    model: Type.String(),
+    tokens: Type.Integer({ minimum: 0 }),
+    costUsd: Type.Number({ minimum: 0 }),
+    unpricedTokens: Type.Integer({ minimum: 0 }),
+    ...TokenSplitFields,
+  },
+  { additionalProperties: false },
+);
+
+export type ModelUsageCostDto = Static<typeof ModelUsageCostSchema>;
+
 export const DailyCostSchema = Type.Object(
   {
     /**
@@ -42,6 +90,7 @@ export const DailyCostSchema = Type.Object(
     tokens: Type.Integer({ minimum: 0 }),
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
+    ...TokenSplitFields,
   },
   { additionalProperties: false },
 );
@@ -179,6 +228,7 @@ export const ProjectCostSchema = Type.Object(
     tokens: Type.Integer({ minimum: 0 }),
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
+    ...TokenSplitFields,
   },
   { additionalProperties: false },
 );
@@ -261,12 +311,15 @@ export type BranchBreakdownDto = Static<typeof BranchBreakdownSchema>;
  * every figure is what it was before the amendment.
  *
  * Amended again 2026-12-19: `branches` reports the same scope by git branch.
+ *
+ * Amended 2026-12-26: every row of `perModel`, `perDay` and `perProject` carries
+ * the split of its `tokens` and the cache-hit ratio. No earlier field changed.
  */
 export const CostSummaryResponseSchema = Type.Object(
   {
     scope: CostScopeSchema,
     totals: CostTotalsSchema,
-    perModel: Type.Array(ModelCostSchema),
+    perModel: Type.Array(ModelUsageCostSchema),
     perDay: Type.Array(DailyCostSchema),
     /**
      * Usage by project inside the day window, costliest first - and
@@ -333,20 +386,6 @@ export const CostSummaryResponseSchema = Type.Object(
 );
 
 export type CostSummaryDto = Static<typeof CostSummaryResponseSchema>;
-
-/** The five priced token buckets of one usage aggregate (camelCase mirror of `TokenBucket`). */
-export const TokenBucketsSchema = Type.Object(
-  {
-    input: Type.Integer({ minimum: 0 }),
-    output: Type.Integer({ minimum: 0 }),
-    cacheRead: Type.Integer({ minimum: 0 }),
-    cacheWrite5m: Type.Integer({ minimum: 0 }),
-    cacheWrite1h: Type.Integer({ minimum: 0 }),
-  },
-  { additionalProperties: false },
-);
-
-export type TokenBucketsDto = Static<typeof TokenBucketsSchema>;
 
 /** One `compact_boundary` context reset (WP-C4). `agentId` null = the main transcript. */
 export const CompactionBoundarySchema = Type.Object(

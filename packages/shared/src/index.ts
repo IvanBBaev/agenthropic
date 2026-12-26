@@ -136,6 +136,7 @@ export type {
 export {
   CostTotalsSchema,
   ModelCostSchema,
+  ModelUsageCostSchema,
   DailyCostSchema,
   SessionCostSchema,
   SessionPartialSchema,
@@ -174,6 +175,7 @@ export {
 export type {
   CostTotalsDto,
   ModelCostDto,
+  ModelUsageCostDto,
   DailyCostDto,
   SessionCostDto,
   SessionPartialDto,

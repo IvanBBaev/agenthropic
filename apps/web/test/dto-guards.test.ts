@@ -65,6 +65,7 @@ import {
   sessionToolsWith,
   filledLeakage,
   delegationLeakage,
+  tokenSplit,
   topAgents,
 } from './fixtures';
 
@@ -413,6 +414,31 @@ describe('isCostSummary', () => {
     expect(
       isCostSummary(body({ ...summary, totals: { ...summary.totals, costUsd: Number.NaN } })),
     ).toBe(true);
+  });
+
+  it.each([
+    ['perModel', { model: 'claude-opus-5' }],
+    ['perDay', { day: '2026-09-03' }],
+    ['perProject', { projectSlug: null, sessions: 1 }],
+  ] as const)('refuses a `%s` row without a whole token split or a ratio', (key, identity) => {
+    const row = {
+      ...identity,
+      tokens: 1,
+      costUsd: 1,
+      unpricedTokens: 0,
+      tokenSplit: tokenSplit({ input: 1 }),
+      cacheHitRatio: 0,
+    };
+    const check = (changed: unknown) => isCostSummary(body({ ...costSummary(), [key]: [changed] }));
+    expect(check(row)).toBe(true);
+    // null is "not available", an answer; an absent ratio is an older server.
+    expect(check({ ...row, cacheHitRatio: null })).toBe(true);
+    expect(check(omit(row, 'cacheHitRatio'))).toBe(false);
+    expect(check({ ...row, cacheHitRatio: '0.5' })).toBe(false);
+    expect(check(omit(row, 'tokenSplit'))).toBe(false);
+    for (const bucket of Object.keys(row.tokenSplit) as (keyof typeof row.tokenSplit)[]) {
+      expect(check({ ...row, tokenSplit: omit(row.tokenSplit, bucket) }), bucket).toBe(false);
+    }
   });
 
   it.each(['perModel', 'perDay', 'topSessions'] as const)('refuses a missing `%s` array', (key) => {

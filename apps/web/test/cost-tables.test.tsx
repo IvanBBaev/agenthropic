@@ -28,6 +28,7 @@ import {
   projectCost,
   rowBudget,
   sessionCost,
+  tokenSplit,
   topAgents,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
@@ -161,6 +162,8 @@ function sortBy(name: string, header: string): HTMLElement {
   return within(table(name)).getByRole('columnheader', { name: header });
 }
 
+const SPLIT_HEADERS = ['Input', 'Output', 'Cache write', 'Cache read', 'Cache hit'];
+
 describe('sortRows', () => {
   const sorted = (values: SortValue[], direction: 'ascending' | 'descending') =>
     sortRows(values, (value) => value, direction);
@@ -212,10 +215,10 @@ describe('sorting a cost table', () => {
   });
 
   it.each([
-    ['cost per model', ['Model', 'Tokens', 'Cost', 'Unpriced']],
-    ['cost per project', ['Project', 'Sessions', 'Tokens', 'Cost', 'Unpriced']],
+    ['cost per model', ['Model', 'Tokens', 'Cost', 'Unpriced', ...SPLIT_HEADERS]],
+    ['cost per project', ['Project', 'Sessions', 'Tokens', 'Cost', 'Unpriced', ...SPLIT_HEADERS]],
     ['cost per branch', ['Project', 'Branch', 'Sessions', 'Tokens', 'Cost', 'Unpriced']],
-    ['cost per day', ['Day', 'Tokens', 'Cost', 'Unpriced']],
+    ['cost per day', ['Day', 'Tokens', 'Cost', 'Unpriced', ...SPLIT_HEADERS]],
     ['top agents by token burn', ['Agent', 'Models', 'Session', 'Tokens', 'Cost', 'Unpriced']],
     ['top sessions by cost', ['Session', 'Project', 'Tokens', 'Cost', 'Unpriced']],
   ])('sorts every data column of "%s", losing no row', async (name, headers) => {
@@ -259,6 +262,82 @@ describe('sorting a cost table', () => {
     await waitFor(() => expect(branches.textContent).toContain('costliest first'));
     sortBy('cost per branch', 'Tokens');
     expect(branches.textContent).not.toContain('costliest first');
+  });
+});
+
+describe('the token split', () => {
+  const SPLITS = [
+    {
+      tokens: 100,
+      costUsd: 3,
+      unpricedTokens: 0,
+      tokenSplit: tokenSplit({
+        input: 10,
+        output: 20,
+        cacheRead: 60,
+        cacheWrite5m: 3,
+        cacheWrite1h: 7,
+      }),
+      cacheHitRatio: 0.75,
+    },
+    {
+      tokens: 5,
+      costUsd: 2,
+      unpricedTokens: 0,
+      tokenSplit: tokenSplit({ output: 5 }),
+      cacheHitRatio: null,
+    },
+    {
+      tokens: 40,
+      costUsd: 1,
+      unpricedTokens: 0,
+      tokenSplit: tokenSplit({ input: 40 }),
+      cacheHitRatio: 0,
+    },
+  ];
+
+  it.each(['cost per model', 'cost per project', 'cost per day'])(
+    'shows and sorts the buckets and the ratio of "%s"',
+    async (name) => {
+      await ready();
+      summaryArm = () =>
+        jsonResponse(
+          200,
+          costSummary({
+            topSessions: SESSIONS.slice(0, 10),
+            perModel: SPLITS.map((row, index) => ({ model: `m${index}`, ...row })),
+            perDay: SPLITS.map((row, index) => ({ day: `2026-12-1${index}`, ...row })),
+            perProject: SPLITS.map((row, index) =>
+              projectCost({ projectSlug: `p${index}`, ...row }),
+            ),
+          }),
+        );
+      fireEvent.click(screen.getByRole('button', { name: 'Show 10 of 60 sessions' }));
+      await waitFor(() => expect(column(name, 'Tokens')).toEqual(['100', '5', '40']));
+
+      expect(column(name, 'Input')).toEqual(['10', '0', '40']);
+      expect(column(name, 'Output')).toEqual(['20', '5', '0']);
+      // The two cache-write buckets share this column.
+      expect(column(name, 'Cache write')).toEqual(['10', '0', '0']);
+      expect(column(name, 'Cache read')).toEqual(['60', '0', '0']);
+      // No prompt tokens is "not available"; a prompt with no cache read is 0%.
+      expect(column(name, 'Cache hit')).toEqual(['75.0%', 'not available', '0%']);
+
+      sortBy(name, 'Input');
+      expect(column(name, 'Input')).toEqual(['40', '10', '0']);
+      // A row with no ratio stays last in both directions.
+      sortBy(name, 'Cache hit');
+      expect(column(name, 'Cache hit')).toEqual(['75.0%', '0%', 'not available']);
+      sortBy(name, 'Cache hit');
+      expect(column(name, 'Cache hit')).toEqual(['0%', '75.0%', 'not available']);
+    },
+  );
+
+  it('states the formula of the ratio once', async () => {
+    await ready();
+    expect(
+      screen.getAllByText(/Cache hit = cache read \/ \(input \+ cache write \+ cache read\)/),
+    ).toHaveLength(1);
   });
 });
 

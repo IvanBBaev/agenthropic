@@ -54,8 +54,8 @@
  * month cannot be detected from the rows either; that assumption is the same
  * one every other total on the page rests on.
  */
-import type { CostScopeDto, DailyCostDto } from '../dto';
-import { isReadableDay, isRowReadable, type WindowTotals } from './cost-windows';
+import type { CostScopeDto } from '../dto';
+import { isReadableDay, isRowReadable, type DayTotals, type WindowTotals } from './cost-windows';
 
 const DAY_MS = 86_400_000;
 
@@ -165,7 +165,7 @@ function utcDay(ms: number): string {
  * nothing to any sum and is counted instead: per row, because one row is one
  * day of the month that is missing from every figure on the tile.
  */
-function add(totals: WindowTotals, row: DailyCostDto): WindowTotals {
+function add(totals: WindowTotals, row: DayTotals): WindowTotals {
   if (!isRowReadable(row)) {
     return { ...totals, rows: totals.rows + 1, unreadableRows: totals.unreadableRows + 1 };
   }
@@ -184,7 +184,7 @@ function minDay(a: string, b: string): string {
 }
 
 export function computeMonthRunRate(
-  perDay: readonly DailyCostDto[],
+  perDay: readonly DayTotals[],
   scope: Pick<CostScopeDto, 'from' | 'to'>,
   nowMs: number,
   observedAtMs: number,

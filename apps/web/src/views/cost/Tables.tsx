@@ -22,6 +22,7 @@ import { CsvExportControl } from './ExportControls';
 import { isScoped, totalPhrase } from './scope';
 import { COST_ROWS_CAP, COST_TOP_N, plural, UnpricedCell, USD_EPSILON } from './shared';
 import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
+import { SPLIT_COLUMNS, SplitCells, SplitHeaders, SplitNote } from './token-split';
 
 type ModelCostDto = CostSummaryDto['perModel'][number];
 type DayCostDto = CostSummaryDto['perDay'][number];
@@ -164,6 +165,7 @@ const MODEL_COLUMNS = {
   tokens: (row: ModelCostDto) => row.tokens,
   cost: (row: ModelCostDto) => row.costUsd,
   unpriced: (row: ModelCostDto) => row.unpricedTokens,
+  ...SPLIT_COLUMNS,
 };
 
 /** The "Per model" section. */
@@ -185,38 +187,45 @@ export function PerModelTable({
             : 'No per-model usage recorded yet.'}
         </p>
       ) : (
-        <table
-          className="data-table"
-          aria-label="cost per model"
-          aria-describedby={costHonestyDescribedBy}
-        >
-          <thead>
-            <tr>
-              <SortableTh sort={sort} column="model">
-                Model
-              </SortableTh>
-              <SortableTh sort={sort} column="tokens" numeric>
-                Tokens
-              </SortableTh>
-              <SortableTh sort={sort} column="cost" numeric>
-                Cost
-              </SortableTh>
-              <SortableTh sort={sort} column="unpriced" numeric>
-                Unpriced
-              </SortableTh>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((model) => (
-              <tr key={model.model}>
-                <ModelCell model={model.model} />
-                <td className="num">{formatTokens(model.tokens)}</td>
-                <UsdCell costUsd={model.costUsd} />
-                <UnpricedCell tokens={model.unpricedTokens} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <SplitNote />
+          <div className="table-scroll">
+            <table
+              className="data-table"
+              aria-label="cost per model"
+              aria-describedby={costHonestyDescribedBy}
+            >
+              <thead>
+                <tr>
+                  <SortableTh sort={sort} column="model">
+                    Model
+                  </SortableTh>
+                  <SortableTh sort={sort} column="tokens" numeric>
+                    Tokens
+                  </SortableTh>
+                  <SortableTh sort={sort} column="cost" numeric>
+                    Cost
+                  </SortableTh>
+                  <SortableTh sort={sort} column="unpriced" numeric>
+                    Unpriced
+                  </SortableTh>
+                  <SplitHeaders sort={sort} />
+                </tr>
+              </thead>
+              <tbody>
+                {sorted.map((model) => (
+                  <tr key={model.model}>
+                    <ModelCell model={model.model} />
+                    <td className="num">{formatTokens(model.tokens)}</td>
+                    <UsdCell costUsd={model.costUsd} />
+                    <UnpricedCell tokens={model.unpricedTokens} />
+                    <SplitCells row={model} />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
       {summary.perModel.length > 0 && (
         <CsvExportControl table="per-model" file={perModelCsv(summary)} testId="export-per-model" />
@@ -232,6 +241,7 @@ const DAY_COLUMNS = {
   tokens: (row: DayCostDto) => row.tokens,
   cost: (row: DayCostDto) => row.costUsd,
   unpriced: (row: DayCostDto) => row.unpricedTokens,
+  ...SPLIT_COLUMNS,
 };
 
 /** The "Per day" section, with its notice for days no bar can express. */
@@ -287,59 +297,63 @@ export function PerDayTable({
             : 'No daily usage recorded yet.'}
         </p>
       ) : (
-        <table
-          className="data-table"
-          aria-label="cost per day"
-          aria-describedby={costHonestyDescribedBy}
-        >
-          <thead>
-            <tr>
-              <SortableTh sort={sort} column="day">
-                Day
-              </SortableTh>
-              <SortableTh sort={sort} column="tokens" numeric>
-                Tokens
-              </SortableTh>
-              <SortableTh sort={sort} column="cost" numeric>
-                Cost
-              </SortableTh>
-              <SortableTh sort={sort} column="unpriced" numeric>
-                Unpriced
-              </SortableTh>
-              <th aria-hidden="true"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((day) => {
-              const barWidth = dailyBarWidth(day.costUsd, maxDailyCost);
-              return (
-                // `key` stays the served day. Duplicate days would make a
-                // duplicate key, but `perDay` is built server-side by
-                // accumulating into a `Map` keyed by day (api/queries.ts) and
-                // emitted with one entry per key, so two rows cannot carry the
-                // same day. Keying by index instead would trade a condition
-                // the producer rules out for one that reorders badly on every
-                // refetch.
-                <tr key={day.day}>
-                  <DayCell
-                    day={day.day}
-                    onPick={from === day.day && to === day.day ? undefined : onPickDay}
-                  />
-                  <td className="num">{formatTokens(day.tokens)}</td>
-                  <UsdCell costUsd={day.costUsd} />
-                  <UnpricedCell tokens={day.unpricedTokens} />
-                  <td className="bar-cell" aria-hidden="true">
-                    {barWidth === null ? (
-                      <span className="status-error">✕</span>
-                    ) : (
-                      <span className="bar-fill" style={{ width: barWidth }} />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table
+            className="data-table"
+            aria-label="cost per day"
+            aria-describedby={costHonestyDescribedBy}
+          >
+            <thead>
+              <tr>
+                <SortableTh sort={sort} column="day">
+                  Day
+                </SortableTh>
+                <SortableTh sort={sort} column="tokens" numeric>
+                  Tokens
+                </SortableTh>
+                <SortableTh sort={sort} column="cost" numeric>
+                  Cost
+                </SortableTh>
+                <SortableTh sort={sort} column="unpriced" numeric>
+                  Unpriced
+                </SortableTh>
+                <SplitHeaders sort={sort} />
+                <th aria-hidden="true"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map((day) => {
+                const barWidth = dailyBarWidth(day.costUsd, maxDailyCost);
+                return (
+                  // `key` stays the served day. Duplicate days would make a
+                  // duplicate key, but `perDay` is built server-side by
+                  // accumulating into a `Map` keyed by day (api/queries.ts) and
+                  // emitted with one entry per key, so two rows cannot carry the
+                  // same day. Keying by index instead would trade a condition
+                  // the producer rules out for one that reorders badly on every
+                  // refetch.
+                  <tr key={day.day}>
+                    <DayCell
+                      day={day.day}
+                      onPick={from === day.day && to === day.day ? undefined : onPickDay}
+                    />
+                    <td className="num">{formatTokens(day.tokens)}</td>
+                    <UsdCell costUsd={day.costUsd} />
+                    <UnpricedCell tokens={day.unpricedTokens} />
+                    <SplitCells row={day} />
+                    <td className="bar-cell" aria-hidden="true">
+                      {barWidth === null ? (
+                        <span className="status-error">✕</span>
+                      ) : (
+                        <span className="bar-fill" style={{ width: barWidth }} />
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
       {summary.perDay.length > 0 && (
         <CsvExportControl table="per-day" file={perDayCsv(summary)} testId="export-per-day" />

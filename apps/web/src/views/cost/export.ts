@@ -42,6 +42,11 @@
  *    `unpriced_tokens` sits beside every `cost_usd`, as on the page: the
  *    dollars do not include those tokens.
  *
+ *  - **The token split follows the figures it splits**, at the end of the
+ *    per-model, per-day and per-project files. The two cache-write buckets are
+ *    two columns, and `cache_hit_ratio` is the served fraction (0 to 1), empty
+ *    where the page says "not available".
+ *
  *  - **Formula injection is guarded.** Session titles, branch names, model
  *    names and project slugs are free text read off transcripts, and a
  *    spreadsheet runs a cell that starts with `=`, `+`, `-` or `@` (or a tab
@@ -80,7 +85,7 @@ import type {
   CostScopeDto,
   CostSummaryDto,
   DailyCostDto,
-  ModelCostDto,
+  ModelUsageCostDto,
   ProjectCostDto,
   SessionCostDto,
 } from '../../dto';
@@ -253,6 +258,30 @@ export function topSessionsCsv(summary: CostSummaryDto): CsvExport {
   );
 }
 
+/** The last columns of the per-model, per-day and per-project files. */
+const SPLIT_COLUMNS = [
+  'input_tokens',
+  'output_tokens',
+  'cache_write_5m_tokens',
+  'cache_write_1h_tokens',
+  'cache_read_tokens',
+  'cache_hit_ratio',
+] as const;
+
+function splitCells({
+  tokenSplit,
+  cacheHitRatio,
+}: Pick<ModelUsageCostDto, 'tokenSplit' | 'cacheHitRatio'>): CsvValue[] {
+  return [
+    tokenSplit.input,
+    tokenSplit.output,
+    tokenSplit.cacheWrite5m,
+    tokenSplit.cacheWrite1h,
+    tokenSplit.cacheRead,
+    cacheHitRatio,
+  ];
+}
+
 export const PROJECT_COLUMNS = [
   'project_slug',
   'project_recorded',
@@ -260,6 +289,7 @@ export const PROJECT_COLUMNS = [
   'tokens',
   'cost_usd',
   'unpriced_tokens',
+  ...SPLIT_COLUMNS,
 ] as const;
 
 function projectRow(row: ProjectCostDto): CsvValue[] {
@@ -270,6 +300,7 @@ function projectRow(row: ProjectCostDto): CsvValue[] {
     row.tokens,
     row.costUsd,
     row.unpricedTokens,
+    ...splitCells(row),
   ];
 }
 
@@ -324,7 +355,14 @@ export function perBranchCsv(summary: CostSummaryDto): CsvExport | null {
   return summary.branches === null ? null : branchesCsv(summary.scope, summary.branches);
 }
 
-export const DAY_COLUMNS = ['day', 'day_kind', 'tokens', 'cost_usd', 'unpriced_tokens'] as const;
+export const DAY_COLUMNS = [
+  'day',
+  'day_kind',
+  'tokens',
+  'cost_usd',
+  'unpriced_tokens',
+  ...SPLIT_COLUMNS,
+] as const;
 
 /** The server's day for usage with no timestamp - see `DailyCostSchema`. */
 const UNDATED_DAY = 'unknown';
@@ -332,7 +370,14 @@ const UNDATED_DAY = 'unknown';
 function dayRow(row: DailyCostDto): CsvValue[] {
   const kind =
     row.day === UNDATED_DAY ? 'undated' : isReadableDay(row.day) ? 'utc-day' : 'unreadable';
-  return [kind === 'undated' ? null : row.day, kind, row.tokens, row.costUsd, row.unpricedTokens];
+  return [
+    kind === 'undated' ? null : row.day,
+    kind,
+    row.tokens,
+    row.costUsd,
+    row.unpricedTokens,
+    ...splitCells(row),
+  ];
 }
 
 /** The "Per day" table: UTC calendar days, plus the undated row when there is one. */
@@ -346,10 +391,16 @@ export function perDayCsv(summary: CostSummaryDto): CsvExport {
   );
 }
 
-export const MODEL_COLUMNS = ['model', 'tokens', 'cost_usd', 'unpriced_tokens'] as const;
+export const MODEL_COLUMNS = [
+  'model',
+  'tokens',
+  'cost_usd',
+  'unpriced_tokens',
+  ...SPLIT_COLUMNS,
+] as const;
 
-function modelRow(row: ModelCostDto): CsvValue[] {
-  return [row.model, row.tokens, row.costUsd, row.unpricedTokens];
+function modelRow(row: ModelUsageCostDto): CsvValue[] {
+  return [row.model, row.tokens, row.costUsd, row.unpricedTokens, ...splitCells(row)];
 }
 
 /** The "Per model" table. */

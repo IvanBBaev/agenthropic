@@ -45,6 +45,7 @@ export type {
   HealthDto,
   IngestFailedEvent,
   ModelCostDto,
+  ModelUsageCostDto,
   ModelCostReconciliationDto,
   OpenToolCallDto,
   OrchestrationEdgeDto,
@@ -72,5 +73,6 @@ export type {
   ThroughputPeakDto,
   ThroughputTokensDto,
   SessionToolsDto,
+  TokenBucketsDto,
   ToolCallCountsDto,
 } from '../../../packages/shared/src/index';

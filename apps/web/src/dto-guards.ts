@@ -484,9 +484,32 @@ function isTopSession(row: Record<string, unknown>): boolean {
   return hasCostRowNumbers(row) && hasHonesty(row);
 }
 
-/** A `perProject` row prints a session count beside its three figures. */
+const TOKEN_SPLIT_NUMBERS = [
+  'input',
+  'output',
+  'cacheRead',
+  'cacheWrite5m',
+  'cacheWrite1h',
+] as const;
+
+/**
+ * A per-model, per-day or per-project row: its three figures, the split of its
+ * tokens and the cache-hit ratio. A null ratio is an answer ("not available");
+ * an absent one is a server older than the columns, and is refused.
+ */
+function isSplitCostRow(row: Record<string, unknown>): boolean {
+  const split = recordAt(row, 'tokenSplit');
+  return (
+    hasCostRowNumbers(row) &&
+    split !== null &&
+    hasNumbers(split, TOKEN_SPLIT_NUMBERS) &&
+    isNumberOrNull(row['cacheHitRatio'])
+  );
+}
+
+/** A `perProject` row prints a session count beside the figures of a split row. */
 function isProjectCost(row: Record<string, unknown>): boolean {
-  return hasCostRowNumbers(row) && hasNumbers(row, ['sessions']);
+  return isSplitCostRow(row) && hasNumbers(row, ['sessions']);
 }
 
 /**
@@ -561,8 +584,8 @@ export function isCostSummary(body: Record<string, unknown>): boolean {
   return (
     totals !== null &&
     hasCostRowNumbers(totals) &&
-    isArrayOfRecords(body['perModel'], hasCostRowNumbers) &&
-    isArrayOfRecords(body['perDay'], hasCostRowNumbers) &&
+    isArrayOfRecords(body['perModel'], isSplitCostRow) &&
+    isArrayOfRecords(body['perDay'], isSplitCostRow) &&
     // 2026-12-19: the scope the figures were computed in, and the per-project
     // rows the scope form lists - a server older than the pair is refused
     // whole rather than captioned "all time" by default.

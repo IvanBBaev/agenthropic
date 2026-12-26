@@ -17,6 +17,8 @@ import {
   MAX_DAG_NODE_LIMIT,
   MAX_PAGE_LIMIT,
   OrchestrationEdgeDtoSchema,
+  DailyCostSchema,
+  ModelUsageCostSchema,
   ProjectCostSchema,
   BranchCostSchema,
   BranchBreakdownSchema,
@@ -424,18 +426,39 @@ const NO_BRANCHES = {
   withoutBranch: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
 };
 
+/** The token split of a per-model, per-day or per-project row, all input. */
+const allInput = (tokens: number) => ({
+  tokenSplit: { input: tokens, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+  cacheHitRatio: 0,
+});
+
 describe('cost and DAG schemas', () => {
   it('accepts a full cost summary', () => {
     const summary = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 5000, costUsd: 0.07, unpricedTokens: 100 },
-      perModel: [{ model: 'claude-fable-5', tokens: 5000, costUsd: 0.07, unpricedTokens: 100 }],
+      perModel: [
+        {
+          model: 'claude-fable-5',
+          tokens: 5000,
+          costUsd: 0.07,
+          unpricedTokens: 100,
+          ...allInput(5000),
+        },
+      ],
       perDay: [
-        { day: '2026-07-11', tokens: 4000, costUsd: 0.06, unpricedTokens: 0 },
-        { day: 'unknown', tokens: 1000, costUsd: 0.01, unpricedTokens: 100 },
+        { day: '2026-07-11', tokens: 4000, costUsd: 0.06, unpricedTokens: 0, ...allInput(4000) },
+        { day: 'unknown', tokens: 1000, costUsd: 0.01, unpricedTokens: 100, ...allInput(1000) },
       ],
       perProject: [
-        { projectSlug: 'proj-a', sessions: 1, tokens: 5000, costUsd: 0.07, unpricedTokens: 100 },
+        {
+          projectSlug: 'proj-a',
+          sessions: 1,
+          tokens: 5000,
+          costUsd: 0.07,
+          unpricedTokens: 100,
+          ...allInput(5000),
+        },
       ],
       topSessions: [
         {
@@ -534,7 +557,14 @@ describe('cost and DAG schemas', () => {
       Value.Check(CostSummaryResponseSchema, {
         ...whole,
         perProject: [
-          { projectSlug: 'proj-a', sessions: 1, tokens: 0, costUsd: -0.01, unpricedTokens: 0 },
+          {
+            projectSlug: 'proj-a',
+            sessions: 1,
+            tokens: 0,
+            costUsd: -0.01,
+            unpricedTokens: 0,
+            ...allInput(0),
+          },
         ],
       }),
     ).toBe(false);
@@ -592,7 +622,14 @@ describe('cost and DAG schemas', () => {
   });
 
   it('accepts a per-project row with a null slug and refuses a broken count', () => {
-    const row = { projectSlug: null, sessions: 2, tokens: 1500, costUsd: 3, unpricedTokens: 0 };
+    const row = {
+      projectSlug: null,
+      sessions: 2,
+      tokens: 1500,
+      costUsd: 3,
+      unpricedTokens: 0,
+      ...allInput(1500),
+    };
     expect(Value.Check(ProjectCostSchema, row)).toBe(true);
     expect(Value.Check(ProjectCostSchema, { ...row, projectSlug: 'proj-a' })).toBe(true);
     expect(Value.Check(ProjectCostSchema, { ...row, sessions: -1 })).toBe(false);
@@ -601,6 +638,27 @@ describe('cost and DAG schemas', () => {
     const withoutSlug: Record<string, unknown> = { ...row };
     delete withoutSlug['projectSlug'];
     expect(Value.Check(ProjectCostSchema, withoutSlug)).toBe(false);
+  });
+
+  it.each([
+    ['per-model', ModelUsageCostSchema, { model: 'claude-fable-5' }],
+    ['per-day', DailyCostSchema, { day: '2026-07-11' }],
+    ['per-project', ProjectCostSchema, { projectSlug: null, sessions: 1 }],
+  ])('requires the token split and the cache-hit ratio of a %s row', (_name, schema, identity) => {
+    const row = { ...identity, tokens: 9, costUsd: 0, unpricedTokens: 9, ...allInput(9) };
+    expect(Value.Check(schema, row)).toBe(true);
+    // null is the statement "no prompt tokens"; an absent ratio is no statement.
+    expect(Value.Check(schema, { ...row, cacheHitRatio: null })).toBe(true);
+    expect(Value.Check(schema, { ...row, cacheHitRatio: 1 })).toBe(true);
+    for (const cacheHitRatio of [-0.1, 1.1, '0.5', undefined]) {
+      expect(Value.Check(schema, { ...row, cacheHitRatio }), String(cacheHitRatio)).toBe(false);
+    }
+    expect(Value.Check(schema, { ...row, tokenSplit: undefined })).toBe(false);
+    for (const bucket of Object.keys(row.tokenSplit)) {
+      const tokenSplit: Record<string, unknown> = { ...row.tokenSplit };
+      delete tokenSplit[bucket];
+      expect(Value.Check(schema, { ...row, tokenSplit }), bucket).toBe(false);
+    }
   });
 
   it('accepts a per-branch row with either half of its identity null', () => {

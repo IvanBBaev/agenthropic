@@ -38,6 +38,7 @@ import type {
   SessionStatusCountsDto,
   SessionSummaryDto,
   SessionThroughputDto,
+  TokenBucketsDto,
   SessionToolsDto,
   SessionTreeDto,
   ThroughputAgentDto,
@@ -271,6 +272,37 @@ export function globalDag(
   };
 }
 
+/** The five buckets of a cost row, all zero unless a test says otherwise. */
+export function tokenSplit(overrides: Partial<TokenBucketsDto> = {}): TokenBucketsDto {
+  return { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, ...overrides };
+}
+
+type SplitFields = 'tokenSplit' | 'cacheHitRatio';
+type WithoutSplit<Row> = Omit<Row, SplitFields> & Partial<Pick<Row & AnySplit, SplitFields>>;
+type AnySplit = Pick<ProjectCostDto, SplitFields>;
+
+type CostSummaryOverrides = Partial<Omit<CostSummaryDto, 'perModel' | 'perDay'>> & {
+  readonly perModel?: readonly WithoutSplit<CostSummaryDto['perModel'][number]>[];
+  readonly perDay?: readonly WithoutSplit<CostSummaryDto['perDay'][number]>[];
+};
+
+/**
+ * Rows with the split a test left out filled in: every token an input token,
+ * so the split adds up and nothing came from the cache. A test that wants a
+ * value the contract refuses passes it whole and gets it back as passed.
+ */
+function withSplits<Row extends { readonly tokens: number } & Partial<AnySplit>>(
+  rows: readonly Row[],
+): (Row & AnySplit)[] {
+  // A malformed payload under test (`null`, an object) goes through untouched.
+  if (!Array.isArray(rows)) return rows as (Row & AnySplit)[];
+  return rows.map((row: Row) => ({
+    tokenSplit: tokenSplit({ input: row.tokens }),
+    cacheHitRatio: 0,
+    ...row,
+  }));
+}
+
 /**
  * `GET /api/cost/summary`.
  *
@@ -287,7 +319,11 @@ export function globalDag(
  * `sessionCount` itself. Passing `hasMore` on its own is possible too, and is
  * how the suite builds the payloads a consistent server cannot send.
  */
-export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummaryDto {
+export function costSummary({
+  perModel = [],
+  perDay = [],
+  ...overrides
+}: CostSummaryOverrides = {}): CostSummaryDto {
   const topSessions = overrides.topSessions ?? [];
   const sessionCount = overrides.sessionCount ?? topSessions.length;
   return {
@@ -295,8 +331,8 @@ export function costSummary(overrides: Partial<CostSummaryDto> = {}): CostSummar
     // caption every total in every test with a scope nobody asked for.
     scope: costScope(),
     totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
-    perModel: [],
-    perDay: [],
+    perModel: withSplits(perModel),
+    perDay: withSplits(perDay),
     perProject: [],
     // Present and empty by default: `null` is the server WITHHOLDING the
     // breakdown, a warning a test opts into by passing it.
@@ -362,6 +398,8 @@ export function projectCost(overrides: Partial<ProjectCostDto> = {}): ProjectCos
     tokens: 1000,
     costUsd: 1,
     unpricedTokens: 0,
+    tokenSplit: tokenSplit({ input: overrides.tokens ?? 1000 }),
+    cacheHitRatio: 0,
     ...overrides,
   };
 }

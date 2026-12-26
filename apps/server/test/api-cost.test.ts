@@ -79,6 +79,8 @@ describe('/api/cost/summary (WP-U4)', () => {
       tokens: 400,
       costUsd: 0,
       unpricedTokens: 400,
+      tokenSplit: { input: 400, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
     });
   });
 
@@ -95,7 +97,14 @@ describe('/api/cost/summary (WP-U4)', () => {
     expect(day11.costUsd).toBeCloseTo(20, 9);
     expect(day11.unpricedTokens).toBe(400);
     expect(day10.costUsd).toBeCloseTo(10, 9);
-    expect(unknownDay).toEqual({ day: 'unknown', tokens: 300, costUsd: 0, unpricedTokens: 300 });
+    expect(unknownDay).toEqual({
+      day: 'unknown',
+      tokens: 300,
+      costUsd: 0,
+      unpricedTokens: 300,
+      tokenSplit: { input: 300, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
+      cacheHitRatio: 0,
+    });
   });
 
   it('ranks top sessions by cost and honors the topN cap', async () => {
