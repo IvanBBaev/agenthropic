@@ -55,6 +55,7 @@ export type OperationalHealth = Pick<
   | 'dbBytes'
   | 'walBytes'
   | 'hookDeliveries'
+  | 'transcriptRetention'
 >;
 
 export interface BuildServerOptions {

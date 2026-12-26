@@ -20,7 +20,7 @@ import {
 export type FactTone = 'ok' | 'quiet' | 'warn' | 'error';
 
 export interface SystemFact {
-  readonly id: 'ingest' | 'corpus' | 'backup' | 'hooks';
+  readonly id: 'ingest' | 'corpus' | 'backup' | 'hooks' | 'retention';
   readonly label: string;
   readonly value: string;
   readonly tone: FactTone;
@@ -209,6 +209,68 @@ function hooksFact(report: HealthDto): SystemFact {
 /** The four facts of the shell strip, in reading order. */
 export function systemFacts(report: HealthDto, readAtMs: number): readonly SystemFact[] {
   return [ingestFact(report, readAtMs), corpusFact(report), backupFact(report), hooksFact(report)];
+}
+
+function daysText(days: number): string {
+  return `${String(days)} ${days === 1 ? 'day' : 'days'}`;
+}
+
+/**
+ * How long Claude Code keeps the transcripts (SYS-2). Not one of the four strip
+ * facts: it is a setting, not a sign of life, so the strip shows it only as a
+ * warning. Only a number that was read is compared with the minimum.
+ */
+export function retentionFact(report: HealthDto): SystemFact {
+  const base = { id: 'retention', label: 'transcripts' } as const;
+  const retention = report.transcriptRetention;
+  if (retention === undefined) {
+    return {
+      ...base,
+      value: NOT_REPORTED,
+      tone: 'quiet',
+      detail: 'This server does not say how long Claude Code keeps its transcripts.',
+    };
+  }
+  const { source, days } = retention;
+  const minimum = daysText(retention.recommendedMinDays);
+  if (days !== undefined) {
+    return days < retention.recommendedMinDays
+      ? {
+          ...base,
+          value: `kept only ${daysText(days)}`,
+          tone: 'warn',
+          detail: `Claude Code deletes transcripts older than ${daysText(days)}, and after that this dashboard can no longer rebuild those sessions from them. To keep them longer, raise cleanupPeriodDays in Claude Code's settings to at least ${minimum}, then restart this server.`,
+        }
+      : {
+          ...base,
+          value: `kept ${daysText(days)}`,
+          tone: 'ok',
+          detail: `Claude Code keeps transcripts for at least the recommended ${minimum}.`,
+        };
+  }
+  if (source === 'default') {
+    return {
+      ...base,
+      value: "not found, Claude Code's default applies",
+      tone: 'quiet',
+      detail: `cleanupPeriodDays is not set in Claude Code's settings, so Claude Code deletes old transcripts after its own default period. The recommended minimum is ${minimum}.`,
+    };
+  }
+  if (source === 'unreadable') {
+    return {
+      ...base,
+      value: 'setting unreadable',
+      tone: 'quiet',
+      detail:
+        "The server could not read cleanupPeriodDays from Claude Code's settings when it started. Its log says why.",
+    };
+  }
+  return {
+    ...base,
+    value: `unrecognised source (${quoteRawValue(source)})`,
+    tone: 'quiet',
+    detail: 'The server names a source this page does not know.',
+  };
 }
 
 const SKIP_REASONS: ReadonlyMap<string, string> = new Map([

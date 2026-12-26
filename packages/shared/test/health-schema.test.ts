@@ -153,6 +153,17 @@ describe('HealthSchema', () => {
     }
   });
 
+  it('accepts each transcriptRetention source and rejects a path or an unknown one', () => {
+    const check = (transcriptRetention: unknown): boolean =>
+      Value.Check(HealthSchema, { status: 'ok', schemaVersion: 40, transcriptRetention });
+    expect(check({ source: 'settings', days: 0.5, recommendedMinDays: 365 })).toBe(true);
+    expect(check({ source: 'default', recommendedMinDays: 365 })).toBe(true);
+    expect(check({ source: 'unreadable', recommendedMinDays: 365 })).toBe(true);
+    expect(check({ source: 'elsewhere', recommendedMinDays: 365 })).toBe(false);
+    expect(check({ source: 'default' })).toBe(false);
+    expect(check({ source: 'default', recommendedMinDays: 365, settingsPath: '/x' })).toBe(false);
+  });
+
   it('requires exactly status and schemaVersion, so an optional field cannot silently become required', () => {
     expect(HealthSchema.required).toEqual(['status', 'schemaVersion']);
   });

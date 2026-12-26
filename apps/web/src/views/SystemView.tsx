@@ -15,6 +15,7 @@ import {
   driftFindings,
   isNotable,
   NOT_REPORTED,
+  retentionFact,
   skipReasonText,
   systemFacts,
 } from './system/system-model';
@@ -198,7 +199,7 @@ export function SystemView() {
         {error !== null && ` The latest refresh failed, so this may be out of date: ${error}`}
       </p>
       <dl className="system-facts">
-        {systemFacts(report, readAtMs).map((fact) => (
+        {[...systemFacts(report, readAtMs), retentionFact(report)].map((fact) => (
           <div key={fact.id} className="system-fact">
             <dt>{fact.label}</dt>
             <dd data-testid={`fact-${fact.id}`}>

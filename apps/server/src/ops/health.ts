@@ -5,6 +5,10 @@
  * re-exports it; `index.ts` keeps only the wiring in `start()`.
  */
 import { statSync } from 'node:fs';
+import {
+  transcriptRetentionHealth,
+  type TranscriptRetention,
+} from '../corpus/transcript-retention';
 import type { OperationalHealth } from '../server';
 import { type TickTroubleKind } from './tick-trouble';
 import { type BackupState } from './backups';
@@ -24,6 +28,8 @@ export function operationalHealth(input: {
   } | null;
   readonly backup: BackupState | null;
   readonly hookDeliveries: NonNullable<OperationalHealth['hookDeliveries']>;
+  /** The boot reading of Claude Code's transcript cleanup; omitted, so is the field. */
+  readonly transcriptRetention?: TranscriptRetention;
   /** Request time, for `lastBackupAgeSeconds`; the wall clock when omitted. */
   readonly now?: Date;
 }): OperationalHealth {
@@ -59,6 +65,9 @@ export function operationalHealth(input: {
     result.walBytes = fileSize(`${input.dbPath}-wal`) ?? 0;
   }
   result.hookDeliveries = { ...input.hookDeliveries };
+  if (input.transcriptRetention) {
+    result.transcriptRetention = transcriptRetentionHealth(input.transcriptRetention);
+  }
   return result;
 }
 

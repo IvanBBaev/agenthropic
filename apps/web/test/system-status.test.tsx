@@ -25,6 +25,7 @@ import {
   countText,
   driftFindings,
   isNotable,
+  retentionFact,
   skipReasonText,
   systemFacts,
   type SystemFact,
@@ -72,6 +73,14 @@ function fullReport(overrides: Partial<HealthDto> = {}): HealthDto {
   };
 }
 
+function retention(source: string, days?: number): HealthDto['transcriptRetention'] {
+  return {
+    source,
+    ...(days === undefined ? {} : { days }),
+    recommendedMinDays: 365,
+  } as HealthDto['transcriptRetention'];
+}
+
 const fetchMock = vi.fn();
 
 beforeEach(() => {
@@ -90,7 +99,13 @@ describe('isHealthReport', () => {
   const accepts = (body: unknown): boolean => isHealthReport(body as Record<string, unknown>);
 
   it('accepts what the contract accepts, full and bare', () => {
-    for (const body of [fullReport(), BARE]) {
+    for (const body of [
+      fullReport(),
+      BARE,
+      { ...BARE, transcriptRetention: retention('settings', 30) },
+      { ...BARE, transcriptRetention: retention('default') },
+      { ...BARE, transcriptRetention: retention('unreadable') },
+    ]) {
       expect(Value.Check(HealthSchema, body)).toBe(true);
       expect(accepts(body)).toBe(true);
     }
@@ -130,6 +145,14 @@ describe('isHealthReport', () => {
           },
         },
       },
+    ],
+    ['a retention that is not an object', { ...BARE, transcriptRetention: 30 }],
+    ['a retention without a source', { ...BARE, transcriptRetention: { recommendedMinDays: 365 } }],
+    ['a retention without a minimum', { ...BARE, transcriptRetention: { source: 'default' } }],
+    ['a read setting without its days', { ...BARE, transcriptRetention: retention('settings') }],
+    [
+      'days that are not a number',
+      { ...BARE, transcriptRetention: { ...retention('default'), days: null } },
     ],
   ])('refuses %s', (_label, body) => {
     expect(accepts(body)).toBe(false);
@@ -215,6 +238,29 @@ describe('systemFacts', () => {
   });
 });
 
+describe('retentionFact', () => {
+  it.each([
+    [retention('settings', 364), 'kept only 364 days', 'warn'],
+    [retention('settings', 1), 'kept only 1 day', 'warn'],
+    [retention('settings', 0), 'kept only 0 days', 'warn'],
+    [retention('settings', 365), 'kept 365 days', 'ok'],
+    [retention('default'), "not found, Claude Code's default applies", 'quiet'],
+    [retention('unreadable'), 'setting unreadable', 'quiet'],
+    [retention('moon-phase'), 'unrecognised source ("moon-phase")', 'quiet'],
+    [undefined, 'not reported', 'quiet'],
+  ] as const)('%j -> %s', (transcriptRetention, value, tone) => {
+    const report = transcriptRetention === undefined ? BARE : { ...BARE, transcriptRetention };
+    expect(retentionFact(report)).toMatchObject({ id: 'retention', value, tone });
+  });
+
+  it('says what is lost and what the reader can do', () => {
+    const { detail } = retentionFact({ ...BARE, transcriptRetention: retention('settings', 30) });
+    expect(detail).toBe(
+      "Claude Code deletes transcripts older than 30 days, and after that this dashboard can no longer rebuild those sessions from them. To keep them longer, raise cleanupPeriodDays in Claude Code's settings to at least 365 days, then restart this server.",
+    );
+  });
+});
+
 describe('the system model lists', () => {
   it('keeps an unreadable count notable and names it', () => {
     expect([0, 3, -1, Number.NaN].map(isNotable)).toEqual([false, true, true, true]);
@@ -264,6 +310,26 @@ describe('SystemStatusStrip', () => {
     expect(strip.querySelectorAll('.chip-ok')).toHaveLength(4);
     expect(within(strip).getByRole('link').getAttribute('href')).toBe('#/system');
     expect(strip.textContent).not.toContain('not refreshed');
+  });
+
+  it('adds the transcript retention only when it is a warning', () => {
+    show({
+      report: fullReport({ transcriptRetention: retention('settings', 30) }),
+      readAtMs: NOW,
+      error: null,
+    });
+    expect(screen.getByTestId('system-retention').textContent).toBe(
+      'transcripts ! kept only 30 days',
+    );
+    for (const calm of [
+      retention('settings', 365),
+      retention('default'),
+      retention('unreadable'),
+    ]) {
+      cleanup();
+      show({ report: fullReport({ transcriptRetention: calm }), readAtMs: NOW, error: null });
+      expect(screen.queryByTestId('system-retention')).toBeNull();
+    }
   });
 
   it('withdraws the green when the reading could not be repeated', () => {
@@ -321,6 +387,14 @@ describe('SystemView', () => {
     expect(text).toContain('4 of 50 checked sessions');
     expect(text).toContain('totals are a lower bound.');
     expect(text).not.toContain('refresh failed');
+  });
+
+  it('always states the transcript retention', () => {
+    show({ report: fullReport({ transcriptRetention: retention('settings', 30) }) });
+    expect(screen.getByTestId('fact-retention').textContent).toContain('kept only 30 days');
+    cleanup();
+    show({ report: BARE });
+    expect(screen.getByTestId('fact-retention').textContent).toContain('not reported');
   });
 
   it('tells an absent list from an empty one', () => {

@@ -140,6 +140,27 @@ export const HealthSchema = Type.Object(
         { additionalProperties: false },
       ),
     ),
+    // SYS-2 (2026-12-26): how long Claude Code keeps the transcripts this
+    // database is rebuilt from, as read once at boot. `settings` carries the
+    // `days` found there; `default` means the setting was not found, so Claude
+    // Code's own default applies; `unreadable` means it could not be read. No
+    // number is made up for the last two. `days` has no lower bound: it is
+    // whatever the file says. The settings path stays in the boot log.
+    transcriptRetention: Type.Optional(
+      Type.Object(
+        {
+          source: Type.Union([
+            Type.Literal('settings'),
+            Type.Literal('default'),
+            Type.Literal('unreadable'),
+          ]),
+          days: Type.Optional(Type.Number()),
+          // Below this many days the server warns at boot, and so do readers.
+          recommendedMinDays: Type.Integer({ minimum: 1 }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
     // OPS-20 (2026-11-19): self-observability - how the process itself is
     // doing, read at request time. Wired together with the composition
     // root's self-metrics seam; a bare server omits all four.
@@ -189,4 +210,5 @@ export const HealthSchema = Type.Object(
 
 export type HealthDto = Static<typeof HealthSchema>;
 export type FormatDriftDto = NonNullable<HealthDto['formatDrift']>;
+export type TranscriptRetentionDto = NonNullable<HealthDto['transcriptRetention']>;
 export type VersionFormatDriftDto = Static<typeof VersionFormatDriftSchema>;

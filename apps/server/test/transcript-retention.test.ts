@@ -19,6 +19,7 @@ import {
   readTranscriptRetention,
   RECOMMENDED_CLEANUP_PERIOD_DAYS,
   reportTranscriptRetentionAtBoot,
+  transcriptRetentionHealth,
   transcriptRetentionLine,
 } from '../src/corpus/transcript-retention';
 import { createMigratedTempDb, type TempDb } from './helpers';
@@ -149,6 +150,27 @@ describe('transcriptRetentionLine', () => {
     });
     expect(unreadable.warn).toBe(true);
     expect(unreadable.line).toContain('(not valid JSON)');
+  });
+});
+
+describe('transcriptRetentionHealth', () => {
+  it('serves the source and the minimum, and days only when they were read', () => {
+    const recommendedMinDays = RECOMMENDED_CLEANUP_PERIOD_DAYS;
+    expect(
+      transcriptRetentionHealth({ source: 'settings', settingsPath: SETTINGS, days: 0 }),
+    ).toEqual({ source: 'settings', days: 0, recommendedMinDays });
+    expect(transcriptRetentionHealth({ source: 'default', settingsPath: SETTINGS })).toEqual({
+      source: 'default',
+      recommendedMinDays,
+    });
+    // Neither the path nor the error text, which can repeat it.
+    expect(
+      transcriptRetentionHealth({
+        source: 'unreadable',
+        settingsPath: SETTINGS,
+        detail: `EACCES: permission denied, open '${SETTINGS}'`,
+      }),
+    ).toEqual({ source: 'unreadable', recommendedMinDays });
   });
 });
 

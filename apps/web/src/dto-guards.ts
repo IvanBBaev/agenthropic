@@ -1119,6 +1119,17 @@ function isFormatDrift(value: unknown): boolean {
   );
 }
 
+/** A `settings` reading without its number would leave nothing to compare. */
+function isTranscriptRetention(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value['source'] === 'string' &&
+    typeof value['recommendedMinDays'] === 'number' &&
+    (typeof value['days'] === 'number' ||
+      (value['days'] === undefined && value['source'] !== 'settings'))
+  );
+}
+
 /**
  * `GET /api/health` as the status strip and the System view read it (SYS-1).
  *
@@ -1141,6 +1152,7 @@ export function isHealthReport(body: Record<string, unknown>): boolean {
       'hookDeliveries',
       (value) => isRecord(value) && hasNumbers(value, HOOK_DELIVERY_NUMBERS),
     ) &&
-    absentOr('formatDrift', isFormatDrift)
+    absentOr('formatDrift', isFormatDrift) &&
+    absentOr('transcriptRetention', isTranscriptRetention)
   );
 }

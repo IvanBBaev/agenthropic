@@ -19,11 +19,12 @@
 import { readFileSync } from 'node:fs';
 import { homedir as osHomedir } from 'node:os';
 import { join } from 'node:path';
+import type { TranscriptRetentionDto } from '@agenthropic/shared';
 
 /** What Claude Code uses when `cleanupPeriodDays` is not set. */
 export const CLAUDE_DEFAULT_CLEANUP_PERIOD_DAYS = 30;
 
-/** Below this, the boot report warns. */
+/** Below this, the boot report, `doctor` and the dashboard warn. */
 export const RECOMMENDED_CLEANUP_PERIOD_DAYS = 365;
 
 export type TranscriptRetention =
@@ -114,6 +115,18 @@ export function transcriptRetentionLine(retention: TranscriptRetention): {
         line: `claude transcripts: could not read cleanupPeriodDays from ${where} (${retention.detail}); assuming Claude Code's ${CLAUDE_DEFAULT_CLEANUP_PERIOD_DAYS}-day default - ${CONSEQUENCE}`,
       };
   }
+}
+
+/**
+ * The reading as `/api/health` serves it. The settings path and the error text
+ * are left out: both can name the user's home directory.
+ */
+export function transcriptRetentionHealth(retention: TranscriptRetention): TranscriptRetentionDto {
+  return {
+    source: retention.source,
+    ...(retention.source === 'settings' ? { days: retention.days } : {}),
+    recommendedMinDays: RECOMMENDED_CLEANUP_PERIOD_DAYS,
+  };
 }
 
 /** Log the transcript-retention line at boot. Never throws. */

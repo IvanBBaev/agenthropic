@@ -39,7 +39,12 @@ export type {
   AlertNotification,
 } from './schemas/alerts';
 export { HealthSchema, VersionFormatDriftSchema } from './schemas/health';
-export type { FormatDriftDto, HealthDto, VersionFormatDriftDto } from './schemas/health';
+export type {
+  FormatDriftDto,
+  HealthDto,
+  TranscriptRetentionDto,
+  VersionFormatDriftDto,
+} from './schemas/health';
 export {
   nullable,
   ApiErrorSchema,

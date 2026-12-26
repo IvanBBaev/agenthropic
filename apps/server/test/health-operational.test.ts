@@ -419,6 +419,32 @@ describe('the R11 fields through start()', () => {
     }
   });
 
+  it('serves the transcript retention as read at boot, without the settings path (SYS-2)', async () => {
+    quiet();
+    const dir = tempDir();
+    const settings = join(dir, 'settings.json');
+    writeFileSync(settings, '{"cleanupPeriodDays": 30}');
+    const server = await start({
+      DASHBOARD_TOKEN: TEST_TOKEN,
+      DASHBOARD_PORT: '0',
+      DASHBOARD_DB_PATH: join(dir, 'agent.db'),
+      DASHBOARD_INGEST: '0',
+      DASHBOARD_LOG_LEVEL: 'silent',
+      CLAUDE_CONFIG_DIR: dir,
+    });
+    try {
+      // A later edit shows only after a restart: no request reads the file.
+      writeFileSync(settings, '{"cleanupPeriodDays": 99999}');
+      const health = await server.app.inject({ method: 'GET', url: '/api/health', headers: AUTH });
+      expect(health.json()).toMatchObject({
+        transcriptRetention: { source: 'settings', days: 30, recommendedMinDays: 365 },
+      });
+      expect(health.body).not.toContain(dir);
+    } finally {
+      await server.close();
+    }
+  });
+
   it('ingest on: the last tick time, and the corpus trouble while the root is missing', async () => {
     quiet();
     const dir = tempDir();

@@ -374,7 +374,8 @@ export async function start(
   reportRetentionAtBoot(retention);
   // R12: Claude Code's own transcript cleanup bounds how far back the corpus
   // can rebuild these tables; say at boot which side of that line we are on.
-  reportTranscriptRetentionAtBoot({ env });
+  // Read this once; /api/health serves the same reading (SYS-2).
+  const transcriptRetention = reportTranscriptRetentionAtBoot({ env });
 
   // ONE hub shared by the ingest loop and the SSE route: watcher events are
   // bridged onto the shared RealtimeEvent DTOs and fan out to every stream
@@ -599,6 +600,7 @@ export async function start(
         // after the scheduler exists.
         backup: backups.state(),
         hookDeliveries,
+        transcriptRetention,
       }),
     // OPS-20: the process's own memory and event-loop lag. `loopLag` is
     // declared below, next to the backups, for the same reason as `backups`.
