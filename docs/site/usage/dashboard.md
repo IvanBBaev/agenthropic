@@ -517,9 +517,29 @@ button and age line, and does not follow the stream.
 - **After an upgrade** the table fills as the first start re-reads the corpus. Until a
   session has been re-read, the panel says no tool call is recorded for it.
 
+### Hook events: what the hooks reported
+
+*Added 2026-12-26.* Under the Tools panel, the selected session gets a **Hook events**
+panel - the browser side of `GET /api/sessions/:id/events`
+([API reference](api.md#response-payloads-field-by-field)). It lists the hook deliveries
+this server stored for the session, oldest first: when each was received, the hook's name,
+what Claude Code fires it for, and the agent it named. It is read once when a session is
+selected, has its own **Refresh hook events** button and age line, and does not follow the
+stream.
+
+- **Received** is when this server got the event, in your local time. A hook sends no time
+  of its own.
+- **Agent** is the agent the hook named. "None named" is printed as it is, not guessed to
+  be the main agent.
+- **One page is 50 events.** **Earlier events**, **Later events** and **Latest events** move
+  through the rest, and the summary says which events of how many are on screen.
+- **No events is not "nothing ran".** Hooks are optional and best effort
+  ([installing the hooks](hooks-installer.md)). The tree, the tokens and the cost never come
+  from them.
+
 ### Throughput: tokens over time, per agent
 
-*Added 2026-12-22.* Between the Tools panel and the cost analysis, the selected session gets a
+*Added 2026-12-22.* Between the Hook events panel and the cost analysis, the selected session gets a
 **Throughput** panel - the browser side of `GET /api/sessions/:id/throughput`
 ([API reference](api.md#response-payloads-field-by-field)). It is read from stored usage
 rows, so unlike the cost analysis it is fetched as soon as a session is selected, and it

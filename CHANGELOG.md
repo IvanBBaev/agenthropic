@@ -105,6 +105,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.
+- **Session hook events.** The session detail has a Hook events panel: the hook deliveries
+  this server stored for the session, oldest first and 50 to a page, with the time each was
+  received and the agent it named. A session with none says so. It reads the existing
+  `GET /api/sessions/:id/events`, so there is no API change and no migration.
 - **Session tools.** The session detail has a Tools panel: for each agent, the tools it
   called, how often, and how many calls were flagged as errors, were interrupted, timed out
   or have no result. An outcome the transcript does not record is shown as not recorded,
