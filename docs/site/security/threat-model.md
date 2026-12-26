@@ -616,6 +616,15 @@ and `_ . : -`, at most 128 characters, and never when it is shaped like a known 
 The call's input, its output, file paths, commands and error text sit beside it in the
 transcript. None of them is read into the database.
 
+**Amended 2026-12-26.** Migration 41 adds label columns on four tables. The one that needs
+care is `hook_runs.label`. A hook's command line is written by a person and can carry a path
+or a secret, so only the base name of its script is stored, never the command line, its
+arguments, the output or the message. The other columns (`event`, `limit_window`,
+`overage_status`, `overage_disabled_reason`, `limit_group`, `limit_kind`, `scope_model`,
+`trigger_word`) hold short words that Claude Code writes. All of them pass the same rule and
+the same 120-character bound. `sessions.credential_kind` says how a session was paid for in
+one of three fixed words. The credential itself, or any part of it, is never stored.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

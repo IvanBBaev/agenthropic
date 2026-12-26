@@ -226,11 +226,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resumed agent reads as working again after an earlier ending. Migration 40 stores the
   source of each status, the instant of its evidence and what ended the agent (completed,
   failed or killed).
+- **Hook runs, usage limits and compactions are stored (migration 41).** Ingest now keeps,
+  from the transcripts: each hook run (event, script base name, outcome, exit code,
+  duration), each request a usage limit refused (window, reset time, overage state), each
+  `/usage` answer, and each context compaction (trigger, tokens before and after,
+  duration). A session also gets the kind of credential it ran on - subscription login, API
+  key or not recorded, never the credential - and a tool call the instant its result was
+  recorded. A hook's command line, output and message are not stored. No page and no API
+  field shows these yet.
 
 ### Changed
 
-- **Replay checkpoint revision 11.** The first start after the upgrade re-reads the corpus
-  once, so that finished sessions get their recorded endings. Agents that failed in the past
+- **Replay checkpoint revision 12.** The first start after the upgrade re-reads the corpus
+  once, so that finished sessions get their recorded endings, hook runs, limits and
+  compactions. Agents that failed in the past
   become `error` in that pass. An armed alert rule on `error` fires for each such agent last
   seen since the rule was armed.
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice

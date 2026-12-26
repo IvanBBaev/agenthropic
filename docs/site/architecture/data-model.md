@@ -43,14 +43,18 @@ constraint, and invariant named in the tables is sourced.
 |---|---|---|---|---|
 | `events_raw` | Substrate | **Built** (migration 1) | Immutable, idempotency-keyed landing zone — as built, for **hook deliveries only** (JSONL never lands here) | CD-2, CD-4, `WP-D4` |
 | `events` | Normalized | **Built** (migration 3) | As built: the **hook liveness timeline** — identifiers only, FK-linked to `events_raw`, written in the same transaction | CD-4, `WP-D5` |
-| `sessions` | Projection | **Built** (migration 2) | One row per Claude Code session | `WP-D6` |
+| `sessions` | Projection | **Built** (migration 2; columns added by later migrations, last `credential_kind` by 41) | One row per Claude Code session | `WP-D6` |
 | `agents` | Projection | **Built** (migration 4; `outcome_cause` added by 17, `status_source`, `status_at` and `ended_as` by 40) | Self-referential subagent tree — a data fact, not a UI reconstruction; as built the `status` CHECK carries **five** values incl. `'unknown'`, and a nullable six-value `outcome_cause` says *why* an agent ended | DESIGN §4, `WP-D6`, `WP-U13` |
 | `orchestration_edges` | Projection (moat) | **Built** (migration 5; rebuilt by migration 13, indexed by 12) | Persisted, per-instance parent→child edges; the source every tree/DAG view queries; as built derived from JSONL via **five** provenance-tagged join paths | DESIGN §4/§6, CD-4, `WP-D7`, `WP-IN8` |
 | `token_usage` | Projection | **Built** (migration 6; attribution repaired by 8, indexed by 10, `occurred_at` canonicalized and guarded by 15) | Ground-truth token rows — as built one row per `(message_id, bucket)` over five priced buckets; never pruned | DESIGN §4, CD-3/CD-4, `WP-D8` |
 | `token_usage_rollup` | Derived (work already done) | **Built** (migration 16) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, rate_effective_from)` — tokens and the resolved pricing row, never dollars — kept exact by triggers on both `token_usage` and `model_pricing`; the table `GET /api/cost/summary` reads; equal to a direct grouped scan by construction and pinned to it by an equivalence suite | review M-19, `WP-U4` |
 | `token_usage_branch_rollup` | Derived (work already done) | **Built** (migration 33) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, git_branch)` — tokens only, no rate — kept exact by triggers on `token_usage`; what the per-branch part of `GET /api/cost/summary` reads, priced at read time from `token_usage_rollup`; equal to a direct grouped scan by construction | cost by git branch (2026-12-19) |
 | `api_errors` | Projection | **Built** (migration 34) | One row per failed API attempt Claude Code recorded in a transcript: status, connection error word, retry counters — never the message text. What `GET /api/errors` reads | API errors over time (2026-12-22) |
-| `tool_calls` | Projection | **Built** (migration 35) | One row per tool call an agent made: the tool's name, the instant and the outcome flags — never an input, an output or an error text. What `GET /api/sessions/:id/tools` reads | Tool profile per agent (2026-12-23) |
+| `tool_calls` | Projection | **Built** (migration 35; `result_at` added by 41) | One row per tool call an agent made: the tool's name, the instants of the call and of its result, and the outcome flags — never an input, an output or an error text. What `GET /api/sessions/:id/tools` reads | Tool profile per agent (2026-12-23) |
+| `hook_runs` | Projection | **Built** (migration 41) | One row per hook run recorded in a transcript: event, script base name, outcome, exit code, duration — never the command line, the output or the message. No API reads it yet | Session records (2026-12-26) |
+| `limit_refusals` | Projection | **Built** (migration 41) | One row per request a usage limit refused: the window, its reset time and the overage state. No API reads it yet | Session records (2026-12-26) |
+| `usage_limit_snapshots` | Projection | **Built** (migration 41) | One row per limit in a recorded `/usage` answer: group, kind, percent, reset time. No API reads it yet | Session records (2026-12-26) |
+| `compactions` | Projection | **Built** (migration 41) | One row per compaction boundary: trigger, tokens before and after, duration. No API reads it yet | Session records (2026-12-26) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -127,6 +131,7 @@ leaves the schema byte-identical.
 | 38 | `long-prompt-rates` | The second price tier of a model whose long prompts cost more (`claude-haiku-5-5`, over 100,000 tokens): `model_pricing.usd_per_mtok_long`, `token_usage.long_prompt`, `long_tokens` on both usage rollups and the matching pair on `pricing_audit`, plus ten triggers rewritten to maintain them |
 | 39 | `ledger-delete-clock` | `ingest_clock.deletes`, moved by one `AFTER DELETE` trigger on each of `sessions`, `agents`, `token_usage` and `orchestration_edges`. A delete stamps no `ingest_seq`, so this counter is what tells the read caches that rows are gone, whichever connection removed them |
 | 40 | `status-evidence` | `status_source` (CHECK: `hook`, `sidecar`, `parent_transcript`, `own_transcript`, `watchdog`) and `status_at` on `agents` and on `sessions`, all nullable: which evidence a status came from and the instant that evidence is about. `ended_as` on `agents` only (CHECK: `completed`, `failed`, `killed`): what ended the run |
+| 41 | `session-records` | Four tables of facts the transcripts already held: `hook_runs`, `limit_refusals`, `usage_limit_snapshots` and `compactions`. `credential_kind` on `sessions` (CHECK: `subscription_login`, `api_key`, `not_recorded`; the default is `not_recorded`) and a nullable `result_at` on `tool_calls` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -425,6 +430,22 @@ two sessions can share one. Like `cost_state`, it is not in migration 22's `inge
 trigger: a title appearing is not a change `/api/changes` reports. The API carries it as
 `title` on the session summary and detail, the cost summary's top sessions and the
 changed-session rows.
+
+**Amended 2026-12-26 (migration 41).** One column says how the session was paid for:
+
+```sql
+credential_kind TEXT NOT NULL DEFAULT 'not_recorded'
+  -- CHECK: 'subscription_login', 'api_key' or 'not_recorded'
+```
+
+It is a closed set of three words, never the credential or a part of it. A dollar figure
+means something different for a subscription than for an API key, and this column is what
+can tell them apart. `not_recorded` covers a session whose transcript names no kind, a row
+created by a hook, and a row not re-read since the migration. A whole read overwrites the
+value; a partial pass keeps the stored one. No API carries it yet. The spelling of the API
+key case is unverified: no session
+on the author's corpus names an API key. There, 66 of 552 sessions say `subscription_login`
+and the rest `not_recorded` (2026-12-26, `PROVISIONAL`).
 
 ## `agents` — the self-referential subagent tree
 
@@ -1141,7 +1162,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `9`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `12`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still
@@ -1224,7 +1245,8 @@ CREATE TABLE tool_calls (
   is_error           INTEGER,              -- CHECK: NULL, 0 or 1
   detail_recorded    INTEGER NOT NULL,     -- CHECK: 0 or 1
   interrupted        INTEGER,              -- CHECK: NULL, 0 or 1
-  timed_out_after_ms INTEGER               -- CHECK: NULL or >= 0
+  timed_out_after_ms INTEGER,              -- CHECK: NULL or >= 0
+  result_at          TEXT                  -- CHECK: NULL or canonical instant (migration 41)
   -- CHECK: no is_error and no detail without a result;
   -- CHECK: no interrupted and no timed_out_after_ms without a detail
 ) WITHOUT ROWID;
@@ -1244,6 +1266,9 @@ CREATE INDEX idx_tool_calls_session ON tool_calls (session_id, agent_id);
 - **`NULL` is "not recorded", never "no".** `interrupted` and `timed_out_after_ms` are read
   only from an object `toolUseResult` on a record that answers exactly one call; otherwise
   `detail_recorded` is `0`.
+- **`result_at` is when the result was recorded** (added 2026-12-26). `result_at - called_at`
+  includes the time a call waited for permission. For a call started in the background it is
+  the acknowledgement, not the end of the work.
 - **`agent_id` follows the usage ledger**: the transcript the block sits in owns the call,
   and the main agent's id is the session id.
 - **A block without a usable id is not stored.** The parser counts those, but the count is
@@ -1263,6 +1288,137 @@ CREATE INDEX idx_tool_calls_session ON tool_calls (session_id, agent_id);
   the real table will differ somewhat.
 - **Not in the `ingest_seq` trigger** (migration 22), for the reason `api_errors` is not.
   Retention has no rule for this table, so its rows do not expire.
+
+## Session records — hook runs, limits and compactions
+
+Added 2026-12-26 by migration 41 (`session-records`). Four tables hold facts that Claude Code
+writes into a transcript beside the conversation. They share one shape:
+
+- **One row per transcript record**, keyed by the record's own `uuid`, so reading a line
+  again changes nothing. A `/usage` record lists several limits, so its key is
+  `(uuid, ordinal)`.
+- **A copied record is stored once.** A fork's or a resumed session's transcript repeats
+  history lines. Inside a session the copy stays with the parent; across sessions the
+  `token_usage` ownership rule picks the owner.
+- **`agent_id` follows the usage ledger**: the transcript the record sits in owns it, and the
+  main agent's id is the session id.
+- **Every word passes the label storage rule** (`apps/server/src/ingest/label.ts`): masked,
+  one line, at most 120 characters. `NULL` means the record did not carry the field.
+- **Each has two indexes**, `(session_id, instant)` and `(instant)`.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `tool_calls` is not.
+  Retention has no rule for these tables, so their rows do not expire.
+
+A record without a `uuid` or a readable `timestamp` is not stored.
+
+### `hook_runs`
+
+```sql
+CREATE TABLE hook_runs (
+  uuid        TEXT    NOT NULL PRIMARY KEY,
+  session_id  TEXT    NOT NULL,
+  agent_id    TEXT    NOT NULL,
+  recorded_at TEXT    NOT NULL,  -- when the run was recorded, not when it started
+  event       TEXT,              -- such as PreToolUse
+  label       TEXT,              -- base name of the hook's script
+  tool_use_id TEXT,              -- the call a tool event ran for
+  is_async    INTEGER NOT NULL,  -- CHECK: 0 or 1
+  outcome     TEXT,              -- CHECK: NULL, 'success', 'error' or 'cancelled'
+  timed_out   INTEGER,           -- CHECK: NULL, 0 or 1
+  exit_code   INTEGER,
+  duration_ms INTEGER            -- CHECK: NULL or >= 0
+);
+```
+
+- **The label is the script's base name and nothing else.** The command line, its arguments,
+  the output and the message are never stored.
+- **An asynchronous run names no command and no duration**, so its `label` and `duration_ms`
+  are `NULL`. This dashboard's own hooks are asynchronous: they can be recognized only by
+  `is_async` and the event, not by name. Some records hold a placeholder instead of a
+  command; their label is `NULL` too.
+
+### `limit_refusals`
+
+```sql
+CREATE TABLE limit_refusals (
+  uuid                    TEXT NOT NULL PRIMARY KEY,
+  session_id              TEXT NOT NULL,
+  agent_id                TEXT NOT NULL,
+  occurred_at             TEXT NOT NULL,
+  limit_window            TEXT,     -- such as five_hour
+  resets_at               TEXT,
+  overage_status          TEXT,
+  overage_disabled_reason TEXT,
+  using_overage           INTEGER   -- CHECK: NULL, 0 or 1
+);
+```
+
+- **One row is one refused request, not one limit reached.** Agents that run in parallel are
+  each refused by the same limit. The limit belongs to the account, so **one limit hit is one
+  distinct pair of `limit_window` and `resets_at`, across sessions**. A count of rows is a
+  count of refused requests and must not be shown as a count of limits reached.
+
+### `usage_limit_snapshots`
+
+```sql
+CREATE TABLE usage_limit_snapshots (
+  uuid        TEXT    NOT NULL,
+  ordinal     INTEGER NOT NULL,  -- place in the record's list
+  session_id  TEXT    NOT NULL,
+  agent_id    TEXT    NOT NULL,
+  recorded_at TEXT    NOT NULL,
+  limit_group TEXT,
+  limit_kind  TEXT    NOT NULL,
+  percent     REAL    NOT NULL,  -- CHECK: >= 0; may pass 100
+  resets_at   TEXT,
+  scope_model TEXT,              -- the model a per-model limit is about
+  PRIMARY KEY (uuid, ordinal)
+);
+```
+
+- A row exists only when someone ran `/usage`. It is what the account showed at that instant,
+  not a running measurement.
+
+### `compactions`
+
+```sql
+CREATE TABLE compactions (
+  uuid          TEXT NOT NULL PRIMARY KEY,
+  session_id    TEXT NOT NULL,
+  agent_id      TEXT NOT NULL,
+  recorded_at   TEXT NOT NULL,
+  trigger_word  TEXT,     -- such as auto or manual
+  tokens_before INTEGER,  -- CHECK: NULL or >= 0
+  tokens_after  INTEGER,  -- CHECK: NULL or >= 0
+  duration_ms   INTEGER   -- CHECK: NULL or >= 0
+);
+```
+
+- **Dropped tokens are `tokens_before - tokens_after`**, so they are not stored. The record
+  also carries a running total over the session, `cumulativeDroppedTokens`; it is a different
+  number and is not read.
+
+### What the corpus holds
+
+On the author's corpus (2026-12-26, one full ingest of 552 sessions, counts only). These are
+`PROVISIONAL` single-corpus observations. Every row's `agent_id` names a stored agent.
+
+| Table | Rows | Sessions | From subagents |
+|---|---|---|---|
+| `hook_runs` | 340,574 | 206 | 241,808 |
+| `limit_refusals` | 353 | 58 | 169 |
+| `usage_limit_snapshots` | 32 | 16 | 0 |
+| `compactions` | 11,153 | 387 | 6,037 |
+
+- **Hook runs.** 281,846 synchronous runs succeeded, 51,739 failed and 2,313 were cancelled;
+  4,676 were asynchronous. 22,202 synchronous runs have no label. The labels are 13 distinct
+  names, the longest 19 characters.
+- **Limits.** The 353 refusals are 29 limit hits. A reset time is exact: every refusal of one
+  hit carries the same instant, so the pair needs no rounding.
+- **Compactions.** All were automatic, and each carries both token counts and a duration.
+- **Tool results.** Every one of the 480,541 answered calls has a `result_at`, none earlier
+  than its `called_at`.
+- **Size.** `hook_runs` takes about 128 MB with its indexes, near 375 bytes per run. The other
+  three tables take under 5 MB together.
 
 ## `ingest_failures` — the retry budget across restarts
 
