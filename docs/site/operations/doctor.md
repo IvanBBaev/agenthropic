@@ -72,6 +72,7 @@ command line can hold a credential.
 
 ## See also
 
+- [Reading usage from the terminal](command-line.md): `today`, `sessions` and `top`
 - [Installing the hooks](../usage/hooks-installer.md)
 - [Configuration](../usage/configuration.md)
 - [Reading `/api/health`](troubleshooting.md#5-reading-apihealth)

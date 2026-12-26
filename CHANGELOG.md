@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the program of each configured hook exists, the file modes of the database, journal and
   backups, and how long Claude Code keeps transcripts. It changes nothing, never prints
   the token or a hook's command line, and exits 1 when a check fails.
+- **`today`, `sessions` and `top` commands.** `pnpm run cli today` prints the usage and cost
+  of the current UTC day and the sessions active now, `sessions` the sessions list with the
+  filters and sort keys of the API, and `top` the agents with the most tokens or the
+  sessions with the highest cost. They read the running server on `127.0.0.1` with
+  `DASHBOARD_TOKEN`, change nothing, and print the served payload with `--json`.
 - **Session titles.** A session is now named by the title Claude Code generated for it
   (the `ai-title` records of the main transcript), in front of its short id, on the Live
   board, the Sessions list, the Cost page and the "Changed since" panel. The session
