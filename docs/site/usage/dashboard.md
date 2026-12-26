@@ -10,6 +10,10 @@
 > an **As built** box under the paragraph says how. The **security invariants were
 > binding then and are binding now.**
 
+> **Update — 2026-12.** A fifth view, [System status](#e-system-status-can-the-figures-be-trusted-right-now)
+> (`#/system`), was added after this page was written. "Four views" below means the four
+> of the original plan.
+
 > **Update — 2026-07 (as built).** All four views described below are built and
 > shipped in `apps/web`. What actually runs: a React SPA behind a hand-rolled hash router
 > (`#/live`, `#/sessions`, `#/dag`, `#/cost` — `apps/web/src/router.ts`) whose shell
@@ -972,6 +976,35 @@ an earlier version told readers "this server has no corpus configured" about a m
 whose corpus was merely missing. Naming the wrong cause is worse than naming none: it
 sends the reader to fix something that is not broken. The full list of answers that
 endpoint can give is on [the API reference](api.md#the-seven-answers-of-the-cost-analysis-endpoint).
+
+## (e) System status: can the figures be trusted right now?
+
+*Added 2026-12.* The other views show what was read. This one shows whether the reading
+itself works. Everything on it comes from [`GET /api/health`](api.md), read when the page
+opens, again every 30 seconds, and once more when a corpus replay ends.
+
+**The strip under the header** is on every view and carries four facts:
+
+| Fact | What it says |
+|---|---|
+| last ingest pass | How long ago the watcher last read the transcripts. It turns into a warning after 5 minutes. During a replay it says so instead. |
+| corpus | `no trouble`, or what stops the watcher: a read error, a missing folder, or a database that cannot be written. |
+| last backup | The age of the newest backup, with a warning after 25 hours. A failed backup or a failed mirror copy is named. |
+| hooks | How many hook deliveries arrived since the server started, and how many were not accepted. |
+
+**The System page** (`#/system`) explains those four and lists the rest:
+
+- **Sessions and usage**: sessions excluded, sessions quarantined, and usage collisions
+  (the same message found in more than one session, counted once).
+- **Skipped files**: how often a file was passed over since the server started, by reason.
+- **Format drift**: record types, usage keys and usage without a rate that this build does
+  not fully read, by the Claude Code version that wrote them, and how many sessions each
+  version wrote.
+
+Three rules hold in both places. A field the server did not send reads **not reported**,
+never zero. The hook figures count from the last server start, so `none arrived since start`
+is normal until a Claude Code session runs. When a refresh fails, the last report stays on
+screen with its age, and nothing in the strip is shown as good until a new one arrives.
 
 ## Partial sessions and excluded usage records
 

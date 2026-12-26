@@ -112,6 +112,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CLI takes the second rate as `--input-long`, `--output-long`, `--cache-read-long`,
   `--cache-write-5m-long` and `--cache-write-1h-long`, and shows it in `list` and `audit`.
 
+- **System status.** A strip under the header shows, on every view, when the transcripts
+  were last read, whether the corpus is in trouble, how old the last backup is, and whether
+  hook deliveries arrive. The new System page (`#/system`) explains those four and lists
+  excluded and quarantined sessions, usage collisions, skipped files by reason, and format
+  drift by Claude Code version. It all comes from `/api/health` as it was already served; a
+  field the server leaves out reads "not reported", never zero.
+
 ### Changed
 
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice
