@@ -727,6 +727,94 @@ export const CostReconciliationSchema = Type.Object(
 
 export type CostReconciliationDto = Static<typeof CostReconciliationSchema>;
 
+/** Most agent types one `/api/cost/delegation-leakage` answer lists. */
+export const MAX_LEAKAGE_AGENT_TYPES = 20;
+
+/**
+ * The filter behind `/api/cost/delegation-leakage`, under the names of the
+ * cost summary's scope and with its rule: a window keeps the usage MESSAGES
+ * dated on one of its UTC days, both ends included; `project` keeps the
+ * sessions carrying that slug.
+ */
+export const DelegationLeakageScopeSchema = Type.Object(
+  {
+    /** First and last UTC day of the window, exactly as asked; null is no bound. */
+    from: nullable(Type.String()),
+    to: nullable(Type.String()),
+    /** The exact project slug; null is every project. */
+    project: nullable(Type.String()),
+    /**
+     * Subagent usage with no timestamp, inside the project scope. It belongs to
+     * no day, so a window leaves it out, and this says how much. No dated price
+     * applies to it: all `unpricedTokens`, `costUsd` 0. All zeros when no
+     * window was asked - such usage is then in the figures, unpriced.
+     */
+    undatedExcluded: CostTotalsSchema,
+  },
+  { additionalProperties: false },
+);
+
+/** What the subagents counted under one key used on their parent's model. */
+const leakageFigures = {
+  /** Subagents with any such usage in the scope. */
+  agents: Type.Integer({ minimum: 0 }),
+  tokens: Type.Integer({ minimum: 0 }),
+  costUsd: Type.Number({ minimum: 0 }),
+  /** Tokens in `tokens` no dated price covers; never shown as $0. */
+  unpricedTokens: Type.Integer({ minimum: 0 }),
+};
+
+/**
+ * CST-5: subagent usage that ran on the same model as the subagent's parent.
+ *
+ * It is a measurement with one inferred input. Tokens, models and prices are
+ * the stored ones; the PARENT'S model is inferred, by the rule the delegation
+ * savings use: the model of the greatest-output usage row of the nearest
+ * ancestor that has usage, `<synthetic>` ignored. Hence `isEstimate`. The
+ * parent's model always comes from the whole session, whatever the window.
+ *
+ * No figure here says what the usage would have cost on another model, and
+ * nothing ranks models: a cheap parent with a cheap subagent is listed under
+ * its model like any other.
+ */
+export const DelegationLeakageSchema = Type.Object(
+  {
+    ...leakageFigures,
+    /** All subagent tokens in the scope, on any model: what `tokens` is part of. */
+    subagentTokens: Type.Integer({ minimum: 0 }),
+    /**
+     * Of `subagentTokens`, the ones of subagents whose parent's model cannot be
+     * inferred (no ancestor with usage). Not counted as the parent's model.
+     */
+    unresolvedTokens: Type.Integer({ minimum: 0 }),
+    /** The subagents behind `unresolvedTokens`. */
+    unresolvedAgents: Type.Integer({ minimum: 0 }),
+    isEstimate: Type.Literal(true),
+    basis: Type.Literal('stored-usage-rows'),
+    /** The figures per model, most tokens first; they add up to the totals. */
+    byModel: Type.Array(
+      Type.Object({ model: Type.String(), ...leakageFigures }, { additionalProperties: false }),
+    ),
+    /**
+     * The same figures per agent type, most tokens first, at most
+     * MAX_LEAKAGE_AGENT_TYPES. `agentType` is null for a subagent stored
+     * without one.
+     */
+    byAgentType: Type.Array(
+      Type.Object(
+        { agentType: nullable(Type.String()), ...leakageFigures },
+        { additionalProperties: false },
+      ),
+    ),
+    /** How many agent types there are, listed or not. */
+    agentTypeCount: Type.Integer({ minimum: 0 }),
+    scope: DelegationLeakageScopeSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type DelegationLeakageDto = Static<typeof DelegationLeakageSchema>;
+
 /** Most agents one `/api/cost/top-agents` answer lists. */
 export const MAX_TOP_AGENTS = 100;
 

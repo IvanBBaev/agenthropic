@@ -16,6 +16,7 @@ import {
   fetchSessionEvents,
   fetchSessions,
   fetchSessionTree,
+  fetchDelegationLeakage,
   fetchTopAgents,
 } from '../src/api';
 import {
@@ -36,6 +37,7 @@ import {
   sessionTree,
   sessionToolsWith,
   textResponse,
+  delegationLeakage,
   topAgents,
 } from './fixtures';
 
@@ -517,6 +519,25 @@ describe('fetchAggregateSavings', () => {
   });
 });
 
+describe('fetchDelegationLeakage', () => {
+  it('sends only the parts of the scope that were given', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, delegationLeakage()));
+    expect(await fetchDelegationLeakage('secret-token')).toEqual({
+      kind: 'ok',
+      data: delegationLeakage(),
+    });
+    expect(lastRequest().url).toBe('/api/cost/delegation-leakage');
+
+    await fetchDelegationLeakage('secret-token', undefined, {
+      from: '2026-12-13',
+      project: 'a&to=1 #x/y',
+    });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect([...url.searchParams.keys()]).toEqual(['from', 'project']);
+    expect(url.searchParams.get('project')).toBe('a&to=1 #x/y');
+  });
+});
+
 describe('fetchTopAgents', () => {
   it('always sends the list length, and only the parts of the scope that were given', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, topAgents()));
@@ -705,6 +726,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchGlobalDag', (token) => fetchGlobalDag(token, 100)],
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],
     ['fetchAggregateSavings', (token) => fetchAggregateSavings(token)],
+    ['fetchDelegationLeakage', (token) => fetchDelegationLeakage(token)],
     ['fetchTopAgents', (token) => fetchTopAgents(token, 10)],
     ['fetchCostReconciliation', (token) => fetchCostReconciliation(token)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],

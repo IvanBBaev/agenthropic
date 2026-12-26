@@ -596,6 +596,40 @@ export function isAggregateSavings(body: Record<string, unknown>): boolean {
   );
 }
 
+const LEAKAGE_FIGURES = ['agents', 'tokens', 'costUsd', 'unpricedTokens'] as const;
+
+function hasLeakageFigures(row: Record<string, unknown>): boolean {
+  return hasNumbers(row, LEAKAGE_FIGURES);
+}
+
+/**
+ * The delegation leakage (CST-5). `subagentTokens` is the denominator of every
+ * printed share, the unresolved counts gate a disclosure, and the caption is
+ * written from the echoed scope: an absent one would caption a week "all time".
+ */
+export function isDelegationLeakage(body: Record<string, unknown>): boolean {
+  return (
+    hasLeakageFigures(body) &&
+    hasNumbers(body, [
+      'subagentTokens',
+      'unresolvedTokens',
+      'unresolvedAgents',
+      'agentTypeCount',
+    ]) &&
+    isArrayOfRecords(
+      body['byModel'],
+      (row) => typeof row['model'] === 'string' && hasLeakageFigures(row),
+    ) &&
+    isArrayOfRecords(
+      body['byAgentType'],
+      (row) =>
+        (row['agentType'] === null || typeof row['agentType'] === 'string') &&
+        hasLeakageFigures(row),
+    ) &&
+    hasCostScope(body)
+  );
+}
+
 /**
  * The top-agents ranking (UX-7). Both counts are printed as denominators, every
  * row's figures reach a formatter, and the caption is written from the echoed

@@ -1,0 +1,61 @@
+{
+  "agents": 4,
+  "tokens": 1414,
+  "costUsd": 0.001414,
+  "unpricedTokens": 0,
+  "subagentTokens": 186046,
+  "unresolvedTokens": 181107,
+  "unresolvedAgents": 3,
+  "isEstimate": true,
+  "basis": "stored-usage-rows",
+  "byModel": [
+    {
+      "model": "synthetic-model-a",
+      "agents": 4,
+      "tokens": 1414,
+      "costUsd": 0.001414,
+      "unpricedTokens": 0
+    }
+  ],
+  "byAgentType": [
+    {
+      "agentType": "depth1-agent",
+      "agents": 1,
+      "tokens": 760,
+      "costUsd": 0.00076,
+      "unpricedTokens": 0
+    },
+    {
+      "agentType": "general-purpose",
+      "agents": 1,
+      "tokens": 337,
+      "costUsd": 0.00033699999999999995,
+      "unpricedTokens": 0
+    },
+    {
+      "agentType": "Explore",
+      "agents": 1,
+      "tokens": 292,
+      "costUsd": 0.000292,
+      "unpricedTokens": 0
+    },
+    {
+      "agentType": "grandchild-agent",
+      "agents": 1,
+      "tokens": 25,
+      "costUsd": 0.000025,
+      "unpricedTokens": 0
+    }
+  ],
+  "agentTypeCount": 4,
+  "scope": {
+    "from": null,
+    "to": null,
+    "project": null,
+    "undatedExcluded": {
+      "tokens": 0,
+      "costUsd": 0,
+      "unpricedTokens": 0
+    }
+  }
+}

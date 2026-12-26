@@ -12,6 +12,7 @@
 export type {
   AggregateDelegationSavingsDto,
   AggregateSavingsSkipDto,
+  DelegationLeakageDto,
   TopAgentsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,

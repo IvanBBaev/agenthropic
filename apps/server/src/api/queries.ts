@@ -20,7 +20,8 @@
  * `savings`, `changes`, since 2026-12-22 `api-errors` and `throughput`, and
  * since 2026-12-24 `top-agents`)
  * over the pricing fragments in `read-models/shared`. `open-calls`
- * (2026-12-26) reads the tool calls still running and prices nothing.
+ * (2026-12-26) reads the tool calls still running and prices nothing;
+ * `leakage` (2026-12-26) shares `delegating-sessions` with `savings`.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -49,6 +50,7 @@ export { getSessionThroughput, type ThroughputProbe } from './read-models/throug
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
+export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';
 export {
   type AggregateDelegationSavingsOptions,
   type DelegationSavingsProbe,

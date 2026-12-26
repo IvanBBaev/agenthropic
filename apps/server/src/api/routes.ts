@@ -15,6 +15,7 @@ import {
   AggregateDelegationSavingsSchema,
   DEFAULT_TOP_AGENTS,
   MAX_TOP_AGENTS,
+  DelegationLeakageSchema,
   TopAgentsSchema,
   ApiErrorReportSchema,
   ApiErrorSchema,
@@ -65,6 +66,7 @@ import {
   getApiErrorReport,
   getChanges,
   getCostSummary,
+  getDelegationLeakage,
   getTopAgents,
   getGlobalDag,
   getSessionDetail,
@@ -285,6 +287,16 @@ const CostAnalysisQuerySchema = Type.Object(
 const DelegationSavingsQuerySchema = Type.Object(
   {
     topTierModel: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+  },
+  { additionalProperties: false },
+);
+
+/** The cost summary's scope and nothing else (CST-5). */
+const DelegationLeakageQuerySchema = Type.Object(
+  {
     from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
@@ -830,6 +842,26 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
           scope,
         }),
       );
+    },
+  );
+
+  // CST-5 - subagent usage that ran on the model of the subagent's parent, in
+  // the cost page's scope. Bearer-gated by the app scope's global hook like its
+  // neighbours.
+  typed.get(
+    '/api/cost/delegation-leakage',
+    {
+      schema: {
+        querystring: DelegationLeakageQuerySchema,
+        response: { 200: DelegationLeakageSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const scope = costFilterOf(request.query);
+      if ('error' in scope) {
+        return reply.code(400).send({ error: scope.error });
+      }
+      return readSnapshot(db, () => getDelegationLeakage(db, loadPricing(db), scope));
     },
   );
 

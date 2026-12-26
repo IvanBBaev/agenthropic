@@ -17,6 +17,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isAggregateSavings,
+  isDelegationLeakage,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -62,6 +63,8 @@ import {
   agentTools,
   sessionTools,
   sessionToolsWith,
+  filledLeakage,
+  delegationLeakage,
   topAgents,
 } from './fixtures';
 
@@ -665,6 +668,43 @@ describe('isAggregateSavings', () => {
         body(aggregateSavings({ scope: { ...scope, from: '2026-12-13', project: 'kiko' } })),
       ),
     ).toBe(true);
+  });
+});
+
+describe('isDelegationLeakage', () => {
+  const [model] = filledLeakage().byModel;
+  const [agentType] = filledLeakage().byAgentType;
+
+  it('accepts a filled answer, the empty one and a type nobody recorded', () => {
+    expect(isDelegationLeakage(body(filledLeakage()))).toBe(true);
+    expect(isDelegationLeakage(body(delegationLeakage()))).toBe(true);
+    const untyped = filledLeakage({ byAgentType: [{ ...agentType!, agentType: null }] });
+    expect(isDelegationLeakage(body(untyped))).toBe(true);
+  });
+
+  it.each([
+    'agents',
+    'tokens',
+    'costUsd',
+    'unpricedTokens',
+    'subagentTokens',
+    'unresolvedTokens',
+    'unresolvedAgents',
+    'agentTypeCount',
+    'byModel',
+    'byAgentType',
+    'scope',
+  ] as const)('refuses an answer with no `%s`', (key) => {
+    expect(isDelegationLeakage(omit(filledLeakage(), key))).toBe(false);
+  });
+
+  it.each([
+    ['a model row with no name', { byModel: [{ ...model, model: null }] }],
+    ['a model row with no cost', { byModel: [{ ...model, costUsd: undefined }] }],
+    ['a type row with a numeric type', { byAgentType: [{ ...agentType, agentType: 7 }] }],
+    ['a type row with no tokens', { byAgentType: [{ ...agentType, tokens: undefined }] }],
+  ])('refuses %s', (_name, overrides) => {
+    expect(isDelegationLeakage(body(filledLeakage(overrides as never)))).toBe(false);
   });
 });
 

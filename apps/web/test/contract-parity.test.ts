@@ -64,10 +64,12 @@ import {
   SessionThroughputSchema,
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
+  DelegationLeakageSchema,
   TopAgentsSchema,
 } from '../../../packages/shared/src/index';
 import {
   isAggregateSavings,
+  isDelegationLeakage,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -273,6 +275,16 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.driftSession()],
   },
   {
+    name: 'delegationLeakage',
+    schema: DelegationLeakageSchema,
+    samples: () => [fixtures.delegationLeakage()],
+  },
+  {
+    name: 'filledLeakage',
+    schema: DelegationLeakageSchema,
+    samples: () => [fixtures.filledLeakage()],
+  },
+  {
     name: 'topAgents',
     schema: TopAgentsSchema,
     samples: () => [fixtures.topAgents(), fixtures.topAgents({ entries: [fixtures.agentNode()] })],
@@ -458,6 +470,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: AggregateDelegationSavingsSchema,
     guard: isAggregateSavings,
   },
+  {
+    recording: 'delegation-leakage',
+    schema: DelegationLeakageSchema,
+    guard: isDelegationLeakage,
+  },
   { recording: 'top-agents', schema: TopAgentsSchema, guard: isTopAgents },
   { recording: 'dag-global', schema: GlobalDagResponseSchema, guard: isGlobalDag },
   { recording: 'changes', schema: ChangesResponseSchema, guard: isChanges },
@@ -555,6 +572,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     }),
   },
   { label: 'fixture aggregateSavings', body: fixtures.aggregateSavings() },
+  { label: 'fixture delegationLeakage', body: fixtures.filledLeakage() },
   {
     label: 'fixture topAgents',
     body: fixtures.topAgents({ entries: [fixtures.agentNode()] }),

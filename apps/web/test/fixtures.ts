@@ -42,6 +42,7 @@ import type {
   SessionTreeDto,
   ThroughputAgentDto,
   ToolCallCountsDto,
+  DelegationLeakageDto,
   TopAgentsDto,
 } from '../src/dto';
 import type { RowBudget } from '../src/views/cost/table-controls';
@@ -397,6 +398,46 @@ export function topAgents(overrides: Partial<TopAgentsDto> = {}): TopAgentsDto {
     },
     ...overrides,
   };
+}
+
+/** `GET /api/cost/delegation-leakage` (CST-5). Defaults to the empty corpus. */
+export function delegationLeakage(
+  overrides: Partial<DelegationLeakageDto> = {},
+): DelegationLeakageDto {
+  return {
+    agents: 0,
+    tokens: 0,
+    costUsd: 0,
+    unpricedTokens: 0,
+    subagentTokens: 0,
+    unresolvedTokens: 0,
+    unresolvedAgents: 0,
+    isEstimate: true,
+    basis: 'stored-usage-rows',
+    byModel: [],
+    byAgentType: [],
+    agentTypeCount: 0,
+    scope: {
+      from: null,
+      to: null,
+      project: null,
+      undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
+    ...overrides,
+  };
+}
+
+/** A leakage answer with one row in each breakdown. */
+export function filledLeakage(overrides: Partial<DelegationLeakageDto> = {}): DelegationLeakageDto {
+  const figures = { agents: 2, tokens: 3000, costUsd: 1.5, unpricedTokens: 0 };
+  return delegationLeakage({
+    ...figures,
+    subagentTokens: 12_000,
+    byModel: [{ model: 'claude-fable-5', ...figures }],
+    byAgentType: [{ agentType: 'Explore', ...figures }],
+    agentTypeCount: 1,
+    ...overrides,
+  });
 }
 
 /**

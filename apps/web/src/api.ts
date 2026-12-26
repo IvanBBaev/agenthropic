@@ -34,6 +34,7 @@
  */
 import type {
   AggregateDelegationSavingsDto,
+  DelegationLeakageDto,
   TopAgentsDto,
   ApiErrorReportDto,
   ChangesDto,
@@ -52,6 +53,7 @@ import type {
 } from './dto';
 import {
   isAggregateSavings,
+  isDelegationLeakage,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -597,6 +599,25 @@ export function fetchAggregateSavings(
     `/api/cost/delegation-savings${query}`,
     token,
     isAggregateSavings,
+    signal,
+  );
+}
+
+/**
+ * GET /api/cost/delegation-leakage (CST-5) - subagent usage that ran on the
+ * model of the subagent's parent, in the summary's `scope`, which it echoes.
+ */
+export function fetchDelegationLeakage(
+  token: string,
+  signal?: AbortSignal,
+  scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
+): Promise<ApiResult<DelegationLeakageDto>> {
+  const params = new URLSearchParams({ ...scope });
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
+  return getJson<DelegationLeakageDto>(
+    `/api/cost/delegation-leakage${query}`,
+    token,
+    isDelegationLeakage,
     signal,
   );
 }

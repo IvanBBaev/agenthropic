@@ -60,6 +60,9 @@
  *
  * AMENDED 2026-12-26 (CST-2): the page ends with the pricing drift panel. It
  * reads for itself, so its failure stays its own (cost/PricingDriftPanel.tsx).
+ *
+ * AMENDED 2026-12-26 (CST-5): under the savings, the delegation leakage. It
+ * reads for itself too, but inside the page's scope (cost/LeakagePanel.tsx).
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchTopAgents } from '../api';
@@ -69,6 +72,7 @@ import { PerBranchTable } from './cost/BranchesPanel';
 import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
+import { LeakagePanel } from './cost/LeakagePanel';
 import { MonthKpis } from './cost/MonthKpis';
 import { PricingDriftPanel } from './cost/PricingDriftPanel';
 import { PerProjectTable } from './cost/ProjectsPanel';
@@ -355,6 +359,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         costHonestyDescribedBy={costHonestyDescribedBy}
       />
       <SavingsSection savings={sectionSavings} />
+      <LeakagePanel {...{ token, onAuthRejected, replayEpoch, reload, choice }} />
       <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
       <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
       <PerProjectTable
