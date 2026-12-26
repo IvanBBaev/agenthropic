@@ -940,6 +940,8 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   worked in it. The line under the section heading names the scope the estimate was
   computed in, from the server's answer, and inside a window it says how many subagent
   tokens carry no timestamp and are left out.
+- **The delegation leakage follows the scope too** *(added 2026-12-26)*; see
+  [below](#delegation-leakage-subagents-on-the-model-of-their-parent).
 - **Burners:** the agent ranking follows the scope too *(since 2026-12-24)*: an agent's
   tokens, cost and models count only its usage inside the scope.
 - **What it does not narrow:** the local-time strip at the top. Its *Saved by delegation*
@@ -1114,6 +1116,27 @@ an earlier version told readers "this server has no corpus configured" about a m
 whose corpus was merely missing. Naming the wrong cause is worse than naming none: it
 sends the reader to fix something that is not broken. The full list of answers that
 endpoint can give is on [the API reference](api.md#the-seven-answers-of-the-cost-analysis-endpoint).
+
+### Delegation leakage: subagents on the model of their parent
+
+Under the delegation savings, a panel counts the subagent usage that ran on the same model as its
+parent: the work that was delegated without changing the model. It shows the tokens, what they
+cost at the price of their date, and their share of all subagent tokens in the scope. Two tables
+split them by model and by agent type.
+
+- **It is an estimate, and says so.** Tokens, models and prices are the recorded ones, but the
+  parent's model is inferred: the model of the usage row with the most output tokens, on the
+  nearest ancestor that has usage. The delegation savings use the same rule.
+- **It does not judge the model.** There is no "would have cost" figure, and models are not
+  ranked. A cheap parent with a cheap subagent is a row like any other.
+- **What it cannot decide, it reports.** Subagents whose parent's model is unknown stay in the
+  subagent total and are counted in a line of their own. Tokens without a price are shown as
+  unpriced, never as $0. Inside a day window, usage without a timestamp is left out and the line
+  above the tiles says how much.
+- The agent-type table lists the 20 types with the most tokens and says how many it leaves out.
+
+The panel reads for itself: a failed read leaves the rest of the page in place and has its own
+Retry button.
 
 ### Pricing drift: does Claude Code agree with our price table?
 

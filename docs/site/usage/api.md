@@ -15,15 +15,15 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Sixteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-23). Fifteen `GET`
+> - **Eighteen routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-26). Seventeen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
->   `/api/changes`, since 2026-12-22 `/api/errors` and since 2026-12-24
->   `/api/cost/top-agents`) and one
+>   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
+>   `/api/cost/top-agents` and since 2026-12-26 `/api/cost/delegation-leakage`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -300,7 +300,7 @@ column names the route that actually shipped.)*
 |---|---|---|---|---|
 | `GET /sessions/:id/tree` | The session-scoped subagent tree (daily Q1/Q3/Q5) | Query over `orchestration_edges`, joined to `agents` | `WP-U3` — fixed path: "`GET /sessions/:id/tree` built from a query over `orchestration_edges` (proven, not reconstruction)" | `GET /api/sessions/:id/tree` — note the `/api` prefix |
 | Sessions & agents _(planned shape)_ | List/get sessions and their agents, including per-agent `status` (`working`/`waiting`/`completed`/`error`) | `sessions`, `agents` projection tables | `WP-U3` | `GET /api/sessions?limit&offset&status&q&project&from&to&sort` (returns `{sessions,total,limit,offset}`) and `GET /api/sessions/:id`. The status enumeration gained a **fifth** value, `unknown` — see below |
-| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel&from&to&project` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows, optionally inside the summary's scope) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
+| Cost & delegation-savings _(planned shape)_ | Per-session/agent dollar cost and the Haiku/Sonnet-routing delegation-savings figure (daily Q2/Q4) | `token_usage` × `model_pricing`, via `CostEngine` (`WP-C3`), delegation-savings via `WP-C5` | `WP-U4` | Split in three: `GET /api/cost/summary?topN&from&to&project` (DB rollup: totals, per-model, per-day, per-project, top sessions, optionally inside a day window and one project), `GET /api/sessions/:id/cost-analysis?topTierModel` (compaction-aware cost + delegation savings, computed from the JSONL substrate) `GET /api/cost/delegation-savings?topTierModel&from&to&project` (the corpus-wide delegation-savings estimate, rebuilt from stored `token_usage` / `agents` rows, optionally inside the summary's scope), `GET /api/cost/delegation-leakage?from&to&project` (subagent usage that ran on its parent's model - see below) and `GET /api/cost/reconciliation` (DAT-10: the advisory pricing drift alarm - see below) |
 | Global orchestration DAG _(planned shape)_ | The cross-session, per-instance persisted DAG (the moat view) | Query over `orchestration_edges` across sessions, keyed by `instance`/`host_id` | `WP-U4`; see [the DAG moat](../architecture/dag-moat.md) | `GET /api/dag/global?limit` — returns nodes, edges and a `counts` block whose `truncated` flag the client must surface |
 | Token usage _(planned shape)_ | Fine-grained ground-truth token buckets (`speed`/`inference_geo`/`service_tier`), including PreCompact baselines | `token_usage` | `WP-U3`/`WP-U4`, backed by `WP-D8` | **No raw-row endpoint.** Token figures are served folded into the session, tree, DAG and cost responses (`totalTokens`, `costUsd`, `unpricedTokens`); there is no route that returns raw `token_usage` rows. *(Amended 2026-12-22: `GET /api/sessions/:id/throughput` serves one session's usage over time, split into four token kinds per agent - see below.)* |
 | Events _(planned shape)_ | Read access to normalized `events` (and, where exposed, `events_raw`) for a session/agent | `events`, `events_raw` | Implied by `WP-U2`'s Read API foundation over the projection; no dedicated WP names an events-listing endpoint explicitly | `GET /api/sessions/:id/events?limit&offset` (WP-D5). Serves the normalized `events` table only — `events_raw` is never exposed |
@@ -773,6 +773,31 @@ rule inside a scope:
   price applies). Without a window such a session is excluded whole with the
   `undated-usage` reason, as before.
 
+**`GET /api/cost/delegation-leakage?from&to&project`** → `{ agents, tokens, costUsd,
+unpricedTokens, subagentTokens, unresolvedTokens, unresolvedAgents, isEstimate, basis, byModel,
+byAgentType, agentTypeCount, scope }` *(added 2026-12-26)* — the subagent usage that ran on the
+same model as the subagent's parent. It takes the cost summary's scope, with the same validation
+and the same `400` sentences, and echoes it in `scope`.
+
+- **What counts.** Each usage message of a subagent whose stored model id is exactly the
+  parent's model. A subagent that used several models counts only with the matching messages.
+- **The parent's model is inferred**, so `isEstimate` is the literal `true`. It is the rule of
+  the delegation savings, run by the same code: the model of the usage row with the most output
+  tokens, on the nearest ancestor that has usage, `<synthetic>` rows ignored. It is read from
+  the whole session, so a day window never changes it.
+- **The figures are recorded usage.** `costUsd` is what the tokens cost at the price in force on
+  their date. No field says what they would have cost on another model, and models are not ranked:
+  a cheap parent with a cheap subagent is a `byModel` row like any other.
+- **`subagentTokens`** is every subagent token in the scope, on any model; `tokens` is a part of
+  it. Subagents with no ancestor that has usage are in it too, and are counted apart in
+  `unresolvedAgents` / `unresolvedTokens`.
+- **`unpricedTokens`** are the tokens of `tokens` that no dated price covers. They add nothing to
+  `costUsd`.
+- **`byModel`** adds up to the totals. **`byAgentType`** lists the 20 types with the most tokens
+  (`null` is a subagent stored without a type); `agentTypeCount` says how many there are.
+- Inside a day window, usage without a timestamp is left out and reported in
+  `scope.undatedExcluded`. Without a window it is counted, as unpriced.
+
 **`GET /api/changes?since&after&limit&offset`** → `{ since, until, interval, basis,
 ingestCursor, lateIngested, sessions, totals, coverage, total, limit, offset }` — the "what changed across sessions" answer
 (`WP-U11`, daily question 5). `since` is **required**, must be an ISO-8601 instant with
@@ -1098,7 +1123,7 @@ code actually does.
 | Loopback-only bind for the whole server | **Fixed** — `WP-U0`; security model rule 1 | Holds. `HOST = '127.0.0.1'` is an exported constant with no configuration path |
 | `GET /sessions/:id/tree` reads `orchestration_edges` | **Fixed path & mechanism** — `WP-U3` Done-when | Mechanism holds; path is `/api/sessions/:id/tree` |
 | Stream is resumable | **Fixed requirement**; exact resume protocol _(planned)_ | **Met since 2026-09-26, bounded:** `Last-Event-ID` replay from a 256-frame window. Until then browser auto-reconnect only, and frames sent while disconnected were lost; beyond the window, or across a restart, they still are |
-| Cost/delegation/global-DAG/token/events endpoint paths | _(planned shape — exact path undecided)_ — `WP-U4`/`WP-U3` name the resource, not the route | All decided: `/api/cost/summary`, `/api/sessions/:id/cost-analysis`, `/api/cost/delegation-savings`, `/api/dag/global`, `/api/sessions/:id/events`, and — outside the design-era list — `/api/changes` (WP-U11). **No token-usage endpoint exists** — token figures are folded into the other payloads |
+| Cost/delegation/global-DAG/token/events endpoint paths | _(planned shape — exact path undecided)_ — `WP-U4`/`WP-U3` name the resource, not the route | All decided: `/api/cost/summary`, `/api/sessions/:id/cost-analysis`, `/api/cost/delegation-savings`, `/api/cost/delegation-leakage`, `/api/dag/global`, `/api/sessions/:id/events`, and — outside the design-era list — `/api/changes` (WP-U11). **No token-usage endpoint exists** — token figures are folded into the other payloads |
 | Alerts CRUD paths | _(planned shape — exact path undecided)_ — `WP-A8` names the surface, not the route | **Cut.** `WP-A8`/`WP-A9` will not be built on the v1.0 path; v2.0 requires KC-5 |
 | Underlying stack (Fastify, TypeBox) | _(leaning — unconfirmed)_ per the project's `CLAUDE.md`; treated here as the working assumption because the sources name it, not because it is locked | Confirmed and shipped: Fastify with `@fastify/type-provider-typebox`, `additionalProperties: false` on every response schema |
 

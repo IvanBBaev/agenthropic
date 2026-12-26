@@ -49,6 +49,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   calendar does not have, or a `from` after `to`, is a `400`. The local-time strip at the
   top is not narrowed by the scope.
 - **Delegation savings by period and project.** `/api/cost/delegation-savings` takes the same `from`, `to` and `project` parameters and echoes them in a new `scope` field (with the undated subagent usage a window leaves out); a window counts only subagent usage dated inside it, and the Cost page's savings section now follows the scope.
+- **Delegation leakage.** The Cost page shows the subagent usage that ran on the same model as
+  its parent: tokens, their recorded cost and their share of all subagent tokens, by model and by
+  agent type, in the scope of the page. The new `GET /api/cost/delegation-leakage` takes `from`,
+  `to` and `project`. The figure is an estimate, because the parent's model is inferred, by the
+  rule the delegation savings already use.
 - **Top agents by period and project.** The Cost page's agent burners follow the scope.
   They come from a new endpoint, `/api/cost/top-agents` (`from`, `to`, `project`, and
   `topN` from 1 to 100, default 10), which ranks every stored agent. Before, the page
