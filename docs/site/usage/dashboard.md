@@ -982,6 +982,20 @@ narrowed by the project filter, so the other projects stay listed while one is s
 Usage whose session carries no project is gathered in one "project unknown" row, which
 cannot be selected.
 
+The **Per model**, **Per day** and **Per project** tables also split the tokens *(added
+2026-12-27)*: *Input*, *Output*, *Cache write* (the 5-minute and the 1-hour writes
+together), *Cache read* and *Cache hit*. The four token columns add up to the row's
+*Tokens*.
+
+- **Cache hit** is `cache read / (input + cache write + cache read)`: the share of the
+  prompt tokens that was read from the cache. Output tokens are not counted in it. The
+  line above the per-model table repeats the formula.
+- **"not available"** means the row has no prompt tokens, so there is no ratio. `0.0%` is
+  different: there were prompt tokens and none came from the cache. When you sort by the
+  column, rows without a ratio go last in both directions.
+- **It is a ratio of tokens, not of dollars or requests.** Unpriced tokens count in it like
+  any others.
+
 The **Per branch** table *(added 2026-12-19)* lists the usage of the chosen scope by git
 branch, costliest first: project, branch, sessions, tokens, cost and unpriced tokens.
 Unlike the per-project table it is narrowed by both the window and the project.
@@ -1048,6 +1062,11 @@ already on screen. Nothing else is read, so a file holds exactly what the page s
   `unpriced_tokens` sits beside every `cost_usd`: the dollars do not include those tokens.
   A figure the page calls impossible is written as served (a negative stays negative), and
   one that is not a number at all is the word `unreadable`, never `0` or an empty cell.
+- **The per-model, per-day and per-project files end with the token split**:
+  `input_tokens`, `output_tokens`, `cache_write_5m_tokens`, `cache_write_1h_tokens`,
+  `cache_read_tokens` and `cache_hit_ratio`. The two cache writes are separate here. The
+  ratio is a fraction (`0.9`, not `90%`), and it is empty when the page says *not
+  available*.
 - **An empty cell is a null.** Where the page names one, the file has a column that says
   so: `project_recorded` (*project unknown*), `branch_recorded` (*no branch recorded*),
   `day_kind` (`utc-day`, `undated` for usage with no timestamp, or `unreadable` for a day

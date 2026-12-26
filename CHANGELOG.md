@@ -105,6 +105,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   files are built in the browser from the summary on screen. Numbers are plain, a null is
   an empty cell with an explicit qualifier column, and text cells are guarded against
   spreadsheet formula injection. A top-N slice says so in its file name and on its button.
+- **Token split and cache-hit ratio.** The per-model, per-day and per-project tables on the
+  Cost page show the tokens by bucket (input, output, cache write, cache read) and the
+  cache-hit ratio: cache reads divided by all prompt tokens (input + cache writes + cache
+  reads; output is not counted). With no prompt tokens it reads "not available", never 0%.
+  `/api/cost/summary` serves both as `tokenSplit` and `cacheHitRatio` on those rows, and
+  the CSV files of the three tables have six more columns, at the end.
 - **Month run rate.** The Cost page shows this UTC month so far, a straight-line
   projection of the month and last month's total. The projection uses the time elapsed
   when the page was read, is withheld in the first 24 hours of a month and is labelled as

@@ -732,6 +732,23 @@ What the scope narrows, and what it does not:
 - There is no filter by branch: `branches` is a breakdown of the scope, not a parameter
   of it.
 
+*(Added 2026-12-27.)* Each row of **`perModel`**, **`perDay`** and **`perProject`** also
+carries the tokens by bucket and the cache-hit ratio:
+
+- `tokenSplit` is `{ input, output, cacheRead, cacheWrite5m, cacheWrite1h }`, the five
+  stored token buckets. They are summed from the same rows as `tokens`, so the five always
+  add up to the row's `tokens`, unpriced tokens included. Nothing in it is inferred.
+- `cacheHitRatio` is a fraction from 0 to 1:
+  `cacheRead / (input + cacheWrite5m + cacheWrite1h + cacheRead)`. It is the share of the
+  prompt tokens that was read from the cache. Output tokens are in neither part.
+- `cacheHitRatio` is `null` when the row has no prompt tokens, because there is nothing to
+  divide by. A client must show that as "not available" and not as 0%, which means that
+  there were prompt tokens and none of them came from the cache.
+  It is also `null` when a negative stored count makes the ratio meaningless; the counts
+  are then served as they are.
+- To combine rows, add their `tokenSplit` buckets and divide again. An average of the
+  ratios is wrong, because the rows differ in size.
+
 `perDay` uses `YYYY-MM-DD` keys, with the literal string `"unknown"` for usage
 rows that carry no timestamp — again a named bucket rather than a silent omission.
 `topSessions` is the `topN` costliest sessions, a slice; `sessionCount` is the number of
