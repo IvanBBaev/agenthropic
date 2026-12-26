@@ -549,8 +549,9 @@ because a killed run has the status `completed`: the column is the only place th
 two apart. A main agent has no recorded ending of its own, so `sessions` has no such column.
 `status`, `status_source`, `status_at` and `ended_as` are always written together, and a
 session carries the first three values of its main agent. The columns hold no text from a transcript. Like
-`description`, they are not in migration 22's `ingest_seq` triggers. No API response carries
-them yet. The rule that picks between two pieces of evidence is in
+`description`, they are not in migration 22's `ingest_seq` triggers. The
+session and agent responses of the API carry them as `statusSource`, `statusAt` and
+`endedAs`. The rule that picks between two pieces of evidence is in
 [ingest and reconciliation](ingest-reconciliation.md#81-the-status-lifecycle-as-built).
 
 **The model an agent ran on is deliberately not a column.** The sidecar has a `model` key,

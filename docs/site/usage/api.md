@@ -441,6 +441,15 @@ sum to `agentCount`. Every summary also carries the two honesty fields
 transcripts could be read; `skippedBytes` is nullable) and `usageRecordsDropped` (an
 integer: usage records excluded because they had no `message.id`).
 
+`statusSource` and `statusAt` *(added 2026-12-26, both nullable)* say where `status` came from
+and when. `statusSource` is `hook`, `sidecar` (the `agent-<hex>.meta.json` file),
+`parent-transcript`, `own-transcript` or `watchdog`. `statusAt` is the time of that evidence:
+when a hook was received, the timestamp of the transcript record, the agent's last message for
+a sidecar, or the last activity before the silence for the watchdog. A `null` source means the
+row has not been written since the upgrade that added the columns, so nothing is known about
+where its status came from. A source with a `null` time is possible. The SSE
+`agent-status-changed` frame does not carry these fields.
+
 Two optional query parameters narrow the list *(Amended 2026-11-19, UX-12)*: `status`
 (an exact match on the stored session status) and `q` (a case-insensitive substring of
 the session id, the project slug **or** the title, matched literally, so `%` and `_` are
@@ -497,7 +506,11 @@ characters; it is `null` for the main agent and for a spawn whose sidecar carrie
 `models` (array of strings, added 2026-12-09) lists the models the agent's **own usage
 rows** name in this session, most tokens first, ties by name; a model that used no tokens
 is not listed. It is read from the usage ledger, so it is what ran — never the alias a
-spawn requested — and it is `[]` when no usage is attributed to the node. Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
+spawn requested — and it is `[]` when no usage is attributed to the node. `statusSource` and
+`statusAt` mean the same as on a session summary, and `endedAs` (nullable) is the recorded
+ending: `completed`, `failed` or `killed` *(all three added 2026-12-26)*. A killed agent has
+the status `completed`, so `endedAs` is the only field that tells it from a normal
+completion, and `statusCounts.completed` includes it. Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
 `source`, `instance`, `hostId`, `createdAt`. **`unattributed` is always present** —
 `{ totalTokens, costUsd, unpricedTokens }` for usage that resolves to no materialized
 agent row. It is rendered even when it is all zeros, because the alternative is tokens
@@ -874,7 +887,8 @@ distinct `sessionId` in `nodes`, in node order. `title` is the same stored title
 
 Each node carries the same fields as a session-tree node - `id`, `sessionId`, `type`,
 `subagentType`, `description`, `models`, `status`, `outcomeCause`, `parentAgentId`,
-`firstSeenAt`, `lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens` - and **a node's
+`firstSeenAt`, `lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens`, `statusSource`,
+`statusAt`, `endedAs` - and **a node's
 usage, and the `models` list read from it, is scoped to the agent's own session**. The query groups `token_usage` by `(agent_id, session_id)` and joins on both
 columns, exactly as the per-session tree does, so the two endpoints report the same figure for
 the same agent. This is worth stating because nothing in the schema forbids the other reading:

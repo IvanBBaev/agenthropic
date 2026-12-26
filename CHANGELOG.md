@@ -171,6 +171,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   outside the band are listed with the figures of each model; those with no rate or that
   cannot be checked are folded below. The panel always covers the whole corpus and feeds
   no total on the page.
+- **Where each status comes from.** The Live board, the session tree and the global DAG say
+  where a status was read and when, in the same words: `done (from its parent's transcript,
+  14:05)`. A row not written since the upgrade has no recorded source and shows only its
+  status. An agent that was killed reads `killed`, no longer `done`; the status counts still
+  include it under `done`. Sessions and agents in the API have two new nullable fields,
+  `statusSource` and `statusAt`, and agents also `endedAs`.
 - **Status from transcript evidence.** An agent's ending is now read from the files Claude
   Code writes and not only from hooks: the `finished` flag of its sidecar, the records its
   parent's transcript keeps about it, and its own hand-back. A subagent that ended is

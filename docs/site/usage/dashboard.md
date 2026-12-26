@@ -235,6 +235,26 @@ reports the agent's real terminal state.
 > observed. See
 > [the status lifecycle](../architecture/ingest-reconciliation.md#81-the-status-lifecycle-as-built).
 
+**Where a status comes from** *(added 2026-12-26)*. A status is followed by its source and
+the time of that evidence. The words are the same on this board, in the session tree and in
+the global DAG:
+
+| Source | What you read |
+| --- | --- |
+| a hook | `done (from a hook, 14:05)` |
+| the agent's sidecar file | `done (from its sidecar file, last message 14:05)` |
+| the transcript of the parent | `done (from its parent's transcript, 14:05)` |
+| the agent's own transcript | `done (from its own transcript, 14:05)` |
+| the watchdog | `unknown (from the watchdog, silent since 14:05)` |
+
+A time on another day has its date. If the time was not recorded, the text says so. A row not
+written since the upgrade has no recorded source, and then only the status is shown. A live
+status frame carries no source either, so in the session tree the source of that agent is
+gone until the next read.
+
+In the tree and the DAG an agent that was killed or stopped reads `■ killed`, not `✓ done`. The store keeps it under
+the status `completed`, so the `done` bucket and the other status counts still include it.
+
 **What a working agent is inside** *(added 2026-12-26)*. A card lists each working agent that
 has a tool call with no recorded answer, with the tool and since when:
 `Explore in Bash since 10:03 (4m)`. An agent with several such calls names the latest and
@@ -406,6 +426,11 @@ reader and a cut label is not the whole text. The models are the ones the agent'
 usage records name: what ran, not what a spawn asked for. The global DAG adds the same
 two facts to each node's hover title, and the Cost page's burners table prints the
 description in front of the type and id and has a **Models** column.
+
+**Where each status comes from** *(added 2026-12-26)*. The hover title of a node gives the
+source and time of its status, in the same words as the Live board. The disclosure *Where the
+status of N agents comes from*, under the diagram, lists the same text for each agent that has
+a recorded source. The global DAG has the same titles and the same list.
 
 **Inside a tool, and when it ran** *(added 2026-12-26)*. A working node with an unanswered
 tool call has a third line, such as `in Bash · 4m`, and the list under the diagram gives the
