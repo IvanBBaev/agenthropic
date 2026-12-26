@@ -196,6 +196,10 @@ const BUILDERS: ReadonlyArray<{
         nodes: [fixtures.agentNode({ sessionId: 's1' })],
         sessions: [{ id: 's1', title: 'Fix the flaky login test' }],
       }),
+      fixtures.globalDag({
+        counts: { edgesAcrossScope: 2 },
+        scope: { range: 'custom', from: '2026-07-01', status: 'error', q: 'plan' },
+      }),
     ],
   },
   {

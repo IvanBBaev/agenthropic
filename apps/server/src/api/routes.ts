@@ -23,6 +23,7 @@ import {
   CostAnalysisSchema,
   CostReconciliationSchema,
   CostSummaryResponseSchema,
+  DAG_RANGE_KEYS,
   DEFAULT_API_ERROR_RECENT_N,
   DEFAULT_COST_TOP_BRANCHES,
   DEFAULT_COST_TOP_N,
@@ -43,6 +44,8 @@ import {
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   ThroughputSchema,
+  type AgentStatus,
+  type DagRange,
   type SessionRejectedErrorDto,
   type SessionSort,
 } from '@agenthropic/shared';
@@ -235,8 +238,31 @@ const ApiErrorsQuerySchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** The statuses `/api/dag/global` filters by; any other word is a 400. */
+const DAG_STATUS_KEYS: readonly AgentStatus[] = [
+  'working',
+  'waiting',
+  'completed',
+  'error',
+  'unknown',
+];
+
+/**
+ * `/api/dag/global` (DAG-2, 2026-12-26): `project`, `from` and `to` carry the
+ * names and the rules they have on the session list, over the agent's last
+ * activity. `session` is an exact session id, `status` one of the agent
+ * statuses, and `q` a substring of the agent's name. `range` names a window
+ * instead of spelling it out, so it does not go together with `from` or `to`.
+ */
 const DagQuerySchema = Type.Object(
   {
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    status: Type.Optional(Type.Unsafe<AgentStatus>({ type: 'string', enum: [...DAG_STATUS_KEYS] })),
+    session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    q: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    range: Type.Optional(Type.Unsafe<DagRange>({ type: 'string', enum: [...DAG_RANGE_KEYS] })),
     limit: Type.Integer({
       minimum: 1,
       maximum: MAX_DAG_NODE_LIMIT,
@@ -988,7 +1014,19 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         },
       },
     },
-    async (request) => readSnapshot(db, () => getGlobalDag(db, request.query.limit)),
+    async (request, reply) => {
+      const { limit, status, session, q, range } = request.query;
+      const days = costFilterOf(request.query);
+      if ('error' in days) return reply.code(400).send({ error: days.error });
+      if (range !== undefined && (days.from !== undefined || days.to !== undefined)) {
+        return reply
+          .code(400)
+          .send({ error: 'The `range` parameter cannot be combined with `from` or `to`.' });
+      }
+      return readSnapshot(db, () =>
+        getGlobalDag(db, limit, { ...days, status, session, search: q, range }),
+      );
+    },
   );
 
   // WP-U11 - CD-10 question 5, "what changed across sessions". Until this

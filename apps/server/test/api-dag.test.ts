@@ -115,6 +115,7 @@ describe('/api/dag/global (WP-U4)', () => {
       totalSessions: 2,
       totalAgents: 4,
       totalEdges: 2,
+      edgesAcrossScope: 0,
       returnedAgents: 4,
       returnedEdges: 2,
       truncated: false,
@@ -178,6 +179,7 @@ describe('/api/dag/global (WP-U4)', () => {
       totalSessions: 2,
       totalAgents: 4,
       totalEdges: 2,
+      edgesAcrossScope: 0,
       returnedAgents: 2,
       returnedEdges: 1,
       truncated: true,
@@ -187,8 +189,8 @@ describe('/api/dag/global (WP-U4)', () => {
   it('counts a dangling edge in totalEdges but never returns it, without claiming truncation (API-4)', async () => {
     // `orchestration_edges` carries no FK, so an edge can name an agent id
     // with no stored row (ingest keeps the spawn relation when a cycle forces
-    // a parent to be nulled). Such an edge is counted - `totalEdges` is a
-    // COUNT over the whole table - but can never be returned, because no
+    // a parent to be nulled). Such an edge is counted - `totalEdges` takes
+    // every edge on an agent in the scope - but can never be returned, because no
     // node set contains its endpoint. `truncated` is about the NODE cap and
     // must stay false: the client reads the edge gap from the two edge counts
     // (SA-Z4), not from the flag.
@@ -214,6 +216,7 @@ describe('/api/dag/global (WP-U4)', () => {
       totalSessions: 2,
       totalAgents: 4,
       totalEdges: 3,
+      edgesAcrossScope: 0,
       returnedAgents: 4,
       returnedEdges: 2,
       truncated: false,
@@ -248,9 +251,20 @@ describe('/api/dag/global (WP-U4)', () => {
           totalSessions: 0,
           totalAgents: 0,
           totalEdges: 0,
+          edgesAcrossScope: 0,
           returnedAgents: 0,
           returnedEdges: 0,
           truncated: false,
+        },
+        scope: {
+          range: 'recent',
+          from: null,
+          to: null,
+          project: null,
+          status: null,
+          session: null,
+          q: null,
+          recordedAgents: 0,
         },
       });
     } finally {

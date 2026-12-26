@@ -316,6 +316,18 @@ describe('isGlobalDag', () => {
     expect(isGlobalDag(body({ ...globalDag(), sessions }))).toBe(false);
   });
 
+  it('accepts a graph from a server that knows no scope yet', () => {
+    const dag = globalDag();
+    const older = { ...dag, counts: omit(dag.counts, 'edgesAcrossScope') };
+    expect(isGlobalDag(omit(older, 'scope'))).toBe(true);
+    // A scope without the count of what it left out is not an older server.
+    expect(isGlobalDag(body(older))).toBe(false);
+  });
+
+  it.each([null, [], 'all', {}])('refuses `scope` sent as %j', (scope) => {
+    expect(isGlobalDag(body({ ...globalDag(), scope }))).toBe(false);
+  });
+
   it('refuses a missing `counts` block', () => {
     expect(isGlobalDag(omit(globalDag(), 'counts'))).toBe(false);
   });

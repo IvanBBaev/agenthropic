@@ -462,6 +462,23 @@ describe('fetchGlobalDag', () => {
     await fetchGlobalDag('secret-token', 1000);
     expect(lastRequest().url).toBe('/api/dag/global?limit=1000');
   });
+
+  it('sends each filter that is set, encoded, and leaves the empty ones out', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, globalDag()));
+    await fetchGlobalDag('secret-token', 1000, undefined, {
+      q: 'plan & map',
+      status: 'error',
+      project: '',
+      session: 's1',
+      from: '2026-07-01',
+      to: '2026-07-20',
+    });
+    expect(lastRequest().url).toBe(
+      '/api/dag/global?limit=1000&q=plan+%26+map&status=error&session=s1&from=2026-07-01&to=2026-07-20',
+    );
+    await fetchGlobalDag('secret-token', undefined, undefined, { project: 'p', range: 'all' });
+    expect(lastRequest().url).toBe('/api/dag/global?project=p&range=all');
+  });
 });
 
 describe('fetchCostSummary', () => {

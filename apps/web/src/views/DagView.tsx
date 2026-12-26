@@ -47,6 +47,13 @@
  * of the picture and says how many, and what this view counts in its banners
  * and tallies is the payload, folded or not. Fold and zoom are kept here, above
  * the loading and error branches, so a failed refresh does not reset them.
+ *
+ * AMENDED 2026-12-26 (DAG-2). The read can be limited by project, session,
+ * status, days and agent name, and with nothing asked the server answers its
+ * default range. The view prints the scope the server applied, never the one it
+ * believes it asked for. An agent whose parent the scope left out is drawn
+ * without that edge: no edge is invented and no other parent is put in its
+ * place, and the scope note counts such agents.
  */
 import { useEffect, useState } from 'react';
 import { fetchGlobalDag } from '../api';
@@ -54,7 +61,15 @@ import { readNowMs, useNowMs } from '../clock';
 import type { GlobalDagDto } from '../dto';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { describeAgentGraph } from './chart-summary';
+import {
+  dagQueryOf,
+  dagScopeGaps,
+  dagScopeText,
+  NO_DAG_FILTER,
+  type DagFilter,
+} from './dag/dag-filter';
 import { DagCanvas } from './dag/DagCanvas';
+import { DagFilterForm } from './dag/DagFilterForm';
 import { buildDagPicture, foldGraphOfDag } from './dag/picture';
 import { fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
@@ -91,6 +106,15 @@ const DAG_SUMMARY_ID = 'dag-chart-summary';
  */
 const DAG_CYCLE_ID = 'dag-cycle-notice';
 
+/**
+ * Id of the scope note (DAG-2). The picture's description names it only when
+ * the scope left recorded agents out: then the tally is of a part of the store.
+ */
+const DAG_SCOPE_ID = 'dag-scope';
+
+/** What the scope left out; the clock tick that ages the view does not move it. */
+const scopeGapsOf = memoizeOnPayload(dagScopeGaps);
+
 type DagState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'error'; readonly message: string }
@@ -109,6 +133,7 @@ type DagState =
 export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<DagState>({ kind: 'loading' });
   const [reload, setReload] = useState(0);
+  const [filter, setFilter] = useState<DagFilter>(NO_DAG_FILTER);
   // Ids, not nodes: a refresh brings a new payload and the same agents keep
   // their folds. An id the new payload does not carry folds nothing.
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
@@ -120,24 +145,32 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
 
   useEffect(() => {
     const controller = new AbortController();
-    void fetchGlobalDag(token, DAG_NODE_LIMIT, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.kind === 'unauthorized') {
-        onAuthRejected();
-      } else if (result.kind === 'error') {
-        setState({ kind: 'error', message: result.message });
-      } else {
-        setState({ kind: 'ready', dag: result.data, fetchedAtMs: readNowMs() });
-      }
-    });
+    void fetchGlobalDag(token, DAG_NODE_LIMIT, controller.signal, dagQueryOf(filter)).then(
+      (result) => {
+        if (controller.signal.aborted) return;
+        if (result.kind === 'unauthorized') {
+          onAuthRejected();
+        } else if (result.kind === 'error') {
+          setState({ kind: 'error', message: result.message });
+        } else {
+          setState({ kind: 'ready', dag: result.data, fetchedAtMs: readNowMs() });
+        }
+      },
+    );
     return () => controller.abort();
     // `replayEpoch`: a graph read during the startup replay is re-read when
     // the replay ends (see ViewProps).
-  }, [token, reload, onAuthRejected, replayEpoch]);
+  }, [token, reload, filter, onAuthRejected, replayEpoch]);
+
+  // An older server sends no `sessions`; the form then suggests none.
+  const served: GlobalDagDto['sessions'] | undefined =
+    state.kind === 'ready' ? state.dag.sessions : undefined;
+  const filterForm = <DagFilterForm applied={filter} sessions={served ?? []} onApply={setFilter} />;
 
   if (state.kind === 'loading') {
     return (
       <section aria-label="global dag">
+        {filterForm}
         <p className="muted">Loading DAG…</p>
       </section>
     );
@@ -145,6 +178,7 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   if (state.kind === 'error') {
     return (
       <section aria-label="global dag">
+        {filterForm}
         <p className="empty-state">
           <span className="status-error">✕</span> Could not load DAG: {state.message}
         </p>
@@ -156,6 +190,14 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   }
 
   const { dag } = state;
+  // Undefined from a server older than the filters: nothing is known, nothing is said.
+  const scope: GlobalDagDto['scope'] | undefined = dag.scope;
+  const scopeNote = scope !== undefined && (
+    <p className="muted" id={DAG_SCOPE_ID} data-testid="dag-scope">
+      Scope: {dagScopeText(scope)}. It holds {dag.counts.totalAgents} of {scope.recordedAgents}{' '}
+      recorded agents. {scopeGapsOf(dag)}
+    </p>
+  );
   const age = snapshotAge(state.fetchedAtMs, nowMs);
   // The caveat escalates with the fact rather than sitting at one volume: quiet
   // inside the app's own "just now" window (where it is a truism), promoted to
@@ -202,6 +244,8 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   if (dag.nodes.length === 0) {
     return (
       <section aria-label="global dag">
+        {filterForm}
+        {scopeNote}
         {dag.counts.truncated ? truncationBanner : null}
         {/* DG-2: "no agents persisted" is a claim about the DATABASE, and this
             branch only knows that the returned array is empty. The same
@@ -212,7 +256,9 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
             a payload that said it holds 1200 agents. */}
         <p className="empty-state" data-testid="dag-empty">
           {dag.counts.totalAgents === 0
-            ? 'No agents persisted yet - the DAG appears with the first ingest.'
+            ? scope !== undefined && scope.recordedAgents > 0
+              ? 'No recorded agent is in this scope. Widen the range or clear the filter.'
+              : 'No agents persisted yet - the DAG appears with the first ingest.'
             : `No agents came back in this slice, though the same read counts ${String(dag.counts.totalAgents)} persisted - a gap in the answer, not an empty database.`}
         </p>
         {provenance}
@@ -257,7 +303,7 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   // direction picks the sentence; the disagreement is reported either way.
   const drawnOverCount = dag.nodes.length > dag.counts.totalAgents;
   // SA-Z4 (2026-09-23). A second disagreement, on the other axis, that
-  // `countsDisagree` cannot see: `totalEdges` counts the whole edge table while
+  // `countsDisagree` cannot see: `totalEdges` counts the edges of the scope while
   // `edges` carries only the edges whose endpoints are among the returned
   // agents, and the table has no foreign key to agents - so an edge naming an
   // agent id with no stored row is counted forever and returned never. That
@@ -306,13 +352,20 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   // The reference appears only when the notice does: an idref pointing at an
   // absent element describes nothing while reading, to anyone auditing the
   // markup, as though the caveat had been given.
-  const chartDescribedBy =
-    layout.cyclicNodes > 0 ? `${DAG_CYCLE_ID} ${DAG_SUMMARY_ID}` : DAG_SUMMARY_ID;
+  const chartDescribedBy = [
+    ...(layout.cyclicNodes > 0 ? [DAG_CYCLE_ID] : []),
+    ...(scope !== undefined && scope.recordedAgents !== dag.counts.totalAgents
+      ? [DAG_SCOPE_ID]
+      : []),
+    DAG_SUMMARY_ID,
+  ].join(' ');
 
   return (
     <section aria-label="global dag">
+      {filterForm}
+      {scopeNote}
       {/*
-        A4 (2026-09-23). The else arm below prints the CORPUS counts with no
+        A4 (2026-09-23). The else arm below prints the served counts with no
         qualifier, and it was reached whenever `truncated` was false - so a
         payload that returned five nodes while counting 1200 agents, without
         setting the flag, captioned a five-node picture "1200 agents across 30

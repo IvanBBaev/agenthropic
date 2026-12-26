@@ -684,8 +684,19 @@
     "totalSessions": 11,
     "totalAgents": 24,
     "totalEdges": 13,
+    "edgesAcrossScope": 0,
     "returnedAgents": 24,
     "returnedEdges": 13,
     "truncated": false
+  },
+  "scope": {
+    "range": "all",
+    "from": null,
+    "to": null,
+    "project": null,
+    "status": null,
+    "session": null,
+    "q": null,
+    "recordedAgents": 24
   }
 }

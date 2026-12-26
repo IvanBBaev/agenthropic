@@ -862,7 +862,13 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
     if (errored === undefined) return;
     expect(errored.statusCounts.error).toBeGreaterThan(0);
 
-    const dag = await app.inject({ method: 'GET', url: '/api/dag/global', headers: AUTH });
+    // `range=all`: the corpus holds transcripts months apart from the hook
+    // sessions of this run, and the default range is the last 30 days of them.
+    const dag = await app.inject({
+      method: 'GET',
+      url: '/api/dag/global?range=all',
+      headers: AUTH,
+    });
     expect(dag.statusCode).toBe(200);
     const nodes = (dag.json() as GlobalDagDto).nodes;
     const statuses = new Set(nodes.map((node) => node.status));
@@ -894,7 +900,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
     // more. The answer is a single windowed call, asserted last.
     const dagResponse = await app.inject({
       method: 'GET',
-      url: '/api/dag/global?limit=5000',
+      url: '/api/dag/global?limit=5000&range=all',
       headers: AUTH,
     });
     expect(dagResponse.statusCode).toBe(200);
@@ -1143,7 +1149,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'delegation-savings', url: '/api/cost/delegation-savings' },
       { name: 'top-agents', url: '/api/cost/top-agents' },
       { name: 'delegation-leakage', url: '/api/cost/delegation-leakage' },
-      { name: 'dag-global', url: '/api/dag/global' },
+      { name: 'dag-global', url: '/api/dag/global?range=all' },
       { name: 'changes', url: '/api/changes?since=2026-01-01' },
       { name: 'api-errors', url: '/api/errors' },
       { name: 'session-throughput', url: `/api/sessions/${LIVE_SESSION}/throughput` },

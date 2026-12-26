@@ -687,9 +687,20 @@ describe('cost and DAG schemas', () => {
         totalSessions: 1,
         totalAgents: 2,
         totalEdges: 1,
+        edgesAcrossScope: 1,
         returnedAgents: 1,
         returnedEdges: 1,
         truncated: true,
+      },
+      scope: {
+        range: 'recent',
+        from: '2026-06-21',
+        to: '2026-07-20',
+        project: null,
+        status: 'working',
+        session: null,
+        q: null,
+        recordedAgents: 7,
       },
     };
     expect(Value.Check(GlobalDagResponseSchema, dag)).toBe(true);
@@ -699,6 +710,13 @@ describe('cost and DAG schemas', () => {
         counts: { ...dag.counts, truncated: 'yes' },
       }),
     ).toBe(false);
+    for (const scope of [
+      { ...dag.scope, range: 'week' },
+      { ...dag.scope, status: 'running' },
+      { ...dag.scope, recordedAgents: -1 },
+    ]) {
+      expect(Value.Check(GlobalDagResponseSchema, { ...dag, scope })).toBe(false);
+    }
     for (const session of [{ id: 'session-1' }, { id: 'session-1', title: null, extra: 1 }]) {
       expect(Value.Check(GlobalDagResponseSchema, { ...dag, sessions: [session] })).toBe(false);
     }

@@ -5,9 +5,16 @@
  * entry point and re-exports this module. The cost and honesty rules that
  * govern every read here are documented at the top of that file.
  */
-import { type DagSessionDto, type GlobalDagDto } from '@agenthropic/shared';
+import {
+  type AgentStatus,
+  type DagRange,
+  type DagScopeDto,
+  type DagSessionDto,
+  type GlobalDagDto,
+} from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { ledgerDeletes } from '../../db/ledger-deletes';
+import { DEFAULT_DAG_RANGE_DAYS } from '../../limits';
 import { COST_USD, UNPRICED, canonicalInstant, pricedCte } from './shared';
 import {
   type AgentNodeRow,
@@ -136,9 +143,166 @@ function sessionsOf(agentRows: readonly DagAgentRow[]): DagSessionDto[] {
   return [...titles].map(([id, title]) => ({ id, title }));
 }
 
-/** Recent-first agent order by instant, for an optional table alias prefix. */
-function agentRecencyOrder(alias: string): string {
-  return `COALESCE(${canonicalInstant(`COALESCE(${alias}last_seen_at, ${alias}first_seen_at)`)}, '') DESC, ${alias}id ASC`;
+/**
+ * The instant of an agent's last recorded activity, in canonical text; NULL
+ * when it has none that can be read as a date.
+ */
+const AGENT_INSTANT = canonicalInstant('COALESCE(ag.last_seen_at, ag.first_seen_at)');
+
+/** Recent-first agent order by instant. */
+const AGENT_RECENCY_ORDER = `COALESCE(${AGENT_INSTANT}, '') DESC, ag.id ASC`;
+
+/** What limits the DAG besides the node cap (DAG-2). Every field may be absent. */
+export interface GlobalDagFilter {
+  /** Exact project slug of the agent's session. */
+  readonly project?: string | undefined;
+  /** First UTC day of the agent's last activity, inclusive. */
+  readonly from?: string | undefined;
+  /** Last UTC day of the agent's last activity, inclusive. */
+  readonly to?: string | undefined;
+  readonly status?: AgentStatus | undefined;
+  /** Exact session id. */
+  readonly session?: string | undefined;
+  /** Substring of the agent's description, subagent type or id. */
+  readonly search?: string | undefined;
+  /** Read only when neither day is given; `recent` when absent. */
+  readonly range?: DagRange | undefined;
+}
+
+/** A list of AND-ed SQL conditions over `agents ag LEFT JOIN sessions s`. */
+interface DagConditions {
+  readonly clauses: readonly string[];
+  readonly params: readonly string[];
+}
+
+const AGENTS_WITH_SESSION = 'agents ag LEFT JOIN sessions s ON s.id = ag.session_id';
+
+const whereOf = ({ clauses }: DagConditions): string =>
+  clauses.length === 0 ? '' : `WHERE ${clauses.join(' AND ')}`;
+
+/**
+ * Every condition but the days. The search is `instr`, not `LIKE`, so a `%` or
+ * a `_` the reader typed is itself. All values are bound.
+ */
+function dagConditions(filter: GlobalDagFilter): DagConditions {
+  const clauses: string[] = [];
+  const params: string[] = [];
+  const add = (clause: string, ...values: string[]): void => {
+    clauses.push(clause);
+    params.push(...values);
+  };
+  if (filter.project !== undefined) add('s.project_slug = ?', filter.project);
+  if (filter.session !== undefined) add('ag.session_id = ?', filter.session);
+  if (filter.status !== undefined) add('ag.status = ?', filter.status);
+  if (filter.search !== undefined) {
+    add(
+      "(instr(lower(COALESCE(ag.description, '')), lower(?)) > 0" +
+        " OR instr(lower(COALESCE(ag.subagent_type, '')), lower(?)) > 0" +
+        ' OR instr(lower(ag.id), lower(?)) > 0)',
+      filter.search,
+      filter.search,
+      filter.search,
+    );
+  }
+  return { clauses, params };
+}
+
+/** The UTC days a read is limited to, and which kind of range they came from. */
+type DagWindow = Pick<DagScopeDto, 'range' | 'from' | 'to'>;
+
+/**
+ * The window of a request. The default one is {@link DEFAULT_DAG_RANGE_DAYS}
+ * days ending on the newest day with activity among the agents the other
+ * conditions select. It hangs on the data and not on the clock, so a request
+ * for a project that has been quiet for a year still shows that project's last
+ * month, and the same store always gives the same answer. When none of those
+ * agents carries a date there is no day to end on, and no window.
+ */
+function dagWindow(
+  db: SqliteDatabase,
+  filter: GlobalDagFilter,
+  conditions: DagConditions,
+): DagWindow {
+  if (filter.from !== undefined || filter.to !== undefined) {
+    return { range: 'custom', from: filter.from ?? null, to: filter.to ?? null };
+  }
+  if (filter.range === 'all') {
+    return { range: 'all', from: null, to: null };
+  }
+  const { from, to } = db
+    .prepare(
+      `SELECT date(newest, ?) AS "from", date(newest) AS "to"
+       FROM (SELECT MAX(${AGENT_INSTANT}) AS newest FROM ${AGENTS_WITH_SESSION} ${whereOf(conditions)})`,
+    )
+    .get(`-${DEFAULT_DAG_RANGE_DAYS - 1} days`, ...conditions.params) as {
+    from: string | null;
+    to: string | null;
+  };
+  return { range: 'recent', from, to };
+}
+
+/** `conditions` narrowed to a window. An agent without a date is on no day. */
+function withinWindow(conditions: DagConditions, window: DagWindow): DagConditions {
+  const clauses = [...conditions.clauses];
+  const params = [...conditions.params];
+  if (window.from !== null) {
+    clauses.push(`${AGENT_INSTANT} >= ?`);
+    params.push(window.from);
+  }
+  if (window.to !== null) {
+    // 'U' follows the 'T' of every canonical instant, so this takes the whole
+    // of the last day and nothing after it.
+    clauses.push(`${AGENT_INSTANT} < ? || 'U'`);
+    params.push(window.to);
+  }
+  return { clauses, params };
+}
+
+type DagTotals = Pick<
+  GlobalDagDto['counts'],
+  'totalSessions' | 'totalAgents' | 'totalEdges' | 'edgesAcrossScope'
+>;
+
+/** The totals of a scope, before the node cap. */
+function dagTotals(db: SqliteDatabase, scope: DagConditions, recordedAgents: number): DagTotals {
+  if (scope.clauses.length === 0) {
+    // Nothing limits the read, so the totals are the tables themselves: a
+    // session without agents and an edge with neither end recorded count too.
+    const count = (table: string): number =>
+      (db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as { c: number }).c;
+    return {
+      totalSessions: count('sessions'),
+      totalAgents: recordedAgents,
+      totalEdges: count('orchestration_edges'),
+      edgesAcrossScope: 0,
+    };
+  }
+  const agents = db
+    .prepare(
+      `SELECT COUNT(DISTINCT ag.session_id) AS totalSessions, COUNT(*) AS totalAgents
+       FROM ${AGENTS_WITH_SESSION} ${whereOf(scope)}`,
+    )
+    .get(...scope.params) as Pick<DagTotals, 'totalSessions' | 'totalAgents'>;
+  const edges = db
+    .prepare(
+      `WITH scope AS MATERIALIZED (
+         SELECT ag.id AS id FROM ${AGENTS_WITH_SESSION} ${whereOf(scope)}
+       ), touching AS (
+         SELECT
+           (e.parent_agent_id NOT IN (SELECT id FROM scope)
+             AND EXISTS (SELECT 1 FROM agents p WHERE p.id = e.parent_agent_id))
+           OR (e.child_agent_id NOT IN (SELECT id FROM scope)
+             AND EXISTS (SELECT 1 FROM agents c WHERE c.id = e.child_agent_id)) AS across
+         FROM orchestration_edges e
+         WHERE e.parent_agent_id IN (SELECT id FROM scope)
+            OR e.child_agent_id IN (SELECT id FROM scope)
+       )
+       SELECT COUNT(*) FILTER (WHERE NOT across) AS totalEdges,
+              COUNT(*) FILTER (WHERE across) AS edgesAcrossScope
+       FROM touching`,
+    )
+    .get(...scope.params) as Pick<DagTotals, 'totalEdges' | 'edgesAcrossScope'>;
+  return { ...agents, ...edges };
 }
 
 /**
@@ -151,25 +315,43 @@ function agentRecencyOrder(alias: string): string {
  * not a UI reconstruction - and the client draws its links from `edges`, which
  * is the capped surface. `counts` carries the full totals and a `truncated`
  * flag so the cap is always visible, never silent.
+ *
+ * DAG-2: a filter selects agents, and the same rule holds for what it leaves
+ * out. An agent whose parent does not match is drawn without that edge: the
+ * edge is not returned, because one of its ends is not in `nodes`; the node
+ * keeps the `parentAgentId` the store holds; the parent is not pulled in, and
+ * the agent is not attached to a grandparent that does match, because the store
+ * holds no such edge. `counts.edgesAcrossScope` says how many edges this left
+ * out, and `scope` says what the read was limited to, the default range
+ * included.
  */
 export function getGlobalDag(
   db: SqliteDatabase,
   nodeLimit: number,
+  filter: GlobalDagFilter = {},
   probe?: GlobalDagProbe,
 ): GlobalDagDto {
-  const count = (table: string): number =>
-    (db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as { c: number }).c;
-  const totalSessions = count('sessions');
-  const totalAgents = count('agents');
-  const totalEdges = count('orchestration_edges');
+  const recordedAgents = (db.prepare('SELECT COUNT(*) AS c FROM agents').get() as { c: number }).c;
+  const conditions = dagConditions(filter);
+  const window = dagWindow(db, filter, conditions);
+  const selected = withinWindow(conditions, window);
+  const totals = dagTotals(db, selected, recordedAgents);
+  const scope: DagScopeDto = {
+    ...window,
+    project: filter.project ?? null,
+    status: filter.status ?? null,
+    session: filter.session ?? null,
+    q: filter.search ?? null,
+    recordedAgents,
+  };
   // Resolve WHICH agents make the cap first, then inject the id list into
   // every scan - the sessionSummarySelect idiom. The previous shape priced
   // and grouped the WHOLE token_usage table regardless of nodeLimit (SQLite
   // cannot push the LIMIT through the LEFT JOIN onto the GROUP BY subquery),
   // making the response scale with corpus size instead of response size
   // (measured: 432 ms over a 752k-row usage table for the same payload).
-  // The ordering key lives entirely on `agents`, so the selection itself
-  // never touches token_usage. Usage is then priced per SELECTED session
+  // The selection reads `agents` and `sessions` only and never touches
+  // token_usage. Usage is then priced per SELECTED session
   // through `dagUsageBySession` (cached by ingest_seq). Parameter count is bounded by
   // MAX_DAG_NODE_LIMIT (5000) bound twice per statement - well under
   // SQLite's default variable cap (32766).
@@ -179,26 +361,25 @@ export function getGlobalDag(
         // SA-Z1: the cap keeps the most recent agents by INSTANT; a raw-text
         // order would keep an older agent and drop a newer one while
         // `truncated` presents the cap as the recent-first cut it claims.
-        `SELECT id FROM agents
-         ORDER BY ${agentRecencyOrder('')}
+        `SELECT ag.id AS id FROM ${AGENTS_WITH_SESSION}
+         ${whereOf(selected)}
+         ORDER BY ${AGENT_RECENCY_ORDER}
          LIMIT ?`,
       )
-      .all(nodeLimit) as Array<{ id: string }>
+      .all(...selected.params, nodeLimit) as Array<{ id: string }>
   ).map((row) => row.id);
   const counts = (returnedAgents: number, returnedEdges: number): GlobalDagDto['counts'] => ({
-    totalSessions,
-    totalAgents,
-    totalEdges,
+    ...totals,
     returnedAgents,
     returnedEdges,
     // Same arithmetic as before the id-list rewrite: a zero-node selection
     // over a non-empty agents table is honestly truncated.
-    truncated: returnedAgents < totalAgents,
+    truncated: returnedAgents < totals.totalAgents,
   });
   if (ids.length === 0) {
     // An empty IN () list is invalid SQLite - and with no selected nodes
     // there is nothing to price and no edge can have both endpoints.
-    return { nodes: [], edges: [], sessions: [], counts: counts(0, 0) };
+    return { nodes: [], edges: [], sessions: [], counts: counts(0, 0), scope };
   }
   const idList = `(${ids.map(() => '?').join(', ')})`;
   const agentRows = db
@@ -212,10 +393,9 @@ export function getGlobalDag(
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
          s.ingest_seq AS ingest_seq, s.title AS session_title
-       FROM agents ag
-       LEFT JOIN sessions s ON s.id = ag.session_id
+       FROM ${AGENTS_WITH_SESSION}
        WHERE ag.id IN ${idList}
-       ORDER BY ${agentRecencyOrder('ag.')}`,
+       ORDER BY ${AGENT_RECENCY_ORDER}`,
     )
     .all(...ids) as DagAgentRow[];
   const bySession = dagUsageBySession(db, agentRows, probe);
@@ -224,7 +404,7 @@ export function getGlobalDag(
     // usage row in another session that names this agent id is that
     // session's unattributed usage, never this node's (no FK forbids it).
     const session = bySession.get(row.session_id);
-    const totals = session?.usage.get(row.id);
+    const used = session?.usage.get(row.id);
     const nodeRow: AgentNodeRow = {
       id: row.id,
       session_id: row.session_id,
@@ -239,9 +419,9 @@ export function getGlobalDag(
       parent_agent_id: row.parent_agent_id,
       first_seen_at: row.first_seen_at,
       last_seen_at: row.last_seen_at,
-      total_tokens: totals?.total_tokens ?? 0,
-      cost_usd: totals?.cost_usd ?? 0,
-      unpriced_tokens: totals?.unpriced_tokens ?? 0,
+      total_tokens: used?.total_tokens ?? 0,
+      cost_usd: used?.cost_usd ?? 0,
+      unpriced_tokens: used?.unpriced_tokens ?? 0,
     };
     return toAgentNode(nodeRow, session?.models.get(row.id));
   });
@@ -262,5 +442,6 @@ export function getGlobalDag(
     edges: edgeRows.map(toEdge),
     sessions: sessionsOf(agentRows),
     counts: counts(nodes.length, edgeRows.length),
+    scope,
   };
 }

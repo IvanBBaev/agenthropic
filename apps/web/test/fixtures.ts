@@ -232,8 +232,9 @@ export function sessionTree(overrides: Partial<SessionTreeDto> = {}): SessionTre
 }
 
 export function globalDag(
-  overrides: Omit<Partial<GlobalDagDto>, 'counts'> & {
+  overrides: Omit<Partial<GlobalDagDto>, 'counts' | 'scope'> & {
     counts?: Partial<GlobalDagDto['counts']>;
+    scope?: Partial<GlobalDagDto['scope']>;
   } = {},
 ): GlobalDagDto {
   const nodes = overrides.nodes ?? [];
@@ -243,10 +244,23 @@ export function globalDag(
       totalSessions: 0,
       totalAgents: nodes.length,
       totalEdges: edges.length,
+      edgesAcrossScope: 0,
       returnedAgents: nodes.length,
       returnedEdges: edges.length,
       truncated: false,
       ...overrides.counts,
+    },
+    // Nothing left out by default: the scope holds every recorded agent.
+    scope: {
+      range: 'all',
+      from: null,
+      to: null,
+      project: null,
+      status: null,
+      session: null,
+      q: null,
+      recordedAgents: overrides.counts?.totalAgents ?? nodes.length,
+      ...overrides.scope,
     },
     nodes,
     edges,

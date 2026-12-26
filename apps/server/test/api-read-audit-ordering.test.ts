@@ -107,7 +107,8 @@ describe('SA-Z1: session tree is earliest-first by instant', () => {
 describe('SA-Z1: global DAG cap keeps the most recent agents by instant', () => {
   it('orders nodes recent-first by instant', async () => {
     const server = await serve(seedAgents);
-    expect(await ids(server, '/api/dag/global', 'nodes')).toEqual([
+    // `range=all`: the default range has no day for the undated agent.
+    expect(await ids(server, '/api/dag/global?range=all', 'nodes')).toEqual([
       'a-late',
       'a-mid',
       'a-early',

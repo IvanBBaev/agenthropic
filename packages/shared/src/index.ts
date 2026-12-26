@@ -226,8 +226,20 @@ export type {
   AllThroughputBucketDto,
   ThroughputDto,
 } from './schemas/throughput';
-export { DagCountsSchema, DagSessionSchema, GlobalDagResponseSchema } from './schemas/dag';
-export type { DagCountsDto, DagSessionDto, GlobalDagDto } from './schemas/dag';
+export {
+  DAG_RANGE_KEYS,
+  DagCountsSchema,
+  DagScopeSchema,
+  DagSessionSchema,
+  GlobalDagResponseSchema,
+} from './schemas/dag';
+export type {
+  DagCountsDto,
+  DagRange,
+  DagScopeDto,
+  DagSessionDto,
+  GlobalDagDto,
+} from './schemas/dag';
 export {
   SessionChangeKindSchema,
   ChangedSessionSchema,

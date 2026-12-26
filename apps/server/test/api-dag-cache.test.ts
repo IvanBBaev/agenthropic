@@ -53,7 +53,7 @@ describe('global DAG - per-session agent usage cache', () => {
     temp.cleanup();
   });
 
-  const read = (probe?: GlobalDagProbe, limit = 100) => getGlobalDag(temp.db, limit, probe);
+  const read = (probe?: GlobalDagProbe, limit = 100) => getGlobalDag(temp.db, limit, {}, probe);
   const cost = (dag: ReturnType<typeof read>, id: string) =>
     dag.nodes.find((node) => node.id === id)?.costUsd;
   const sortedPriced = (priced: string[]) => [...priced].sort();

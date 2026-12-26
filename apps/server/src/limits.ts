@@ -34,6 +34,15 @@ export const MAX_ID_LENGTH = 256;
 export const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 /**
+ * The global DAG's default range (DAG-2): this many UTC days, ending on the
+ * newest day with activity in what the request asked for. A quarter shows a
+ * small or young store whole, as the page did before it had a range, and still
+ * keeps the default answer from growing with the age of the store. The node
+ * cap applies on top of it and is what bounds a busy quarter.
+ */
+export const DEFAULT_DAG_RANGE_DAYS = 90;
+
+/**
  * The time window of `/api/throughput`, in hours. That read groups every usage
  * row of the window on each request, so the window is what bounds its cost; a
  * week is the longest period a provider's usage limits run over.

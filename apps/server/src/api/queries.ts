@@ -45,7 +45,7 @@ export {
   type SessionCostRow,
   sessionExists,
 } from './read-models/cost';
-export { getGlobalDag, type GlobalDagProbe } from './read-models/dag';
+export { getGlobalDag, type GlobalDagFilter, type GlobalDagProbe } from './read-models/dag';
 export { getApiErrorReport } from './read-models/api-errors';
 export { getSessionThroughput, type ThroughputProbe } from './read-models/throughput';
 export { getThroughput } from './read-models/all-throughput';

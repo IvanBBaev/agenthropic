@@ -560,14 +560,40 @@ export function fetchThroughput(
   );
 }
 
-/** GET /api/dag/global - the cross-session orchestration DAG (node-limited). */
+/** What the global DAG can be limited to (DAG-2); an empty string is "not limited". */
+export interface GlobalDagQuery {
+  readonly q?: string;
+  readonly status?: string;
+  readonly project?: string;
+  readonly session?: string;
+  readonly range?: string;
+  readonly from?: string;
+  readonly to?: string;
+}
+
+/**
+ * GET /api/dag/global - the cross-session orchestration DAG (node-limited). An
+ * empty parameter is not sent: the server reads it as a malformed request.
+ */
 export function fetchGlobalDag(
   token: string,
   limit?: number,
   signal?: AbortSignal,
+  filter: GlobalDagQuery = {},
 ): Promise<ApiResult<GlobalDagDto>> {
-  const query = limit !== undefined ? `?limit=${String(limit)}` : '';
-  return getJson<GlobalDagDto>(`/api/dag/global${query}`, token, isGlobalDag, signal);
+  const params = new URLSearchParams();
+  if (limit !== undefined) params.set('limit', String(limit));
+  for (const name of ['q', 'status', 'project', 'session', 'range', 'from', 'to'] as const) {
+    const value = filter[name];
+    if (value !== undefined && value !== '') params.set(name, value);
+  }
+  const query = params.toString();
+  return getJson<GlobalDagDto>(
+    `/api/dag/global${query === '' ? '' : `?${query}`}`,
+    token,
+    isGlobalDag,
+    signal,
+  );
 }
 
 /**

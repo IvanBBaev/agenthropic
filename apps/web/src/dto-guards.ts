@@ -416,6 +416,20 @@ const DAG_COUNT_NUMBERS = [
   'returnedEdges',
 ] as const;
 
+/**
+ * DAG-2: a server older than the filters sends no `scope`, and the view then
+ * says nothing about one. A scope that is there is counted with.
+ */
+function hasDagScope(body: Record<string, unknown>, counts: Record<string, unknown>): boolean {
+  if (body['scope'] === undefined) return true;
+  const scope = recordAt(body, 'scope');
+  return (
+    scope !== null &&
+    hasNumbers(scope, ['recordedAgents']) &&
+    hasNumbers(counts, ['edgesAcrossScope'])
+  );
+}
+
 /** `GET /api/dag/global` - the cross-session DAG. */
 export function isGlobalDag(body: Record<string, unknown>): boolean {
   const counts = recordAt(body, 'counts');
@@ -427,6 +441,7 @@ export function isGlobalDag(body: Record<string, unknown>): boolean {
     // so an absent flag is not a blank - it is an assertion of completeness.
     typeof counts['truncated'] === 'boolean' &&
     isArrayOfRecords(body['nodes'], hasAgentNumbers) &&
+    hasDagScope(body, counts) &&
     // A server older than the field sends none, and the DAG then labels by id.
     (body['sessions'] === undefined || isArrayOfRecords(body['sessions'], () => true)) &&
     Array.isArray(body['edges'])
