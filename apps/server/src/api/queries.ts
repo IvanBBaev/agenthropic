@@ -21,7 +21,8 @@
  * since 2026-12-24 `top-agents`)
  * over the pricing fragments in `read-models/shared`. `open-calls`
  * (2026-12-26) reads the tool calls still running and prices nothing;
- * `leakage` (2026-12-26) shares `delegating-sessions` with `savings`.
+ * `leakage` (2026-12-26) shares `delegating-sessions` with `savings`;
+ * `all-throughput` (2026-12-26) reads one time window of every session.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -47,6 +48,7 @@ export {
 export { getGlobalDag, type GlobalDagProbe } from './read-models/dag';
 export { getApiErrorReport } from './read-models/api-errors';
 export { getSessionThroughput, type ThroughputProbe } from './read-models/throughput';
+export { getThroughput } from './read-models/all-throughput';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';

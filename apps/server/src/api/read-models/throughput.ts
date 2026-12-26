@@ -54,7 +54,7 @@ import type { SqliteDatabase } from '../../db/connection';
 import { ledgerDeletes } from '../../db/ledger-deletes';
 import { type HonestyRow, toHonesty } from './sessions';
 
-const MINUTE_MS = 60_000;
+export const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 
 /** Bucket widths in minutes, smallest first. Each divides a day. */
@@ -77,19 +77,21 @@ export function bucketWidthMs(firstMs: number, lastMs: number): number {
   return Math.ceil((lastMs - firstMs) / (DAY_MS * (MAX_THROUGHPUT_BUCKETS - 2))) * DAY_MS;
 }
 
+/** The five ledger buckets folded into the four token kinds (the split above). */
+export const TOKEN_SUMS_SQL = `SUM(CASE WHEN bucket = 'input' THEN tokens ELSE 0 END) AS input,
+    SUM(CASE WHEN bucket IN ('cache_write_5m', 'cache_write_1h') THEN tokens ELSE 0 END) AS cache_write,
+    SUM(CASE WHEN bucket = 'output' THEN tokens ELSE 0 END) AS output,
+    SUM(CASE WHEN bucket = 'cache_read' THEN tokens ELSE 0 END) AS cache_read`;
+
 /**
  * One (agent_id, UTC minute) group of the session's ledger. `minute` is the
  * first 16 characters of the canonical instant (`YYYY-MM-DDTHH:MM`) - every
  * stored `occurred_at` is canonical since migration 15 - or null for rows with
  * no timestamp.
  */
-interface MinuteRow {
+interface MinuteRow extends TokenSums {
   readonly agent_id: string | null;
   readonly minute: string | null;
-  readonly input: number;
-  readonly cache_write: number;
-  readonly output: number;
-  readonly cache_read: number;
   readonly row_count: number;
 }
 
@@ -103,10 +105,7 @@ interface MinuteRow {
 const MINUTE_SQL = `SELECT
     agent_id,
     substr(occurred_at, 1, 16) AS minute,
-    SUM(CASE WHEN bucket = 'input' THEN tokens ELSE 0 END) AS input,
-    SUM(CASE WHEN bucket IN ('cache_write_5m', 'cache_write_1h') THEN tokens ELSE 0 END) AS cache_write,
-    SUM(CASE WHEN bucket = 'output' THEN tokens ELSE 0 END) AS output,
-    SUM(CASE WHEN bucket = 'cache_read' THEN tokens ELSE 0 END) AS cache_read,
+    ${TOKEN_SUMS_SQL},
     COUNT(*) AS row_count
   FROM token_usage
   WHERE session_id = ?
@@ -168,11 +167,24 @@ interface SessionRow extends HonestyRow {
   readonly ingest_seq: number;
 }
 
-function zeroTokens(): { input: number; cacheWrite: number; output: number; cacheRead: number } {
+export function zeroTokens(): {
+  input: number;
+  cacheWrite: number;
+  output: number;
+  cacheRead: number;
+} {
   return { input: 0, cacheWrite: 0, output: 0, cacheRead: 0 };
 }
 
-function addTokens(into: ReturnType<typeof zeroTokens>, row: MinuteRow): void {
+/** The four token sums of a grouped ledger row, as {@link TOKEN_SUMS_SQL} names them. */
+export interface TokenSums {
+  readonly input: number;
+  readonly cache_write: number;
+  readonly output: number;
+  readonly cache_read: number;
+}
+
+export function addTokens(into: ReturnType<typeof zeroTokens>, row: TokenSums): void {
   into.input += row.input;
   into.cacheWrite += row.cache_write;
   into.output += row.output;
@@ -180,7 +192,7 @@ function addTokens(into: ReturnType<typeof zeroTokens>, row: MinuteRow): void {
 }
 
 /** A canonical minute (`YYYY-MM-DDTHH:MM`) as epoch milliseconds. */
-function minuteMs(minute: string): number {
+export function minuteMs(minute: string): number {
   return Date.parse(`${minute}:00.000Z`);
 }
 
@@ -192,9 +204,9 @@ interface MinuteTotals {
 }
 
 /** The highest `value` over minutes in ascending order; ties keep the earliest. */
-function peakOf(
-  minutes: readonly [string, MinuteTotals][],
-  value: (totals: MinuteTotals) => number,
+export function peakOf<Totals>(
+  minutes: readonly (readonly [string, Totals])[],
+  value: (totals: Totals) => number,
 ): ThroughputPeakDto | null {
   let best: ThroughputPeakDto | null = null;
   for (const [minute, totals] of minutes) {

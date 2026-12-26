@@ -34,6 +34,14 @@ export const MAX_ID_LENGTH = 256;
 export const UTC_DAY_PATTERN = '^[0-9]{4}-[0-9]{2}-[0-9]{2}$';
 
 /**
+ * The time window of `/api/throughput`, in hours. That read groups every usage
+ * row of the window on each request, so the window is what bounds its cost; a
+ * week is the longest period a provider's usage limits run over.
+ */
+export const DEFAULT_THROUGHPUT_WINDOW_HOURS = 24;
+export const MAX_THROUGHPUT_WINDOW_HOURS = 168;
+
+/**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse
  * once per level, and a 1 MiB body can nest about 500,000 levels - enough to

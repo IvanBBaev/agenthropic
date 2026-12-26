@@ -1,0 +1,1057 @@
+{
+  "from": "2026-04-01T23:30:00.000Z",
+  "until": "2026-04-02T00:30:00.000Z",
+  "bucketSeconds": 60,
+  "buckets": [
+    {
+      "at": "2026-04-01T23:30:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:31:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:32:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:33:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:34:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:35:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:36:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:37:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:38:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:39:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:40:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:41:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:42:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:43:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:44:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:45:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:46:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:47:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:48:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:49:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:50:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:51:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:52:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:53:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:54:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:55:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:56:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:57:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:58:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-01T23:59:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": {
+        "input": 60,
+        "cacheWrite": 200,
+        "output": 115,
+        "cacheRead": 1300
+      },
+      "requests": 3,
+      "busiest": {
+        "freshInput": 260,
+        "output": 115,
+        "cacheRead": 1300,
+        "requests": 3,
+        "agents": 3
+      }
+    },
+    {
+      "at": "2026-04-02T00:01:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:02:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:03:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:04:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:05:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:06:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:07:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:08:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:09:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:10:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:11:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:12:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:13:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:14:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:15:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:16:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:17:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:18:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:19:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:20:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:21:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:22:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:23:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:24:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:25:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:26:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:27:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:28:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    },
+    {
+      "at": "2026-04-02T00:29:00.000Z",
+      "tokens": {
+        "input": 0,
+        "cacheWrite": 0,
+        "output": 0,
+        "cacheRead": 0
+      },
+      "requests": 0,
+      "busiest": {
+        "freshInput": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "requests": 0,
+        "agents": 0
+      }
+    }
+  ],
+  "tokens": {
+    "input": 60,
+    "cacheWrite": 200,
+    "output": 115,
+    "cacheRead": 1300
+  },
+  "requests": 3,
+  "peakMinute": {
+    "freshInput": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 260
+    },
+    "output": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 115
+    },
+    "cacheRead": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "tokens": 1300
+    },
+    "requests": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "requests": 3
+    },
+    "agents": {
+      "at": "2026-04-02T00:00:00.000Z",
+      "agents": 3
+    }
+  },
+  "untimedUsage": false
+}

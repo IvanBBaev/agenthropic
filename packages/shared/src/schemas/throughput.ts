@@ -27,7 +27,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { AgentTypeSchema, nullable } from './common';
-import { SessionHonestyFields } from './cost';
+import { CostCoverageSchema, SessionHonestyFields } from './cost';
 
 /** The longest series one read serves; the bucket width grows to stay under it. */
 export const MAX_THROUGHPUT_BUCKETS = 360;
@@ -147,3 +147,99 @@ export const SessionThroughputSchema = Type.Object(
 );
 
 export type SessionThroughputDto = Static<typeof SessionThroughputSchema>;
+
+/**
+ * `GET /api/throughput` (LIM-1, 2026-12-26) - the same question over ALL
+ * sessions: how much was used per minute, how many requests were made per
+ * minute and how many agents worked at once, inside one bounded time window.
+ *
+ * It says what was USED. It carries no limit and no remaining headroom: the
+ * ledger records consumption, and which limit applies to it is not in there.
+ *
+ * WHY EACH BUCKET CARRIES ITS BUSIEST MINUTE. A limit is about minutes, but a
+ * day drawn minute by minute is 1440 bars. A wider bucket's sum is not a rate
+ * and its agents were not all there together, so `busiest` holds, for each
+ * measure on its own, the highest value any single UTC minute of the bucket
+ * reached. The sums are served beside it, so the buckets still add up to
+ * `tokens` and `requests`.
+ */
+export const ThroughputMinuteSchema = Type.Object(
+  {
+    /** `input + cacheWrite`, as in `peakMinute`. */
+    freshInput: Type.Integer({ minimum: 0 }),
+    output: Type.Integer({ minimum: 0 }),
+    cacheRead: Type.Integer({ minimum: 0 }),
+    requests: Type.Integer({ minimum: 0 }),
+    agents: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+export type ThroughputMinuteDto = Static<typeof ThroughputMinuteSchema>;
+
+export const AllThroughputBucketSchema = Type.Object(
+  {
+    /** The bucket's UTC start instant; the first one may start before `from`. */
+    at: Type.String(),
+    /** Everything used in this bucket. */
+    tokens: ThroughputTokensSchema,
+    /** Requests made in this bucket: API messages with at least one token. */
+    requests: Type.Integer({ minimum: 0 }),
+    /** The highest single minute of this bucket, for each measure on its own. */
+    busiest: ThroughputMinuteSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type AllThroughputBucketDto = Static<typeof AllThroughputBucketSchema>;
+
+export const ThroughputSchema = Type.Object(
+  {
+    /** Start of the window (inclusive), a whole UTC minute. */
+    from: Type.String(),
+    /** End of the window (exclusive), a whole UTC minute. */
+    until: Type.String(),
+    /** Width of every bucket, a whole number of minutes. */
+    bucketSeconds: Type.Integer({ minimum: 60 }),
+    /** Dense over the whole window, oldest first, idle buckets included. */
+    buckets: Type.Array(AllThroughputBucketSchema),
+    /** Everything used in the window, i.e. the sum of the buckets. */
+    tokens: ThroughputTokensSchema,
+    requests: Type.Integer({ minimum: 0 }),
+    /**
+     * The busiest UTC minute of the window, per measure; null when nothing of
+     * that kind was used. Ties go to the earliest minute.
+     */
+    peakMinute: Type.Object(
+      {
+        freshInput: nullable(ThroughputPeakSchema),
+        output: nullable(ThroughputPeakSchema),
+        cacheRead: nullable(ThroughputPeakSchema),
+        requests: nullable(
+          Type.Object(
+            { at: Type.String(), requests: Type.Integer({ minimum: 1 }) },
+            { additionalProperties: false },
+          ),
+        ),
+        /** Attributed agents only, as in the per-session read. */
+        agents: nullable(
+          Type.Object(
+            { at: Type.String(), agents: Type.Integer({ minimum: 1 }) },
+            { additionalProperties: false },
+          ),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+    /**
+     * True when the ledger holds usage without a timestamp. Such usage belongs
+     * to no window, so it is in no figure here, whatever the window.
+     */
+    untimedUsage: Type.Boolean(),
+    /** Sessions the ingest could not read in full, as on the cost summary. */
+    coverage: Type.Optional(CostCoverageSchema),
+  },
+  { additionalProperties: false },
+);
+
+export type ThroughputDto = Static<typeof ThroughputSchema>;

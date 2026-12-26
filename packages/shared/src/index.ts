@@ -211,6 +211,9 @@ export {
   ThroughputBucketSchema,
   ThroughputPeakSchema,
   SessionThroughputSchema,
+  ThroughputMinuteSchema,
+  AllThroughputBucketSchema,
+  ThroughputSchema,
 } from './schemas/throughput';
 export type {
   ThroughputTokensDto,
@@ -219,6 +222,9 @@ export type {
   ThroughputBucketDto,
   ThroughputPeakDto,
   SessionThroughputDto,
+  ThroughputMinuteDto,
+  AllThroughputBucketDto,
+  ThroughputDto,
 } from './schemas/throughput';
 export { DagCountsSchema, DagSessionSchema, GlobalDagResponseSchema } from './schemas/dag';
 export type { DagCountsDto, DagSessionDto, GlobalDagDto } from './schemas/dag';

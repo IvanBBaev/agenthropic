@@ -42,6 +42,7 @@ import {
   SessionThroughputSchema,
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
+  ThroughputSchema,
   type SessionRejectedErrorDto,
   type SessionSort,
 } from '@agenthropic/shared';
@@ -57,7 +58,12 @@ import { readSnapshot } from '../db/read-snapshot';
 import type { SubstrateLookup, SubstrateProvider } from './substrate-provider';
 import { rejectionResponse, type IngestRejection } from './ingest-rejections';
 import { getCostReconciliation } from './cost-reconciliation';
-import { MAX_ID_LENGTH, UTC_DAY_PATTERN } from '../limits';
+import {
+  DEFAULT_THROUGHPUT_WINDOW_HOURS,
+  MAX_ID_LENGTH,
+  MAX_THROUGHPUT_WINDOW_HOURS,
+  UTC_DAY_PATTERN,
+} from '../limits';
 import {
   ISO_INSTANT_PATTERN,
   type CostSummaryFilter,
@@ -72,6 +78,7 @@ import {
   getSessionDetail,
   getSessionEvents,
   getSessionThroughput,
+  getThroughput,
   getSessionTools,
   getSessionTree,
   isUtcDay,
@@ -261,6 +268,23 @@ const ChangesQuerySchema = Type.Object(
      * reply is the event-time window alone and `lateIngested` is null.
      */
     after: Type.Optional(Type.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * LIM-1 - the window of the all-sessions throughput. `hours` bounds what one
+ * request may read. `until` is its end and defaults to now; it takes the
+ * spellings `since` takes on the changes route and is checked the same way.
+ */
+const ThroughputQuerySchema = Type.Object(
+  {
+    hours: Type.Integer({
+      minimum: 1,
+      maximum: MAX_THROUGHPUT_WINDOW_HOURS,
+      default: DEFAULT_THROUGHPUT_WINDOW_HOURS,
+    }),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
   },
   { additionalProperties: false },
 );
@@ -470,6 +494,46 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         return reply.code(404).send({ error: 'Session not found.' });
       }
       return throughput;
+    },
+  );
+
+  // LIM-1 - tokens and requests per minute and the agents working at once,
+  // over all sessions in one bounded window (read-models/all-throughput.ts).
+  // `coverage` is attached here for the reason it is on the cost summary: what
+  // ingest could not read is not knowable from the stored rows.
+  typed.get(
+    '/api/throughput',
+    {
+      schema: {
+        querystring: ThroughputQuerySchema,
+        response: {
+          200: ThroughputSchema,
+          400: ApiErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until } = request.query;
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const throughput = readSnapshot(db, () => getThroughput(db, Date.parse(end), hours));
+      const exclusions = options.ingestExclusions?.();
+      return exclusions === undefined
+        ? throughput
+        : {
+            ...throughput,
+            coverage: {
+              sessionsExcluded: exclusions.failing,
+              sessionsQuarantined: exclusions.quarantined,
+              sessionsStale: exclusions.stale,
+            },
+          };
     },
   );
 
