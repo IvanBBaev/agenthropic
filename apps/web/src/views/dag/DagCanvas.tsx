@@ -16,6 +16,11 @@
  * the same toggle is offered as a list of real buttons under "Fold or unfold
  * one agent", and the three bulk actions are buttons too.
  *
+ * An agent's label is the title of its session, or the short session id when
+ * none is recorded, and links to that session. For the same `role="img"` reason
+ * those links are pointer shortcuts, kept out of the tab order; the real ones
+ * are under "Open a session of this read", which folding does not shorten.
+ *
  * A fold never hides without saying so. The folded agent carries the count of
  * what it hides and how many of those are running, the note above the picture
  * states the totals, and the prose description repeats them (see
@@ -30,8 +35,12 @@ import {
   agentTypeLabel,
   formatTokens,
   formatUsd,
+  sessionTitle,
   shortId,
+  truncateLabel,
 } from '../../format';
+import { sessionHash } from '../../router';
+import { SessionName } from '../SessionName';
 import { foldAllExcept, type FoldGraph } from '../layout/fold';
 import {
   fitWidthScale,
@@ -49,6 +58,9 @@ import { runningIds, type DagPicture, type FoldBadge } from './picture';
 
 /** A press that moves less than this many pixels is a click, not a drag. */
 const DRAG_THRESHOLD_PX = 4;
+
+/** The longest title that fits between two neighbours in a row of the layout. */
+const LABEL_CHARS = 20;
 
 interface ZoomAnchor {
   readonly offsetX: number;
@@ -87,6 +99,17 @@ function foldTitlePart(canFold: boolean, isFolded: boolean, badge: FoldBadge | u
   return ` - folded: ${countOf(badge.hidden, 'agent')} below not drawn${
     badge.running > 0 ? `, ${String(badge.running)} running` : ''
   } - click to unfold`;
+}
+
+/**
+ * The title of every session of the read, or null where none is recorded.
+ * Built from the nodes, so a server older than `sessions` still gives a list.
+ */
+function sessionTitles(dag: GlobalDagDto): ReadonlyMap<string, string | null> {
+  const titles = new Map<string, string | null>(dag.nodes.map((node) => [node.sessionId, null]));
+  const served: GlobalDagDto['sessions'] | undefined = dag.sessions;
+  for (const session of served ?? []) titles.set(session.id, sessionTitle(session.title));
+  return titles;
 }
 
 export interface DagCanvasProps {
@@ -212,6 +235,8 @@ export function DagCanvas({
     if (!swallowClick.current) return;
     swallowClick.current = false;
     event.stopPropagation();
+    // The drag may have ended on a session link.
+    event.preventDefault();
   };
 
   const toggle = (id: string): void => {
@@ -221,6 +246,7 @@ export function DagCanvas({
   };
 
   const canFold = new Set(picture.foldTargets.map((agent) => agent.id));
+  const titles = sessionTitles(dag);
   const nothingToFold = graph.foldable.length === 0;
 
   return (
@@ -282,7 +308,8 @@ export function DagCanvas({
       </div>
       <p className="muted chart-help">
         Scroll or drag to pan; Ctrl + wheel or the buttons zoom. Click an agent to fold what is
-        below it. With the picture focused: + and - zoom, 0 is actual size, the arrow keys pan.
+        below it, or the label under it to open its session. With the picture focused: + and - zoom,
+        0 is actual size, the arrow keys pan.
       </p>
       {picture.hiddenAgents > 0 && (
         <p
@@ -329,6 +356,20 @@ export function DagCanvas({
           </ul>
         </details>
       )}
+      {titles.size > 0 && (
+        <details className="caveat-details" data-testid="dag-session-list">
+          <summary>Open a session of this read ({countOf(titles.size, 'session')})</summary>
+          <ul className="fold-list">
+            {[...titles].map(([id, title]) => (
+              <li key={id}>
+                <a href={sessionHash(id)} title="Open this session's agent tree">
+                  <SessionName id={id} title={title} />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div
         ref={boxRef}
         className="chart-scroll chart-zoom"
@@ -341,6 +382,8 @@ export function DagCanvas({
         onMouseUp={onMouseUp}
         onMouseLeave={onMouseLeave}
         onClickCapture={onClickCapture}
+        // The browser would drag a link away instead of letting the box pan.
+        onDragStart={(event) => event.preventDefault()}
       >
         <svg
           role="img"
@@ -371,6 +414,7 @@ export function DagCanvas({
             const foldable = canFold.has(agent.id);
             const isFolded = foldable && folded.has(agent.id);
             const badge = picture.badges.get(agent.id);
+            const title = titles.get(agent.sessionId) ?? null;
             return (
               <g
                 key={agent.id}
@@ -382,7 +426,7 @@ export function DagCanvas({
                 onClick={foldable ? () => toggle(agent.id) : undefined}
               >
                 <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
+                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${title === null ? '' : ` "${title}"`} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
                 </title>
                 {foldable && <circle className="node-hit" cx={placed.x} cy={placed.y} r={14} />}
                 {isFolded && (
@@ -392,9 +436,16 @@ export function DagCanvas({
                 <text className="node-symbol" x={placed.x} y={placed.y + 3.5} textAnchor="middle">
                   {meta.symbol}
                 </text>
-                <text className="node-label" x={placed.x} y={placed.y + 22} textAnchor="middle">
-                  {shortId(agent.sessionId)}
-                </text>
+                <a
+                  href={sessionHash(agent.sessionId)}
+                  tabIndex={-1}
+                  // Opening the session must not also fold the agent.
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <text className="node-label" x={placed.x} y={placed.y + 22} textAnchor="middle">
+                    {title === null ? shortId(agent.sessionId) : truncateLabel(title, LABEL_CHARS)}
+                  </text>
+                </a>
                 {badge !== undefined && (
                   <text className="node-fold" x={placed.x + 14} y={placed.y + 4}>
                     {badgeText(badge)}

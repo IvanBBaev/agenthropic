@@ -210,8 +210,8 @@ export type {
   ThroughputPeakDto,
   SessionThroughputDto,
 } from './schemas/throughput';
-export { DagCountsSchema, GlobalDagResponseSchema } from './schemas/dag';
-export type { DagCountsDto, GlobalDagDto } from './schemas/dag';
+export { DagCountsSchema, DagSessionSchema, GlobalDagResponseSchema } from './schemas/dag';
+export type { DagCountsDto, DagSessionDto, GlobalDagDto } from './schemas/dag';
 export {
   SessionChangeKindSchema,
   ChangedSessionSchema,

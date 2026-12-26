@@ -5,7 +5,7 @@
  * entry point and re-exports this module. The cost and honesty rules that
  * govern every read here are documented at the top of that file.
  */
-import { type GlobalDagDto } from '@agenthropic/shared';
+import { type DagSessionDto, type GlobalDagDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { ledgerDeletes } from '../../db/ledger-deletes';
 import { COST_USD, UNPRICED, canonicalInstant, pricedCte } from './shared';
@@ -20,10 +20,12 @@ import {
 import { pricingFingerprint } from './cost';
 import { UNSTAMPED } from './savings';
 
-/** An agent row of the global DAG, with its session's change stamp. */
+/** An agent row of the global DAG, with its session's change stamp and title. */
 interface DagAgentRow extends Omit<AgentNodeRow, 'total_tokens' | 'cost_usd' | 'unpriced_tokens'> {
   /** `sessions.ingest_seq`, or null when the sessions row is missing. */
   readonly ingest_seq: number | null;
+  /** `sessions.title`, or null when none is recorded or the row is missing. */
+  readonly session_title: string | null;
 }
 
 /** One agent's usage rollup inside its own session. */
@@ -70,8 +72,9 @@ export interface GlobalDagProbe {
  *
  * Each agent's model list rides in the same entry: it is derived from the same
  * usage rows, so everything that can move it moves the stamp or the global
- * key. The agent's `description` is NOT cached - it is read with the agent row
- * on every call, because migration 32 keeps it out of the `ingest_seq` stamp.
+ * key. The agent's `description` and the session's title are NOT cached - they
+ * are read with the agent row on every call. Migration 32 keeps the description
+ * out of the `ingest_seq` stamp.
  */
 const dagUsageCache = new WeakMap<
   SqliteDatabase,
@@ -125,6 +128,12 @@ function dagUsageBySession(
   }
   dagUsageCache.set(db, { globalKey, perSession });
   return perSession;
+}
+
+/** The distinct sessions of the selected agents, in the order their first agent appears. */
+function sessionsOf(agentRows: readonly DagAgentRow[]): DagSessionDto[] {
+  const titles = new Map(agentRows.map((row) => [row.session_id, row.session_title]));
+  return [...titles].map(([id, title]) => ({ id, title }));
 }
 
 /** Recent-first agent order by instant, for an optional table alias prefix. */
@@ -189,7 +198,7 @@ export function getGlobalDag(
   if (ids.length === 0) {
     // An empty IN () list is invalid SQLite - and with no selected nodes
     // there is nothing to price and no edge can have both endpoints.
-    return { nodes: [], edges: [], counts: counts(0, 0) };
+    return { nodes: [], edges: [], sessions: [], counts: counts(0, 0) };
   }
   const idList = `(${ids.map(() => '?').join(', ')})`;
   const agentRows = db
@@ -201,7 +210,7 @@ export function getGlobalDag(
          ag.outcome_cause AS outcome_cause,
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
-         s.ingest_seq AS ingest_seq
+         s.ingest_seq AS ingest_seq, s.title AS session_title
        FROM agents ag
        LEFT JOIN sessions s ON s.id = ag.session_id
        WHERE ag.id IN ${idList}
@@ -247,6 +256,7 @@ export function getGlobalDag(
   return {
     nodes,
     edges: edgeRows.map(toEdge),
+    sessions: sessionsOf(agentRows),
     counts: counts(nodes.length, edgeRows.length),
   };
 }

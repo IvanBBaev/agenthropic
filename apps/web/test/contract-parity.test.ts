@@ -158,6 +158,10 @@ const BUILDERS: ReadonlyArray<{
         edges: [fixtures.orchestrationEdge()],
         counts: { totalSessions: 1 },
       }),
+      fixtures.globalDag({
+        nodes: [fixtures.agentNode({ sessionId: 's1' })],
+        sessions: [{ id: 's1', title: 'Fix the flaky login test' }],
+      }),
     ],
   },
   {

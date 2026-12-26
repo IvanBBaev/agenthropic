@@ -21,11 +21,28 @@ export const DagCountsSchema = Type.Object(
 
 export type DagCountsDto = Static<typeof DagCountsSchema>;
 
+/** A session the returned nodes belong to, with the title it is recorded under. */
+export const DagSessionSchema = Type.Object(
+  {
+    id: Type.String(),
+    /** Null when the session has no recorded title, or no session row at all. */
+    title: Type.Union([Type.String(), Type.Null()]),
+  },
+  { additionalProperties: false },
+);
+
+export type DagSessionDto = Static<typeof DagSessionSchema>;
+
 /** `GET /api/dag/global` response. */
 export const GlobalDagResponseSchema = Type.Object(
   {
     nodes: Type.Array(AgentNodeSchema),
     edges: Type.Array(OrchestrationEdgeDtoSchema),
+    /**
+     * One entry per distinct `sessionId` in `nodes`, in node order. A title is a
+     * fact about the session, so it is served once here, not on every node.
+     */
+    sessions: Type.Array(DagSessionSchema),
     counts: DagCountsSchema,
   },
   { additionalProperties: false },

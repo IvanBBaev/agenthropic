@@ -639,6 +639,10 @@ describe('cost and DAG schemas', () => {
     const dag = {
       nodes: [agentNode],
       edges: [edge],
+      sessions: [
+        { id: 'session-1', title: 'Fix the flaky login test' },
+        { id: 'session-2', title: null },
+      ],
       counts: {
         totalSessions: 1,
         totalAgents: 2,
@@ -655,6 +659,9 @@ describe('cost and DAG schemas', () => {
         counts: { ...dag.counts, truncated: 'yes' },
       }),
     ).toBe(false);
+    for (const session of [{ id: 'session-1' }, { id: 'session-1', title: null, extra: 1 }]) {
+      expect(Value.Check(GlobalDagResponseSchema, { ...dag, sessions: [session] })).toBe(false);
+    }
   });
 });
 

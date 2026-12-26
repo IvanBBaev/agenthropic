@@ -150,6 +150,7 @@ describe('getGlobalDag rollup scoping (M-5)', () => {
     expect(dag).toEqual({
       nodes: [],
       edges: [],
+      sessions: [],
       counts: {
         totalSessions: 0,
         totalAgents: 0,

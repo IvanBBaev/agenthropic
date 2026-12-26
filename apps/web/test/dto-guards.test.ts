@@ -232,6 +232,14 @@ describe('isGlobalDag', () => {
     expect(isGlobalDag(body(globalDag({ nodes: [agentNode()] })))).toBe(true);
   });
 
+  it('accepts a graph from a server that sends no `sessions` yet', () => {
+    expect(isGlobalDag(omit(globalDag({ nodes: [agentNode()] }), 'sessions'))).toBe(true);
+  });
+
+  it.each([null, {}, [null], ['s1']])('refuses `sessions` sent as %j', (sessions) => {
+    expect(isGlobalDag(body({ ...globalDag(), sessions }))).toBe(false);
+  });
+
   it('refuses a missing `counts` block', () => {
     expect(isGlobalDag(omit(globalDag(), 'counts'))).toBe(false);
   });

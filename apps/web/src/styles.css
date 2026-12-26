@@ -875,6 +875,15 @@ button:disabled {
   font-size: 11px;
 }
 
+/* A DAG label opens the agent's session, so it looks like the link it is. */
+a > .node-label {
+  fill: var(--text-link);
+}
+
+a:hover > .node-label {
+  text-decoration: underline;
+}
+
 /* An agent with something below it can be folded by clicking it. The hit
    circle is wider than the drawn one (a 14 px dot is a small target) and is
    painted transparent rather than not painted, so it still takes the click. */

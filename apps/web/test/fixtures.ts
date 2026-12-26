@@ -197,6 +197,10 @@ export function globalDag(
     },
     nodes,
     edges,
+    // The server names every session its nodes belong to; untitled by default.
+    sessions:
+      overrides.sessions ??
+      [...new Set(nodes.map((node) => node.sessionId))].map((id) => ({ id, title: null })),
   };
 }
 

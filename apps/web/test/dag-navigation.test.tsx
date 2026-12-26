@@ -574,6 +574,77 @@ describe('DagView - fold', () => {
   });
 });
 
+describe('DagView - links to the sessions', () => {
+  const TITLE = 'Fix the flaky login test in the browser suite';
+  const titled = (): GlobalDagDto => ({
+    ...family(),
+    sessions: [
+      { id: agentNode().sessionId, title: null },
+      { id: SESSION_B, title: TITLE },
+      { id: SESSION_C, title: '  ' },
+    ],
+  });
+  const link = (id: string) => node(id).querySelector('a')!;
+  const list = () => within(screen.getByTestId('dag-session-list'));
+
+  it('labels an agent with the title of its session, cut to its slot, and links there', async () => {
+    await renderDag(titled());
+
+    expect(link('leaf').getAttribute('href')).toBe(`#/sessions/${SESSION_B}`);
+    expect(link('leaf').textContent).toBe('Fix the flaky login…');
+    // The hover text has room for the id and the whole title.
+    expect(titleOf('leaf')).toContain(` - session bbbbbbbb… "${TITLE}" - `);
+    // Nothing visible recorded: the short id, as before.
+    expect(link('loner').textContent).toBe('cccccccc…');
+    expect(titleOf('loner')).toContain(' - session cccccccc… - ');
+  });
+
+  it('offers every session as a real link too, folded ones included', async () => {
+    await renderDag(titled());
+    fireEvent.click(button('Fold all'));
+
+    expect(list().getByText('Open a session of this read (3 sessions)')).toBeTruthy();
+    expect(
+      list()
+        .getAllByRole('link')
+        .map((a) => [a.getAttribute('href'), a.textContent]),
+    ).toEqual([
+      [`#/sessions/${agentNode().sessionId}`, expect.stringMatching(/^\S+…$/)],
+      [`#/sessions/${SESSION_B}`, `${TITLE} bbbbbbbb…`],
+      [`#/sessions/${SESSION_C}`, 'cccccccc…'],
+    ]);
+    // The picture is one image to assistive technology, so no tab stop inside it.
+    expect(link('other').getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('labels by id when the server sends no sessions', async () => {
+    await renderDag({ ...titled(), sessions: undefined } as unknown as GlobalDagDto);
+
+    expect(link('leaf').textContent).toBe('bbbbbbbb…');
+    expect(list().getAllByRole('link')).toHaveLength(3);
+  });
+
+  it('opens the session without folding the agent', async () => {
+    await renderDag(titled());
+
+    // `fireEvent` answers false once the default action was prevented.
+    expect(fireEvent.click(link('main'))).toBe(true);
+    expect(drawn('kid')).toBe(true);
+  });
+
+  it('does not follow a link a drag ends on, and leaves the drag to the box', async () => {
+    await renderDag(titled());
+
+    fireEvent.mouseDown(link('main'), { button: 0, clientX: 100, clientY: 100 });
+    expect(fireEvent.dragStart(link('main'))).toBe(false);
+    fireEvent.mouseMove(box(), { clientX: 60, clientY: 100 });
+    fireEvent.mouseUp(box());
+    expect(fireEvent.click(link('main'))).toBe(false);
+    expect(drawn('kid')).toBe(true);
+    expect(fireEvent.click(link('main'))).toBe(true);
+  });
+});
+
 describe('DagView - fold and zoom across reads', () => {
   it('keeps both across a refresh, by agent id', async () => {
     await renderDag();

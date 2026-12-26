@@ -385,6 +385,8 @@ export function isGlobalDag(body: Record<string, unknown>): boolean {
     // so an absent flag is not a blank - it is an assertion of completeness.
     typeof counts['truncated'] === 'boolean' &&
     isArrayOfRecords(body['nodes'], hasAgentNumbers) &&
+    // A server older than the field sends none, and the DAG then labels by id.
+    (body['sessions'] === undefined || isArrayOfRecords(body['sessions'], () => true)) &&
     Array.isArray(body['edges'])
   );
 }
