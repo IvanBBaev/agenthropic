@@ -31,6 +31,7 @@ function row(overrides: Partial<ToolCallRow> = {}): ToolCallRow {
     detailRecorded: true,
     interrupted: false,
     timedOutAfterMs: null,
+    resultAt: null,
     ...overrides,
   };
 }
@@ -63,7 +64,7 @@ function stored(): Array<Record<string, unknown>> {
 
 describe('migration 35 (tool-calls)', () => {
   it('creates the table and its per-session index', () => {
-    expect(currentSchemaVersion(temp.db)).toBe(40);
+    expect(currentSchemaVersion(temp.db)).toBe(41);
     const indexes = temp.db
       .prepare(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'tool_calls' ORDER BY name",
@@ -164,6 +165,7 @@ describe('insertToolCalls', () => {
         detail_recorded: 1,
         interrupted: 0,
         timed_out_after_ms: null,
+        result_at: null,
       },
       {
         tool_use_id: 'toolu_2',
@@ -176,6 +178,7 @@ describe('insertToolCalls', () => {
         detail_recorded: 0,
         interrupted: null,
         timed_out_after_ms: null,
+        result_at: null,
       },
       {
         tool_use_id: 'toolu_3',
@@ -188,6 +191,7 @@ describe('insertToolCalls', () => {
         detail_recorded: 1,
         interrupted: 1,
         timed_out_after_ms: 120000,
+        result_at: null,
       },
     ]);
     expect(insertToolCalls(temp.db, 'sess-a', rows)).toEqual({

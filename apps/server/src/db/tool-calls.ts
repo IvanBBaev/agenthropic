@@ -37,6 +37,12 @@ export interface ToolCallRow {
   readonly detailRecorded: boolean;
   readonly interrupted: boolean | null;
   readonly timedOutAfterMs: number | null;
+  /**
+   * When the result was recorded (migration 41), canonical; null when there is
+   * no result or its record had no readable instant. A call started in the
+   * background is answered at once, so this is not when its work ended.
+   */
+  readonly resultAt: string | null;
 }
 
 export interface ToolCallInsertResult {
@@ -51,9 +57,9 @@ export interface ToolCallInsertResult {
 const UPSERT_SQL = `
   INSERT INTO tool_calls
     (tool_use_id, session_id, agent_id, tool_name, called_at, result_recorded, is_error,
-     detail_recorded, interrupted, timed_out_after_ms)
+     detail_recorded, interrupted, timed_out_after_ms, result_at)
   VALUES (@toolUseId, @sessionId, @agentId, @toolName, @calledAt, @resultRecorded, @isError,
-          @detailRecorded, @interrupted, @timedOutAfterMs)
+          @detailRecorded, @interrupted, @timedOutAfterMs, @resultAt)
   ON CONFLICT (tool_use_id) DO UPDATE SET
     session_id         = excluded.session_id,
     agent_id           = excluded.agent_id,
@@ -63,7 +69,8 @@ const UPSERT_SQL = `
     is_error           = excluded.is_error,
     detail_recorded    = excluded.detail_recorded,
     interrupted        = excluded.interrupted,
-    timed_out_after_ms = excluded.timed_out_after_ms
+    timed_out_after_ms = excluded.timed_out_after_ms,
+    result_at          = excluded.result_at
   WHERE tool_calls.session_id         IS NOT excluded.session_id
      OR tool_calls.agent_id           IS NOT excluded.agent_id
      OR tool_calls.tool_name          IS NOT excluded.tool_name
@@ -73,6 +80,7 @@ const UPSERT_SQL = `
      OR tool_calls.detail_recorded    IS NOT excluded.detail_recorded
      OR tool_calls.interrupted        IS NOT excluded.interrupted
      OR tool_calls.timed_out_after_ms IS NOT excluded.timed_out_after_ms
+     OR tool_calls.result_at          IS NOT excluded.result_at
 `;
 
 interface StoredOwner {
@@ -106,7 +114,7 @@ export function withoutStoredToolCalls(
   const stored = db
     .prepare(
       `SELECT tool_use_id, agent_id, tool_name, called_at, result_recorded, is_error,
-              detail_recorded, interrupted, timed_out_after_ms
+              detail_recorded, interrupted, timed_out_after_ms, result_at
          FROM tool_calls WHERE session_id = ?`,
     )
     .raw()
@@ -125,6 +133,7 @@ export function withoutStoredToolCalls(
       flag(row.detailRecorded),
       flag(row.interrupted),
       row.timedOutAfterMs,
+      row.resultAt,
     ];
     if (incoming.every((value, index) => value === values[index])) {
       byId.delete(toolUseId);
@@ -184,6 +193,7 @@ export function insertToolCalls(
           detailRecorded: row.detailRecorded ? 1 : 0,
           interrupted: flag(row.interrupted),
           timedOutAfterMs: row.timedOutAfterMs,
+          resultAt: row.resultAt,
         });
         if (stored === undefined) inserted += info.changes;
         else updated += info.changes;

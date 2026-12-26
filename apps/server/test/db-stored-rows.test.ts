@@ -53,6 +53,7 @@ function call(overrides: Partial<toolCalls.ToolCallRow> = {}): toolCalls.ToolCal
     detailRecorded: true,
     interrupted: false,
     timedOutAfterMs: null,
+    resultAt: '2026-07-11T10:00:02.000Z',
     ...overrides,
   };
 }
@@ -141,6 +142,7 @@ describe('withoutStoredToolCalls', () => {
     ['detail_recorded', { detailRecorded: false }],
     ['interrupted', { interrupted: true }],
     ['timed_out_after_ms', { timedOutAfterMs: 5 }],
+    ['result_at', { resultAt: null }],
   ])('keeps a call that differs only in %s', (_column, overrides) => {
     toolCalls.insertToolCalls(temp.db, SESSION, [call()]);
     const changed = call(overrides);
@@ -158,6 +160,7 @@ describe('withoutStoredToolCalls', () => {
       [
         ...['tool_use_id', 'session_id', 'agent_id', 'tool_name', 'called_at'],
         ...['result_recorded', 'is_error', 'detail_recorded', 'interrupted', 'timed_out_after_ms'],
+        'result_at',
       ].sort(),
     );
   });

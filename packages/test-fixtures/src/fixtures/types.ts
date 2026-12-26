@@ -4,7 +4,8 @@
  * Every fixture models one join provenance of docs/analysis/parser-spec.md
  * section 4.1 (five: tool_use, directory, task_notification, queue_operation,
  * legacy_explore), the depth-2 parent (gate item 4), the N3 usage-dedup case
- * (section 5.2), the WP-U10 outcome terminals, or one of the WP-X1 hostile
+ * (section 5.2), the WP-U10 outcome terminals, the records Claude Code writes
+ * about a session (hook runs, usage limits, compactions, request routes), or one of the WP-X1 hostile
  * pathologies of section 1 (live-crash / no-Stop, same-slug concurrency — the
  * latter as a pair of sessions); `pathologies.ts` maps each pathology to the
  * fixtures that exhibit it. All content is SYNTHETIC — invented ids, hex,
@@ -38,6 +39,7 @@ export const FIXTURE_NAMES = [
   'crashed-no-stop',
   'concurrent-instance-a',
   'concurrent-instance-b',
+  'session-records',
 ] as const;
 
 export type FixtureName = (typeof FIXTURE_NAMES)[number];

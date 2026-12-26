@@ -63,6 +63,10 @@ function normalizedWith(agents: readonly AgentUpsert[]): NormalizedSession {
     usage: [],
     apiErrors: [],
     toolCalls: [],
+    hookRuns: [],
+    limitRefusals: [],
+    usageLimitSnapshots: [],
+    compactions: [],
   };
 }
 

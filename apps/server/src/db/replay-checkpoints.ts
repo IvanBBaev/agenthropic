@@ -107,8 +107,12 @@ import type { SqliteDatabase } from './connection';
  *    sessions, and the parser began reading how each run ended (the sidecar's
  *    `finished`, the parent's `task_status` records, the agent's own hand-back).
  *    A revision-10 checkpoint would leave every finished agent 'unknown'.
+ *  - 12: migration 41 added `hook_runs`, `limit_refusals`,
+ *    `usage_limit_snapshots`, `compactions`, `sessions.credential_kind` and
+ *    `tool_calls.result_at`, all read from the transcripts. A revision-11
+ *    checkpoint would leave the tables empty and every session 'not_recorded'.
  */
-export const REPLAY_CHECKPOINT_REVISION = 11;
+export const REPLAY_CHECKPOINT_REVISION = 12;
 
 export interface ReplayCheckpointStore {
   /**

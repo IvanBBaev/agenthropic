@@ -36,7 +36,7 @@
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
  *   checksum for THIRTY-FIVE of the forty migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33, 34, 35, 36, 37, 38, 39 and 40. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   33, 34, 35, 36, 37, 38, 39, 40 and 41. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -149,6 +149,10 @@
  * Migration 40 (`status-evidence`, appended 2026-12-26) is one `db.exec` of
  * literal SQL and was measured identical under tsx and vitest
  * (d282ecc382deeca1db12d5d90fcfdb10a6ccafbd88b553425bc70682db188319) on the
+ * day it was written.
+ * Migration 41 (`session-records`, appended 2026-12-26) is one `db.exec` of
+ * literal SQL and was measured identical under tsx and vitest
+ * (e9c867868975444f280608fb9ff89b18c686a405cb7af7097e2863b3684f5a02) on the
  * day it was written.
  *
  * RE-MEASURED 2026-12-25 for vite 8, whose transform is oxc and no longer
@@ -484,6 +488,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 40,
     name: 'status-evidence',
     checksum: 'd282ecc382deeca1db12d5d90fcfdb10a6ccafbd88b553425bc70682db188319',
+  },
+  {
+    id: 41,
+    name: 'session-records',
+    checksum: 'e9c867868975444f280608fb9ff89b18c686a405cb7af7097e2863b3684f5a02',
   },
 ];
 

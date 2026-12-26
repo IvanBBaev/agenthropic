@@ -55,7 +55,7 @@ function agentHexFromPath(relativePath: string): string {
 }
 
 describe('fixture manifest', () => {
-  it('lists exactly the eleven expected fixtures', () => {
+  it('lists exactly the twelve expected fixtures', () => {
     expect([...listFixtures()]).toEqual([
       'flat-tool-use',
       'nested-workflow',
@@ -68,6 +68,7 @@ describe('fixture manifest', () => {
       'crashed-no-stop',
       'concurrent-instance-a',
       'concurrent-instance-b',
+      'session-records',
     ]);
   });
 

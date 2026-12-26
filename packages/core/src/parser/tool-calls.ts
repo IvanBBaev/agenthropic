@@ -10,7 +10,8 @@
  *
  * WHAT IS READ, and nothing else: the block's `id` (the call's identity and
  * the dedupe key), its `name`, the enclosing record's `timestamp`; on the
- * result side the block's `tool_use_id` and `is_error`, and - from an OBJECT
+ * result side the block's `tool_use_id` and `is_error`, the `timestamp` of the
+ * record that holds it, and - from an OBJECT
  * `toolUseResult` only - the `interrupted` flag and the `timedOutAfterMs`
  * number. The call's input, the result's content and every other field of
  * `toolUseResult` (output, file paths, commands, error text) are never read.
@@ -73,6 +74,13 @@ export interface ParsedToolCall {
   readonly calledAt: string | null;
   /** Whether any transcript of the session holds a `tool_result` block answering this call. */
   readonly resultRecorded: boolean;
+  /**
+   * The `timestamp` of the record that holds the result, canonicalized; null
+   * with no result, or when it is not a readable instant. For a call that only
+   * STARTS something in the background this is the acknowledgement, not the end
+   * of the work.
+   */
+  readonly resultAt: string | null;
   /** The result block's `is_error`; null with no result, or when it carried no boolean. */
   readonly isError: boolean | null;
   /**
@@ -108,12 +116,13 @@ type JsonRecord = Record<string, unknown>;
 /** The outcome fields of one call: those of its `tool_result` block, or none. */
 type Outcome = Pick<
   ParsedToolCall,
-  'resultRecorded' | 'isError' | 'detailRecorded' | 'interrupted' | 'timedOutAfterMs'
+  'resultRecorded' | 'resultAt' | 'isError' | 'detailRecorded' | 'interrupted' | 'timedOutAfterMs'
 >;
 
 /** The outcome of a call no transcript of the session answers. */
 const NO_RESULT: Outcome = {
   resultRecorded: false,
+  resultAt: null,
   isError: null,
   detailRecorded: false,
   interrupted: null,
@@ -220,6 +229,7 @@ function resultsOf(transcript: ToolCallTranscript): Map<string, Outcome> {
       if (id === null || results.has(id)) continue;
       results.set(id, {
         resultRecorded: true,
+        resultAt: instant(record['timestamp']),
         isError: bool(block['is_error']),
         detailRecorded: detail !== undefined,
         interrupted: bool(detail?.['interrupted']),

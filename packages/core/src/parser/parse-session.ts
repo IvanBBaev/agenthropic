@@ -48,6 +48,10 @@ import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
 import { extractToolCalls } from './tool-calls';
+import { extractCompactions } from './compaction';
+import { extractCredentialKind } from './credential-kind';
+import { extractHookRuns } from './hook-runs';
+import { extractUsageLimits } from './usage-limits';
 import { modelCallsAsAssistantRecords } from './model-calls';
 import { censusFormat } from './format-census';
 import { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './types';
@@ -1295,6 +1299,9 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
   const apiErrors = extractApiErrors(transcripts, forkParents);
   const toolCalls = extractToolCalls(transcripts, forkParents);
+  const hookRuns = extractHookRuns(transcripts, forkParents);
+  const usageLimits = extractUsageLimits(transcripts, forkParents);
+  const compactions = extractCompactions(transcripts, forkParents);
 
   return {
     sessionId,
@@ -1317,10 +1324,18 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     ),
     costState: extractCostState(mainRecords),
     title: extractSessionTitle(mainRecords),
+    credentialKind: extractCredentialKind(mainRecords),
     apiErrors: apiErrors.errors,
     apiErrorRecordsUnreadable: apiErrors.unreadable,
     toolCalls: toolCalls.calls,
     toolUseBlocksUnreadable: toolCalls.unreadable,
+    hookRuns: hookRuns.runs,
+    hookRunRecordsUnreadable: hookRuns.unreadable,
+    limitRefusals: usageLimits.refusals,
+    usageSnapshots: usageLimits.snapshots,
+    usageLimitRecordsUnreadable: usageLimits.unreadable,
+    compactions: compactions.compactions,
+    compactionRecordsUnreadable: compactions.unreadable,
   };
 }
 

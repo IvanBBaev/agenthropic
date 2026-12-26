@@ -9,7 +9,11 @@ import type { AgentRunEvidence } from './agent-outcome';
 import type { ParsedApiError } from './api-errors';
 import type { ParsedCostState } from './cost-state';
 import type { FormatCensus } from './format-census';
+import type { ParsedCompaction } from './compaction';
+import type { CredentialKind } from './credential-kind';
+import type { ParsedHookRun } from './hook-runs';
 import type { ParsedToolCall } from './tool-calls';
+import type { ParsedLimitRefusal, ParsedUsageSnapshot } from './usage-limits';
 
 export type ParsedAgentType = 'main' | 'subagent';
 
@@ -245,4 +249,59 @@ export interface ParsedSession {
    * output; `0` means nothing was left out.
    */
   toolUseBlocksUnreadable?: number;
+  /**
+   * The kind of credential the session's requests used, from the main
+   * transcript's `api-request-route` records (see `credential-kind.ts`). One of
+   * a closed set, never the recorded word. Null when the main transcript names
+   * no kind (or was not read). Optional on the type, always present on
+   * `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  credentialKind?: CredentialKind | null;
+  /**
+   * The session's hook runs, from the hook `attachment` records of every
+   * transcript (see `hook-runs.ts`): attributed like usage, deduplicated by
+   * record `uuid`, the hook as the base name of its script - no command line,
+   * output or message. Optional on the type, always present on `parseSession`'s
+   * output, for the same additive reason as `outcomes`.
+   */
+  hookRuns?: ParsedHookRun[];
+  /**
+   * Hook records left out of {@link hookRuns} because they carried no usable
+   * `uuid` or no readable `timestamp`. Optional on the type, always present on
+   * `parseSession`'s output; `0` means nothing was left out.
+   */
+  hookRunRecordsUnreadable?: number;
+  /**
+   * The requests the API refused because a usage limit was reached, one entry
+   * per refused request (see `usage-limits.ts`). Optional on the type, always
+   * present on `parseSession`'s output, for the same additive reason as
+   * `outcomes`.
+   */
+  limitRefusals?: ParsedLimitRefusal[];
+  /**
+   * The percentages each `/usage` in the session read, with the instant it read
+   * them (see `usage-limits.ts`). Optional on the type, always present on
+   * `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  usageSnapshots?: ParsedUsageSnapshot[];
+  /**
+   * Records left out of {@link limitRefusals} and {@link usageSnapshots}
+   * because they carried no usable `uuid` or no readable `timestamp`. Optional
+   * on the type, always present on `parseSession`'s output; `0` means nothing
+   * was left out.
+   */
+  usageLimitRecordsUnreadable?: number;
+  /**
+   * The session's context compactions with their token counts (see
+   * `compaction.ts`): attributed like usage, deduplicated by record `uuid`.
+   * Optional on the type, always present on `parseSession`'s output, for the
+   * same additive reason as `outcomes`.
+   */
+  compactions?: ParsedCompaction[];
+  /**
+   * Compaction boundaries left out of {@link compactions} because they carried
+   * no usable `uuid` or no readable `timestamp`. Optional on the type, always
+   * present on `parseSession`'s output; `0` means nothing was left out.
+   */
+  compactionRecordsUnreadable?: number;
 }

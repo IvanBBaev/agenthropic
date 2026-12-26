@@ -129,8 +129,8 @@ describe('hierarchy gate - synthetic fixture corpus', () => {
 
   it('reproduces the by-construction hierarchy exactly, and says its n out loud', () => {
     emit(renderCorpusReport(score));
-    expect(score.claimed).toBe(14);
-    expect(score.correct).toBe(14);
+    expect(score.claimed).toBe(15);
+    expect(score.correct).toBe(15);
     expect(score.wrong).toBe(0);
     expect(score.abstained).toBe(0);
     expect(score.unlabeled).toBe(0);

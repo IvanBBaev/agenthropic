@@ -30,6 +30,12 @@ import type { AgentOutcomeCause, AgentStatus, SessionPartialDto } from '@agenthr
 import type { AgentUpsert } from '../db/agents';
 import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
+import type {
+  CompactionRow,
+  HookRunRow,
+  LimitRefusalRow,
+  UsageLimitSnapshotRow,
+} from '../db/session-records';
 import type { SessionUpsert } from '../db/sessions';
 import type { StatusEvidence } from '../db/status-evidence';
 import type { ToolCallRow } from '../db/tool-calls';
@@ -115,6 +121,14 @@ export interface NormalizedSession {
    * name under the tool-name storage rule.
    */
   readonly toolCalls: readonly ToolCallRow[];
+  /**
+   * The per-record tables of migration 41, attributed the same way and with
+   * every word under the label storage rule. A snapshot is one row per limit.
+   */
+  readonly hookRuns: readonly HookRunRow[];
+  readonly limitRefusals: readonly LimitRefusalRow[];
+  readonly usageLimitSnapshots: readonly UsageLimitSnapshotRow[];
+  readonly compactions: readonly CompactionRow[];
 }
 
 /** The per-ingest facts the normalizer cannot derive from the substrate. */
@@ -337,6 +351,7 @@ export function normalizeSession(
       formatCensus: parsed.formatCensus ?? null,
       costState: parsed.costState ?? null,
       title: storedLabel(parsed.title),
+      credentialKind: parsed.credentialKind ?? null,
     },
     agents,
     edges: parsed.edges.map((edge) => ({
@@ -373,6 +388,46 @@ export function normalizeSession(
       detailRecorded: call.detailRecorded,
       interrupted: call.interrupted,
       timedOutAfterMs: call.timedOutAfterMs,
+      resultAt: call.resultAt,
+    })),
+    hookRuns: (parsed.hookRuns ?? []).map((run) => ({
+      ...run,
+      agentId: run.agentId ?? parsed.sessionId,
+      event: storedLabel(run.event),
+      label: storedLabel(run.label),
+    })),
+    limitRefusals: (parsed.limitRefusals ?? []).map((refusal) => ({
+      ...refusal,
+      agentId: refusal.agentId ?? parsed.sessionId,
+      window: storedLabel(refusal.window),
+      overageStatus: storedLabel(refusal.overageStatus),
+      overageDisabledReason: storedLabel(refusal.overageDisabledReason),
+    })),
+    usageLimitSnapshots: (parsed.usageSnapshots ?? []).flatMap((snapshot) =>
+      snapshot.limits.flatMap((limit, ordinal) => {
+        const kind = storedLabel(limit.kind);
+        // A limit whose kind has nothing visible in it cannot be told apart.
+        return kind === null
+          ? []
+          : [
+              {
+                uuid: snapshot.uuid,
+                ordinal,
+                agentId: snapshot.agentId ?? parsed.sessionId,
+                recordedAt: snapshot.recordedAt,
+                group: storedLabel(limit.group),
+                kind,
+                percent: limit.percent,
+                resetsAt: limit.resetsAt,
+                scopeModel: storedLabel(limit.scopeModel),
+              },
+            ];
+      }),
+    ),
+    compactions: (parsed.compactions ?? []).map((compaction) => ({
+      ...compaction,
+      agentId: compaction.agentId ?? parsed.sessionId,
+      trigger: storedLabel(compaction.trigger),
     })),
   };
 }

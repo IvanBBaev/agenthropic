@@ -15,6 +15,7 @@ interface SessionRow {
   readonly claude_code_versions: string | null;
   readonly format_census: string | null;
   readonly cost_state: string | null;
+  readonly credential_kind: string;
   readonly title: string | null;
   readonly ingest_seq: number;
 }
@@ -32,6 +33,7 @@ const WHOLE = {
   claude_code_versions: null,
   format_census: null,
   cost_state: null,
+  credential_kind: 'not_recorded',
   title: null,
 };
 
@@ -358,5 +360,44 @@ describe('upsertSession - title column (migration 31)', () => {
     );
     upsertSession(temp.db, { ...BASE, title: 'a'.repeat(120) });
     expect(stored()).toBe('a'.repeat(120));
+  });
+});
+
+describe('upsertSession - credential_kind column (migration 41)', () => {
+  let temp: TempDb;
+
+  beforeEach(() => {
+    temp = createMigratedTempDb();
+  });
+
+  afterEach(() => {
+    temp.cleanup();
+  });
+
+  const base: SessionUpsert = {
+    id: 'session-k',
+    projectSlug: 'proj',
+    startedAt: null,
+    lastActivityAt: null,
+    status: 'working',
+  };
+  const partial = { partialReason: 'main-transcript-oversize' as const };
+
+  function write(row: Partial<SessionUpsert>): unknown {
+    upsertSession(temp.db, { ...base, ...row });
+    return temp.db.prepare('SELECT credential_kind FROM sessions').pluck().get();
+  }
+
+  it('stores the kind, and a whole pass overwrites it', () => {
+    expect(write({})).toBe('not_recorded');
+    expect(write({ credentialKind: 'api_key' })).toBe('api_key');
+    expect(write({ credentialKind: 'subscription_login' })).toBe('subscription_login');
+    expect(write({ credentialKind: null })).toBe('not_recorded');
+  });
+
+  it('keeps the stored kind on a partial pass that read none', () => {
+    write({ credentialKind: 'subscription_login' });
+    expect(write(partial)).toBe('subscription_login');
+    expect(write({ ...partial, credentialKind: 'api_key' })).toBe('api_key');
   });
 });

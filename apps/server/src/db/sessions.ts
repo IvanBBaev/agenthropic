@@ -8,7 +8,7 @@
  * moves backwards and `status` moves by the instant of its evidence
  * (`db/status-evidence.ts`).
  */
-import type { FormatCensus, ParsedCostState } from '@agenthropic/core';
+import type { CredentialKind, FormatCensus, ParsedCostState } from '@agenthropic/core';
 import type { AgentStatus } from '@agenthropic/shared';
 import type { SqliteDatabase } from './connection';
 import { earlierInstantSql, laterInstantSql } from './instant-order';
@@ -63,6 +63,12 @@ export interface SessionUpsert {
    */
   readonly title?: string | null;
   /**
+   * Which kind of credential the main transcript says the session used, never
+   * the credential. Omitted or null is stored as `not_recorded`. Follows the
+   * `costState` rule.
+   */
+  readonly credentialKind?: CredentialKind | null;
+  /**
    * Where `status` came from and the instant it is about. Omitted means not
    * known: the status then competes on `lastActivityAt` (`db/status-evidence.ts`).
    */
@@ -74,11 +80,11 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
     `INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status,
                            partial_reason, partial_skipped_bytes, usage_records_dropped,
                            claude_code_versions, format_census, cost_state, title,
-                           status_source, status_at)
+                           credential_kind, status_source, status_at)
      VALUES (@id, @projectSlug, @startedAt, @lastActivityAt, @status,
              @partialReason, @partialSkippedBytes, @usageRecordsDropped,
              @claudeCodeVersions, @formatCensus, @costState, @title,
-             @statusSource, @statusAt)
+             @credentialKind, @statusSource, @statusAt)
      ON CONFLICT(id) DO UPDATE SET
        project_slug     = excluded.project_slug,
        -- Honesty facts about THIS pass, not accumulations: overwritten, so a
@@ -105,6 +111,13 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
          WHEN excluded.partial_reason IS NOT NULL
            THEN COALESCE(excluded.title, sessions.title)
          ELSE excluded.title
+       END,
+       -- Read from the main transcript only, so the same rule again. Here the
+       -- word for "no evidence" is 'not_recorded', not NULL.
+       credential_kind       = CASE
+         WHEN excluded.partial_reason IS NOT NULL AND excluded.credential_kind = 'not_recorded'
+           THEN sessions.credential_kind
+         ELSE excluded.credential_kind
        END,
        -- One exception to "overwritten". A partial pass did not read the main,
        -- so its count misses the main's id-less records - while the totals
@@ -152,6 +165,7 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
     formatCensus: row.formatCensus == null ? null : JSON.stringify(row.formatCensus),
     costState: row.costState == null ? null : JSON.stringify(row.costState),
     title: row.title ?? null,
+    credentialKind: row.credentialKind ?? 'not_recorded',
     statusSource: row.statusEvidence?.source ?? null,
     statusAt: row.statusEvidence?.at ?? null,
   });

@@ -11,6 +11,7 @@ import { flatToolUse } from './flat-tool-use.js';
 import { legacyBareExplore } from './legacy-bare-explore.js';
 import { nestedWorkflow } from './nested-workflow.js';
 import { queueOperation } from './queue-operation.js';
+import { sessionRecords } from './session-records.js';
 import { taskNotificationRecovery } from './task-notification-recovery.js';
 import { FIXTURE_NAMES, type Fixture, type FixtureName } from './types.js';
 import { usageDedup } from './usage-dedup.js';
@@ -27,6 +28,7 @@ const REGISTRY: Readonly<Record<FixtureName, Fixture>> = {
   'crashed-no-stop': crashedNoStop,
   'concurrent-instance-a': concurrentInstanceA,
   'concurrent-instance-b': concurrentInstanceB,
+  'session-records': sessionRecords,
 };
 
 /** All fixture names, in a stable order. */
@@ -67,5 +69,6 @@ export {
   CONCURRENT_B_SESSION_ID,
   CONCURRENT_CWD,
 } from './concurrent-instances.js';
+export { SESSION_RECORDS_AGENT_ID, SESSION_RECORDS_SESSION_ID } from './session-records.js';
 export { PATHOLOGY_MANIFEST, WP_X1_PATHOLOGIES, checkPathologyManifest } from './pathologies.js';
 export type { Pathology, PathologyEntry, PathologyManifest } from './pathologies.js';

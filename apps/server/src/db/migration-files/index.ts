@@ -27,6 +27,7 @@ import { migration as migration037 } from './037-model-pricing-opus-5-6-sonnet-5
 import { migration as migration038 } from './038-long-prompt-rates';
 import { migration as migration039 } from './039-ledger-delete-clock';
 import { migration as migration040 } from './040-status-evidence';
+import { migration as migration041 } from './041-session-records';
 
 export const fileMigrations: readonly Migration[] = [
   migration030,
@@ -40,4 +41,5 @@ export const fileMigrations: readonly Migration[] = [
   migration038,
   migration039,
   migration040,
+  migration041,
 ];

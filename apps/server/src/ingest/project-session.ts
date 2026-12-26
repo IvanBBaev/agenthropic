@@ -28,6 +28,15 @@ import { upsertAgent } from '../db/agents';
 import { insertApiErrors } from '../db/api-errors';
 import type { SqliteDatabase } from '../db/connection';
 import { insertOrchestrationEdge } from '../db/edges';
+import {
+  COMPACTIONS,
+  HOOK_RUNS,
+  LIMIT_REFUSALS,
+  USAGE_LIMIT_SNAPSHOTS,
+  insertRecords,
+  withoutStoredRecords,
+  type RecordTable,
+} from '../db/session-records';
 import { upsertSession } from '../db/sessions';
 import { insertToolCalls, withoutStoredToolCalls } from '../db/tool-calls';
 import { insertTokenUsageRows, withoutStoredUsage } from '../db/token-usage';
@@ -51,6 +60,8 @@ export interface ProjectionCounts {
   readonly apiErrorsInserted: number;
   /** `tool_calls` rows genuinely inserted (migration 35); 0 on an unchanged replay. */
   readonly toolCallsInserted: number;
+  /** Rows genuinely inserted into the four tables of migration 41; 0 on an unchanged replay. */
+  readonly sessionRecordsInserted: number;
   /**
    * Status transitions produced by replaying stored SubagentStop hooks onto
    * agents FIRST INSERTED by this projection (M-13). Returned rather than
@@ -77,10 +88,23 @@ export function projectSession(
   let crossSessionUsageMessageIds: readonly string[] = [];
   let apiErrorsInserted = 0;
   let toolCallsInserted = 0;
+  let sessionRecordsInserted = 0;
   let statusReconciliations: readonly AgentStatusChangedEvent[] = [];
 
   const versionBeforeRead = dataVersion(db);
   const newUsage = withoutStoredUsage(db, normalized.sessionId, normalized.usage);
+  const newHookRuns = withoutStoredRecords(
+    db,
+    HOOK_RUNS,
+    normalized.sessionId,
+    normalized.hookRuns,
+  );
+  const newCompactions = withoutStoredRecords(
+    db,
+    COMPACTIONS,
+    normalized.sessionId,
+    normalized.compactions,
+  );
   const newToolCalls = withoutStoredToolCalls(db, normalized.sessionId, normalized.toolCalls);
 
   db.transaction((): void => {
@@ -127,6 +151,16 @@ export function projectSession(
       normalized.sessionId,
       readIsCurrent ? newToolCalls : normalized.toolCalls,
     ).inserted;
+
+    // The last two hold a handful of rows in a whole corpus: written as they
+    // are, not pre-read.
+    const insertedInto = <Row>(table: RecordTable<Row>, rows: readonly Row[]): number =>
+      insertRecords(db, table, normalized.sessionId, rows).inserted;
+    sessionRecordsInserted =
+      insertedInto(HOOK_RUNS, readIsCurrent ? newHookRuns : normalized.hookRuns) +
+      insertedInto(COMPACTIONS, readIsCurrent ? newCompactions : normalized.compactions) +
+      insertedInto(LIMIT_REFUSALS, normalized.limitRefusals) +
+      insertedInto(USAGE_LIMIT_SNAPSHOTS, normalized.usageLimitSnapshots);
   }).immediate();
 
   return {
@@ -137,6 +171,7 @@ export function projectSession(
     crossSessionUsageMessageIds,
     apiErrorsInserted,
     toolCallsInserted,
+    sessionRecordsInserted,
     statusReconciliations,
   };
 }

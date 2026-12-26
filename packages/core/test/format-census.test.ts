@@ -293,6 +293,23 @@ describe('parseSession - unknown record types and version attribution', () => {
       expect(KNOWN_RECORD_TYPES.has(type), type).toBe(true);
     }
   });
+
+  it('reports none of the session records as unknown (hook runs, limits, compactions, routes)', () => {
+    const fixture = getFixture('session-records');
+    const types = new Set(
+      fixture.files
+        .filter((file) => file.relativePath.endsWith('.jsonl'))
+        .flatMap((file) => file.lines.map((line) => (JSON.parse(line) as { type: string }).type)),
+    );
+    expect([...types].sort()).toEqual([
+      'api-request-route',
+      'assistant',
+      'attachment',
+      'system',
+      'user',
+    ]);
+    expect(parseSession(fixture).formatCensus).toEqual({ malformedLines: 0, byVersion: {} });
+  });
 });
 
 describe('parseSession - malformed lines are skipped and counted (DAT-7)', () => {

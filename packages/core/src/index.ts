@@ -28,6 +28,17 @@ export type {
 } from './cost/reconcile-cost-state';
 export { extractCostState } from './parser/cost-state';
 export { AI_TITLE_RECORD_TYPE, extractSessionTitle } from './parser/session-title';
+export { extractCredentialKind, REQUEST_ROUTE_RECORD_TYPE } from './parser/credential-kind';
+export type { CredentialKind } from './parser/credential-kind';
+export { extractHookRuns } from './parser/hook-runs';
+export type { ParsedHookRun, ParsedHookRuns } from './parser/hook-runs';
+export { extractUsageLimits } from './parser/usage-limits';
+export type {
+  ParsedLimitRefusal,
+  ParsedUsageLimit,
+  ParsedUsageLimits,
+  ParsedUsageSnapshot,
+} from './parser/usage-limits';
 export { API_ERROR_SUBTYPE, extractApiErrors } from './parser/api-errors';
 export type { ApiErrorTranscript, ParsedApiError, ParsedApiErrors } from './parser/api-errors';
 export { extractToolCalls, MAX_TOOL_USE_ID_LENGTH } from './parser/tool-calls';
@@ -49,10 +60,10 @@ export {
   SubstrateError,
   classifyRelativePath,
 } from './parser/parse-session';
-export { extractCompactionBoundaries } from './parser/compaction';
+export { extractCompactionBoundaries, extractCompactions } from './parser/compaction';
 export { AGENT_OUTCOME_CAUSES, classifyAgentOutcomeCause } from './parser/agent-outcome';
 export type { AgentRunEvidence, AgentRunSource, AgentRunVerdict } from './parser/agent-outcome';
-export type { CompactionBoundary } from './parser/compaction';
+export type { CompactionBoundary, ParsedCompaction, ParsedCompactions } from './parser/compaction';
 export type { TokenBuckets, UsageRow, DedupedUsage, PricingEntry, SiblingWave } from './types';
 export { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './parser/types';
 export type {

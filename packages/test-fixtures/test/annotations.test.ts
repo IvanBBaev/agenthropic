@@ -724,9 +724,8 @@ describe('readAnnotationDir', () => {
 
   it('loads the shipped synthetic corpus, all of it machine-authored', () => {
     const corpus = readAnnotationDir(join(ANNOTATIONS_DIR, 'synthetic'));
-    // One annotation per shipped fixture — 11 since the WP-X1 pathologies
-    // `crashed-no-stop` and `concurrent-instance-a`/`-b` joined the corpus.
-    expect(corpus).toHaveLength(11);
+    // One annotation per shipped fixture — 12 since `session-records` joined.
+    expect(corpus).toHaveLength(12);
     expect(
       corpus.map((a) => (a.substrate.kind === 'fixture' ? a.substrate.name : '')).sort(),
     ).toEqual([...listFixtures()].sort());

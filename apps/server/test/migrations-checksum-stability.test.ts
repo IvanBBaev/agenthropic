@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 37 of the 40, up from 0 - and
+ * bracket. After it, vitest agrees with tsx on 38 of the 41, up from 0 - and
  * `node --experimental-strip-types` agrees on ids 1-6, 8, 9, 10, 12, 13 and
- * 17-20, also up from 0 (migrations 21-40 measured under
+ * 17-20, also up from 0 (migrations 21-41 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -42,7 +42,7 @@
  * 2026-12-23 when migration 35 was appended, and under tsx and vitest on
  * 2026-12-24 when migrations 36, 37 and 38 were appended, and under tsx and
  * vitest on 2026-12-25 when migration 39 was appended, and under tsx and vitest
- * on 2026-12-26 when migration 40 was appended.
+ * on 2026-12-26 when migrations 40 and 41 were appended.
  *
  * vite 8 (2026-12-25) replaced the transform vitest uses, from esbuild to oxc.
  * That is the change this file exists for, and the operator table did not move.
@@ -97,7 +97,8 @@
  * same shape with ten rows. Migration 38 (`long-prompt-rates`) is the
  * thirty-third: one `db.exec` of literal SQL. Migration 39
  * (`ledger-delete-clock`) is the thirty-fourth, in the same shape, and migration
- * 40 (`status-evidence`) the thirty-fifth: five added columns.
+ * 40 (`status-evidence`) the thirty-fifth: five added columns. Migration 41
+ * (`session-records`) is the thirty-sixth: four tables and two added columns.
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
@@ -210,6 +211,7 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
   38: '626b2511a28e7d652139b67152cd52422c2abcf87bb07fe0a14dd19e598cc0d0',
   39: '7e24c20e1ffb1967218cec12a697925932e582e0ee2538df0d8b51876cafad19',
   40: 'd282ecc382deeca1db12d5d90fcfdb10a6ccafbd88b553425bc70682db188319',
+  41: 'e9c867868975444f280608fb9ff89b18c686a405cb7af7097e2863b3684f5a02',
 };
 
 /**

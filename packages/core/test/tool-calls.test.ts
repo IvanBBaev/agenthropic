@@ -71,6 +71,7 @@ const BASE = {
   name: 'Bash',
   calledAt: '2026-12-20T10:00:00.000Z',
   resultRecorded: true,
+  resultAt: '2026-12-20T10:00:01.000Z',
   isError: false,
   detailRecorded: true,
   interrupted: false,
@@ -147,6 +148,7 @@ describe('extractToolCalls', () => {
         toolUseId: 'toolu_open',
         ...BASE,
         resultRecorded: false,
+        resultAt: null,
         isError: null,
         detailRecorded: false,
         interrupted: null,
@@ -185,6 +187,7 @@ describe('extractToolCalls', () => {
         ...BASE,
         calledAt: null,
         resultRecorded: false,
+        resultAt: null,
         isError: null,
         detailRecorded: false,
         interrupted: null,
@@ -197,6 +200,22 @@ describe('extractToolCalls', () => {
       main([assistant([toolUse('toolu_1')], { timestamp: '2026-12-20T12:00:00+02:00' })]),
     ]);
     expect(calls[0]?.calledAt).toBe('2026-12-20T10:00:00.000Z');
+  });
+
+  it('reads when the result was recorded, canonicalized, and null when that is unreadable', () => {
+    const { calls } = extractToolCalls([
+      main([
+        assistant([toolUse('toolu_1'), toolUse('toolu_2')]),
+        { ...user([toolResult('toolu_1')]), timestamp: '2026-12-20T12:00:09+02:00' },
+        { ...user([toolResult('toolu_2')]), timestamp: 'later' },
+        // A repeat of the result: the first one is when the call was answered.
+        { ...user([toolResult('toolu_1')]), timestamp: '2026-12-20T11:00:00.000Z' },
+      ]),
+    ]);
+    expect(calls.map((call) => [call.resultRecorded, call.resultAt])).toEqual([
+      [true, '2026-12-20T10:00:09.000Z'],
+      [true, null],
+    ]);
   });
 
   it('counts a block with no usable id as unreadable instead of keying it', () => {
@@ -243,6 +262,7 @@ describe('extractToolCalls', () => {
         toolUseId: 'toolu_2',
         ...BASE,
         resultRecorded: false,
+        resultAt: null,
         isError: null,
         detailRecorded: false,
         interrupted: null,
@@ -371,6 +391,7 @@ describe('parseSession - tool calls', () => {
         name: 'Agent',
         calledAt: '2026-01-15T10:00:05.000Z',
         resultRecorded: false,
+        resultAt: null,
         isError: null,
         detailRecorded: false,
         interrupted: null,
