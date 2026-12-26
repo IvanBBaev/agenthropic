@@ -23,6 +23,9 @@ operator reference** — how to read `/api/health`, how to read the ingest log w
 transcript is skipped or a session is quarantined, and what retention is and is not
 deleting today. They describe code that exists and were written from it.
 
+To check whether an installation is wired up at all (token, hooks, file modes), run
+`pnpm run cli doctor` first: see [Checking an installation with `doctor`](doctor.md).
+
 ## Status of this page
 
 > **Bootstrap phase, no code shipped.** Consistent with

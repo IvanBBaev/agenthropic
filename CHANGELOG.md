@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`doctor` command.** `pnpm run cli doctor` checks an installation and reports: the
+  token, the installed hooks, whether hooks are delivered (from `/api/health`), whether
+  the program of each configured hook exists, the file modes of the database, journal and
+  backups, and how long Claude Code keeps transcripts. It changes nothing, never prints
+  the token or a hook's command line, and exits 1 when a check fails.
 - **Session titles.** A session is now named by the title Claude Code generated for it
   (the `ai-title` records of the main transcript), in front of its short id, on the Live
   board, the Sessions list, the Cost page and the "Changed since" panel. The session
