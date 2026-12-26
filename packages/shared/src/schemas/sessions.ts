@@ -7,6 +7,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { nullable } from './common';
 import { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './graph';
 import { ModelCostSchema, SessionHonestyFields } from './cost';
+import { OpenToolCallSchema } from './open-calls';
 
 /**
  * Per-status agent counts. `unknown` is a first-class bucket: the status
@@ -84,6 +85,8 @@ export const SessionListResponseSchema = Type.Object(
     total: Type.Integer({ minimum: 0 }),
     limit: Type.Integer({ minimum: 1 }),
     offset: Type.Integer({ minimum: 0 }),
+    /** What the working agents of the listed sessions are inside (ST-2). */
+    openCalls: Type.Array(OpenToolCallSchema),
   },
   { additionalProperties: false },
 );
@@ -113,10 +116,15 @@ export type SessionDetailDto = Static<typeof SessionDetailSchema>;
 export const SessionTreeResponseSchema = Type.Object(
   {
     sessionId: Type.String(),
+    /** The session's own first and last recorded instants, as on the summary. */
+    startedAt: nullable(Type.String()),
+    lastActivityAt: nullable(Type.String()),
     agents: Type.Array(AgentNodeSchema),
     edges: Type.Array(OrchestrationEdgeDtoSchema),
     agentCount: Type.Integer({ minimum: 0 }),
     edgeCount: Type.Integer({ minimum: 0 }),
+    /** What each working agent of this tree is inside (ST-2). */
+    openCalls: Type.Array(OpenToolCallSchema),
     unattributed: Type.Object(
       {
         totalTokens: Type.Integer({ minimum: 0 }),

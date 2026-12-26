@@ -69,7 +69,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions, fetchSessionTree } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import { createCoalescer } from '../coalesce';
-import type { AgentNodeDto, SessionSummaryDto, SessionTreeDto } from '../dto';
+import type { AgentNodeDto, OpenToolCallDto, SessionSummaryDto, SessionTreeDto } from '../dto';
 import {
   agentDescription,
   agentDescriptionTitlePart,
@@ -81,6 +81,9 @@ import {
   impossibleCountText,
   isImpossibleCount,
   localDayLabel,
+  openCallElapsed,
+  openCallText,
+  openCallTool,
   projectLabel,
   quoteRawValue,
   sessionWhenText,
@@ -312,6 +315,23 @@ export function nodeLabel(agent: AgentNodeDto): string {
 }
 
 /**
+ * ST-2: the line under a working node's figures, `in Bash +1 · 4m`, held to the
+ * slot's width by cutting the tool name and never the count or the time. The
+ * whole name and the clock time are in the node's title and in the list under
+ * the tree.
+ */
+export function nodeOpenCallLabel(call: OpenToolCallDto, nowMs: number): string {
+  const elapsed = openCallElapsed(call.calledAt, nowMs);
+  const others = call.openCount - 1;
+  const tail = `${others > 0 ? ` +${String(others)}` : ''}${elapsed === null ? '' : ` · ${elapsed}`}`;
+  const room = NODE_LABEL_MAX_CHARS - 'in '.length - tail.length;
+  return `in ${truncateLabel(openCallTool(call.tool), room)}${tail}`;
+}
+
+/** Extra drawing height when a node of the last row may carry a third line. */
+const OPEN_CALL_LINE_HEIGHT = 14;
+
+/**
  * Every outcome cause the server can persist, mirroring
  * `AgentOutcomeCauseSchema` in @agenthropic/shared. Typed off the DTO field
  * instead of a hand-written union, so a cause renamed in the schema fails the
@@ -536,14 +556,37 @@ function TreePanel({
     return description === null && models === null ? [] : [{ agent, description, models }];
   });
   const namesId = `tree-agent-names-${tree.sessionId}`;
-  const namesDescribedBy = named.length > 0 ? `${chartDescribedBy} ${namesId}` : chartDescribedBy;
-  const outcomesDescribedBy =
-    outcomes.length > 0 ? `${namesDescribedBy} ${outcomesId}` : namesDescribedBy;
+  // ST-2: what each working agent is inside. The calls were read with the tree,
+  // and a status frame may have moved a node since, so the node's status as it
+  // stands now decides: an agent that is no longer working is not inside a tool.
+  const callOf = new Map(tree.openCalls.map((call) => [call.agentId, call]));
+  const inside = tree.agents.flatMap((agent) => {
+    const call = agent.status === 'working' ? callOf.get(agent.id) : undefined;
+    return call === undefined ? [] : [{ agent, call }];
+  });
+  const insideOf = new Map(inside.map(({ agent, call }) => [agent.id, call]));
+  const insideId = `tree-open-calls-${tree.sessionId}`;
+  const timed = tree.agents.flatMap((agent) => {
+    const when = sessionWhenText(agent.firstSeenAt, agent.lastSeenAt, nowMs);
+    return when === null ? [] : [{ agent, when }];
+  });
+  const whenOf = new Map(timed.map(({ agent, when }) => [agent.id, when]));
+  const timesId = `tree-agent-times-${tree.sessionId}`;
+  const sessionWhen = sessionWhenText(tree.startedAt, tree.lastActivityAt, nowMs);
+  const height = layout.height + (inside.length > 0 ? OPEN_CALL_LINE_HEIGHT : 0);
   // Owner decisions 1 and 2: the honesty line is below the outcomes, so it is
   // named last, and - the DG-3 rule again - only while it is rendered.
   const hasHonesty = tree.partial !== null || tree.usageRecordsDropped !== 0;
   const honestyId = `tree-honesty-${tree.sessionId}`;
-  const describedBy = hasHonesty ? `${outcomesDescribedBy} ${honestyId}` : outcomesDescribedBy;
+  // The blocks under the chart, in document order.
+  const describedBy = [
+    chartDescribedBy,
+    ...(inside.length > 0 ? [insideId] : []),
+    ...(named.length > 0 ? [namesId] : []),
+    ...(timed.length > 0 ? [timesId] : []),
+    ...(outcomes.length > 0 ? [outcomesId] : []),
+    ...(hasHonesty ? [honestyId] : []),
+  ].join(' ');
   const pictureCaveats =
     (countDisagreement === null ? 0 : 1) +
     (layout.droppedEdges > 0 ? 1 : 0) +
@@ -583,6 +626,11 @@ function TreePanel({
         {tree.agentCount} agent{tree.agentCount === 1 ? '' : 's'}, {tree.edgeCount} edge
         {tree.edgeCount === 1 ? '' : 's'} (persisted).
       </p>
+      {sessionWhen !== null && (
+        <p className="muted" data-testid="tree-when">
+          Session {sessionWhen}
+        </p>
+      )}
       {/* R21 (UX-9): the notes about how the picture was drawn sit under one
           disclosure whose label counts them, so the tree is the first thing
           below the counts. Each note keeps its id: `aria-describedby` reaches
@@ -619,8 +667,8 @@ function TreePanel({
           aria-label={`agent tree for session ${tree.sessionId}`}
           aria-describedby={describedBy}
           width={layout.width}
-          height={layout.height}
-          viewBox={`0 0 ${String(layout.width)} ${String(layout.height)}`}
+          height={height}
+          viewBox={`0 0 ${String(layout.width)} ${String(height)}`}
         >
           {layout.edges.map((edge) => {
             const sourceProvenance = edgeProvenance(edge.payload.source);
@@ -641,10 +689,12 @@ function TreePanel({
             const agent = placed.node;
             const meta = statusMeta(agent.status);
             const cause = outcomeCauseText(agent.outcomeCause);
+            const call = insideOf.get(agent.id);
+            const when = whenOf.get(agent.id);
             return (
               <g key={agent.id} className={meta.className} data-testid={`tree-node-${agent.id}`}>
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${meta.label}${call === undefined ? '' : ` ${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
@@ -657,6 +707,17 @@ function TreePanel({
                 <text className="node-figures" x={placed.x} y={placed.y + 38} textAnchor="middle">
                   {`${formatTokens(agent.totalTokens)} · ${formatUsd(agent.costUsd)}${agent.unpricedTokens > 0 ? '+' : ''}`}
                 </text>
+                {call !== undefined && (
+                  <text
+                    className="node-figures"
+                    x={placed.x}
+                    y={placed.y + 38 + OPEN_CALL_LINE_HEIGHT}
+                    textAnchor="middle"
+                    data-testid={`node-open-call-${agent.id}`}
+                  >
+                    {nodeOpenCallLabel(call, nowMs)}
+                  </text>
+                )}
               </g>
             );
           })}
@@ -665,6 +726,20 @@ function TreePanel({
       <p className="chart-summary" id={summaryId}>
         {summary}
       </p>
+      {inside.length > 0 && (
+        <div id={insideId} data-testid="tree-open-calls">
+          <p className="muted">
+            Inside a tool now: working agents with a recorded call that has no recorded answer.
+          </p>
+          <ul className="muted" aria-label="open tool calls">
+            {inside.map(({ agent, call }) => (
+              <li key={agent.id}>
+                {agentLabel(agent)} {shortId(agent.id)} - {openCallText(call, nowMs)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {named.length > 0 && (
         <details className="caveat-details" data-testid="tree-agent-names">
           <summary>
@@ -681,6 +756,26 @@ function TreePanel({
                   {agentLabel(agent)} {shortId(agent.id)}
                   {description === null ? '' : ` - ${description}`}
                   {models === null ? '' : ` - ran on ${models}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
+      {timed.length > 0 && (
+        <details className="caveat-details" data-testid="tree-agent-times">
+          <summary>
+            Start, end and duration of {timed.length} agent{timed.length === 1 ? '' : 's'}
+          </summary>
+          <div className="caveat-body" id={timesId}>
+            <p className="muted">
+              Local time of the first and the last record that names the agent. For an agent still
+              working, the last one is not an end.
+            </p>
+            <ul className="muted" aria-label="agent start, end and duration">
+              {timed.map(({ agent, when }) => (
+                <li key={agent.id}>
+                  {agentLabel(agent)} {shortId(agent.id)} - {when}
                 </li>
               ))}
             </ul>

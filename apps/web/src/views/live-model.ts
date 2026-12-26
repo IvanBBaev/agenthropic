@@ -14,6 +14,7 @@
 import type {
   AgentStatus,
   AgentStatusChangedEvent,
+  OpenToolCallDto,
   SessionOutcomeCauseCountsDto,
   SessionStatusCountsDto,
   SessionSummaryDto,
@@ -196,6 +197,23 @@ function laterActivityAt(current: string | null, occurredAt: string): string | n
  */
 function appliedStatusOf(session: BoardSession, agentId: string): AgentStatus | undefined {
   return session.appliedAgentStatuses?.[agentId];
+}
+
+/**
+ * ST-2: the open tool calls to print on this session's card. The list is read
+ * with the snapshot, and a status frame folded into the row since may have
+ * moved an agent out of `working`; its call then no longer says what the agent
+ * is doing, so it is dropped here rather than at the next refetch.
+ */
+export function openCallsOf(
+  session: BoardSession,
+  openCalls: readonly OpenToolCallDto[],
+): readonly OpenToolCallDto[] {
+  return openCalls.filter(
+    (call) =>
+      call.sessionId === session.id &&
+      (appliedStatusOf(session, call.agentId) ?? 'working') === 'working',
+  );
 }
 
 /**

@@ -274,7 +274,11 @@ describe('SessionsView', () => {
     const honesty = screen.getByTestId('tree-honesty');
     expect(honesty.id).toBe(`tree-honesty-${TREE_SESSION_ID}`);
     // Composed with the chart's own summary, in document order.
-    expect(describedByIds(chart)).toEqual([`tree-chart-summary-${TREE_SESSION_ID}`, honesty.id]);
+    expect(describedByIds(chart)).toEqual([
+      `tree-chart-summary-${TREE_SESSION_ID}`,
+      `tree-agent-times-${TREE_SESSION_ID}`,
+      honesty.id,
+    ]);
   });
 
   it('adds the honesty line after the observed outcomes without displacing them', async () => {
@@ -290,17 +294,21 @@ describe('SessionsView', () => {
     const ids = describedByIds(chart);
     expect(ids).toEqual([
       `tree-chart-summary-${TREE_SESSION_ID}`,
+      `tree-agent-times-${TREE_SESSION_ID}`,
       `tree-outcomes-${TREE_SESSION_ID}`,
       `tree-honesty-${TREE_SESSION_ID}`,
     ]);
-    expect(document.getElementById(ids[2]!)).toBe(screen.getByTestId('tree-honesty'));
+    expect(document.getElementById(ids[3]!)).toBe(screen.getByTestId('tree-honesty'));
     for (const id of ids) expect(document.getElementById(id)).not.toBeNull();
   });
 
   it('names no honesty line in the chart description of a whole tree', async () => {
     route(sessionList([sessionSummary()]), sessionTree());
     const chart = await openTreeChart();
-    expect(describedByIds(chart)).toEqual([`tree-chart-summary-${TREE_SESSION_ID}`]);
+    expect(describedByIds(chart)).toEqual([
+      `tree-chart-summary-${TREE_SESSION_ID}`,
+      `tree-agent-times-${TREE_SESSION_ID}`,
+    ]);
   });
 });
 

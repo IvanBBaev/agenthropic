@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import {
   groupSessionsByLocalDay,
+  nodeOpenCallLabel,
   patchTreeStatus,
   SessionsView,
   SESSION_LIST_LIMIT,
@@ -20,6 +21,7 @@ import {
   costAnalysis,
   deferred,
   jsonResponse,
+  openToolCall,
   orchestrationEdge,
   outcomeCauseAgents,
   sessionList,
@@ -202,6 +204,8 @@ describe('SessionsView', () => {
               type: null,
               subagentType: null,
               status: 'unknown',
+              firstSeenAt: null,
+              lastSeenAt: null,
               totalTokens: 640,
               costUsd: 0,
               unpricedTokens: 640,
@@ -596,6 +600,7 @@ describe('SessionsView - persisted counts versus served rows (WEB-7, 2026-10-10)
     expect((chart.getAttribute('aria-describedby') ?? '').split(' ')).toEqual([
       notice.id,
       `tree-chart-summary-${tree.sessionId}`,
+      `tree-agent-times-${tree.sessionId}`,
     ]);
   });
 
@@ -843,7 +848,9 @@ describe('SessionsView - red-team honesty wave (2026-09-07)', () => {
       });
 
       const svg = screen.getByRole('img', { name: /agent tree for session/ });
-      const summary = document.getElementById(svg.getAttribute('aria-describedby') ?? '');
+      const summary = document.getElementById(
+        (svg.getAttribute('aria-describedby') ?? '').split(' ')[0]!,
+      );
       // role="img" hides every <title> in the subtree, so this prose is the
       // ONLY channel a screen reader has for the status mix - and the hover
       // text it stands in for already says the reading is two minutes old.
@@ -1503,7 +1510,7 @@ describe('SessionsView - deep links, live tree, figures and local time (R21)', (
       'Mon 6 Jan 2020',
     ]);
     expect(screen.getByTestId(`session-when-${ID}`).textContent).toBe(
-      ' · started Mon 6 Jan 2020 22:00 · ran 1h 30m',
+      ' · started Mon 6 Jan 2020 22:00 · last seen 23:30 · ran 1h 30m',
     );
   });
 });
@@ -1576,5 +1583,152 @@ describe('patchTreeStatus / groupSessionsByLocalDay (R21)', () => {
       ['Yesterday', ['c']],
       ['No recorded activity', ['d', 'e']],
     ]);
+  });
+});
+
+describe('SessionsView - open tool calls, start, end and duration (ST-2)', () => {
+  const ID = 'aaaaaaaa-1111-2222-3333-444444444444';
+  const NOW = new Date(2026, 6, 29, 10, 8);
+  const at = (hour: number, minute: number): string =>
+    new Date(2026, 6, 29, hour, minute).toISOString();
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function openTree(overrides: Parameters<typeof sessionTree>[0]): Promise<HTMLElement> {
+    routeFetch({ tree: jsonResponse(200, sessionTree(overrides)) });
+    renderView();
+    await screen.findByRole('list', { name: 'session list' });
+    fireEvent.click(screen.getByRole('button', { name: /agenthropic/ }));
+    return screen.findByRole('img', { name: `agent tree for session ${ID}` });
+  }
+
+  function twoAgents(): AgentNodeDto[] {
+    return [
+      agentNode({ firstSeenAt: at(10, 0), lastSeenAt: at(10, 5) }),
+      agentNode({
+        id: 'agent-child',
+        type: 'subagent',
+        subagentType: 'Explore',
+        status: 'completed',
+        firstSeenAt: at(10, 1),
+        lastSeenAt: null,
+      }),
+    ];
+  }
+
+  it('names the tool and since when on the node, in its title and in prose', async () => {
+    const chart = await openTree({
+      agents: twoAgents(),
+      openCalls: [openToolCall({ calledAt: at(10, 4), openCount: 2 })],
+    });
+
+    expect(screen.getByTestId('node-open-call-agent-main').textContent).toBe('in Bash +1 · 4m');
+    expect(
+      screen.getByTestId('tree-node-agent-main').querySelector('title')?.textContent,
+    ).toContain(' - working in Bash since 10:04 (4m), and 1 more open call - 800 tokens');
+    const items = screen.getByRole('list', { name: 'open tool calls' }).children;
+    expect([...items].map((item) => item.textContent)).toEqual([
+      'main agent-main - in Bash since 10:04 (4m), and 1 more open call',
+    ]);
+    // role="img" hides the node text, so the prose is part of the description.
+    expect((chart.getAttribute('aria-describedby') ?? '').split(' ')).toEqual([
+      `tree-chart-summary-${ID}`,
+      `tree-open-calls-${ID}`,
+      `tree-agent-times-${ID}`,
+    ]);
+  });
+
+  it('makes room for the extra line only when one is drawn', async () => {
+    const plain = Number((await openTree({ agents: twoAgents() })).getAttribute('height'));
+    cleanup();
+    window.location.hash = '';
+    const withCall = await openTree({ agents: twoAgents(), openCalls: [openToolCall()] });
+    expect(Number(withCall.getAttribute('height'))).toBe(plain + 14);
+  });
+
+  it('shows nothing for an agent with no open call or a status other than working', async () => {
+    await openTree({
+      agents: twoAgents(),
+      openCalls: [openToolCall({ agentId: 'agent-child' })],
+    });
+    expect(screen.queryByTestId('node-open-call-agent-main')).toBeNull();
+    expect(screen.queryByTestId('node-open-call-agent-child')).toBeNull();
+    expect(screen.queryByTestId('tree-open-calls')).toBeNull();
+  });
+
+  it('drops the call when a status frame moves the agent out of working', async () => {
+    await openTree({ agents: twoAgents(), openCalls: [openToolCall()] });
+    expect(screen.getByTestId('tree-open-calls')).toBeDefined();
+    act(() => {
+      MockEventSource.latest().emit('agent-status-changed', {
+        type: 'agent-status-changed',
+        sessionId: ID,
+        agentId: 'agent-main',
+        status: 'waiting',
+        previousStatus: 'working',
+        occurredAt: at(10, 8),
+      });
+    });
+    expect(screen.queryByTestId('node-open-call-agent-main')).toBeNull();
+    expect(screen.queryByTestId('tree-open-calls')).toBeNull();
+  });
+
+  it('prints start, end and duration for the session and for each agent', async () => {
+    await openTree({
+      agents: twoAgents(),
+      startedAt: at(10, 0),
+      lastActivityAt: at(10, 5),
+    });
+    expect(screen.getByTestId('tree-when').textContent).toBe(
+      'Session started 10:00 · last seen 10:05 · ran 5m',
+    );
+    expect(screen.getByTestId('tree-agent-times').querySelector('summary')?.textContent).toBe(
+      'Start, end and duration of 2 agents',
+    );
+    const items = screen.getByLabelText('agent start, end and duration').children;
+    expect([...items].map((item) => item.textContent)).toEqual([
+      'main agent-main - started 10:00 · last seen 10:05 · ran 5m',
+      'Explore agent-ch… - started 10:01',
+    ]);
+    expect(
+      screen.getByTestId('tree-node-agent-main').querySelector('title')?.textContent,
+    ).toContain(' - started 10:00 · last seen 10:05 · ran 5m');
+  });
+
+  it('counts one timed agent in the singular', async () => {
+    await openTree({ agents: [agentNode()], edges: [] });
+    expect(screen.getByTestId('tree-agent-times').querySelector('summary')?.textContent).toBe(
+      'Start, end and duration of 1 agent',
+    );
+  });
+
+  it('prints no time where none is recorded', async () => {
+    await openTree({
+      agents: [agentNode({ firstSeenAt: null, lastSeenAt: null })],
+      edges: [],
+      startedAt: null,
+      lastActivityAt: null,
+    });
+    expect(screen.queryByTestId('tree-when')).toBeNull();
+    expect(screen.queryByTestId('tree-agent-times')).toBeNull();
+  });
+
+  it('cuts a long tool name on the node, never the count or the time', () => {
+    const call = openToolCall({
+      tool: 'mcp__some-server__a_very_long_tool_name',
+      calledAt: at(10, 4),
+      openCount: 3,
+    });
+    const label = nodeOpenCallLabel(call, NOW.getTime());
+    expect(label).toMatch(/^in mcp__.*… \+2 · 4m$/);
+    expect(label.length).toBeLessThanOrEqual(22);
+    expect(nodeOpenCallLabel(openToolCall({ calledAt: null }), NOW.getTime())).toBe('in Bash');
   });
 });

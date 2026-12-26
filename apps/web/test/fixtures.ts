@@ -23,6 +23,7 @@ import type {
   CostScopeDto,
   CostSummaryDto,
   GlobalDagDto,
+  OpenToolCallDto,
   OrchestrationEdgeDto,
   ProjectCostDto,
   SessionCostDto,
@@ -88,6 +89,22 @@ export function sessionList(
     total: sessions.length,
     limit: 50,
     offset: 0,
+    openCalls: [],
+    ...overrides,
+  };
+}
+
+/** One working agent inside a tool; it describes `agentNode()`'s own row. */
+export function openToolCall(overrides: Partial<OpenToolCallDto> = {}): OpenToolCallDto {
+  return {
+    sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    agentId: 'agent-main',
+    agentType: 'main',
+    subagentType: null,
+    agentDescription: null,
+    tool: 'Bash',
+    calledAt: '2026-07-29T10:04:00.000Z',
+    openCount: 1,
     ...overrides,
   };
 }
@@ -146,8 +163,11 @@ export function sessionTree(overrides: Partial<SessionTreeDto> = {}): SessionTre
   const edges = overrides.edges ?? [orchestrationEdge()];
   return {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    startedAt: '2026-07-29T10:00:00.000Z',
+    lastActivityAt: '2026-07-29T10:05:00.000Z',
     agentCount: agents.length,
     edgeCount: edges.length,
+    openCalls: [],
     unattributed: { totalTokens: 0, costUsd: 0, unpricedTokens: 0 },
     partial: null,
     usageRecordsDropped: 0,

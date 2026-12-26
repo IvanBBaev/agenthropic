@@ -18,6 +18,9 @@ import {
   isImpossibleCount,
   localDayLabel,
   localMidnightMs,
+  openCallElapsed,
+  openCallText,
+  openCallTool,
   projectLabel,
   branchLabel,
   sessionTitle,
@@ -351,9 +354,17 @@ describe('local wall-clock helpers (R21, UX-6/UX-8)', () => {
   it('says when a session started and how long it ran', () => {
     const start = new Date(2026, 10, 14, 9, 5).toISOString();
     const end = new Date(2026, 10, 14, 9, 47).toISOString();
-    expect(sessionWhenText(start, end, now)).toBe('started 09:05 · ran 42m');
+    expect(sessionWhenText(start, end, now)).toBe('started 09:05 · last seen 09:47 · ran 42m');
     const earlier = new Date(2026, 10, 13, 22, 0).toISOString();
     expect(sessionWhenText(earlier, null, now)).toBe('started Yesterday 22:00');
+  });
+
+  it('dates the last activity when it falls on another day than the start', () => {
+    const start = new Date(2026, 10, 13, 23, 30).toISOString();
+    const end = new Date(2026, 10, 14, 0, 30).toISOString();
+    expect(sessionWhenText(start, end, now)).toBe(
+      'started Yesterday 23:30 · last seen Today 00:30 · ran 1h 00m',
+    );
   });
 
   it('never invents a start or a duration', () => {
@@ -364,5 +375,46 @@ describe('local wall-clock helpers (R21, UX-6/UX-8)', () => {
     expect(sessionWhenText(start, new Date(2026, 10, 14, 8).toISOString(), now)).toBe(
       'started 09:05',
     );
+  });
+});
+
+describe('open tool calls (ST-2)', () => {
+  const now = new Date(2026, 10, 14, 10, 7).getTime();
+  const at = (day: number, hour: number, minute: number): string =>
+    new Date(2026, 10, day, hour, minute).toISOString();
+  const call = { tool: 'Bash', calledAt: at(14, 10, 3), openCount: 1 };
+
+  it('names the tool, since when and for how long', () => {
+    expect(openCallText(call, now)).toBe('in Bash since 10:03 (4m)');
+    expect(openCallText({ ...call, calledAt: at(13, 22, 7) }, now)).toBe(
+      'in Bash since Yesterday 22:07 (12h 00m)',
+    );
+  });
+
+  it('counts the other unanswered calls of the same agent', () => {
+    expect(openCallText({ ...call, openCount: 2 }, now)).toBe(
+      'in Bash since 10:03 (4m), and 1 more open call',
+    );
+    expect(openCallText({ ...call, openCount: 3 }, now)).toBe(
+      'in Bash since 10:03 (4m), and 2 more open calls',
+    );
+  });
+
+  it('says what is not known instead of leaving it out', () => {
+    expect(openCallText({ ...call, tool: null, calledAt: null }, now)).toBe(
+      'in an unnamed tool, call time not recorded',
+    );
+    expect(openCallText({ ...call, calledAt: 'garbage' }, now)).toBe(
+      `in Bash, call ${UNREADABLE_TIMESTAMP}`,
+    );
+    expect(openCallTool('')).toContain('blank');
+  });
+
+  it('gives no elapsed time for an instant that is missing, unreadable or ahead', () => {
+    expect(openCallElapsed(null, now)).toBeNull();
+    expect(openCallElapsed('garbage', now)).toBeNull();
+    expect(openCallElapsed(at(14, 10, 9), now)).toBeNull();
+    expect(openCallElapsed(at(14, 10, 7), now)).toBe(formatDuration(0));
+    expect(openCallText({ ...call, calledAt: at(14, 10, 9) }, now)).toBe('in Bash since 10:09');
   });
 });

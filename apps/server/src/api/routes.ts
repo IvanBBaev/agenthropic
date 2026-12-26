@@ -71,6 +71,7 @@ import {
   getSessionTools,
   getSessionTree,
   isUtcDay,
+  listOpenToolCalls,
   listSessions,
   normalizeSinceInstant,
   sessionExists,
@@ -350,12 +351,19 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     async (request) => {
       const { limit, offset, status, q } = request.query;
       const filter = { status, search: q };
-      return readSnapshot(db, () => ({
-        sessions: listSessions(db, limit, offset, filter),
-        total: countSessions(db, filter),
-        limit,
-        offset,
-      }));
+      return readSnapshot(db, () => {
+        const sessions = listSessions(db, limit, offset, filter);
+        return {
+          sessions,
+          total: countSessions(db, filter),
+          limit,
+          offset,
+          openCalls: listOpenToolCalls(
+            db,
+            sessions.map((session) => session.id),
+          ),
+        };
+      });
     },
   );
 

@@ -623,7 +623,7 @@ describe('the chart text alternatives', () => {
     const svg = await screen.findByRole('img', { name: /agent tree for session/ });
     const describedBy = svg.getAttribute('aria-describedby');
     expect(describedBy).not.toBeNull();
-    const summary = document.getElementById(describedBy!);
+    const summary = document.getElementById(describedBy!.split(' ')[0]!);
     expect(summary?.textContent).toContain('1 inferred (directory)');
   });
 

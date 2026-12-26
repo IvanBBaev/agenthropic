@@ -378,6 +378,15 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+/* ST-2: what each working agent of the card is inside, one line per agent. */
+.card-open-calls {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
 /* The crash fallback (F-5). Bordered in the error colour because it is the
    one panel on screen that is NOT reporting data - a reader scanning past it
    must not mistake it for an empty state. */

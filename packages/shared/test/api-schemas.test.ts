@@ -223,6 +223,7 @@ describe('session schemas', () => {
         total: 1,
         limit: 50,
         offset: 0,
+        openCalls: [],
       }),
     ).toBe(true);
     const withoutCounts: Record<string, unknown> = { ...sessionSummary };
@@ -233,6 +234,7 @@ describe('session schemas', () => {
         total: 1,
         limit: 50,
         offset: 0,
+        openCalls: [],
       }),
     ).toBe(false);
   });
@@ -245,6 +247,7 @@ describe('session schemas', () => {
         total: 1,
         limit: 50,
         offset: 0,
+        openCalls: [],
       }),
     ).toBe(false);
   });
@@ -255,6 +258,7 @@ describe('session schemas', () => {
       total: 1,
       limit: 50,
       offset: 0,
+      openCalls: [],
     });
     const missingOne: Record<string, unknown> = { ...sessionSummary.outcomeCauseCounts };
     delete missingOne.unclassified;
@@ -277,6 +281,7 @@ describe('session schemas', () => {
         total: 1,
         limit: 50,
         offset: 0,
+        openCalls: [],
       }),
     ).toBe(false);
   });
@@ -295,6 +300,9 @@ describe('session schemas', () => {
   it('accepts a session tree with agents, edges and the unattributed rollup', () => {
     const tree = {
       sessionId: 'session-1',
+      startedAt: '2026-07-11T10:00:00Z',
+      lastActivityAt: null,
+      openCalls: [],
       agents: [agentNode],
       edges: [edge],
       agentCount: 1,

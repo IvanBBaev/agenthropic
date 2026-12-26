@@ -134,7 +134,13 @@ describe('/api/sessions paging past the end', () => {
       expect(response.statusCode).toBe(200);
       // The total still reports the session that exists - an empty PAGE is not
       // an empty corpus, and conflating them would understate the truth.
-      expect(response.json()).toEqual({ sessions: [], total: 1, limit: 10, offset: 10 });
+      expect(response.json()).toEqual({
+        sessions: [],
+        total: 1,
+        limit: 10,
+        offset: 10,
+        openCalls: [],
+      });
     } finally {
       await app.close();
       temp.cleanup();

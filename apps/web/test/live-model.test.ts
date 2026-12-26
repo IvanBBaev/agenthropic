@@ -9,10 +9,17 @@ import {
   boardBand,
   isAgentStatusChangedEvent,
   livePatchCount,
+  openCallsOf,
   outcomeCauseLine,
   sortSessionsByRecency,
 } from '../src/views/live-model';
-import { OVERSIZE_PARTIAL, outcomeCauseCounts, sessionSummary, statusCounts } from './fixtures';
+import {
+  OVERSIZE_PARTIAL,
+  openToolCall,
+  outcomeCauseCounts,
+  sessionSummary,
+  statusCounts,
+} from './fixtures';
 
 function statusEvent(overrides: Partial<AgentStatusChangedEvent> = {}): AgentStatusChangedEvent {
   return {
@@ -627,5 +634,30 @@ describe('boardBand (R21, UX-2)', () => {
         none,
       ),
     ).toBe('recent');
+  });
+});
+
+describe('openCallsOf (ST-2)', () => {
+  const session = sessionSummary({ statusCounts: statusCounts({ working: 2 }) });
+  const main = openToolCall();
+  const child = openToolCall({ agentId: 'agent-child' });
+  const elsewhere = openToolCall({ sessionId: 'bbbbbbbb-1111-2222-3333-444444444444' });
+
+  it('keeps the calls of its own session, in the served order', () => {
+    expect(openCallsOf(session, [child, elsewhere, main])).toEqual([child, main]);
+    expect(openCallsOf(session, [])).toEqual([]);
+  });
+
+  it('drops the call of an agent a status frame moved out of working', () => {
+    const { sessions } = applyAgentStatusChange([session], statusEvent());
+    expect(openCallsOf(sessions[0]!, [main, child])).toEqual([main]);
+  });
+
+  it('keeps the call of an agent a frame placed in working', () => {
+    const { sessions } = applyAgentStatusChange(
+      [session],
+      statusEvent({ status: 'working', previousStatus: 'waiting' }),
+    );
+    expect(openCallsOf(sessions[0]!, [child])).toEqual([child]);
   });
 });

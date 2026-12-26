@@ -19,6 +19,7 @@ import { createSseClient, type SseClient } from '../src/sse';
 import {
   deferred,
   jsonResponse,
+  openToolCall,
   outcomeCauseCounts,
   sessionList,
   sessionSummary,
@@ -1593,7 +1594,7 @@ describe('LiveView banner refetch claims (MM3) and id-epoch honesty (MM2)', () =
       await screen.findByRole('list', { name: 'sessions' });
 
       const when = screen.getByTestId('card-when-aaaaaaaa-1111-2222-3333-444444444444');
-      expect(when.textContent).toMatch(/^started .*09:05 · ran 42m$/);
+      expect(when.textContent).toMatch(/^started .*09:05 · last seen 09:47 · ran 42m$/);
     });
   });
 });
@@ -1632,5 +1633,76 @@ describe('LiveView - the "Changed since" reader (UX-11)', () => {
     renderView();
     await screen.findByText(/Could not load sessions/);
     expect(screen.getByRole('heading', { name: 'Changed since' })).toBeDefined();
+  });
+});
+
+describe('LiveView - what a working agent is inside (ST-2)', () => {
+  const session = sessionSummary({ statusCounts: statusCounts({ working: 2 }) });
+  const testId = `open-calls-${session.id}`;
+  const calledAt = (): string => new Date(Date.now() - 4 * 60_000).toISOString();
+
+  function serve(openCalls: ReturnType<typeof openToolCall>[]): void {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionList([session], { openCalls })));
+  }
+
+  function finish(agentId: string): void {
+    act(() => {
+      MockEventSource.latest().emit('agent-status-changed', {
+        type: 'agent-status-changed',
+        sessionId: session.id,
+        agentId,
+        status: 'completed',
+        previousStatus: 'working',
+        occurredAt: new Date().toISOString(),
+      });
+    });
+  }
+
+  it('prints one line per agent: its description or type, the tool and since when', async () => {
+    serve([
+      openToolCall({ calledAt: calledAt() }),
+      openToolCall({
+        agentId: 'agent-child',
+        agentType: 'subagent',
+        subagentType: 'Explore',
+        agentDescription: 'Map the code',
+        tool: 'Grep',
+        calledAt: null,
+        openCount: 2,
+      }),
+    ]);
+    renderView();
+    await screen.findByRole('list', { name: 'sessions' });
+
+    const list = screen.getByRole('list', { name: `open tool calls for ${session.id}` });
+    const lines = [...list.children].map((item) => item.textContent);
+    expect(lines[0]).toMatch(/^main in Bash since .*\d\d:\d\d \(4m\)$/);
+    expect(lines[1]).toBe('Map the code in Grep, call time not recorded, and 1 more open call');
+  });
+
+  it('prints nothing for a session with no open call', async () => {
+    serve([openToolCall({ sessionId: 'bbbbbbbb-1111-2222-3333-444444444444' })]);
+    renderView();
+    await screen.findByRole('list', { name: 'sessions' });
+    expect(screen.queryByTestId(testId)).toBeNull();
+  });
+
+  it('drops the line of an agent that left working and dates the ones that stay', async () => {
+    serve([openToolCall(), openToolCall({ agentId: 'agent-child' })]);
+    renderView();
+    await screen.findByRole('list', { name: 'sessions' });
+    expect(screen.getByTestId(testId).children).toHaveLength(2);
+
+    finish('agent-child');
+    expect(screen.getByTestId(testId).children).toHaveLength(1);
+    expect(screen.getByTestId(`provenance-${session.id}`).textContent).toContain(
+      'outcome causes, open tool calls, tokens and cost',
+    );
+
+    finish('agent-main');
+    expect(screen.queryByTestId(testId)).toBeNull();
+    expect(screen.getByTestId(`provenance-${session.id}`).textContent).toContain(
+      'outcome causes, tokens and cost',
+    );
   });
 });

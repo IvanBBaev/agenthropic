@@ -19,7 +19,8 @@
  * live in `read-models/`, one module per read model (`sessions`, `cost`, `dag`,
  * `savings`, `changes`, since 2026-12-22 `api-errors` and `throughput`, and
  * since 2026-12-24 `top-agents`)
- * over the pricing fragments in `read-models/shared`.
+ * over the pricing fragments in `read-models/shared`. `open-calls`
+ * (2026-12-26) reads the tool calls still running and prices nothing.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -46,6 +47,7 @@ export { getGlobalDag, type GlobalDagProbe } from './read-models/dag';
 export { getApiErrorReport } from './read-models/api-errors';
 export { getSessionThroughput, type ThroughputProbe } from './read-models/throughput';
 export { getTopAgents } from './read-models/top-agents';
+export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
 export {
   type AggregateDelegationSavingsOptions,

@@ -47,6 +47,7 @@ import {
   CostScopeSchema,
   CostSummaryResponseSchema,
   GlobalDagResponseSchema,
+  OpenToolCallSchema,
   OrchestrationEdgeDtoSchema,
   ProjectCostSchema,
   SessionCostSchema,
@@ -116,7 +117,18 @@ const BUILDERS: ReadonlyArray<{
   {
     name: 'sessionList',
     schema: SessionListResponseSchema,
-    samples: () => [fixtures.sessionList(), fixtures.sessionList([fixtures.sessionSummary()])],
+    samples: () => [
+      fixtures.sessionList(),
+      fixtures.sessionList([fixtures.sessionSummary()], { openCalls: [fixtures.openToolCall()] }),
+    ],
+  },
+  {
+    name: 'openToolCall',
+    schema: OpenToolCallSchema,
+    samples: () => [
+      fixtures.openToolCall(),
+      fixtures.openToolCall({ agentType: null, tool: null, calledAt: null, openCount: 3 }),
+    ],
   },
   { name: 'agentNode', schema: AgentNodeSchema, samples: () => [fixtures.agentNode()] },
   {
@@ -127,7 +139,14 @@ const BUILDERS: ReadonlyArray<{
   {
     name: 'sessionTree',
     schema: SessionTreeResponseSchema,
-    samples: () => [fixtures.sessionTree()],
+    samples: () => [
+      fixtures.sessionTree(),
+      fixtures.sessionTree({
+        startedAt: null,
+        lastActivityAt: null,
+        openCalls: [fixtures.openToolCall()],
+      }),
+    ],
   },
   {
     name: 'globalDag',

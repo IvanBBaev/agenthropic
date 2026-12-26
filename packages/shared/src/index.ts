@@ -101,6 +101,8 @@ export type {
   SessionToolsDto,
   ToolCallCountsDto,
 } from './schemas/session-tools';
+export { OpenToolCallSchema } from './schemas/open-calls';
+export type { OpenToolCallDto } from './schemas/open-calls';
 export { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './schemas/graph';
 export type { AgentNodeDto, OrchestrationEdgeDto } from './schemas/graph';
 export {

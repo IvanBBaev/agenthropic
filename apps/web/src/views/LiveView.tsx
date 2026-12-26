@@ -61,12 +61,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import { createCoalescer } from '../coalesce';
+import type { OpenToolCallDto } from '../dto';
 import {
+  agentDescription,
+  agentTypeLabel,
   formatRelativeMs,
   formatRelativeTime,
   formatTokens,
   formatUsd,
   nameOrBlank,
+  openCallText,
   projectLabel,
   sessionWhenText,
   shortId,
@@ -84,6 +88,7 @@ import {
   bucketCount,
   isAgentStatusChangedEvent,
   livePatchCount,
+  openCallsOf,
   outcomeCauseLine,
   sortSessionsByRecency,
 } from './live-model';
@@ -182,6 +187,8 @@ type BoardState =
        * arrived - and this number's whole job is to be compared against now.
        */
       readonly fetchedAtMs: number;
+      /** What each working agent was inside at that read (ST-2). */
+      readonly openCalls: readonly OpenToolCallDto[];
       /**
        * The last gap/seam observation this read was issued after (MM3). A
        * banner may say its cards were refetched only when this is at least the
@@ -293,6 +300,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
         applyBoard({
           kind: 'ready',
           sessions: result.data.sessions,
+          openCalls: result.data.openCalls,
           total: result.data.total,
           fetchedAtMs: readNowMs(),
           covers,
@@ -582,6 +590,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     const sessionStatus = statusMeta(session.status);
     const patches = livePatchCount(session);
     const causeLine = outcomeCauseLine(session.outcomeCauseCounts);
+    const openCalls = openCallsOf(session, board.openCalls);
     const when = sessionWhenText(session.startedAt, session.lastActivityAt, nowMs);
     return (
       <li key={session.id} className={`card card-${band}`} data-band={band}>
@@ -649,6 +658,21 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
             {causeLine}
           </p>
         )}
+        {openCalls.length > 0 && (
+          <ul
+            className="muted card-open-calls"
+            aria-label={`open tool calls for ${session.id}`}
+            data-testid={`open-calls-${session.id}`}
+          >
+            {openCalls.map((call) => (
+              <li key={call.agentId}>
+                {agentDescription(call.agentDescription) ??
+                  agentTypeLabel(call.subagentType, call.agentType)}{' '}
+                {openCallText(call, nowMs)}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="card-metrics muted">
           {when !== null && <span data-testid={`card-when-${session.id}`}>{when}</span>}
           <span>
@@ -673,8 +697,9 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
         {patches > 0 && (
           <p className="muted card-provenance" data-testid={`provenance-${session.id}`}>
             Live from the stream: the buckets above, and the time beside them. Read {snapshotAge}{' '}
-            and not updated since: the session status, agent count, outcome causes, tokens and cost
-            ({patches} status {patches === 1 ? 'frame' : 'frames'} applied).
+            and not updated since: the session status, agent count, outcome causes,{' '}
+            {openCalls.length > 0 && 'open tool calls, '}tokens and cost ({patches} status{' '}
+            {patches === 1 ? 'frame' : 'frames'} applied).
           </p>
         )}
       </li>

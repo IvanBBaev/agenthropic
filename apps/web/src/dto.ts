@@ -41,6 +41,7 @@ export type {
   HealthDto,
   IngestFailedEvent,
   ModelCostDto,
+  OpenToolCallDto,
   OrchestrationEdgeDto,
   OrchestrationEdgeSource,
   ProjectCostDto,

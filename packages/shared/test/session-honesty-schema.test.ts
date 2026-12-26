@@ -81,6 +81,9 @@ describe('per-session DTOs require both honesty fields', () => {
   it('tree', () => {
     const tree = {
       sessionId: 's',
+      startedAt: null,
+      lastActivityAt: null,
+      openCalls: [],
       agents: [],
       edges: [],
       agentCount: 0,

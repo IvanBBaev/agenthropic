@@ -334,10 +334,17 @@ function isSessionSummary(row: Record<string, unknown>): boolean {
   );
 }
 
+/** One working agent's unanswered call; `openCount` gates the "and N more" clause. */
+function isOpenToolCall(row: Record<string, unknown>): boolean {
+  return hasNumbers(row, ['openCount']);
+}
+
 /** `GET /api/sessions` - drives the live board and the session list. */
 export function isSessionList(body: Record<string, unknown>): boolean {
   return (
-    hasNumbers(body, SESSION_LIST_NUMBERS) && isArrayOfRecords(body['sessions'], isSessionSummary)
+    hasNumbers(body, SESSION_LIST_NUMBERS) &&
+    isArrayOfRecords(body['sessions'], isSessionSummary) &&
+    isArrayOfRecords(body['openCalls'], isOpenToolCall)
   );
 }
 
@@ -352,6 +359,7 @@ export function isSessionTree(body: Record<string, unknown>): boolean {
     hasNumbers(body, SESSION_TREE_NUMBERS) &&
     hasHonesty(body) &&
     isArrayOfRecords(body['agents'], hasAgentNumbers) &&
+    isArrayOfRecords(body['openCalls'], isOpenToolCall) &&
     // Edges carry no figure - only ids, which are checked nowhere by design -
     // but the array itself is mapped and counted, so it must exist.
     Array.isArray(body['edges'])

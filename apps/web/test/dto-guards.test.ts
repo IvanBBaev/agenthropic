@@ -43,6 +43,7 @@ import {
   costScope,
   costSummary,
   globalDag,
+  openToolCall,
   projectCost,
   branchBreakdown,
   branchCost,
@@ -96,6 +97,15 @@ describe('isSessionList', () => {
 
   it('refuses a non-record row, which has no properties to read', () => {
     expect(isSessionList(body({ ...sessionList(), sessions: ['aaaa-bbbb'] }))).toBe(false);
+  });
+
+  it('refuses a missing `openCalls`, and a call with no `openCount`', () => {
+    const list = sessionList([sessionSummary()], { openCalls: [openToolCall()] });
+    expect(isSessionList(body(list))).toBe(true);
+    expect(isSessionList(omit(list, 'openCalls'))).toBe(false);
+    expect(
+      isSessionList(body({ ...list, openCalls: [omit(openToolCall(), 'openCount') as never] })),
+    ).toBe(false);
   });
 
   it('refuses a missing `total`, which the list prints as a count', () => {
@@ -178,6 +188,15 @@ describe('isSessionList', () => {
 });
 
 describe('isSessionTree', () => {
+  it('refuses a missing `openCalls`, and a call with no `openCount`', () => {
+    const tree = sessionTree({ openCalls: [openToolCall()] });
+    expect(isSessionTree(body(tree))).toBe(true);
+    expect(isSessionTree(omit(tree, 'openCalls'))).toBe(false);
+    expect(
+      isSessionTree(body({ ...tree, openCalls: [omit(openToolCall(), 'openCount') as never] })),
+    ).toBe(false);
+  });
+
   it('accepts a populated tree', () => {
     expect(isSessionTree(body(sessionTree({ agents: [agentNode()] })))).toBe(true);
   });

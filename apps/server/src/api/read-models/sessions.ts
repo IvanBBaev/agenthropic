@@ -16,6 +16,7 @@ import {
   type SessionTreeDto,
 } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
+import { listOpenToolCalls } from './open-calls';
 import { COST_USD, PRICED_CTE, UNPRICED, canonicalInstant, pricedCte } from './shared';
 
 /**
@@ -421,6 +422,11 @@ export function toEdge(row: EdgeRow): OrchestrationEdgeDto {
 export const EDGE_COLUMNS =
   'id, session_id, parent_agent_id, child_agent_id, source, instance, host_id, created_at';
 
+interface SessionSpanRow {
+  readonly started_at: string | null;
+  readonly last_activity_at: string | null;
+}
+
 /**
  * The session's persisted subagent tree: every agent row (with its usage
  * rollup), every orchestration edge as stored, plus the `unattributed` usage
@@ -432,13 +438,14 @@ export const EDGE_COLUMNS =
  * an agent. Undefined for an unknown session.
  */
 export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTreeDto | undefined {
-  const honesty = db
+  const session = db
     .prepare(
-      `SELECT partial_reason, partial_skipped_bytes, usage_records_dropped
+      `SELECT started_at, last_activity_at,
+              partial_reason, partial_skipped_bytes, usage_records_dropped
          FROM sessions WHERE id = ?`,
     )
-    .get(sessionId) as HonestyRow | undefined;
-  if (honesty === undefined) {
+    .get(sessionId) as (HonestyRow & SessionSpanRow) | undefined;
+  if (session === undefined) {
     return undefined;
   }
   const agentRows = db
@@ -488,19 +495,22 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
   };
   return {
     sessionId,
+    startedAt: session.started_at,
+    lastActivityAt: session.last_activity_at,
     agents: agentRows.map((row) => toAgentNode(row, models.get(row.id))),
     edges: edgeRows.map(toEdge),
     agentCount: agentRows.length,
     edgeCount: edgeRows.length,
+    openCalls: listOpenToolCalls(db, [sessionId]),
     unattributed: {
       totalTokens: unattributed.total_tokens,
       costUsd: unattributed.cost_usd,
       unpricedTokens: unattributed.unpriced_tokens,
     },
     ...toHonesty(
-      honesty.partial_reason,
-      honesty.partial_skipped_bytes,
-      honesty.usage_records_dropped,
+      session.partial_reason,
+      session.partial_skipped_bytes,
+      session.usage_records_dropped,
     ),
   };
 }

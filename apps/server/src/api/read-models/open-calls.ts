@@ -1,0 +1,73 @@
+/**
+ * ST-2 - what each working agent is inside: its unanswered tool calls.
+ *
+ * The status is part of the question. `tool_calls` keeps an unanswered call
+ * for as long as no answer is read, which for an interrupted or abandoned
+ * agent is forever; only while the agent is `working` does it describe the
+ * present.
+ */
+import type { OpenToolCallDto } from '@agenthropic/shared';
+import type { SqliteDatabase } from '../../db/connection';
+
+interface OpenCallRow {
+  readonly session_id: string;
+  readonly agent_id: string;
+  readonly type: string | null;
+  readonly subagent_type: string | null;
+  readonly description: string | null;
+  readonly tool_name: string | null;
+  readonly called_at: string | null;
+  readonly open_count: number;
+}
+
+/**
+ * One row per working agent of `sessionIds` with an unanswered call, longest
+ * open first. An agent with several is described by the latest one and the
+ * count: a call left unanswered earlier in the run must not hide the current
+ * one. `called_at` is stored in one canonical form, so text order is time order.
+ *
+ * CROSS JOIN fixes the join order. Left to itself SQLite reads every call of
+ * every listed session and then looks at the agent; the working agents are few
+ * and `idx_tool_calls_session` covers (session, agent).
+ */
+export function listOpenToolCalls(
+  db: SqliteDatabase,
+  sessionIds: readonly string[],
+): OpenToolCallDto[] {
+  if (sessionIds.length === 0) return [];
+  const rows = db
+    .prepare(
+      `WITH open_calls AS (
+         SELECT
+           ag.session_id, ag.id AS agent_id, ag.type, ag.subagent_type, ag.description,
+           tc.tool_name, tc.called_at,
+           COUNT(*) OVER (PARTITION BY ag.session_id, ag.id) AS open_count,
+           ROW_NUMBER() OVER (
+             PARTITION BY ag.session_id, ag.id
+             ORDER BY tc.called_at DESC NULLS LAST, tc.tool_use_id ASC
+           ) AS position
+         FROM agents ag
+         CROSS JOIN tool_calls tc
+         WHERE ag.session_id IN (${sessionIds.map(() => '?').join(', ')})
+           AND ag.status = 'working'
+           AND tc.session_id = ag.session_id
+           AND tc.agent_id = ag.id
+           AND tc.result_recorded = 0
+       )
+       SELECT session_id, agent_id, type, subagent_type, description, tool_name, called_at, open_count
+       FROM open_calls
+       WHERE position = 1
+       ORDER BY called_at ASC NULLS LAST, agent_id ASC`,
+    )
+    .all(...sessionIds) as OpenCallRow[];
+  return rows.map((row) => ({
+    sessionId: row.session_id,
+    agentId: row.agent_id,
+    agentType: row.type as OpenToolCallDto['agentType'],
+    subagentType: row.subagent_type,
+    agentDescription: row.description,
+    tool: row.tool_name,
+    calledAt: row.called_at,
+    openCount: row.open_count,
+  }));
+}

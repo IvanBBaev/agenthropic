@@ -339,7 +339,13 @@ describe('session endpoints (WP-U3)', () => {
         headers: AUTH,
       });
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ sessions: [], total: 0, limit: 50, offset: 0 });
+      expect(response.json()).toEqual({
+        sessions: [],
+        total: 0,
+        limit: 50,
+        offset: 0,
+        openCalls: [],
+      });
     } finally {
       await emptyApp.close();
       empty.cleanup();

@@ -4,6 +4,7 @@
  * unit-testable. Dollar figures always come from server-side ground truth;
  * these helpers only shape digits, they never estimate.
  */
+import type { OpenToolCallDto } from './dto';
 
 /**
  * A token count that is not a number at all - the counterpart of
@@ -442,11 +443,14 @@ export function formatDuration(spanMs: number): string {
 }
 
 /**
- * The "when" of a session as one phrase: local start time plus how long it ran
- * to its last recorded activity, e.g. `started 09:05 · ran 42m`. A start on
- * another local day than `nowMs` carries that day. `null` when the start is not
- * recorded; an unreadable start says so; a missing, unreadable or earlier-than-
- * start last activity drops the duration rather than inventing one.
+ * The "when" of a session or of one agent as one phrase: local start time, the
+ * last recorded activity and the time between them, e.g. `started 09:05 · last
+ * seen 09:47 · ran 42m`. "Last seen", not "ended": the instant is the last
+ * record that named it, and a working agent has one too. A start on another
+ * local day than `nowMs` carries that day, and so does an end on another day
+ * than its start. `null` when the start is not recorded; an unreadable start
+ * says so; a missing, unreadable or earlier-than-start last activity drops the
+ * end and the duration rather than inventing them.
  */
 export function sessionWhenText(
   startedAt: string | null,
@@ -460,5 +464,43 @@ export function sessionWhenText(
   const started = `started ${day === 'Today' ? '' : `${day} `}${formatLocalClock(start)}`;
   const last = lastActivityAt === null ? Number.NaN : Date.parse(lastActivityAt);
   if (Number.isNaN(last) || last < start) return started;
-  return `${started} · ran ${formatDuration(last - start)}`;
+  const lastDay = localDayLabel(last, nowMs);
+  const seen = `last seen ${lastDay === day ? '' : `${lastDay} `}${formatLocalClock(last)}`;
+  return `${started} · ${seen} · ran ${formatDuration(last - start)}`;
+}
+
+/** The tool of an open call as a reader should see it. */
+export function openCallTool(tool: string | null): string {
+  return tool === null ? 'an unnamed tool' : nameOrBlank(tool, 'tool name');
+}
+
+/**
+ * How long an open call has been unanswered, or `null` when its instant is
+ * missing, unreadable or later than this clock: none of those is a duration.
+ */
+export function openCallElapsed(calledAt: string | null, nowMs: number): string | null {
+  const start = calledAt === null ? Number.NaN : Date.parse(calledAt);
+  return start <= nowMs ? formatDuration(nowMs - start) : null;
+}
+
+/**
+ * ST-2: what a working agent is inside, e.g. `in Bash since 10:03 (4m)`. An
+ * agent with several unanswered calls names the latest and counts the rest. A
+ * call without a usable instant says so instead of dropping the "since".
+ */
+export function openCallText(
+  call: Pick<OpenToolCallDto, 'tool' | 'calledAt' | 'openCount'>,
+  nowMs: number,
+): string {
+  const { calledAt } = call;
+  const start = calledAt === null ? Number.NaN : Date.parse(calledAt);
+  const elapsed = openCallElapsed(calledAt, nowMs);
+  const day = Number.isNaN(start) ? '' : localDayLabel(start, nowMs);
+  const since = Number.isNaN(start)
+    ? `, call ${calledAt === null ? 'time not recorded' : UNREADABLE_TIMESTAMP}`
+    : ` since ${day === 'Today' ? '' : `${day} `}${formatLocalClock(start)}`;
+  const others = call.openCount - 1;
+  return `in ${openCallTool(call.tool)}${since}${elapsed === null ? '' : ` (${elapsed})`}${
+    others > 0 ? `, and ${String(others)} more open call${others === 1 ? '' : 's'}` : ''
+  }`;
 }

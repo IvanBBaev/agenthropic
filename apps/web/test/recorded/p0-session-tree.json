@@ -1,5 +1,7 @@
 {
   "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+  "startedAt": "2026-04-02T00:00:00.000Z",
+  "lastActivityAt": "2026-04-02T00:00:05.000Z",
   "agents": [
     {
       "id": "66666666-7777-4888-8999-aaaaaaaaaaaa",
@@ -80,6 +82,18 @@
   ],
   "agentCount": 3,
   "edgeCount": 2,
+  "openCalls": [
+    {
+      "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "agentId": "d1d1a001",
+      "agentType": "subagent",
+      "subagentType": "depth1-agent",
+      "agentDescription": "depth-1 dispatch",
+      "tool": "Agent",
+      "calledAt": "2026-04-02T00:00:03.000Z",
+      "openCount": 1
+    }
+  ],
   "unattributed": {
     "totalTokens": 0,
     "costUsd": 0,

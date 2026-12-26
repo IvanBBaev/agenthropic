@@ -322,5 +322,17 @@
   ],
   "total": 11,
   "limit": 50,
-  "offset": 0
+  "offset": 0,
+  "openCalls": [
+    {
+      "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "agentId": "d1d1a001",
+      "agentType": "subagent",
+      "subagentType": "depth1-agent",
+      "agentDescription": "depth-1 dispatch",
+      "tool": "Agent",
+      "calledAt": "2026-04-02T00:00:03.000Z",
+      "openCount": 1
+    }
+  ]
 }
