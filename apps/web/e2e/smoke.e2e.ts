@@ -488,10 +488,26 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
     'No hook events stored for this session.',
   );
 
-  // 5. DAG: an agent's label in the picture is a link to its session.
+  // 5. DAG: an agent's label in the picture is a link to its session. The
+  //    default range is the last active days, counted back from the newest
+  //    activity. The first test wrote a session dated now, so the known
+  //    session, from 2026-04, is outside that range and is not drawn. The step
+  //    asserts that once, then asks for all recorded time as a reader would.
   await openRoute(page, 'dag');
   const dag = page.getByRole('img', { name: 'global orchestration dag' });
-  await dag.locator(`a[href="#/sessions/${KNOWN_SESSION}"]`).first().click();
+  const dagScope = page.getByTestId('dag-scope');
+  const knownLabel = dag.locator(`a[href="#/sessions/${KNOWN_SESSION}"]`);
+  await expect(dag).toBeVisible();
+  await expect(dagScope).toContainText('the default range, the last active days');
+  const held = /It holds (\d+) of (\d+) recorded agents/.exec(await dagScope.innerText());
+  expect(Number(held?.[1])).toBeGreaterThan(0);
+  expect(Number(held?.[1])).toBeLessThan(Number(held?.[2]));
+  await expect(knownLabel).toHaveCount(0);
+  const dagFilter = page.getByRole('form', { name: 'filter the dag' });
+  await dagFilter.getByLabel('range of last activity').selectOption({ label: 'All time' });
+  await dagFilter.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect(dagScope).toContainText('all recorded time');
+  await knownLabel.first().click();
   await expect(
     page.getByRole('img', { name: `agent tree for session ${KNOWN_SESSION}` }),
   ).toBeVisible();
