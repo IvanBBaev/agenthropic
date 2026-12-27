@@ -58,6 +58,9 @@
 import { useEffect, useState } from 'react';
 import { fetchGlobalDag } from '../api';
 import { readNowMs, useNowMs } from '../clock';
+import { useRoute } from '../router';
+import { AgentDrawer } from './agent/AgentDrawer';
+import { useSessionTree } from './session/use-session-tree';
 import type { GlobalDagDto } from '../dto';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { describeAgentGraph } from './chart-summary';
@@ -130,7 +133,7 @@ type DagState =
       readonly fetchedAtMs: number;
     };
 
-export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
+export function DagView({ token, sse, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<DagState>({ kind: 'loading' });
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState<DagFilter>(NO_DAG_FILTER);
@@ -141,6 +144,16 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   // The shared app clock (see clock.ts): the age label must keep moving while
   // nothing else re-renders, which is exactly this view's condition.
   const nowMs = useNowMs();
+  // SES-4: which agent's drawer is open is the route's, and the drawer follows
+  // that agent's session tree, not the one read of this view.
+  const { view, agent: routedAgent } = useRoute();
+  const openAgent = view === 'dag' ? routedAgent : null;
+  const tree = useSessionTree({
+    token,
+    sessionId: openAgent?.sessionId ?? null,
+    sse,
+    onAuthRejected,
+  });
   const refresh = () => setReload((value) => value + 1);
 
   useEffect(() => {
@@ -162,6 +175,56 @@ export function DagView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     // the replay ends (see ViewProps).
   }, [token, reload, filter, onAuthRejected, replayEpoch]);
 
+  return (
+    <>
+      <DagPage
+        state={state}
+        refresh={refresh}
+        filter={filter}
+        setFilter={setFilter}
+        folded={folded}
+        setFolded={setFolded}
+        scale={scale}
+        setScale={setScale}
+        nowMs={nowMs}
+      />
+      {openAgent !== null && (
+        <AgentDrawer
+          view="dag"
+          agent={openAgent}
+          tree={tree}
+          token={token}
+          onAuthRejected={onAuthRejected}
+          pageAgentIds={
+            state.kind === 'ready' ? new Set(state.dag.nodes.map((node) => node.id)) : null
+          }
+        />
+      )}
+    </>
+  );
+}
+
+function DagPage({
+  state,
+  refresh,
+  filter,
+  setFilter,
+  folded,
+  setFolded,
+  scale,
+  setScale,
+  nowMs,
+}: {
+  readonly state: DagState;
+  readonly refresh: () => void;
+  readonly filter: DagFilter;
+  readonly setFilter: (filter: DagFilter) => void;
+  readonly folded: ReadonlySet<string>;
+  readonly setFolded: (folded: ReadonlySet<string>) => void;
+  readonly scale: number;
+  readonly setScale: (scale: number) => void;
+  readonly nowMs: number;
+}) {
   // An older server sends no `sessions`; the form then suggests none.
   const served: GlobalDagDto['sessions'] | undefined =
     state.kind === 'ready' ? state.dag.sessions : undefined;

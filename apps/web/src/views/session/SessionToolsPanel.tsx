@@ -20,12 +20,8 @@
  *   once per selected session (and again on Refresh); it does not follow the
  *   stream, and the read's age is printed.
  */
-import { useEffect, useState } from 'react';
-import { fetchSessionTools } from '../../api';
-import { readNowMs } from '../../clock';
-import type { AgentToolsDto, SessionToolsDto, ToolCallCountsDto } from '../../dto';
+import type { AgentToolsDto, ToolCallCountsDto } from '../../dto';
 import { CaveatDetails } from '../caveats';
-import { sessionRejectionText, type SessionRejectionText } from '../session-rejection';
 import { snapshotAge } from '../snapshot';
 import {
   agentHeading,
@@ -37,15 +33,7 @@ import {
   timedOutText,
   toolLabel,
 } from './tools-model';
-
-type PanelState =
-  | { readonly kind: 'loading' }
-  | {
-      readonly kind: 'error';
-      readonly message: string;
-      readonly rejection: SessionRejectionText | undefined;
-    }
-  | { readonly kind: 'ready'; readonly profile: SessionToolsDto; readonly fetchedAtMs: number };
+import { useSessionTools } from './use-session-tools';
 
 /** The outcome cells of one row, shared by tool rows and the agent's total row. */
 function OutcomeCells({ counts }: { readonly counts: ToolCallCountsDto }) {
@@ -60,7 +48,7 @@ function OutcomeCells({ counts }: { readonly counts: ToolCallCountsDto }) {
   );
 }
 
-function AgentTable({
+export function AgentTable({
   agent,
   sessionId,
 }: {
@@ -122,31 +110,7 @@ export function SessionToolsPanel({
   readonly nowMs: number;
   readonly onAuthRejected: () => void;
 }) {
-  const [state, setState] = useState<PanelState>({ kind: 'loading' });
-  const [reload, setReload] = useState(0);
-  const refresh = () => setReload((value) => value + 1);
-
-  useEffect(() => {
-    // One panel per session: the caller keys it by session id, so a newly
-    // selected session starts from 'loading' and a Refresh keeps the read on
-    // screen until the next one lands.
-    const controller = new AbortController();
-    void fetchSessionTools(token, sessionId, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.kind === 'unauthorized') {
-        onAuthRejected();
-      } else if (result.kind === 'error') {
-        setState({
-          kind: 'error',
-          message: result.message,
-          rejection: sessionRejectionText(result),
-        });
-      } else {
-        setState({ kind: 'ready', profile: result.data, fetchedAtMs: readNowMs() });
-      }
-    });
-    return () => controller.abort();
-  }, [token, sessionId, reload, onAuthRejected]);
+  const { state, refresh } = useSessionTools(token, sessionId, onAuthRejected);
 
   let body;
   if (state.kind === 'loading') {

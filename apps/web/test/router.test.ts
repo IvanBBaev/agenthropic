@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  agentHash,
   DEFAULT_VIEW,
   parseHash,
   parseRoute,
@@ -140,5 +141,45 @@ describe('session deep links (UX-1)', () => {
       expect(route.view).toBe(DEFAULT_VIEW);
       expect(route.sessionId).toBeNull();
     }
+  });
+});
+
+describe('an open agent in the hash (SES-4)', () => {
+  it('round-trips over both views, percent-encoding included', () => {
+    const agent = { sessionId: 'sess/1 &x=?', agentId: 'a&b=c?/d' };
+    for (const view of ['sessions', 'dag'] as const) {
+      expect(parseRoute(agentHash(view, agent))).toEqual({
+        view,
+        requested: agentHash(view, agent),
+        recognised: true,
+        sessionId: view === 'sessions' ? agent.sessionId : null,
+        agent,
+      });
+    }
+  });
+
+  it('is null for every hash without one', () => {
+    for (const hash of ['', '#/dag', '#/sessions', '#/sessions/abc', '#/nope']) {
+      expect(parseRoute(hash).agent).toBeNull();
+    }
+  });
+
+  it.each([
+    '#/dag?agent=a',
+    '#/dag?agent=a&session=%ZZ',
+    '#/dag?agent=%ZZ&session=b',
+    '#/dag?agent=&session=b',
+    '#/sessions?agent=a',
+    '#/cost?agent=a',
+  ])('does not honour %s', (hash) => {
+    expect(parseRoute(hash)).toMatchObject({ recognised: false, agent: null });
+  });
+
+  it('keeps reading any other query as part of the session id', () => {
+    expect(parseRoute('#/sessions/abc?x=1')).toMatchObject({
+      recognised: true,
+      sessionId: 'abc?x=1',
+      agent: null,
+    });
   });
 });

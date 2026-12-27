@@ -48,8 +48,7 @@
  * AMENDED 2026-09-09 (L5, WP-U13): the panel also says WHY a run ended, when
  * the server observed an outcome. `outcomeCause` had been persisted and served
  * on every agent node since WP-U10 and rendered nowhere - the database knew the
- * reason and the reader was never told. See `outcomeCauseText` below for what
- * each of the six causes renders as, why a NULL one renders as nothing at all,
+ * reason and the reader was never told. See `outcome-cause.ts` for what each of the six causes renders as, why a NULL one renders as nothing at all,
  * and why the surface is not filtered to `status === 'error'`.
  *
  * AMENDED 2026-11-14 (R21). Three things changed. UX-1: the selection is the
@@ -64,11 +63,14 @@
  * stands. UX-5/UX-6: each node prints its tokens and dollars under its label,
  * and each list row says when the session started (local time) and how long
  * it ran, grouped under local-day headings.
+ *
+ * AMENDED 2026-12-27 (SES-4). A node of the tree opens the agent's detail
+ * drawer (`agent/AgentDrawer.tsx`), which reads the same tree as this page: the
+ * read and its live updates moved to `session/use-session-tree.ts`.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchSessions, fetchSessionTree } from '../api';
+import { useEffect, useState } from 'react';
+import { fetchSessions } from '../api';
 import { readNowMs, useNowMs } from '../clock';
-import { createCoalescer } from '../coalesce';
 import type {
   AgentNodeDto,
   OpenToolCallDto,
@@ -91,32 +93,35 @@ import {
   openCallText,
   openCallTool,
   projectLabel,
-  quoteRawValue,
   sessionWhenText,
   shortId,
   truncateLabel,
 } from '../format';
-import { sessionHash, useRoute } from '../router';
-import { isAgentStatusChangedEvent } from './live-model';
+import { agentHash, sessionHash, useRoute } from '../router';
+import { AgentDrawer } from './agent/AgentDrawer';
+import { AgentOpenList } from './agent/AgentOpenList';
+import { agentNodeId, openAgent } from './agent/open-agent';
 import { describeAgentGraph } from './chart-summary';
 import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
+import { outcomeCauseText } from './outcome-cause';
 import { edgeProvenance, EDGE_PROVENANCE_LEGEND, statusWithSource } from './provenance';
 import { customPeriodError } from './cost/scope';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { ThroughputPanel } from './session/ThroughputPanel';
 import { snapshotAge } from './snapshot';
-import { UNRECOGNISED_STATUS_LABEL } from './status';
 import { agentsWithSource, StatusChip, StatusSourceList } from './StatusSource';
 import type { ViewProps } from './types';
 import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
-import { sessionRejectionText, type SessionRejectionText } from './session-rejection';
 import { SessionName } from './SessionName';
 import { SessionEventsPanel } from './session/SessionEventsPanel';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
+import { useSessionTree, type SessionTreeRead } from './session/use-session-tree';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
+
+export { patchTreeStatus } from './session/use-session-tree';
 
 /** Page size for the selectable session list. */
 export const SESSION_LIST_LIMIT = 50;
@@ -308,55 +313,6 @@ type ListState =
       readonly fetchedAtMs: number;
     };
 
-type TreeState =
-  | { readonly kind: 'idle' }
-  | { readonly kind: 'loading' }
-  | {
-      readonly kind: 'error';
-      readonly message: string;
-      /** Set when the 409 named an ingest rejection (see session-rejection.ts). */
-      readonly rejection?: SessionRejectionText;
-    }
-  | {
-      readonly kind: 'ready';
-      readonly tree: SessionTreeDto;
-      readonly fetchedAtMs: number;
-      /** UX-3: status frames applied to this read since it landed. */
-      readonly livePatches: number;
-    };
-
-/**
- * UX-3: the tree after one `agent-status-changed` frame. Only the named node's
- * status moves - the frame carries no tokens or dollars, so those stay as read
- * and the caller counts the patch. The frame does not name its evidence either,
- * and the source, instant and ending of the read belong to the old status, so
- * they are cleared: the node says no source until the next read. `null` when the
- * frame names no node in this tree (an agent first seen after the read): there
- * is nothing to patch, and the caller re-reads instead of drawing a node it has
- * no row for.
- */
-export function patchTreeStatus(
-  tree: SessionTreeDto,
-  agentId: string,
-  status: AgentNodeDto['status'],
-): SessionTreeDto | null {
-  if (!tree.agents.some((agent) => agent.id === agentId)) return null;
-  return {
-    ...tree,
-    agents: tree.agents.map((agent) =>
-      agent.id === agentId
-        ? { ...agent, status, statusSource: null, statusAt: null, endedAs: null }
-        : agent,
-    ),
-  };
-}
-
-function frameSessionId(data: unknown): string | null {
-  if (typeof data !== 'object' || data === null) return null;
-  const sessionId = (data as Record<string, unknown>)['sessionId'];
-  return typeof sessionId === 'string' ? sessionId : null;
-}
-
 /**
  * UX-6: the session list split under local-day headings, keyed by each row's
  * last activity - the order the server pages in - so every day is one
@@ -420,84 +376,6 @@ export function nodeOpenCallLabel(call: OpenToolCallDto, nowMs: number): string 
 /** Extra drawing height when a node of the last row may carry a third line. */
 const OPEN_CALL_LINE_HEIGHT = 14;
 
-/**
- * Every outcome cause the server can persist, mirroring
- * `AgentOutcomeCauseSchema` in @agenthropic/shared. Typed off the DTO field
- * instead of a hand-written union, so a cause renamed in the schema fails the
- * build here rather than quietly reaching a reader as `unrecognised`.
- */
-type OutcomeCause = NonNullable<AgentNodeDto['outcomeCause']>;
-
-const AGENT_OUTCOME_CAUSES: readonly OutcomeCause[] = [
-  'concurrency_limit',
-  'user_interrupt',
-  'permission_failed',
-  'dispatch_unavailable',
-  'terminated_early',
-  'unclassified',
-];
-
-/** Parenthetical naming a payload that carried no cause field at all. */
-export const ABSENT_OUTCOME_CAUSE_REASON = 'no cause word sent';
-
-/**
- * L5 (2026-09-09), WP-U13 / decision D4: "the cause as text on error rows in
- * the Live view and the session tree, no new view, no colour".
- *
- * The text one persisted outcome cause renders as - or `null`, meaning render
- * nothing at all.
- *
- * WHY THIS IS NOT FILTERED TO `status === 'error'`. A literal reading of D4
- * would show exactly ONE of the six causes, because `ERROR_CAUSES` in
- * `apps/server/src/ingest/normalize-session.ts` is the one-element set
- * `{ terminated_early }` on purpose: on the measured corpus 19 of 33 observed
- * outcomes are `concurrency_limit` (a spawn that was REFUSED - the agent never
- * ran) and 7 are `user_interrupt` (a person stopped it), and promoting those
- * would invent 33 failures where there are 2. "Error rows" names where these
- * outcomes come from - a parent-side `is_error` tool_result - not a filter that
- * throws five sixths of them away. So the cause is rendered for ANY agent that
- * carries one, whatever its status.
- *
- * The four answers, kept apart the way `status.ts` keeps its three words apart:
- *  - `null` -> nothing at all. NULL means no outcome was observed, which is
- *    explicitly NOT a claim that the agent succeeded (see the `outcomeCause`
- *    docblock in the shared graph schema), so it must never render as "ok", as
- *    "succeeded", or as a dash a reader could take for a zero.
- *  - a known cause -> the persisted token, VERBATIM. A friendlier paraphrase
- *    would have to decide whether a refused spawn is a failure; it is not, and
- *    the token says only what was recorded.
- *  - a string this build does not know -> `unrecognised (<raw>)`, reusing the
- *    word `status.ts` already owns for this condition. Shown with its raw
- *    value, never folded into a known cause and never dropped.
- *  - anything that is not a string -> the field did not arrive. `dto-guards.ts`
- *    deliberately does not narrow this enum at the boundary, so a server that
- *    stops sending it reaches this function with `undefined`; "no cause word
- *    was sent" is a different fact from "no outcome was observed", and the two
- *    must not be spelled the same way.
- *
- * AMENDED 2026-09-23 (lane-P). The third bullet said "shown with its raw
- * value", and that held for every raw value that has something to show. The
- * guards check containers and load-bearing numbers and deliberately NOT
- * strings, so `''` and `'  '` are causes this function receives - and they
- * rendered as `unrecognised ()` in a list titled "observed agent outcomes":
- * a row that exists solely to name a cause, naming none. The raw value is now
- * quoted through the shared `quoteRawValue`, which is exactly what `status.ts`
- * does with an unrecognised status word - one convention, not two.
- *
- * The fourth bullet's parenthetical stays UNQUOTED on purpose: it states a
- * condition this build wrote itself, and the quotes mean "these are the
- * server's own bytes".
- */
-export function outcomeCauseText(cause: unknown): string | null {
-  if (cause === null) return null;
-  if (typeof cause !== 'string') {
-    return `${UNRECOGNISED_STATUS_LABEL} (${ABSENT_OUTCOME_CAUSE_REASON})`;
-  }
-  return (AGENT_OUTCOME_CAUSES as readonly string[]).includes(cause)
-    ? cause
-    : `${UNRECOGNISED_STATUS_LABEL} (${quoteRawValue(cause)})`;
-}
-
 /** SVG tree of the persisted agents + edges; a pure render of the layout. */
 /**
  * WEB-7 (2026-10-10): the persisted counts a tree payload carries, checked
@@ -558,6 +436,7 @@ function TreePanel({
   readonly nowMs: number;
   readonly onRefresh: () => void;
 }) {
+  const refOf = (agentId: string) => ({ sessionId: tree.sessionId, agentId });
   const layout = layoutOfTree(tree);
   const age = snapshotAge(fetchedAtMs, nowMs);
   const countDisagreement = treeCountDisagreement(tree);
@@ -784,7 +663,19 @@ function TreePanel({
             const call = insideOf.get(agent.id);
             const when = whenOf.get(agent.id);
             return (
-              <g key={agent.id} className={meta.className} data-testid={`tree-node-${agent.id}`}>
+              <g
+                key={agent.id}
+                id={agentNodeId(agent.id)}
+                className={meta.className}
+                data-testid={`tree-node-${agent.id}`}
+                // SES-4: a pointer shortcut, like every control inside a
+                // `role="img"`; the real buttons are in the list below.
+                data-opens-agent=""
+                tabIndex={-1}
+                onClick={(event) =>
+                  openAgent(event.currentTarget, agentHash('sessions', refOf(agent.id)))
+                }
+              >
                 <title>
                   {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
@@ -818,6 +709,7 @@ function TreePanel({
       <p className="chart-summary" id={summaryId}>
         {summary}
       </p>
+      <AgentOpenList view="sessions" agents={tree.agents} testId="tree-agent-open" />
       {inside.length > 0 && (
         <div id={insideId} data-testid="tree-open-calls">
           <p className="muted">
@@ -927,8 +819,8 @@ function TreePanel({
   );
 }
 
-export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewProps) {
-  const [list, setList] = useState<ListState>({ kind: 'loading' });
+export function SessionsView(props: ViewProps) {
+  const { token, sse, onAuthRejected } = props;
   // UX-1: the route owns the selection. Local state mirrors it so a click
   // selects at once, and follows it so back/forward and a pasted link select.
   const route = useRoute();
@@ -941,14 +833,39 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     setSelectedId(sessionId);
     window.location.hash = sessionHash(sessionId);
   };
-  const [treeState, setTreeState] = useState<TreeState>({ kind: 'idle' });
-  // Mirror of the latest tree so a stream handler patches the current read
-  // even before React re-renders between two quick frames (LiveView's pattern).
-  const treeRef = useRef<TreeState>(treeState);
-  const applyTree = useCallback((next: TreeState) => {
-    treeRef.current = next;
-    setTreeState(next);
-  }, []);
+  const tree = useSessionTree({ token, sessionId: selectedId, sse, onAuthRejected });
+  // SES-4: the drawer is beside the page and not in it, so a list that is
+  // loading, failed or empty does not close it.
+  return (
+    <>
+      <SessionsPage {...props} selectedId={selectedId} selectSession={selectSession} tree={tree} />
+      {route.view === 'sessions' && route.agent !== null && (
+        <AgentDrawer
+          view="sessions"
+          agent={route.agent}
+          tree={tree}
+          token={token}
+          onAuthRejected={onAuthRejected}
+          pageAgentIds={null}
+        />
+      )}
+    </>
+  );
+}
+
+function SessionsPage({
+  token,
+  onAuthRejected,
+  replayEpoch,
+  selectedId,
+  selectSession,
+  tree: { state: treeState, refresh: refreshTree },
+}: ViewProps & {
+  readonly selectedId: string | null;
+  readonly selectSession: (sessionId: string) => void;
+  readonly tree: SessionTreeRead;
+}) {
+  const [list, setList] = useState<ListState>({ kind: 'loading' });
   // Cost analysis reprices transcripts off disk (WP-C4/C5), so like the cost
   // view it is opt-in per session, never fetched for every listed row.
   // UX-11 (2026-11-19): it is opt-in for the SELECTED session only. A separate
@@ -960,9 +877,9 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
   const analysisOpen = selectedId !== null && analysisRequestedFor === selectedId;
   // F-3: the two panes are read at different moments (the list on mount, the
   // tree on selection) and therefore age independently, so each owns its own
-  // reload counter rather than sharing one that would re-read both.
+  // reload counter (the tree's is in `useSessionTree`) rather than sharing one
+  // that would re-read both.
   const [listReload, setListReload] = useState(0);
-  const [treeReload, setTreeReload] = useState(0);
   // The shared app clock (see clock.ts): the age labels below must keep moving
   // while nothing else re-renders, which is exactly the condition - a view that
   // never refetches - under which this view went stale in silence.
@@ -984,7 +901,6 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     setListSort(next);
   };
   const listLimit = sessionListLimit(listPages);
-  const refreshTree = () => setTreeReload((value) => value + 1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1018,81 +934,6 @@ export function SessionsView({ token, sse, onAuthRejected, replayEpoch }: ViewPr
     // session is ingested whole, so an open tree is not a partial read, and
     // re-reading it would blank the pane under the reader.
   }, [token, listReload, onAuthRejected, replayEpoch, listLimit, listFilter, listSort]);
-
-  useEffect(() => {
-    if (selectedId === null) {
-      applyTree({ kind: 'idle' });
-      return;
-    }
-    const controller = new AbortController();
-    // UX-3: a re-read of the tree already on screen keeps it there until the
-    // new one lands, so a live refresh never blanks the pane under the reader.
-    const current = treeRef.current;
-    if (current.kind !== 'ready' || current.tree.sessionId !== selectedId) {
-      applyTree({ kind: 'loading' });
-    }
-    void fetchSessionTree(token, selectedId, controller.signal).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.kind === 'unauthorized') {
-        onAuthRejected();
-      } else if (result.kind === 'error') {
-        applyTree({
-          kind: 'error',
-          message: result.message,
-          rejection: sessionRejectionText(result),
-        });
-      } else {
-        applyTree({
-          kind: 'ready',
-          tree: result.data,
-          fetchedAtMs: readNowMs(),
-          livePatches: 0,
-        });
-      }
-    });
-    return () => controller.abort();
-  }, [token, selectedId, treeReload, onAuthRejected, applyTree]);
-
-  // UX-3: the open tree follows the stream. Frames for other sessions are
-  // ignored; a status frame this tree cannot place, and every ingest of the
-  // selected session, re-read the tree rather than guess at it.
-  useEffect(() => {
-    if (selectedId === null) return undefined;
-    // UX-15: ingests of the open session are coalesced like the live board's.
-    const ingestRefetch = createCoalescer(() => setTreeReload((value) => value + 1));
-    const unsubscribeIngest = sse.subscribe('session-ingested', (event) => {
-      if (frameSessionId(event.data) === selectedId) ingestRefetch.request();
-    });
-    const unsubscribeStatus = sse.subscribe('agent-status-changed', (event) => {
-      const data = event.data;
-      if (!isAgentStatusChangedEvent(data)) {
-        if (frameSessionId(data) === selectedId) setTreeReload((value) => value + 1);
-        return;
-      }
-      if (data.sessionId !== selectedId) return;
-      const current = treeRef.current;
-      // A frame that lands while the tree is still loading is answered by that
-      // read only if the read was taken after it - which nothing proves - so it
-      // is re-read once more rather than dropped. An errored pane keeps its
-      // own Retry: a frame is not evidence the error has cleared.
-      if (current.kind === 'loading') {
-        setTreeReload((value) => value + 1);
-        return;
-      }
-      if (current.kind !== 'ready' || current.tree.sessionId !== selectedId) return;
-      const patched = patchTreeStatus(current.tree, data.agentId, data.status);
-      if (patched === null) {
-        setTreeReload((value) => value + 1);
-        return;
-      }
-      applyTree({ ...current, tree: patched, livePatches: current.livePatches + 1 });
-    });
-    return () => {
-      ingestRefetch.cancel();
-      unsubscribeIngest();
-      unsubscribeStatus();
-    };
-  }, [sse, selectedId, applyTree]);
 
   if (list.kind === 'loading') {
     return (

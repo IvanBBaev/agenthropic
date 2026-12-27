@@ -888,6 +888,53 @@ button:disabled {
   overflow: auto;
 }
 
+/* SES-4: what opens the agent drawer in a picture. */
+g[data-opens-agent],
+.node-details {
+  cursor: pointer;
+}
+
+.node-details {
+  fill: var(--bg-surface);
+  stroke: var(--text-link);
+}
+
+.node-details-mark {
+  fill: var(--text-link);
+  font-size: 9px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* Below the skip link (z-index 10), over everything else. */
+.agent-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 5;
+  width: min(34rem, 100vw);
+  padding: 1rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-panel);
+  border-left: 1px solid var(--border);
+}
+
+.agent-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.agent-drawer-head h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-drawer code {
+  overflow-wrap: anywhere;
+}
+
 .edge {
   stroke-width: 2;
 }

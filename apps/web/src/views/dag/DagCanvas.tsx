@@ -39,7 +39,9 @@ import {
   shortId,
   truncateLabel,
 } from '../../format';
-import { sessionHash } from '../../router';
+import { agentHash, sessionHash } from '../../router';
+import { AgentOpenList } from '../agent/AgentOpenList';
+import { agentNodeId, openAgent } from '../agent/open-agent';
 import { SessionName } from '../SessionName';
 import { foldAllExcept, type FoldGraph } from '../layout/fold';
 import {
@@ -312,8 +314,8 @@ export function DagCanvas({
       </div>
       <p className="muted chart-help">
         Scroll or drag to pan; Ctrl + wheel or the buttons zoom. Click an agent to fold what is
-        below it, or the label under it to open its session. With the picture focused: + and - zoom,
-        0 is actual size, the arrow keys pan.
+        below it, the label under it to open its session, or the i beside it for its details. With
+        the picture focused: + and - zoom, 0 is actual size, the arrow keys pan.
       </p>
       {picture.hiddenAgents > 0 && (
         <p
@@ -374,6 +376,7 @@ export function DagCanvas({
           </ul>
         </details>
       )}
+      <AgentOpenList view="dag" agents={dag.nodes} testId="dag-agent-open" />
       {sourced.length > 0 && (
         <StatusSourceList
           agents={sourced}
@@ -463,6 +466,32 @@ export function DagCanvas({
                     {badgeText(badge)}
                   </text>
                 )}
+                {/* SES-4: a control of its own, because a click on the node
+                    folds. The buttons in the list above are its keyboard way. */}
+                <circle
+                  id={agentNodeId(agent.id)}
+                  className="node-details"
+                  data-testid={`dag-details-${agent.id}`}
+                  cx={placed.x - 19}
+                  cy={placed.y - 8}
+                  r={6}
+                  tabIndex={-1}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    openAgent(
+                      event.currentTarget,
+                      agentHash('dag', { sessionId: agent.sessionId, agentId: agent.id }),
+                    );
+                  }}
+                />
+                <text
+                  className="node-details-mark"
+                  x={placed.x - 19}
+                  y={placed.y - 5}
+                  textAnchor="middle"
+                >
+                  i
+                </text>
               </g>
             );
           })}

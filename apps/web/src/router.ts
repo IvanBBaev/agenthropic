@@ -25,6 +25,13 @@
  * trailing segment (`#/cost/extra`, `#/sessions/a/b`) stays unrecognised, and
  * so does an id that does not percent-decode, because a selection this module
  * cannot read is a route it cannot honour.
+ *
+ * AMENDED 2026-12-27 (SES-4): two views can also carry the agent whose detail
+ * drawer is open, after a `?`: `#/sessions/<id>?agent=<agent>` and
+ * `#/dag?agent=<agent>&session=<id>`. The DAG names the session because an
+ * agent is read from its session's tree. It is a parameter and not a view:
+ * without it each hash means what it did, and a query in any other shape is
+ * parsed as it was before.
  */
 import { useSyncExternalStore } from 'react';
 
@@ -56,7 +63,18 @@ export interface Route {
    * every other hash, including a bare `#/sessions`.
    */
   readonly sessionId: string | null;
+  /** The agent whose drawer the hash opens (SES-4); `null` when it names none. */
+  readonly agent: AgentRef | null;
 }
+
+/** One agent, with the session whose tree holds it. */
+export interface AgentRef {
+  readonly sessionId: string;
+  readonly agentId: string;
+}
+
+/** The views an agent's drawer can open over (SES-4). */
+export type AgentHostView = 'sessions' | 'dag';
 
 /** The view that accepts a `/<id>` parameter (UX-1). */
 const PARAM_VIEW: ViewId = 'sessions';
@@ -69,16 +87,32 @@ function decodeSegment(segment: string): string | null {
   }
 }
 
+/** The agent of a `path?query` hash (SES-4), or null when the query is not one of the two shapes. */
+function parseAgentRef(path: string, query: string): AgentRef | null {
+  const inDag = path === 'dag';
+  const match = (inDag ? /^agent=([^&]+)&session=([^&]+)$/ : /^agent=([^&]+)$/).exec(query);
+  if (match === null) return null;
+  const agentId = decodeSegment(match[1]!);
+  const sessionId = inDag ? decodeSegment(match[2]!) : parseRoute(path).sessionId;
+  return agentId === null || sessionId === null ? null : { sessionId, agentId };
+}
+
 /** `'#/cost'` (also `'#cost'`, `'#/cost/'`) -> `'cost'`; anything else -> default. */
 export function parseRoute(hash: string): Route {
   const normalized = hash.replace(/^#\/?/, '').replace(/\/+$/, '');
+  const queryAt = normalized.indexOf('?');
+  if (queryAt !== -1) {
+    const path = normalized.slice(0, queryAt);
+    const agent = parseAgentRef(path, normalized.slice(queryAt + 1));
+    if (agent !== null) return { ...parseRoute(path), requested: hash, agent };
+  }
   const known = (VIEW_IDS as readonly string[]).includes(normalized);
   const prefix = `${PARAM_VIEW}/`;
   if (!known && normalized.startsWith(prefix)) {
     const segment = normalized.slice(prefix.length);
     const sessionId = segment.includes('/') ? null : decodeSegment(segment);
     if (sessionId !== null && sessionId !== '') {
-      return { view: PARAM_VIEW, requested: hash, recognised: true, sessionId };
+      return { view: PARAM_VIEW, requested: hash, recognised: true, sessionId, agent: null };
     }
   }
   return {
@@ -90,6 +124,7 @@ export function parseRoute(hash: string): Route {
     // better manners; disclosing the miss costs nothing and hides nothing.
     recognised: known || normalized === '',
     sessionId: null,
+    agent: null,
   };
 }
 
@@ -106,6 +141,14 @@ export function viewHash(view: ViewId): string {
 /** The canonical href that opens the session view on one session (UX-1). */
 export function sessionHash(sessionId: string): string {
   return `#/${PARAM_VIEW}/${encodeURIComponent(sessionId)}`;
+}
+
+/** The canonical href that opens one agent's drawer over a view (SES-4). */
+export function agentHash(view: AgentHostView, { sessionId, agentId }: AgentRef): string {
+  const agent = `agent=${encodeURIComponent(agentId)}`;
+  return view === 'dag'
+    ? `${viewHash('dag')}?${agent}&session=${encodeURIComponent(sessionId)}`
+    : `${sessionHash(sessionId)}?${agent}`;
 }
 
 function subscribeToHash(onChange: () => void): () => void {
