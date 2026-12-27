@@ -51,6 +51,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   description is stored by migration 32 under the same label storage rule as the session
   title. `models` is not stored: it is read from the usage ledger, so it is what ran, not
   the alias a spawn asked for.
+- **Agent details.** A click on an agent in the session tree, or on the `i` beside an agent
+  in the global DAG, opens a drawer with that agent's status and its source, times, models,
+  tokens and cost, parent, children and tool calls. A list of buttons with each picture
+  opens the same drawer from the keyboard, Escape closes it, and the open agent is in the
+  page address, so it can be linked. A parent or child that the DAG's filter left out is
+  named as such. The drawer uses the session tree and session tools reads that exist
+  already; the API does not change.
 - **Cost by period and project.** The Cost page has a scope form: a period (today, the
   last 7 or 30 days, or custom days) and a project. The totals, the cost flow and the
   per-model, per-day and top-session tables are then computed for that scope, and each

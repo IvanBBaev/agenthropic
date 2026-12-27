@@ -499,6 +499,28 @@ existed when it was written:
   different sessions. (Until this change every row carried its own "analyse" button with a
   selection separate from the tree's.)
 
+### Agent details: one agent in a drawer
+
+*Added 2026-12-27.* A click on an agent in the tree opens a drawer beside the page with what
+the store holds about that agent. In the [global DAG](#c-global-persistent-per-instance-orchestration-dag)
+the `i` beside a node opens it, because a click on the node itself folds or unfolds its
+branch. **Details of one agent** is the same thing as a list of buttons, for the keyboard.
+
+- **What it shows:** the status with its source, the open tool call when there is one, the
+  recorded outcome, the times, the models, the tokens and cost, the parent, the children, and
+  the agent's own rows of the Tools panel below. Every figure is printed as served.
+- **Parent and children** come from the stored edges and from the agent's own parent field.
+  When only the field names a relative, the line says that no edge is stored. In the DAG, a
+  relative that the filter or the node limit left out is named as not in the DAG read on
+  this page; no edge is drawn for it.
+- **The address holds the open agent:** `#/sessions/<session>?agent=<agent>`, or
+  `#/dag?agent=<agent>&session=<session>`. Such a link opens the drawer again.
+- **Closing:** **Close**, or Escape while the focus is in the drawer. The focus goes back to what opened it. A live update
+  changes the status in the drawer and neither closes nor scrolls it; tokens and cost stay as
+  read until **Refresh agent**.
+- **Not in it:** no prompt, tool input or tool output, and not what the agent was spawned
+  with.
+
 ### Models: what each model used
 
 *Added 2026-12-26.* Under the tree, the selected session gets a **Models** panel - the
