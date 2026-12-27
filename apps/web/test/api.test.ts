@@ -7,6 +7,7 @@ import {
   fetchApiErrors,
   fetchChanges,
   fetchSessionThroughput,
+  fetchContext,
   fetchThroughput,
   fetchCostAnalysis,
   fetchCostReconciliation,
@@ -29,6 +30,7 @@ import {
   apiErrorReport,
   costSummary,
   globalDag,
+  context,
   jsonResponse,
   sessionDetail,
   sessionEvents,
@@ -434,6 +436,15 @@ describe('fetchThroughput', () => {
   });
 });
 
+describe('fetchContext', () => {
+  it('asks for a window and a row cap and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, context()));
+    const result = await fetchContext('secret-token', 72, 50);
+    expect(lastRequest().url).toBe('/api/context?hours=72&limit=50');
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -770,6 +781,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],
+    ['fetchContext', (token) => fetchContext(token, 24, 50)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],
   ];

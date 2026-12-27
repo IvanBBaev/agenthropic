@@ -4,6 +4,7 @@
  * new one is a single line below.
  */
 import { AllThroughputPanel } from './limits/AllThroughputPanel';
+import { ContextPanel } from './limits/ContextPanel';
 import type { ViewProps } from './types';
 
 export function LimitsView(props: ViewProps) {
@@ -14,6 +15,7 @@ export function LimitsView(props: ViewProps) {
         how much is left.
       </p>
       <AllThroughputPanel {...props} />
+      <ContextPanel {...props} />
     </>
   );
 }

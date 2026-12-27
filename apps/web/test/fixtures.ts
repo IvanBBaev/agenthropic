@@ -37,6 +37,8 @@ import type {
   SessionOutcomeCauseCountsDto,
   SessionStatusCountsDto,
   SessionSummaryDto,
+  ContextDto,
+  ContextRequestDto,
   SessionThroughputDto,
   TokenBucketsDto,
   SessionToolsDto,
@@ -988,6 +990,55 @@ export function throughput(overrides: Partial<ThroughputDto> = {}): ThroughputDt
       requests: { at: '2026-04-02T00:01:00.000Z', requests: 4 },
       agents: { at: '2026-04-02T00:01:00.000Z', agents: 3 },
     },
+    untimedUsage: false,
+    ...overrides,
+  };
+}
+
+/** One request that carried 100,000 tokens, a quarter of its default window. */
+export function contextRequest(overrides: Partial<ContextRequestDto> = {}): ContextRequestDto {
+  return {
+    sessionId: 'session-1',
+    agentId: 'agent-1',
+    at: '2026-04-02T00:01:00.000Z',
+    model: 'synthetic-model-a',
+    tokens: { input: 1000, cacheRead: 95_000, cacheWrite: 4000 },
+    context: 100_000,
+    window: { tokens: 400_000, source: 'default' },
+    ...overrides,
+  };
+}
+
+/** One agent with two requests, the later one smaller. */
+export function context(overrides: Partial<ContextDto> = {}): ContextDto {
+  const largest = contextRequest();
+  const latest = contextRequest({
+    at: '2026-04-02T00:02:00.000Z',
+    tokens: { input: 500, cacheRead: 0, cacheWrite: 1500 },
+    context: 2000,
+  });
+  return {
+    sessionId: null,
+    agentId: null,
+    from: '2026-04-01T00:03:00.000Z',
+    until: '2026-04-02T00:03:00.000Z',
+    requestCount: 2,
+    agentCount: 1,
+    largest,
+    agents: [
+      {
+        sessionId: 'session-1',
+        agentId: 'agent-1',
+        type: 'subagent',
+        subagentType: 'Explore',
+        description: 'synthetic search',
+        requests: 2,
+        latest,
+        largest,
+      },
+    ],
+    requests: [latest, largest],
+    settings: { file: 'read', autoCompact: true },
     untimedUsage: false,
     ...overrides,
   };

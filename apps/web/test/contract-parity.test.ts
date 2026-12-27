@@ -62,6 +62,8 @@ import {
   SessionPartialSchema,
   SessionStatusCountsSchema,
   SessionSummarySchema,
+  ContextRequestSchema,
+  ContextSchema,
   SessionThroughputSchema,
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
@@ -82,6 +84,7 @@ import {
   isSessionDetail,
   isSessionEvents,
   isSessionList,
+  isContext,
   isSessionThroughput,
   isThroughput,
   isSessionTools,
@@ -414,6 +417,16 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.idleThroughput()],
   },
   {
+    name: 'contextRequest',
+    schema: ContextRequestSchema,
+    samples: () => [fixtures.contextRequest()],
+  },
+  {
+    name: 'context',
+    schema: ContextSchema,
+    samples: () => [fixtures.context()],
+  },
+  {
     name: 'toolCallCounts',
     schema: ToolCallCountsSchema,
     samples: () => [fixtures.toolCallCounts()],
@@ -507,6 +520,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     guard: isSessionThroughput,
   },
   { recording: 'throughput', schema: ThroughputSchema, guard: isThroughput },
+  { recording: 'context', schema: ContextSchema, guard: isContext },
   { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
 ];
 
@@ -628,6 +642,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   },
   { label: 'fixture sessionThroughput', body: fixtures.sessionThroughput() },
   { label: 'fixture throughput', body: fixtures.throughput() },
+  { label: 'fixture context', body: fixtures.context() },
   {
     label: 'fixture sessionTools',
     body: {

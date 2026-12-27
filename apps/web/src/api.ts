@@ -47,6 +47,7 @@ import type {
   SessionEventsDto,
   SessionListDto,
   SessionSort,
+  ContextDto,
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
@@ -67,6 +68,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionThroughput,
+  isContext,
   isThroughput,
   isSessionTools,
   isSessionTree,
@@ -556,6 +558,25 @@ export function fetchThroughput(
     `/api/throughput?hours=${String(hours)}`,
     token,
     isThroughput,
+    signal,
+  );
+}
+
+/**
+ * GET /api/context (LIM-2) - the context each request carried in the last
+ * `hours` hours, beside its auto-compact window; `limit` caps the agents and
+ * the requests listed. The server bounds both.
+ */
+export function fetchContext(
+  token: string,
+  hours: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<ContextDto>> {
+  return getJson<ContextDto>(
+    `/api/context?hours=${String(hours)}&limit=${String(limit)}`,
+    token,
+    isContext,
     signal,
   );
 }

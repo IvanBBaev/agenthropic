@@ -1031,6 +1031,47 @@ export function isThroughput(body: Record<string, unknown>): boolean {
   );
 }
 
+/** The input side of one request, printed part by part. */
+const CONTEXT_TOKEN_NUMBERS = ['input', 'cacheRead', 'cacheWrite'] as const;
+
+function isContextRequest(value: unknown): boolean {
+  if (!isRecord(value) || typeof value['context'] !== 'number') return false;
+  const tokens = recordAt(value, 'tokens');
+  const window = recordAt(value, 'window');
+  return (
+    tokens !== null &&
+    hasNumbers(tokens, CONTEXT_TOKEN_NUMBERS) &&
+    window !== null &&
+    hasNullableNumbers(window, ['tokens'])
+  );
+}
+
+/**
+ * LIM-2. `GET /api/context` - the Limits page's context panel. Every count is a
+ * number; an unknown window is an explicit null, which the panel says in words,
+ * and so is an absent largest request. `settings.autoCompact` and
+ * `untimedUsage` each gate a sentence.
+ */
+export function isContext(body: Record<string, unknown>): boolean {
+  const settings = recordAt(body, 'settings');
+  return (
+    hasNumbers(body, ['requestCount', 'agentCount']) &&
+    (body['largest'] === null || isContextRequest(body['largest'])) &&
+    isArrayOfRecords(
+      body['agents'],
+      (agent) =>
+        typeof agent['requests'] === 'number' &&
+        isContextRequest(agent['latest']) &&
+        isContextRequest(agent['largest']),
+    ) &&
+    isArrayOfRecords(body['requests'], isContextRequest) &&
+    settings !== null &&
+    typeof settings['autoCompact'] === 'boolean' &&
+    typeof body['untimedUsage'] === 'boolean' &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',
