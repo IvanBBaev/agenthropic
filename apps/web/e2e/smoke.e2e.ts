@@ -530,13 +530,16 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(first).toContainText('177.3k');
 
   // 6b. No fixture carries Claude Code's own cost record, so there is no drift
-  //     to print. Four fixture subagents ran on the model of their parent.
+  //     to print. The session-records fixture adds one same-model subagent
+  //     and 950 tokens to the original four agents and 1,414 tokens.
   await expect(page.getByTestId('pricing-drift')).toContainText(
     "No session carries Claude Code's own cost record, so there is nothing to compare.",
   );
   const leakage = page.getByTestId('delegation-leakage');
   await expect(leakage.getByTestId('leakage-scope')).toHaveText('Every project, all time.');
-  await expect(leakage).toContainText('by 4 subagents');
+  const totals = leakage.getByRole('group', { name: 'delegation leakage totals' });
+  await expect(totals.getByText('2,364', { exact: true })).toBeVisible();
+  await expect(totals.getByText('by 5 subagents', { exact: true })).toBeVisible();
   await expect(leakage.getByRole('table', { name: 'delegation leakage by model' })).toContainText(
     'synthetic-model-a',
   );
