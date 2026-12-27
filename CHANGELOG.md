@@ -131,6 +131,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   busiest minute of each. It shows what was used; it does not know the limits of your plan
   and says so. It is served by the new `GET /api/throughput`, which takes `hours` (1 to 168,
   default 24) and `until`. Usage without a timestamp is reported as left out. No migration.
+- **Context per request.** The Limits page has a second panel: how much context each agent's
+  latest and largest request carried (input, cache-read and cache-write tokens, as recorded)
+  beside the auto-compact window of its model. The window is read from Claude Code's user
+  settings when the server starts, else it is Claude Code's documented default, and the panel
+  says which. A model with no documented default is shown without a window. It is served by
+  the new `GET /api/context`, over the last `hours` (1 to 168, default 24) or for one
+  `session` and `agent`. No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.

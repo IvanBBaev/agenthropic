@@ -15,16 +15,16 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Nineteen routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-26). Eighteen `GET`
+> - **Twenty routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-27). Nineteen `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
->   `/api/cost/top-agents` and since 2026-12-26 `/api/cost/delegation-leakage` and
->   `/api/throughput`) and one
+>   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
+>   `/api/throughput`, and since 2026-12-27 `/api/context`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -365,7 +365,7 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`
-  and `/cost-analysis`.
+  and `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -603,6 +603,53 @@ and no remaining headroom, because the server has no such figure.
   the window and not the size of the ledger. Nothing is cached. Measured on synthetic data
   (100,000 usage rows and 20,000 requests inside seven days): about 0.1 s of CPU for the
   whole seven days, 0.02 s for one day, and a payload of 57 to 67 kB.
+
+**`GET /api/context`** → `{ sessionId, agentId, from, until, requestCount, agentCount,
+largest, agents, requests, settings, untimedUsage, coverage }`.
+
+*(Added 2026-12-27.)* How much context each request carried, per request and per agent,
+beside the auto-compact window of its model. **Context is `input + cacheRead + cacheWrite`
+of one API message, summed from its stored usage rows**; output is not part of it. It says
+what a request carried. It is not what an agent holds now, and it says nothing about the
+limits of your plan.
+
+- **Parameters.** Either a period or one session, not both:
+  - `hours` is a whole number from 1 to 168, default 24, and `until` an ISO-8601 instant with
+    a zone or a bare UTC date, default now. The period is that of `/api/throughput`.
+  - `session` (at most 256 characters) reads one session whole; `from` and `until` are then
+    `null`. `agent` narrows it to one agent of that session.
+  - `limit` is a whole number from 1 to 200, default 50, and caps `agents` and `requests`
+    each. For the current context of one session, ask for `limit=1`: `requests[0]` is its
+    most recent request.
+- **Refusals.** `400` for a value out of range, for `agent` without `session`, and for
+  `session` together with `hours` or `until`. `404` for a session the server does not know
+  or an agent that is not in it. `409` for a session ingest rejected.
+- **A request** is `{ sessionId, agentId, at, model, tokens, context, window }`. `tokens`
+  keeps `input`, `cacheRead` and `cacheWrite` apart. `agentId` is `null` when no agent of
+  the session claims the usage, and `at` is `null` when the transcript had no timestamp. A
+  message with no input-side token is not listed.
+- **`agents`**, the most recently active first, each hold `requests` (a count), `latest` and
+  `largest`. `requestCount`, `agentCount` and the outer `largest` cover the whole scope, so a
+  list that `limit` cut is recognizable.
+- **`window`** is `{ tokens, source }`. With `source: "settings"` the number is from Claude
+  Code's user settings (`settings.json` in `CLAUDE_CONFIG_DIR`, else `~/.claude`):
+  `modelSettings.<model>.autoCompactWindow` first, then `autoCompactWindow`. With
+  `"default"` it is Claude Code's documented default, 400,000 tokens for Fable, Sonnet 5 and
+  later, Haiku 5.5 and Opus 4.7 and later. `tokens` is `null` when `autoCompactEnabled` is
+  `false` (`"settings"`), or when no default is documented for the model (`"default"`).
+- **What the window cannot tell.** The file is read once, when the server starts, and never
+  written; a later change shows after a restart. The window is that setting, not the one in
+  force when an older request was made. The server does not see the
+  `CLAUDE_CODE_AUTO_COMPACT_WINDOW` variable, the `--autocompact` flag, project, local or
+  managed settings, or a subagent's own window. So a context above its window is possible,
+  and is served as it is.
+- **`settings`** says whether the file was `read`, `missing` or `unreadable`, and whether it
+  leaves auto-compact on. `untimedUsage` and `coverage` are as on `/api/throughput`; a
+  session read includes its usage without a timestamp, so there `untimedUsage` is `false`.
+- **Read cost.** A period is read through the index on the usage time and a session through
+  the index on the session, so neither walks the whole ledger. The work follows the scope,
+  not `limit`: a busy seven-day period is the most expensive read, one session a cheap one.
+  Nothing is cached.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

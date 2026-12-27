@@ -1267,6 +1267,26 @@ your plan, so it cannot say how much is left**, and the page says so at the top.
 The page is read when it opens, when the window changes and on **Refresh throughput**. It
 does not follow the stream, so it prints the age of the read.
 
+### Context per request
+
+*Added 2026-12-27.* The second panel of the page shows how much context the requests of each
+agent carried, from [`GET /api/context`](api.md). **Context is the input, cache-read and
+cache-write tokens of one request, added up as recorded.** It has its own **Period** list and
+its own **Refresh context** button.
+
+- **One row per agent**, the most recent first: its number of requests, the context of its
+  latest request and of its largest one, and the auto-compact window of the model. The per
+  cent is the context as a share of that window.
+- **Newest requests** opens a list of single requests with the three token kinds apart.
+- **The window says where it comes from**: **settings** when Claude Code's user settings
+  file sets it, **default** when it does not and Claude Code documents a default for the
+  model. Otherwise the row reads **no default known**, or **auto-compact is off**, and shows
+  no per cent.
+- **A request can be above its window.** The settings are read when the server starts, so an
+  older request may have run under another value, and a variable, a flag or a project setting
+  can change the window without this page seeing it.
+- **At most 50 agents and 50 requests are listed**; the panel says so when there are more.
+
 ## Partial sessions and excluded usage records
 
 *Added 2026-10 (owner decisions 1 and 2).* Two notes can appear beside a session total.
