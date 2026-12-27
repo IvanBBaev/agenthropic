@@ -234,6 +234,20 @@ export type {
   ThroughputDto,
 } from './schemas/throughput';
 export {
+  ContextTokensSchema,
+  ContextWindowSchema,
+  ContextRequestSchema,
+  ContextAgentSchema,
+  ContextSchema,
+} from './schemas/context';
+export type {
+  ContextTokensDto,
+  ContextWindowDto,
+  ContextRequestDto,
+  ContextAgentDto,
+  ContextDto,
+} from './schemas/context';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

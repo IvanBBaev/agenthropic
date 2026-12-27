@@ -30,6 +30,7 @@ import {
 import { apiRoutes } from './api/routes';
 import type { IngestRejection } from './api/ingest-rejections';
 import type { SubstrateProvider } from './api/substrate-provider';
+import type { AutoCompactSettings } from './corpus/auto-compact-window';
 import type { SkipReason } from './corpus/fs-port';
 import type { LogLevel } from './config';
 import type { SqliteDatabase } from './db/connection';
@@ -159,6 +160,8 @@ export interface BuildServerOptions {
    * api/ingest-rejections.ts. Absent on a server built without ingest wiring.
    */
   readonly ingestRejection?: (sessionId: string) => IngestRejection | undefined;
+  /** LIM-2: Claude Code's auto-compact settings, read once at boot, for /api/context. */
+  readonly autoCompact?: AutoCompactSettings;
   /**
    * R11 / OPS-5: operational state for /api/health — last tick time, corpus
    * trouble, last backup, DB/WAL size, hook delivery counters. The composition
@@ -558,6 +561,7 @@ export function buildServer(options: BuildServerOptions) {
       substrateProvider: options.substrateProvider,
       ingestExclusions: options.ingestExclusions,
       ingestRejection: options.ingestRejection,
+      autoCompact: options.autoCompact,
     });
   }
 

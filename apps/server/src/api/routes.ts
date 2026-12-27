@@ -43,6 +43,7 @@ import {
   SessionThroughputSchema,
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
+  ContextSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -65,6 +66,10 @@ import {
   DEFAULT_THROUGHPUT_WINDOW_HOURS,
   MAX_ID_LENGTH,
   MAX_THROUGHPUT_WINDOW_HOURS,
+  DEFAULT_CONTEXT_ROWS,
+  DEFAULT_CONTEXT_WINDOW_HOURS,
+  MAX_CONTEXT_ROWS,
+  MAX_CONTEXT_WINDOW_HOURS,
   UTC_DAY_PATTERN,
 } from '../limits';
 import {
@@ -82,6 +87,8 @@ import {
   getSessionEvents,
   getSessionThroughput,
   getThroughput,
+  getContext,
+  sessionHasAgent,
   getSessionTools,
   getSessionTree,
   isUtcDay,
@@ -89,7 +96,13 @@ import {
   listSessions,
   normalizeSinceInstant,
   sessionExists,
+  type ContextScope,
 } from './queries';
+import {
+  type AutoCompactSettings,
+  autoCompactWindowFor,
+  NO_AUTO_COMPACT_SETTINGS,
+} from '../corpus/auto-compact-window';
 
 export interface ApiRoutesOptions {
   readonly db: SqliteDatabase;
@@ -123,6 +136,11 @@ export interface ApiRoutesOptions {
    * no ingest to ask, and keeps its plain 404.
    */
   readonly ingestRejection?: (sessionId: string) => IngestRejection | undefined;
+  /**
+   * LIM-2: Claude Code's auto-compact settings as read at boot. Optional: a
+   * server built without them compares with Claude Code's documented defaults.
+   */
+  readonly autoCompact?: AutoCompactSettings;
 }
 
 /** Capped limit/offset pagination - /api/sessions and /api/sessions/:id/events. */
@@ -315,6 +333,23 @@ const ThroughputQuerySchema = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * LIM-2 - the scope of `/api/context`: a period of every session (`hours`,
+ * `until`), or one session read whole (`session`), or one agent of it. The
+ * handler refuses a mix of the two. `hours` has no default here so that the
+ * handler can tell it was sent.
+ */
+const ContextQuerySchema = Type.Object(
+  {
+    hours: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_CONTEXT_WINDOW_HOURS })),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    agent: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    limit: Type.Integer({ minimum: 1, maximum: MAX_CONTEXT_ROWS, default: DEFAULT_CONTEXT_ROWS }),
+  },
+  { additionalProperties: false },
+);
+
 const CostAnalysisQuerySchema = Type.Object(
   {
     /**
@@ -392,6 +427,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
   };
 
   const { db, substrateProvider } = options;
+  const autoCompact = options.autoCompact ?? NO_AUTO_COMPACT_SETTINGS;
   const typed = app.withTypeProvider<TypeBoxTypeProvider>();
 
   // Scoped to THIS plugin (Fastify encapsulation) - the uniform error shape
@@ -560,6 +596,75 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
               sessionsStale: exclusions.stale,
             },
           };
+    },
+  );
+
+  // LIM-2 - the context each request carried, per request and per agent, beside
+  // its model's auto-compact window (read-models/context.ts).
+  typed.get(
+    '/api/context',
+    {
+      schema: {
+        querystring: ContextQuerySchema,
+        response: {
+          200: ContextSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, session, agent, limit } = request.query;
+      if (session === undefined && agent !== undefined) {
+        return reply.code(400).send({ error: 'The `agent` parameter needs a `session`.' });
+      }
+      if (session !== undefined && (hours !== undefined || until !== undefined)) {
+        return reply.code(400).send({
+          error: 'A `session` is read whole: send either `session` or `hours` and `until`.',
+        });
+      }
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      if (session !== undefined && !sessionExists(db, session)) {
+        const rejected = rejectedSession(session, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      if (session !== undefined && agent !== undefined && !sessionHasAgent(db, session, agent)) {
+        return reply.code(404).send({ error: 'Agent not found in this session.' });
+      }
+      const scope: ContextScope =
+        session === undefined
+          ? {
+              kind: 'period',
+              untilMs: Date.parse(end),
+              hours: hours ?? DEFAULT_CONTEXT_WINDOW_HOURS,
+            }
+          : { kind: 'session', sessionId: session, agentId: agent ?? null };
+      const context = readSnapshot(db, () =>
+        getContext(db, scope, limit, (model) => autoCompactWindowFor(autoCompact, model)),
+      );
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...context,
+        settings: { file: autoCompact.file, autoCompact: autoCompact.enabled },
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
     },
   );
 

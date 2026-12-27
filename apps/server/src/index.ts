@@ -24,6 +24,7 @@ import { getSessionProjectSlug } from './api/queries';
 import { createSubstrateProvider } from './api/substrate-provider';
 import { HOST, loadConfig } from './config';
 import type { SkipReason } from './corpus/fs-port';
+import { readAutoCompactSettingsAtBoot } from './corpus/auto-compact-window';
 import { reportTranscriptRetentionAtBoot } from './corpus/transcript-retention';
 import { nodeCorpusFs } from './corpus/node-corpus-fs';
 import { createTailCachingFs } from './corpus/tail-cache';
@@ -376,6 +377,8 @@ export async function start(
   // can rebuild these tables; say at boot which side of that line we are on.
   // Read this once; /api/health serves the same reading (SYS-2).
   const transcriptRetention = reportTranscriptRetentionAtBoot({ env });
+  // LIM-2: the window /api/context compares a request's context with.
+  const autoCompact = readAutoCompactSettingsAtBoot({ env });
 
   // ONE hub shared by the ingest loop and the SSE route: watcher events are
   // bridged onto the shared RealtimeEvent DTOs and fan out to every stream
@@ -559,6 +562,7 @@ export async function start(
     // since a total missing sessions is always too small. Wired only when the
     // watcher exists: with ingest off there is nothing to exclude, and the
     // fields stay absent rather than reporting a zero nobody measured.
+    autoCompact,
     ingestExclusions: ingestHost === null ? undefined : () => ingestHost.exclusions(),
     // 409 instead of 404 for a session the corpus holds but ingest rejected
     // (owner decision, 2026-10-01) - read off the watcher's own retry budget,

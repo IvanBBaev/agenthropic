@@ -51,6 +51,15 @@ export const DEFAULT_THROUGHPUT_WINDOW_HOURS = 24;
 export const MAX_THROUGHPUT_WINDOW_HOURS = 168;
 
 /**
+ * `/api/context`: the period it reads when no session is named, bounded for the
+ * same reason, and how many requests and how many agents one answer lists.
+ */
+export const DEFAULT_CONTEXT_WINDOW_HOURS = 24;
+export const MAX_CONTEXT_WINDOW_HOURS = 168;
+export const DEFAULT_CONTEXT_ROWS = 50;
+export const MAX_CONTEXT_ROWS = 200;
+
+/**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse
  * once per level, and a 1 MiB body can nest about 500,000 levels - enough to
