@@ -113,15 +113,20 @@ derivation went further than the fallback described here — it is JSONL-only, w
 Full treatment of the hedge is the dedicated `SubagentStart` section in
 [hook ingestion](../architecture/hooks.md).
 
-## What the hooks actually buy you: the ability to say "finished"
+## What the hooks actually buy you: "finished", at the moment it happens
 
 This section is not in the design text; it is the as-built answer to "why bother
 installing these at all", and it is the single most useful thing to understand before you
 decide. Reading a transcript proves that **activity happened**. It cannot prove that
 activity **ended** — a file that stops growing looks exactly like a file whose author is
-thinking. So ingest only ever writes `working`, and the watchdog can only ever age a
-silent agent to `unknown`. The terminal signal has to come from outside the transcript,
-and the hooks are the only place it comes from:
+thinking. So ingest never reads an ending from silence, and the watchdog can only ever
+age a silent agent to `unknown`. What the files can do is *state* an ending: a subagent's
+sidecar, its parent's transcript or its own last record often says that it completed or
+failed, and ingest reads that with no hook installed
+([the status lifecycle](../architecture/ingest-reconciliation.md#81-the-status-lifecycle-as-built)).
+The hooks report the same thing when it happens, and they also cover a subagent whose
+files record no ending. *(Rewritten 2026-12-27: before migration 40 the hooks were the
+only source of an ending.)*
 
 | Hook | What the server does with it | Resulting status |
 | --- | --- | --- |
@@ -160,10 +165,10 @@ Three properties of that table are deliberate and worth stating outright:
   re-parent one, add an edge, or touch token usage. That is CD-1 enforced at the code
   level, not a convention.
 
-The consequence, stated plainly: **if you do not install these hooks, nothing in the
-dashboard will ever read `done`.** Agents move `working` → `unknown` and stay there. That
-is not a defect in the board; it is the board declining to claim an ending nobody
-observed. Everything else — the tree, the global DAG, every token and dollar figure —
+The consequence, stated plainly: **if you do not install these hooks, an agent reads
+`done` only when its files record the ending.** A subagent with no recorded ending moves
+`working` → `unknown` and stays there unless it writes again. That is not a defect in the
+board; it is the board declining to claim an ending nobody observed. Everything else — the tree, the global DAG, every token and dollar figure —
 is unaffected, because none of it comes from hooks in the first place.
 
 ## The designed install procedure

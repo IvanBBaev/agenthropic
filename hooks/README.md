@@ -52,22 +52,26 @@ accepts any JSON event
 secret-shaped material at the ingest boundary, and appends idempotently to the
 append-only `events_raw` substrate.
 
-### Why installing these matters: they are the ONLY terminal signal
+### Why installing these matters: they report an ending when it happens
 
 Reading a transcript proves that activity *happened*; it never proves that it
 *stopped* (a file that stopped growing is indistinguishable from one whose next
-line has not been flushed). So ingest only ever writes `working`, and the two
-stop hooks carry the entire ending signal the dashboard has:
+line has not been flushed). Ingest therefore never reads an ending from
+silence. It does read one that the files state: a subagent's sidecar, its
+parent's transcript or its own last record. The two stop hooks report the
+ending of a run or a turn when it happens, and cover a subagent whose files
+record none:
 
 | Hook | Status it applies | To which agent |
 |---|---|---|
 | `SubagentStop` | `completed` | the subagent named by `agent_id`, else the one derived from an `agent-<hex>.jsonl` path in `agent_transcript_path` (read first since 2026-10-10: Claude Code ≥ 2.1.251 puts the *parent's* file in `transcript_path`) or `transcript_path` |
 | `Stop` | `waiting` | the session's main agent — **not** `completed`, because `Stop` fires at the end of every *turn* (see below), so it means "idle right now" |
 
-**If you do not install these hooks, nothing in the dashboard will ever say
-`completed`.** Agents go `working` → `unknown` once the watchdog window
-(`DASHBOARD_WATCHDOG_MINUTES`, default 10) elapses. That is intentional: the
-dashboard declines to claim an ending nobody observed.
+**If you do not install these hooks, an agent says `completed` only when its
+files record the ending.** A subagent with no recorded ending goes `working` →
+`unknown` once the watchdog window (`DASHBOARD_WATCHDOG_MINUTES`, default 10)
+elapses. That is intentional: the dashboard declines to claim an ending nobody
+observed.
 
 Applying a status is still **liveness, never structure** (CD-1). The applier is
 UPDATE-only by construction: it can move the `status` column of an agent the
