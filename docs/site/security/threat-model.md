@@ -639,6 +639,14 @@ them, and are `NULL` otherwise: a cut or masked name would name something else.
 - **A worktree path** can show the account name and the directory layout.
   `sessions.project_slug` already shows both, so this adds the worktree's own name.
 
+**Amended 2026-12-30.** Migration 43 adds `usage_attribution`: which skill, plugin, MCP
+server, MCP tool and agent type each message's tokens went to. A person can choose any of
+these names, and a server's or a skill's name can show which service or client the work was
+for. Each one passes the same rule and bound and is stored only when the rule changes nothing
+in it, `NULL` otherwise. The request source and the effort level come from fixed lists; any
+other value is `NULL`. A server's address, command and settings, and the input and output of
+its tools, are not read for this.
+
 The rule masks a fixed list of shapes (`apps/server/src/hooks/redact.ts`), and hook payloads
 pass the same list:
 
@@ -657,8 +665,9 @@ ordinary name. There it also counts before 20 letters and digits without a hyphe
 first 20 a digit.
 
 **What is not masked is stored as typed.** A password, a customer name or a token of any other
-kind in a title or a branch is stored as it stands. No API carries the values of migration 42
-yet. The known gaps, for stored labels and hook payloads alike:
+kind in a title or a branch is stored as it stands. The session routes
+(`/api/sessions`, and `tree`, `git` and `workflows` of one session) serve the values of
+migration 42; no API serves the labels of migration 43 yet. The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
   and an `AKIA` or `ASIA` id directly followed by an upper-case letter or a digit, are stored

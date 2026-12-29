@@ -51,15 +51,16 @@ constraint, and invariant named in the tables is sourced.
 | `token_usage_branch_rollup` | Derived (work already done) | **Built** (migration 33) | Persisted rollup of `token_usage` at grain `(session_id, model, bucket, day, git_branch)` — tokens only, no rate — kept exact by triggers on `token_usage`; what the per-branch part of `GET /api/cost/summary` reads, priced at read time from `token_usage_rollup`; equal to a direct grouped scan by construction | cost by git branch (2026-12-19) |
 | `api_errors` | Projection | **Built** (migration 34) | One row per failed API attempt Claude Code recorded in a transcript: status, connection error word, retry counters — never the message text. What `GET /api/errors` reads | API errors over time (2026-12-22) |
 | `tool_calls` | Projection | **Built** (migration 35; `result_at` added by 41) | One row per tool call an agent made: the tool's name, the instants of the call and of its result, and the outcome flags — never an input, an output or an error text. What `GET /api/sessions/:id/tools` reads | Tool profile per agent (2026-12-23) |
-| `hook_runs` | Projection | **Built** (migration 41) | One row per hook run recorded in a transcript: event, script base name, outcome, exit code, duration — never the command line, the output or the message. No API reads it yet | Session records (2026-12-26) |
-| `limit_refusals` | Projection | **Built** (migration 41) | One row per request a usage limit refused: the window, its reset time and the overage state. No API reads it yet | Session records (2026-12-26) |
-| `usage_limit_snapshots` | Projection | **Built** (migration 41) | One row per limit in a recorded `/usage` answer: group, kind, percent, reset time. No API reads it yet | Session records (2026-12-26) |
-| `compactions` | Projection | **Built** (migration 41) | One row per compaction boundary: trigger, tokens before and after, duration. No API reads it yet | Session records (2026-12-26) |
-| `session_pull_requests` | Projection | **Built** (migration 42) | One row per pull request linked to a session: repository, number, first link instant - never the URL. No API reads it yet | Identity and outcomes (2026-12-29) |
-| `git_operations` | Projection | **Built** (migration 42) | One row per git operation a tool result reports: kind, action, branch, instant - never a commit message, a commit id or a command. No API reads it yet | Identity and outcomes (2026-12-29) |
-| `agent_spawns` | Projection | **Built** (migration 42) | How one subagent was started: background, model, effort and isolation asked for, fork, depth, worktree - never the prompt. No API reads it yet | Identity and outcomes (2026-12-29) |
-| `workflow_runs` | Projection | **Built** (migration 42) | One row per workflow run of a session. No API reads it yet | Identity and outcomes (2026-12-29) |
-| `workflow_run_agents` | Projection | **Built** (migration 42) | One row per agent of a run: place, phase, label and whether a result was recorded - never the result. No API reads it yet | Identity and outcomes (2026-12-29) |
+| `hook_runs` | Projection | **Built** (migration 41) | One row per hook run recorded in a transcript: event, script base name, outcome, exit code, duration — never the command line, the output or the message. What `GET /api/hooks/health` and `GET /api/hooks/delivery` read | Session records (2026-12-26) |
+| `limit_refusals` | Projection | **Built** (migration 41) | One row per request a usage limit refused: the window, its reset time and the overage state. What `GET /api/limits/hits`, `GET /api/limits/windows` and `GET /api/sessions/:id/timeline` read | Session records (2026-12-26) |
+| `usage_limit_snapshots` | Projection | **Built** (migration 41) | One row per limit in a recorded `/usage` answer: group, kind, percent, reset time. What `GET /api/limits/windows` reads | Session records (2026-12-26) |
+| `compactions` | Projection | **Built** (migration 41) | One row per compaction boundary: trigger, tokens before and after, duration. What `GET /api/compactions` and `GET /api/sessions/:id/timeline` read | Session records (2026-12-26) |
+| `session_pull_requests` | Projection | **Built** (migration 42) | One row per pull request linked to a session: repository, number, first link instant - never the URL. What `GET /api/sessions/:id/git` reads | Identity and outcomes (2026-12-29) |
+| `git_operations` | Projection | **Built** (migration 42) | One row per git operation a tool result reports: kind, action, branch, instant - never a commit message, a commit id or a command. What `GET /api/sessions/:id/git` reads | Identity and outcomes (2026-12-29) |
+| `agent_spawns` | Projection | **Built** (migration 42) | How one subagent was started: background, model, effort and isolation asked for, fork, depth, worktree - never the prompt. `GET /api/sessions/:id/tree` reads it, as `spawn` | Identity and outcomes (2026-12-29) |
+| `workflow_runs` | Projection | **Built** (migration 42) | One row per workflow run of a session. What `GET /api/sessions/:id/workflows` reads | Identity and outcomes (2026-12-29) |
+| `workflow_run_agents` | Projection | **Built** (migration 42) | One row per agent of a run: place, phase, label and whether a result was recorded - never the result. What `GET /api/sessions/:id/workflows` reads | Identity and outcomes (2026-12-29) |
+| `usage_attribution` | Projection | **Built** (migration 43) | One row per message with a label: skill, plugin, MCP server and tool, agent type, request source, effort - never a token count and never a prompt. No API reads it yet | [ADR-0014](../contributing/decisions/adr-usage-attribution-side-table.md) (2026-12-30) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -138,6 +139,7 @@ leaves the schema byte-identical.
 | 40 | `status-evidence` | `status_source` (CHECK: `hook`, `sidecar`, `parent_transcript`, `own_transcript`, `watchdog`) and `status_at` on `agents` and on `sessions`, all nullable: which evidence a status came from and the instant that evidence is about. `ended_as` on `agents` only (CHECK: `completed`, `failed`, `killed`): what ended the run |
 | 41 | `session-records` | Four tables of facts the transcripts already held: `hook_runs`, `limit_refusals`, `usage_limit_snapshots` and `compactions`. `credential_kind` on `sessions` (CHECK: `subscription_login`, `api_key`, `not_recorded`; the default is `not_recorded`) and a nullable `result_at` on `tool_calls` |
 | 42 | `identity-outcomes` | Five tables: `session_pull_requests`, `git_operations`, `agent_spawns`, `workflow_runs` and `workflow_run_agents`. `custom_title` and `agent_name` on `sessions`, under the same rule and bound as `sessions.title` |
+| 43 | `usage-attribution` | `usage_attribution`, two partial indexes on it, and one `AFTER DELETE` trigger on `token_usage` that removes a message's labels with its last ledger row. No ledger row is read or written |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -449,8 +451,9 @@ It is a closed set of three words, never the credential or a part of it. A dolla
 means something different for a subscription than for an API key, and this column is what
 can tell them apart. `not_recorded` covers a session whose transcript names no kind, a row
 created by a hook, and a row not re-read since the migration. A whole read overwrites the
-value; a partial pass keeps the stored one. No API carries it yet. The spelling of the API
-key case is unverified: no session
+value; a partial pass keeps the stored one. `GET /api/cost/summary`
+and the sessions, workflows, DAG, top-agents and changes answers read it. The spelling of
+the API key case is unverified: no session
 on the author's corpus names an API key. There, 66 of 552 sessions say `subscription_login`
 and the rest `not_recorded` (2026-12-26, `PROVISIONAL`).
 
@@ -849,6 +852,75 @@ read and not an inference.
   not: the one-time re-read would otherwise report every session as changed on
   `/api/changes`.
 
+## `usage_attribution` — what the tokens were spent under
+
+Added 2026-12-30 by migration 43. The ledger says how many tokens a message cost, on which
+model and for which agent. This table says under which skill, for which MCP server and tool,
+from which kind of request and at which effort level. Why it is a table and not columns of the
+ledger is [ADR-0014](../contributing/decisions/adr-usage-attribution-side-table.md).
+
+```sql
+CREATE TABLE usage_attribution (
+  message_id     TEXT PRIMARY KEY,
+  skill          TEXT CHECK (length(skill) BETWEEN 1 AND 120),
+  plugin         TEXT CHECK (length(plugin) BETWEEN 1 AND 120),
+  mcp_server     TEXT CHECK (length(mcp_server) BETWEEN 1 AND 120),
+  mcp_tool       TEXT CHECK (length(mcp_tool) BETWEEN 1 AND 120),
+  agent_type     TEXT CHECK (length(agent_type) BETWEEN 1 AND 120),
+  request_source TEXT CHECK (request_source IN ('sdk', 'agent:builtin', 'agent:custom')),
+  effort         TEXT CHECK (effort IN ('low', 'medium', 'high', 'xhigh', 'max'))
+) WITHOUT ROWID;
+```
+
+- **One row per message, not per bucket.** The key is the ledger's `message_id`. Session,
+  agent, instant, model and tokens are the ledger's and are not repeated here.
+- **`NULL` is "not recorded, or not a value that may be stored"**, never "none". A message
+  without any label has no row. A reader must `LEFT JOIN` from `token_usage` and report the
+  rest as "not recorded"; an inner join would lose those tokens.
+- **Names are stored exact or not at all.** A skill, plugin, server, tool or agent type that
+  the label storage rule (`apps/server/src/ingest/label.ts`) would mask or cut is `NULL`: a
+  changed name would name something else. An unknown request source or effort is `NULL` too.
+- **`agent_type` is empty for a user-defined agent.** The record says `agent:custom` and no
+  type; `agents.subagent_type` has it.
+- **Compaction calls have no label.** The request that writes a compaction summary is in the
+  ledger, but the file it is read from names none of these.
+- **`effort` is the level the message ran at.** What a spawn asked for is
+  `agent_spawns.asked_effort`.
+- **The ledger decides who owns a message.** A label is written only for a message the ledger
+  holds under the session being ingested. A copy of that message in another session brings no
+  label.
+- **Labels are merged.** A re-read replaces a label with a newer value and never with `NULL`,
+  and an identical replay updates no row.
+- **Rows go with the ledger's.** A trigger deletes the row with the last ledger row of its
+  message. There is no retention rule of its own.
+- **The kind of credential is the session's.** A label row does not say whether its dollars were
+  billed or are an estimate. A reader gets that from `sessions.credential_kind` of the ledger
+  row's session.
+- **Not in any change counter.** A pass that changes only labels leaves `ingest_seq` and the
+  ingest clocks where they were, so a reader must not key a cache on them for these facts.
+- **Two indexes**, on `skill` and on `(mcp_server, mcp_tool)`, both only over rows that have
+  the value, because few do. Effort, request source and agent type are on most messages. A read
+  by one of them visits most of the ledger anyway, so they have no index.
+
+### What the corpus holds
+
+PROVISIONAL, one corpus of 536 sessions with usage, 442,391 messages and 2.2 million ledger rows
+(2026-12-30). 437,853 messages have a label row.
+
+| Column           | Messages with a value | Different values |
+| ---------------- | --------------------- | ---------------- |
+| `effort`         | 437,807               | 4                |
+| `request_source` | 287,427               | 3                |
+| `agent_type`     | 228,252               | 10               |
+| `skill`          | 60,666                | 16               |
+| `mcp_server`     | 2,227                 | 11               |
+| `mcp_tool`       | 2,227                 | 52               |
+| `plugin`         | 55                    | 1                |
+
+The table and its indexes take 35 MB beside a ledger table of 368 MB. A sum of all tokens by one
+label, model, bucket and day took 9 to 27 ms for the last 24 hours, 0.2 to 0.6 s for 7 days, 0.6
+to 1.7 s for 30 days and 2.3 to 5.6 s for all time (best of three, on a loaded machine).
+
 ## `token_usage_branch_rollup` — cost by git branch
 
 Added 2026-12-19 by migration 33 (`usage-git-branch`). It is the sibling of
@@ -1183,7 +1255,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `13`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `14`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still

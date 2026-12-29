@@ -283,7 +283,7 @@ attribution table, and the scan mechanics live on
 The ten canonical decisions (CD-1…CD-10) plus the two load-bearing ones (LB1 ingest
 primacy, LB2 personal-first/commercial-clean) are the constitution this whole plan
 decomposes from. All twelve are now recorded as ADRs, alongside a thirteenth covering
-the docs-site generator, using the standard template at
+the docs-site generator and a fourteenth on where usage labels are stored, using the standard template at
 [`decisions/_adr-template.md`](decisions/_adr-template.md); the indexed set lives at
 [Decisions](decisions/README.md). Those ADRs are **append-only**: where the build
 diverged from the decision, the divergence is added as a dated as-built section and the

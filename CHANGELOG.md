@@ -329,13 +329,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   operations (kind, action, branch, instant), how each subagent was started (background,
   model, effort, isolation, fork, depth, worktree), and each workflow run with its agents,
   their phase and label. Prompts, commit messages, commands, URLs and results are not
-  stored. No page and no API field shows these yet.
+  stored. The entries above show them.
+- **What the tokens were spent under is stored (migration 43).** For each message, ingest now
+  keeps the skill, plugin, MCP server, MCP tool and agent type it is recorded under, who
+  issued the request, and the effort level. The labels are in a table of their own: no token
+  count, cost or total changes. Prompts and tool inputs and outputs are not stored. No page
+  and no API field shows these yet.
 
 ### Changed
 
-- **Replay checkpoint revision 13.** The first start after the upgrade re-reads the corpus
+- **Replay checkpoint revision 14.** The first start after the upgrade re-reads the corpus
   once, so that finished sessions get their recorded endings, hook runs, limits,
-  compactions and the facts of migration 42. Agents that failed in the past become `error`
+  compactions, the facts of migration 42 and the labels of migration 43. Agents that failed in the past become `error`
   in that pass. An armed alert rule on `error` fires for each such agent last
   seen since the rule was armed.
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice

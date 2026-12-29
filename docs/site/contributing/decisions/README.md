@@ -1,10 +1,11 @@
 # Decisions (ADRs)
 
 This page indexes the Architecture Decision Records (ADRs) for agenthropic — one file per
-decision, following [`_adr-template.md`](_adr-template.md). There are **thirteen** ADRs: the
+decision, following [`_adr-template.md`](_adr-template.md). There are **fourteen** ADRs: the
 two **load-bearing** decisions (LB1, LB2) that everything else hangs off; the **ten canonical
 decisions** (CD-1…CD-10) the build actually turns on, each consolidating the per-lens decisions
-that agree on it; and one **deferred** decision for the docs-site generator itself. All twelve
+that agree on it; one **deferred** decision for the docs-site generator itself; and one
+**proposed** decision on where usage labels are stored. All twelve
 concept-analysis decisions are recorded as `accepted` — they are the frozen output of the
 six-lens re-analysis in [`concept-analysis-v2.md`](../../../analysis/concept-analysis-v2.md) —
 but **`accepted` describes the decision, not the implementation**. Two of the twelve (LB1 and
@@ -79,6 +80,7 @@ overridden says so, and a decision only half met says which half.
 | ADR-0011 | CD-9 | Per-artifact licensing | accepted | **automatable half live and green** (412 packages OK); ~~**open blocker:** the project's own `LICENSE` is untracked, so GitHub reports `license: null`~~ *(closed — `LICENSE` tracked, GitHub reports `MIT`, re-verified 2026-08-15)*. **2026-08-15:** the gate **verifies**, and at that date blocked no merge. **2026-08-25:** a red `gate:licenses` run now withholds the merge button from a contributor, though not from the repository owner (`enforce_admins: false`, deliberate — [standing correction](#a-standing-correction-merge-blocking)); the clean-room half is still discipline, not tooling | [adr-cd-9-per-artifact-licensing.md](adr-cd-9-per-artifact-licensing.md) |
 | ADR-0012 | CD-10 | Scope, secrets & retention: MVP discipline for a solo owner | accepted | **partially built** — scope held, redaction shipped at the ingest boundary; ~~**retention TTL not implemented**~~ *(2026-08-15 — the retention **mechanism** now exists and is tested; the **policy** is unset and the row-level runner is called only by tests, so "unbounded local storage growth" is still **not mitigated**)*; ~~blocked on OPEN-1/2/3 (Ivan's to decide)~~ **2026-09-10:** the owner signed the v1.0 policy on 2026-09-08 (D3 — `events` 90 days, `token_usage` never, backup files 30 days behind a floor of 7) and it is wired after each successful daily backup, so `WP-D10` is **done** and `events` growth is mitigated; `token_usage` still grows without bound by that decision | [adr-cd-10-scope-secrets-retention.md](adr-cd-10-scope-secrets-retention.md) |
 | ADR-0013 | — | Docs-site generator choice | **deferred** | **still deferred, deliberately** — `DOC-P1` has not run; the Pages pipeline shipped on the stock Jekyll builder with zero deps so it does not decide the generator; Pages was unenabled until 2026-08-25 — `gh api repos/IvanBBaev/agenthropic/pages` answered `404 Not Found`, re-verified 2026-08-15, so the workflow had never published a site. **2026-08-25:** Pages is enabled (`build_type: workflow`; `gh api repos/IvanBBaev/agenthropic --jq .has_pages` → `true`), the re-run of the previously failing workflow succeeded, and the site is live at <https://ivanbbaev.github.io/agenthropic/> — the **generator** choice is untouched by that and stays deferred | [adr-docs-site-generator.md](adr-docs-site-generator.md) |
+| ADR-0014 | — | Usage labels live in a table beside the ledger | **proposed** | **built** by migration 43 (2026-12-30), not ratified by the owner yet | [adr-usage-attribution-side-table.md](adr-usage-attribution-side-table.md) |
 
 ### A standing correction: "merge-blocking"
 
@@ -139,7 +141,7 @@ QA, `BA-D*` Business, `G-D*` Gap, `LB*`/`H-*` Holistic):
 
 For navigating by concern rather than by ID:
 
-- **Data foundation & reconciliation:** LB1, CD-1, CD-2, CD-3, CD-4 — see also
+- **Data foundation & reconciliation:** LB1, CD-1, CD-2, CD-3, CD-4, ADR-0014 — see also
   [ingest & reconciliation](../../architecture/ingest-reconciliation.md),
   [the data model](../../architecture/data-model.md), [the DAG moat](../../architecture/dag-moat.md).
 - **Transport & structure:** CD-5, CD-6 — see also
