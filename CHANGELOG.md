@@ -119,6 +119,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent type, in the scope of the page. The new `GET /api/cost/delegation-leakage` takes `from`,
   `to` and `project`. The figure is an estimate, because the parent's model is inferred, by the
   rule the delegation savings already use.
+- **Usage by skill.** The Cost page shows the usage of its scope by the skill it was spent under:
+  tokens, share, cost, messages, sessions, agents and the day of last use. Messages with no skill
+  name have a row of their own, so the rows add up to all usage in the scope. The number of runs and
+  their duration are not recorded, and the panel says so. The new `GET /api/cost/by-dimension` takes
+  `dimension` (`skill`), `from`, `to` and `project`; without days it reads the last 7.
 - **Top agents by period and project.** The Cost page's agent burners follow the scope.
   They come from a new endpoint, `/api/cost/top-agents` (`from`, `to`, `project`, and
   `topN` from 1 to 100, default 10), which ranks every stored agent. Before, the page

@@ -27,8 +27,8 @@
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, and since
->   2026-12-30 `/api/sessions/:id/workflows` and `/api/sessions/:id/git`) and one `POST`
->   (`/api/hooks/event`, the hook liveness receiver).
+>   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git` and
+>   `/api/cost/by-dimension`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -1172,6 +1172,34 @@ and the same `400` sentences, and echoes it in `scope`.
 - Inside a day window, usage without a timestamp is left out and reported in
   `scope.undatedExcluded`. Without a window it is counted, as unpriced.
 
+**`GET /api/cost/by-dimension?dimension&from&to&project`** → `{ dimension, total, notRecorded,
+values, valueCount, scope }` *(added 2026-12-30)* — the usage of a scope split by one label that
+Claude Code writes on the messages. `dimension` is required and `skill` is its only value; anything
+else is a `400`. `from`, `to` and `project` are the cost summary's, with the same validation and
+the same `400` sentences.
+
+- **The default is the last 7 UTC days**, today included. It applies when both `from` and `to` are
+  missing, because the work grows with the period. `scope` echoes the days that were read. With only
+  `to`, the read starts at the oldest usage; for everything, send a `from` that is early enough.
+- **Figures.** `total`, `notRecorded` and each entry of `values` have the same fields: `tokens`,
+  `costUsd`, `unpricedTokens`, `credentialTokens` (the tokens by how their session was paid for, as in
+  the cost summary), `messages`, `sessions`, `agents` and `lastAt`, the instant of the newest
+  message. `costUsd` prices each message at the rate of its own date.
+- **Nothing is dropped.** `total` is all usage in the scope. A message with no stored label is in
+  `notRecorded`: no skill was in use, or the name was not written, or it was refused by the
+  storage rule. The answer cannot tell these apart, so it never says "no skill".
+- **What adds up.** `tokens`, `costUsd`, `unpricedTokens`, `credentialTokens` and `messages` of
+  `notRecorded` and of all skills add up to `total`. `sessions` and `agents` do not: one that used
+  two skills is counted under both, and once in `total`.
+- **`values`** lists the 50 skills with the most tokens, most first. `valueCount` says how many
+  there are.
+- **Runs are not recorded.** No field counts the runs of a skill or says how long one took. The
+  label marks messages and nothing stored marks where a run starts or ends. The time between the
+  first and the last message would include the hours nobody worked, so it is not offered as a
+  duration.
+- Usage without a timestamp belongs to no day, so it is always left out and reported in
+  `scope.undatedExcluded`.
+
 **`GET /api/changes?since&after&limit&offset`** → `{ since, until, interval, basis,
 ingestCursor, lateIngested, sessions, totals, coverage, total, limit, offset }` — the "what changed across sessions" answer
 (`WP-U11`, daily question 5). `since` is **required**, must be an ISO-8601 instant with
@@ -1532,7 +1560,7 @@ code actually does.
 | Loopback-only bind for the whole server | **Fixed** — `WP-U0`; security model rule 1 | Holds. `HOST = '127.0.0.1'` is an exported constant with no configuration path |
 | `GET /sessions/:id/tree` reads `orchestration_edges` | **Fixed path & mechanism** — `WP-U3` Done-when | Mechanism holds; path is `/api/sessions/:id/tree` |
 | Stream is resumable | **Fixed requirement**; exact resume protocol _(planned)_ | **Met since 2026-09-26, bounded:** `Last-Event-ID` replay from a 256-frame window. Until then browser auto-reconnect only, and frames sent while disconnected were lost; beyond the window, or across a restart, they still are |
-| Cost/delegation/global-DAG/token/events endpoint paths | _(planned shape — exact path undecided)_ — `WP-U4`/`WP-U3` name the resource, not the route | All decided: `/api/cost/summary`, `/api/sessions/:id/cost-analysis`, `/api/cost/delegation-savings`, `/api/cost/delegation-leakage`, `/api/dag/global`, `/api/sessions/:id/events`, and — outside the design-era list — `/api/changes` (WP-U11). **No token-usage endpoint exists** — token figures are folded into the other payloads |
+| Cost/delegation/global-DAG/token/events endpoint paths | _(planned shape — exact path undecided)_ — `WP-U4`/`WP-U3` name the resource, not the route | All decided: `/api/cost/summary`, `/api/sessions/:id/cost-analysis`, `/api/cost/delegation-savings`, `/api/cost/delegation-leakage`, `/api/cost/by-dimension`, `/api/dag/global`, `/api/sessions/:id/events`, and — outside the design-era list — `/api/changes` (WP-U11). **No token-usage endpoint exists** — token figures are folded into the other payloads |
 | Alerts CRUD paths | _(planned shape — exact path undecided)_ — `WP-A8` names the surface, not the route | **Cut.** `WP-A8`/`WP-A9` will not be built on the v1.0 path; v2.0 requires KC-5 |
 | Underlying stack (Fastify, TypeBox) | _(leaning — unconfirmed)_ per the project's `CLAUDE.md`; treated here as the working assumption because the sources name it, not because it is locked | Confirmed and shipped: Fastify with `@fastify/type-provider-typebox`, `additionalProperties: false` on every response schema |
 

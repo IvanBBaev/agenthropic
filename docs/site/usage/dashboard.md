@@ -1120,6 +1120,8 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   tokens carry no timestamp and are left out.
 - **The delegation leakage follows the scope too** *(added 2026-12-26)*; see
   [below](#delegation-leakage-subagents-on-the-model-of-their-parent).
+- **Usage by skill follows the scope too** *(added 2026-12-30)*, except that with no days chosen it
+  reads the last 7; see [below](#usage-by-skill).
 - **Burners:** the agent ranking follows the scope too *(since 2026-12-24)*: an agent's
   tokens, cost and models count only its usage inside the scope.
 - **What it does not narrow:** the local-time strip at the top. Its *Saved by delegation*
@@ -1335,6 +1337,28 @@ split them by model and by agent type.
   unpriced, never as $0. Inside a day window, usage without a timestamp is left out and the line
   above the tiles says how much.
 - The agent-type table lists the 20 types with the most tokens and says how many it leaves out.
+
+The panel reads for itself: a failed read leaves the rest of the page in place and has its own
+Retry button.
+
+### Usage by skill
+
+Under the delegation leakage, a panel splits the usage of the scope by the skill it was spent
+under. Claude Code writes the name of the skill on each message. For every skill the table shows
+its tokens, their share of all tokens in the scope, their cost and what kind of dollars it is, the
+tokens without a price, the messages, the sessions, the agents and the day it was last used.
+
+- **With no days chosen it reads the last 7 UTC days**, and says so. The rest of the page then
+  covers all time, so the two totals differ. Choose days in the scope form to read a longer period.
+- **The rows add up to all usage in the scope.** Messages with no skill name are in the row "not
+  recorded". Either no skill was in use, or the name was not written or not kept; the records do not
+  say which. Sessions and agents do not add up, because one that used two skills is in both rows.
+- **The number of runs and their duration are not recorded**, and the panel says so. Nothing stored
+  marks where one run of a skill ends and the next begins, and the time between the first and the
+  last message includes the hours nobody worked. The messages, sessions, agents and the last day are
+  what the records support.
+- The table lists the 50 skills with the most tokens and says how many it leaves out and how many
+  tokens they have.
 
 The panel reads for itself: a failed read leaves the rest of the page in place and has its own
 Retry button.

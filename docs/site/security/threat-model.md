@@ -673,8 +673,9 @@ first 20 a digit.
 kind in a title or a branch is stored as it stands. The session routes
 (`/api/sessions`, and `tree`, `git` and `workflows` of one session) serve the values of
 migration 42, and other answers that name a session, such as `/api/cost/summary`,
-`/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. No API
-serves the labels of migration 43 yet. The known gaps, for stored labels and hook payloads alike:
+`/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. Of the
+labels of migration 43, `/api/cost/by-dimension` serves the skill names and no API serves the others.
+The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
   and an `AKIA` or `ASIA` id directly followed by an upper-case letter or a digit, are stored
