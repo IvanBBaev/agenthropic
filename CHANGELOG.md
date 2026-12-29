@@ -167,6 +167,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ask often: the sessions and agents working or waiting, the tokens and cost of the current UTC
   day, the last limit reached and, for a `session` you name, the context of its main agent. It
   does not walk the usage ledger. No migration.
+- **Hook runs.** The System page has a panel on how the hooks of Claude Code ran in the last 6
+  hours to 7 days: runs, errors, cancelled and timed-out runs by hook, event and exit code, with
+  the most frequent failure named first, and the time spent in hooks per session and per tool
+  call. It can be narrowed to one project or one session. A hook is shown by the base name of
+  its script, never by its command line. It is served by the new `GET /api/hooks/health`. No
+  migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.

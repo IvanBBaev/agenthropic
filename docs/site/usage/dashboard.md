@@ -1229,8 +1229,8 @@ some are left out. A failed read of this report leaves the rest of the page in p
 ## (e) System status: can the figures be trusted right now?
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
-itself works. Everything on it comes from [`GET /api/health`](api.md), read when the page
-opens, again every 30 seconds, and once more when a corpus replay ends.
+itself works. Everything on it except the [hook runs](#hook-runs) comes from
+[`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
 
@@ -1264,6 +1264,25 @@ Three rules hold in both places. A field the server did not send reads **not rep
 never zero. The hook figures count from the last server start, so `none arrived since start`
 is normal until a Claude Code session runs. When a refresh fails, the last report stays on
 screen with its age, and nothing in the strip is shown as good until a new one arrives.
+
+### Hook runs
+
+*Added 2026-12-29.* The last panel of the System page shows how the hooks of Claude Code
+itself ran, whoever wrote them. It is not the **hooks** line above, which counts the deliveries
+this server received. It comes from [`GET /api/hooks/health`](api.md), over the last 6 hours to
+7 days, and is read when the page opens, when you change the scope and when you press
+**Refresh**.
+
+- **The most frequent failure** is named first: the hook, the event, the exit code and how many
+  of the failed runs it explains. Exit code 127 means that the command was not found.
+- **The table** has one row per hook, event and exit code, most errors first. A hook is the
+  base name of its script. Its command line and output are never stored.
+- **Asynchronous runs** have rows of their own. Claude Code records neither their name nor
+  their duration.
+- **Time in hooks**, per session and per tool call, adds only the runs that recorded a
+  duration. Hooks of parallel agents overlap, so the sum can be more than the time you waited.
+- **`session` and `project`** beside a session narrow the whole panel to it. **Show all hook
+  runs** widens it again.
 
 ## (f) Limits: how much was used per minute?
 

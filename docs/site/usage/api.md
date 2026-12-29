@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-four routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-three `GET`
+> - **Twenty-five routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty-four `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -25,10 +25,10 @@
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
->   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows` and `/api/now`) and one
->   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
->   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
->   path is `/api/sessions/:id/tree`.
+>   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now` and
+>   `/api/hooks/health`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
+>   Note the `/api` prefix — the design-era table below writes the tree route as
+>   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
 >   (`request.routeOptions.url`), not the raw URL, because the router percent-decodes and
 >   a raw-prefix check would let `/%61pi/health` through. Loopback bind, timing-safe
@@ -752,6 +752,39 @@ per session and per agent. A subagent has its own context, so its compactions ar
   not one of Claude Code's. In a period only its own compactions count, so a run that began
   before `from` can be missed. A request without a timestamp counts in every gap, which can
   hide a mark but never make one.
+- `coverage` is as on `/api/throughput`.
+
+**`GET /api/hooks/health`** → `{ sessionId, project, from, until, runs, succeeded, errors,
+cancelled, timedOut, time, asyncRuns, unnamedRuns, groupCount, sessionCount, toolCallCount,
+toolCallTime, groups, sessions, toolCalls, coverage }`.
+
+*(Added 2026-12-29.)* How the hooks of Claude Code ran, as the transcripts recorded it: which
+failed, with what exit code, and how much time they took. A hook is named by the base name of
+its script. No command line, output or message is stored, so none can be served.
+
+- **Parameters.** `hours` is a whole number from 1 to 168, default 24, and `until` is the end
+  of the period, default now. `project` narrows the period to one project, by its exact name.
+  `session` reads one whole session instead and cannot be combined with the other three;
+  `sessionId` is then set and `from` and `until` are `null`. `limit` is a whole number from 1
+  to 200, default 50, and caps `groups`, `sessions` and `toolCalls` separately. A bad value is
+  a `400`, an unknown session a `404`, and a session that could not be ingested a `409`. The
+  counts always cover the whole scope, so a list that `limit` cut is recognizable.
+- **The outcomes.** A run is one of `succeeded`, `errors` and `cancelled`. `timedOut` runs are
+  among the `cancelled`. The three can add up to less than `runs`, because an asynchronous run
+  may record no exit code.
+- **`time`** is `{ ms, runs }`, and its `runs` counts those that recorded a duration. The rest
+  are left out, not counted as zero. Hooks of parallel agents overlap, so the sum can be more
+  than the time anyone waited.
+- **A group** is one hook, event and exit code: `{ label, event, isAsync, exitCode, runs,
+  succeeded, errors, cancelled, timedOut, time, sessions, lastAt }`, most errors first. `label`
+  is `null` when the transcript did not name the hook. `asyncRuns` counts the asynchronous runs,
+  which carry neither a name nor a duration and form groups of their own; `unnamedRuns` counts
+  the other runs without a name.
+- **A session** is `{ sessionId, project, runs, succeeded, errors, cancelled, timedOut, time,
+  lastAt }`, most hook time first.
+- **A tool call** is `{ toolUseId, sessionId, agentId, toolName, runs, errors, time, lastAt }`,
+  most hook time first. Only calls with a recorded hook duration are listed. `toolCallCount`
+  and `toolCallTime` cover all of those.
 - `coverage` is as on `/api/throughput`.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
