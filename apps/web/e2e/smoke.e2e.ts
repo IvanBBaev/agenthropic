@@ -16,6 +16,9 @@
  * - the filters, sorts and panels of 2026-12-26 answer on the same corpus. The
  *   fixtures hold no hook event, no recorded cost and no open question, so
  *   those panels are held to their empty states;
+ * - the Limits page, the agent drawer (from the session tree and from the DAG),
+ *   the token split of the Cost tables and the transcript retention on the
+ *   System page answer too;
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
@@ -39,6 +42,8 @@ function knownSessionId(): string {
 const KNOWN_SESSION = knownSessionId();
 const KNOWN_SHORT = `${KNOWN_SESSION.slice(0, 8)}…`;
 const KNOWN_COST = '$0.0017';
+/** Its depth-1 agent, between the main agent and the grandchild. */
+const KNOWN_CHILD = 'd1d1a001';
 
 /** The git branch the fresh session's transcript lines name. */
 const FRESH_BRANCH = 'e2e/cost-by-branch';
@@ -437,6 +442,28 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   ).toContainText('0');
   await expect(strip).toHaveCount(1);
 
+  // 1b. How long Claude Code keeps its transcripts. The server reads that from
+  //     the Claude Code settings of whoever runs this suite, so the number is
+  //     no fixture fact: the page is held to what the server served.
+  const health = await page.request.get('/api/health', {
+    headers: { Authorization: `Bearer ${requireEnv('E2E_TOKEN')}` },
+  });
+  const { transcriptRetention } = (await health.json()) as {
+    transcriptRetention: { source: string; days?: number; recommendedMinDays: number };
+  };
+  expect(transcriptRetention.recommendedMinDays).toBe(365);
+  const { source, days } = transcriptRetention;
+  const retention = page.getByTestId('fact-retention');
+  if (days !== undefined) {
+    await expect(retention).toContainText(
+      new RegExp(`kept ${days < 365 ? 'only ' : ''}${String(days)} days?\\b`),
+    );
+  } else {
+    await expect(retention).toContainText(
+      source === 'default' ? "not found, Claude Code's default applies" : 'setting unreadable',
+    );
+  }
+
   // 2. Live: the filter narrows the board on the server, and clears. No
   //    fixture leaves a question open, so the "waiting for your answer" band is
   //    not drawn - bands with no session are left out.
@@ -488,6 +515,31 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
     'No hook events stored for this session.',
   );
 
+  // 4b. A click on an agent in the tree opens its details beside the picture.
+  //     The depth-1 agent of depth-2-sync wrote 20 + 40 + 200 + 500 = 760
+  //     tokens, was spawned by the main agent and spawned the grandchild. The
+  //     hash holds which agent is open, and Escape closes it.
+  const drawer = page.getByTestId('agent-drawer');
+  await page.getByTestId(`tree-node-${KNOWN_CHILD}`).click();
+  await expect(page).toHaveURL(new RegExp(`#/sessions/${KNOWN_SESSION}\\?agent=${KNOWN_CHILD}$`));
+  await expect(drawer.getByRole('heading', { level: 2 })).toHaveText(
+    `Agent depth1-agent ${KNOWN_CHILD} - depth-1 dispatch`,
+  );
+  await expect(drawer.getByTestId('agent-drawer-status')).toContainText('unknown');
+  await expect(drawer).toContainText('760 tokens · $0.0008');
+  await expect(drawer.getByRole('list', { name: 'models of this agent' })).toHaveText(
+    'synthetic-model-a',
+  );
+  await expect(drawer.getByRole('list', { name: 'parent of this agent' })).toContainText(
+    KNOWN_SHORT,
+  );
+  await expect(drawer.getByRole('list', { name: 'children of this agent' })).toContainText(
+    'grandchild-agent',
+  );
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#/sessions/${KNOWN_SESSION}$`));
+
   // 5. DAG: an agent's label in the picture is a link to its session. The
   //    default range is the last active days, counted back from the newest
   //    activity. The first test wrote a session dated now, so the known
@@ -507,6 +559,16 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await dagFilter.getByLabel('range of last activity').selectOption({ label: 'All time' });
   await dagFilter.getByRole('button', { name: 'Filter', exact: true }).click();
   await expect(dagScope).toContainText('all recorded time');
+
+  // 5b. The "i" mark beside an agent opens the same details here. A click on
+  //     the agent itself folds, so the picture must keep every agent it drew.
+  const drawn = await dag.locator('g').count();
+  await page.getByTestId(`dag-details-${KNOWN_CHILD}`).click();
+  await expect(drawer.getByRole('heading', { level: 2 })).toContainText('depth1-agent');
+  await expect(drawer).toContainText('760 tokens · $0.0008');
+  await expect(dag.locator('g')).toHaveCount(drawn);
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(drawer).toHaveCount(0);
   await knownLabel.first().click();
   await expect(
     page.getByRole('img', { name: `agent tree for session ${KNOWN_SESSION}` }),
@@ -529,6 +591,24 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(tokens).not.toHaveAttribute('aria-sort', /./);
   await expect(first).toContainText('177.3k');
 
+  // 6a. The token split. depth-2-sync is the only fixture dated 2026-04-02, so
+  //     that day's row is its three requests: 60 input, 115 output, 200 cache
+  //     write and 1,300 cache read tokens, and 1,300 of the 1,560 prompt tokens
+  //     came from the cache.
+  for (const name of ['cost per model', 'cost per day', 'cost per project']) {
+    const headings = page.getByRole('table', { name }).getByRole('columnheader');
+    for (const heading of ['Input', 'Output', 'Cache write', 'Cache read', 'Cache hit']) {
+      await expect(headings.filter({ hasText: heading })).toHaveCount(1);
+    }
+  }
+  const knownDay = page
+    .getByRole('table', { name: 'cost per day' })
+    .getByRole('row')
+    .filter({ hasText: '2026-04-02' });
+  for (const figure of ['1,675', '60', '115', '200', '1,300', '83.3%']) {
+    await expect(knownDay.getByRole('cell', { name: figure, exact: true })).toHaveCount(1);
+  }
+
   // 6b. No fixture carries Claude Code's own cost record, so there is no drift
   //     to print. The session-records fixture adds one same-model subagent
   //     and 950 tokens to the original four agents and 1,414 tokens.
@@ -543,6 +623,32 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(leakage.getByRole('table', { name: 'delegation leakage by model' })).toContainText(
     'synthetic-model-a',
   );
+
+  // 7. Limits: the last 24 hours hold one request, the one the first test
+  //    wrote: 20,000 input and 30,000 output tokens by one agent. Its context
+  //    is the input alone, for it read and wrote no cache. The window beside
+  //    it depends on the settings of whoever runs this suite and is not
+  //    asserted.
+  await openRoute(page, 'limits');
+  await expect(page.getByTestId('limits-scope')).toContainText(
+    'It does not know the limits of your plan',
+  );
+  const used = page.getByTestId('limits-throughput');
+  await expect(used.getByTestId('limits-peak-freshInput')).toContainText('20.0k');
+  await expect(used.getByTestId('limits-peak-output')).toContainText('30.0k');
+  await expect(used.getByTestId('limits-peak-cacheRead')).toContainText('none');
+  await expect(used).toContainText('The whole window has 1 request.');
+  await expect(used).toContainText('The highest is 1 agent,');
+  const context = page.getByTestId('limits-context');
+  await expect(context.getByTestId('limits-context-summary')).toContainText(
+    '1 request by 1 agent. The largest carried 20.0k,',
+  );
+  const contextRow = context
+    .getByRole('table', { name: 'context per agent' })
+    .getByRole('row')
+    .filter({ hasText: 'synthetic-model-a' });
+  await expect(contextRow).toHaveCount(1);
+  await expect(contextRow).toContainText('20.0k');
 
   expect(consoleProblems).toEqual([]);
 });
