@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-27). Nineteen `GET`
+> - **Twenty-one routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -24,7 +24,8 @@
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
->   `/api/throughput`, and since 2026-12-27 `/api/context`) and one
+>   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
+>   `/api/limits/hits`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -650,6 +651,29 @@ limits of your plan.
   the index on the session, so neither walks the whole ledger. The work follows the scope,
   not `limit`: a busy seven-day period is the most expensive read, one session a cheap one.
   Nothing is cached.
+
+**`GET /api/limits/hits`** → `{ hitCount, refusalCount, withoutReset, hits, coverage }`.
+
+*(Added 2026-12-29.)* The usage limits that were reached, over everything recorded. **A hit is
+one limit, not one refused request**: a limit belongs to the account, so all requests refused
+for the same window and reset time, in any session, are one hit.
+
+- **Parameters.** `limit` is a whole number from 1 to 200, default 50, and caps `hits`. A
+  value out of range is a `400`. `hitCount` and `refusalCount` always cover everything, so a
+  list that `limit` cut is recognizable.
+- **A hit** is `{ window, resetsAt, firstAt, lastAt, refusals, sessions, agents, first,
+  overage }`, the most recently reached first. `window` is the name Claude Code recorded, such
+  as `five_hour` or `seven_day`, or `null`. `firstAt` and `lastAt` are the first and last
+  request it refused; `refusals`, `sessions` and `agents` are counts.
+- **`first`** is the agent refused first: `{ sessionId, agentId, type, subagentType,
+  description }`. The last three are `null` when that agent is not stored.
+- **`overage`** is the state of extra usage at the last refusal: `{ status, disabledReason,
+  using }`, as recorded. `null` means not recorded, not "no".
+- **`withoutReset`** is `{ refusals, lastAt }`: refused requests that recorded no reset time.
+  They cannot be assigned to a hit, so they are counted here and in `refusalCount` only.
+- **What it cannot tell.** A limit is seen only when it refuses a request, so one that ran out
+  while nothing was asked is not here. Nor does it say how close you are to the next one.
+- `coverage` is as on `/api/throughput`.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

@@ -1309,6 +1309,23 @@ its own **Refresh context** button.
   can change the window without this page seeing it.
 - **At most 50 agents and 50 requests are listed**; the panel says so when there are more.
 
+### Limits reached
+
+*Added 2026-12-29.* The third panel lists every usage limit that refused a request, from
+[`GET /api/limits/hits`](api.md). It covers everything recorded, so it has no **Period** list;
+**Refresh limits reached** reads it again.
+
+- **One row per limit, not per request.** A limit belongs to the account, so agents that were
+  refused by the same one, in any session, share a row. The row counts them.
+- **When and which window**: the first and the last refusal, the window (5 hours or 7 days),
+  and when it resets, with the time left or **passed**.
+- **First agent refused** names the agent that met the limit first and links to its session.
+- **Extra usage** is its state at the last refusal, as Claude Code recorded it. **not
+  recorded** does not mean that it was off.
+- **A limit is seen only when it refuses a request.** The panel does not show how much of a
+  limit is left.
+- **At most 50 limits are listed**; the panel says so when there are more.
+
 ## Partial sessions and excluded usage records
 
 *Added 2026-10 (owner decisions 1 and 2).* Two notes can appear beside a session total.
