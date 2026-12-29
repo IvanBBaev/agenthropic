@@ -19,6 +19,10 @@
  * - the Limits page, the agent drawer (from the session tree and from the DAG),
  *   the token split of the Cost tables and the transcript retention on the
  *   System page answer too;
+ * - so do the panels of 2026-12-29: the hook runs and the own delivery check on
+ *   System, the limits reached, the usage windows and the compactions on
+ *   Limits, the session timeline, and the money labels and the "Tokens first"
+ *   switch on Cost;
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
@@ -31,7 +35,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { getFixture } from '@agenthropic/test-fixtures';
+import { SESSION_RECORDS_SESSION_ID, getFixture } from '@agenthropic/test-fixtures';
 import { E2E_CLAUDE_SETTINGS, E2E_SLUG, corpusRoot, requireEnv } from './env';
 
 /** The known session: the `depth-2-sync` fixture's main transcript stem. */
@@ -46,6 +50,9 @@ const KNOWN_SHORT = `${KNOWN_SESSION.slice(0, 8)}…`;
 const KNOWN_COST = '$0.0017';
 /** Its depth-1 agent, between the main agent and the grandchild. */
 const KNOWN_CHILD = 'd1d1a001';
+
+/** The session with records beside its conversation: refusals, compactions, a login. */
+const RECORDS_SHORT = `${SESSION_RECORDS_SESSION_ID.slice(0, 8)}…`;
 
 /** The git branch the fresh session's transcript lines name. */
 const FRESH_BRANCH = 'e2e/cost-by-branch';
@@ -114,6 +121,67 @@ function writeFreshSession(sessionId: string): void {
       retryAttempt: 1,
       maxRetries: 10,
       source: 'request_retry',
+      uuid: randomUUID(),
+      timestamp: now,
+    },
+    // Two hook runs and one compaction (2026-12-29). The panels for them read
+    // at most the last 7 days, which no dated fixture is in. The second run is
+    // asynchronous, so it records no command: it can be one of this
+    // dashboard's own hooks. None of the three lines carries usage.
+    {
+      parentUuid: null,
+      isSidechain: false,
+      gitBranch: FRESH_BRANCH,
+      sessionId,
+      type: 'attachment',
+      attachment: {
+        type: 'hook_success',
+        hookName: 'UserPromptSubmit',
+        hookEvent: 'UserPromptSubmit',
+        toolUseID: `synthetic-prompt-${sessionId.slice(0, 8)}`,
+        command: 'node "/opt/synthetic-place/guard.mjs" --synthetic-flag',
+        stdout: 'Synthetic hook output.',
+        stderr: '',
+        exitCode: 0,
+        durationMs: 41,
+      },
+      uuid: randomUUID(),
+      timestamp: now,
+    },
+    {
+      parentUuid: null,
+      isSidechain: false,
+      gitBranch: FRESH_BRANCH,
+      sessionId,
+      type: 'attachment',
+      attachment: {
+        type: 'async_hook_response',
+        hookName: 'Stop',
+        hookEvent: 'Stop',
+        toolUseID: `synthetic-stop-${sessionId.slice(0, 8)}`,
+        processId: 'synthetic-process',
+        response: {},
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+      },
+      uuid: randomUUID(),
+      timestamp: now,
+    },
+    {
+      parentUuid: null,
+      isSidechain: false,
+      gitBranch: FRESH_BRANCH,
+      sessionId,
+      type: 'system',
+      subtype: 'compact_boundary',
+      content: 'Synthetic compaction text.',
+      compactMetadata: {
+        trigger: 'auto',
+        preTokens: 167_000,
+        postTokens: 21_000,
+        durationMs: 42_000,
+      },
       uuid: randomUUID(),
       timestamp: now,
     },
@@ -458,6 +526,37 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   });
   await expect(page.getByTestId('fact-retention')).toContainText('kept only 200 days');
 
+  // 1c. Hook runs. Only the fresh session is inside the panel's 7 days: one
+  //     synchronous run with a script and a time, one asynchronous run with
+  //     neither. The command line is never shown, only the script's name.
+  const hooks = page.getByRole('region', { name: 'Hook runs' });
+  await expect(hooks.getByTestId('system-hooks-summary')).toHaveText(
+    '2 runs in 1 session: 2 succeeded, 0 failed, none cancelled. Time in hooks: 41ms (1 of 2 runs).',
+  );
+  const hookRows = hooks
+    .getByRole('table', { name: 'hook runs by hook, event and exit code' })
+    .locator('tbody tr');
+  await expect(hookRows).toHaveCount(2);
+  await expect(hookRows.filter({ hasText: 'guard.mjs' })).toContainText('UserPromptSubmit');
+  await expect(hookRows.filter({ hasText: 'guard.mjs' })).toContainText('41ms');
+  await expect(hookRows.filter({ hasText: 'script not recorded' })).toContainText('Stop');
+  await expect(hooks).not.toContainText('synthetic-place');
+
+  // 1d. The own delivery check: the asynchronous Stop run can be one of this
+  //     dashboard's hooks, and nothing was ever posted to the receiver.
+  const delivery = page.getByTestId('system-delivery');
+  await expect(delivery.getByTestId('system-delivery-verdict')).toContainText(
+    "No event arrived. The transcripts record at most 1 run of this dashboard's own hooks here, and the receiver stored none.",
+  );
+  await expect(delivery.getByTestId('system-delivery-history')).toHaveText(
+    'The receiver has never stored an event of these hooks.',
+  );
+  const deliveryRows = delivery
+    .getByRole('table', { name: 'own hook delivery by session and event' })
+    .locator('tbody tr');
+  await expect(deliveryRows).toHaveCount(1);
+  await expect(deliveryRows.getByRole('cell', { name: 'Stop', exact: true })).toHaveCount(1);
+
   // 2. Live: the filter narrows the board on the server, and clears. No
   //    fixture leaves a question open, so the "waiting for your answer" band is
   //    not drawn - bands with no session are left out.
@@ -533,6 +632,25 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`#/sessions/${KNOWN_SESSION}$`));
+
+  // 4c. The timeline of the session with records: the main agent's two calls,
+  //     one answered and one never, and on both agents one compaction and one
+  //     refusal. The subagent called nothing and still has its row.
+  await openRoute(page, `sessions/${SESSION_RECORDS_SESSION_ID}`);
+  const timeline = page.getByTestId('session-timeline');
+  await expect(timeline.getByTestId('session-timeline-summary')).toContainText(
+    '2 tool calls by 2 agents.',
+  );
+  const mainLane = timeline.getByRole('img', { name: /: 2 calls \(1 with no result\)$/ });
+  await expect(mainLane.locator('.timeline-call')).toHaveCount(2);
+  await expect(mainLane.locator('.timeline-answered')).toHaveCount(1);
+  await expect(mainLane.locator('.timeline-open')).toHaveCount(1);
+  const childLane = timeline.getByRole('img', { name: /: 0 calls$/ });
+  for (const lane of [mainLane, childLane]) {
+    await expect(lane.locator('.timeline-compaction')).toHaveCount(1);
+    await expect(lane.locator('.timeline-limit')).toHaveCount(1);
+  }
+  await expect(timeline.getByTestId('timeline-marks')).toContainText('4 events');
 
   // 5. DAG: an agent's label in the picture is a link to its session. The
   //    default range is the last active days, counted back from the newest
@@ -618,6 +736,45 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
     'synthetic-model-a',
   );
 
+  // 6c. What the dollars are. One session of the corpus names a subscription
+  //     login, the others name nothing, so its row is API-equivalent, theirs
+  //     are not recorded, and the page's total is mixed and called no bill.
+  const totalTiles = page.getByRole('group', { name: 'totals', exact: true });
+  const costTile = totalTiles.locator('.kpi').filter({ hasText: 'Total cost' });
+  await expect(costTile).toContainText('mixed, not a bill');
+  await expect(page.getByTestId('money-basis-scope')).toContainText(
+    'Dollars on this page: mixed, not a bill - API-equivalent $0.0029 (2,850 tokens), payment not recorded ',
+  );
+  const topSessions = page.getByRole('table', { name: 'top sessions by cost' });
+  await expect(topSessions.getByRole('columnheader', { name: 'Basis' })).toHaveCount(1);
+  const recordsRow = topSessions
+    .getByRole('row')
+    .filter({ has: page.locator(`a[href="#/sessions/${SESSION_RECORDS_SESSION_ID}"]`) });
+  await expect(recordsRow.getByRole('cell', { name: 'API-equivalent', exact: true })).toHaveCount(
+    1,
+  );
+  await expect(
+    knownDay.getByRole('cell', { name: 'payment not recorded', exact: true }),
+  ).toHaveCount(1);
+
+  // 6d. "Tokens first" is off at the start. On, the token tile leads and the
+  //     month's tile shows its tokens with the dollars in the note; off again,
+  //     the dollars lead.
+  const month = page.getByTestId('kpi-month');
+  const tokensFirst = page
+    .getByRole('group', { name: 'dollars and tokens' })
+    .getByRole('checkbox', { name: 'Tokens first' });
+  await expect(tokensFirst).not.toBeChecked();
+  await expect(totalTiles.locator('.kpi').first()).toContainText('Total cost');
+  await expect(month.locator('.kpi-value')).toHaveText('$0.05');
+  await tokensFirst.check();
+  await expect(totalTiles.locator('.kpi').first()).toContainText('Total tokens');
+  await expect(month.locator('.kpi-value')).toHaveText('50.0k tokens');
+  await expect(month.locator('.kpi-note').first()).toContainText('$0.05');
+  await tokensFirst.uncheck();
+  await expect(totalTiles.locator('.kpi').first()).toContainText('Total cost');
+  await expect(month.locator('.kpi-value')).toHaveText('$0.05');
+
   // 7. Limits: the last 24 hours hold one request, the one the first test
   //    wrote: 20,000 input and 30,000 output tokens by one agent. Its context
   //    is the input alone, for it read and wrote no cache. The window beside
@@ -643,6 +800,54 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(contextRow).toHaveCount(1);
   await expect(contextRow).toContainText('20.0k 8%');
   await expect(contextRow).toContainText('250.0k (settings)');
+
+  // 7b. The limits reached: the two agents of the session with records were
+  //     refused in one 5-hour window, whose reset is long past.
+  const hits = page.getByTestId('limits-hits');
+  await expect(hits.getByTestId('limits-hits-summary')).toHaveText(
+    '1 limit reached, 2 requests refused.',
+  );
+  const hitRows = hits.getByRole('table', { name: 'limits reached' }).locator('tbody tr');
+  await expect(hitRows).toHaveCount(1);
+  for (const fact of [
+    '5 hours',
+    '2026-01-22 13:00 UTC, passed',
+    RECORDS_SHORT,
+    'rejected (org_level_disabled)',
+  ]) {
+    await expect(hitRows).toContainText(fact);
+  }
+
+  // 7c. The usage windows now. The 5-hour one is worked out from that old
+  //     reset, so it is an estimate, and holds the fresh session's one request.
+  //     No reset of a 7-day window for all models is recorded, so that one is
+  //     not known. The last /usage answer is quoted with both its limits past.
+  const windows = page.getByTestId('limits-windows');
+  const windowRows = windows.getByRole('table', { name: 'usage windows now' }).locator('tbody tr');
+  await expect(windowRows).toHaveCount(2);
+  const fiveHours = windowRows.filter({ hasText: '5 hours' });
+  for (const figure of ['estimate', '1', '20.0k', '30.0k']) {
+    await expect(fiveHours.getByRole('cell', { name: figure, exact: true })).toHaveCount(1);
+  }
+  await expect(fiveHours).toContainText('reset seen in a refusal, 2026-01-22 09:01 UTC');
+  await expect(windowRows.filter({ hasText: '7 days' })).toContainText('not known');
+  const answerRows = windows.getByRole('table', { name: 'last /usage answer' }).locator('tbody tr');
+  await expect(answerRows).toHaveCount(2);
+  await expect(answerRows.filter({ hasText: 'session' })).toContainText('100%');
+  await expect(answerRows.filter({ hasText: '7 days, Synthetic Model' })).toContainText('41.5%');
+  await expect(answerRows.filter({ hasText: 'passed: that window is over' })).toHaveCount(2);
+
+  // 7d. Compactions of the last days: the fresh session's one, from 167,000 to
+  //     21,000 tokens. The fixture's two are of January.
+  const compactions = page.getByTestId('limits-compactions');
+  await expect(compactions.getByTestId('limits-compactions-summary')).toHaveText(
+    '1 compaction of 1 agent in 1 session. Tokens dropped: 146.0k. Time spent compacting: 42s.',
+  );
+  const compacted = compactions
+    .getByRole('table', { name: 'compactions per agent' })
+    .locator('tbody tr');
+  await expect(compacted).toHaveCount(1);
+  await expect(compacted).toContainText('167.0k to 21.0k');
 
   expect(consoleProblems).toEqual([]);
 });
