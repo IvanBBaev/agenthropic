@@ -1492,6 +1492,12 @@ Known limits:
   expire.
 - **A merged row is not taken back.** If Claude Code rewrote a file without a value it once
   held, the stored value stays.
+- **A record that disappears leaves its row.** If a transcript no longer holds a record that
+  an earlier pass read, the rows made from it stay, in all five tables.
+- **A pass without the main transcript can move a git operation.** An inline fork can hold a
+  copy of the main transcript's records. When a pass cannot read the main transcript, the
+  operation's `agent_id` becomes that fork's, until the next full pass restores it. The
+  operation is never stored twice.
 - **A long path is not stored.** A worktree path over 120 characters is `NULL`, not cut.
 
 ### `session_pull_requests`
@@ -1608,9 +1614,9 @@ On the author's corpus (2026-12-29, two full ingests of 554 sessions, counts onl
 | `workflow_runs` | 8 | all with a journal |
 | `workflow_run_agents` | 126 | 38 with a phase and a label, 76 with a result |
 
-- **Spawns.** 909 calls named a model, 227 an isolation and none an effort. 219 agents have a
-  worktree path and branch, 8 of them removed; 96 are forks. 33 agents asked for the
-  background and ran in the foreground.
+- **Spawns.** 909 calls named a model, 227 an isolation and none an effort. Of those 227
+  agents, 219 have a worktree path and branch, and the other 8 have a removed worktree and no
+  path. 96 agents are forks. 33 asked for the background and ran in the foreground.
 - **The storage rule dropped nothing.** Every value was stored as recorded. The longest
   worktree path has 85 characters and the longest worktree branch 32.
 - **A second ingest changed nothing** in any session whose files had not changed in between:
