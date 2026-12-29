@@ -9,6 +9,7 @@
  * reach the terminal log through a usage error.
  */
 import { DOCTOR_COMMAND } from './doctor';
+import { LIMITS_COMMAND } from './limits';
 import { USAGE_EXIT_CODE } from './read-command';
 import { SESSIONS_COMMAND } from './sessions';
 import { TODAY_COMMAND } from './today';
@@ -40,6 +41,7 @@ export const COMMANDS: readonly CliCommand[] = [
   TODAY_COMMAND,
   SESSIONS_COMMAND,
   TOP_COMMAND,
+  LIMITS_COMMAND,
 ];
 
 function usage(): string[] {

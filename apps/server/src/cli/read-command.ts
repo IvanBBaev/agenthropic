@@ -41,6 +41,8 @@ export interface ReadAnswer {
   /** What `--json` prints: the served payload, or the parts of it the text shows. */
   readonly json: unknown;
   readonly text: readonly string[];
+  /** For a command whose exit code is part of its answer; not 1 or 2, which mean no answer. */
+  readonly exitCode?: number;
 }
 
 export interface ReadCommandSpec {
@@ -94,8 +96,8 @@ export function readCommand(spec: ReadCommandSpec): CliCommand {
         if (values['help'] === true) {
           return { exitCode: 0, lines: spec.usage };
         }
-        const { json, text } = await spec.read(values as OptionValues, context, view);
-        return { exitCode: 0, lines: values['json'] === true ? jsonLines(json) : text };
+        const { json, text, exitCode = 0 } = await spec.read(values as OptionValues, context, view);
+        return { exitCode, lines: values['json'] === true ? jsonLines(json) : text };
       } catch (error) {
         if (!(error instanceof CommandFailure)) {
           throw error;
