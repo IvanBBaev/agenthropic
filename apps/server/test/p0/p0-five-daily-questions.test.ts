@@ -67,7 +67,11 @@ import type {
   SessionListDto,
   SessionTreeDto,
 } from '@agenthropic/shared';
-import { TERMINATED_EARLY_AGENT_ID, USER_INTERRUPT_AGENT_ID } from '@agenthropic/test-fixtures';
+import {
+  SESSION_RECORDS_SESSION_ID,
+  TERMINATED_EARLY_AGENT_ID,
+  USER_INTERRUPT_AGENT_ID,
+} from '@agenthropic/test-fixtures';
 import {
   HOOK_EVENT_PATH,
   SqliteEventStore,
@@ -160,6 +164,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/tools` },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/timeline` },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/workflows` },
+  { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/git` },
   { method: 'POST' as const, url: HOOK_EVENT_PATH },
 ];
 
@@ -1179,6 +1184,9 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
         name: 'session-workflows',
         url: '/api/sessions/22222222-3333-4444-8555-666666666666/workflows',
       },
+      // The session whose transcript links a pull request and reports git
+      // operations; no other fixture session has either.
+      { name: 'session-git', url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/git` },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

@@ -79,6 +79,10 @@ export const MAX_HOOK_HEALTH_ROWS = 200;
 export const MAX_TIMELINE_CALLS = 2000;
 export const MAX_TIMELINE_MARKS = 500;
 
+/** `/api/sessions/:id/git`: how many operations and linked pull requests it lists. */
+export const MAX_SESSION_GIT_OPERATIONS = 500;
+export const MAX_SESSION_PULL_REQUESTS = 200;
+
 /**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse

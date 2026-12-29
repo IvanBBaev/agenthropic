@@ -131,6 +131,7 @@ const ENDPOINTS = [
   '/api/sessions/SID/tools',
   '/api/sessions/SID/timeline',
   '/api/sessions/SID/workflows',
+  '/api/sessions/SID/git',
 ] as const;
 
 const notFoundProvider: SubstrateProvider = {

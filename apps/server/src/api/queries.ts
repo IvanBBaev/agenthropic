@@ -70,6 +70,7 @@ export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
 export { getSessionTimeline } from './read-models/timeline';
 export { getSessionWorkflows } from './read-models/workflows';
+export { getSessionGit } from './read-models/session-git';
 export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';
 export {
   type AggregateDelegationSavingsOptions,

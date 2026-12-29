@@ -134,6 +134,12 @@ export type {
   WorkflowPhaseDto,
   WorkflowRunDto,
 } from './schemas/workflows';
+export {
+  GitOperationSchema,
+  SessionGitResponseSchema,
+  SessionPullRequestSchema,
+} from './schemas/session-git';
+export type { GitOperationDto, SessionGitDto, SessionPullRequestDto } from './schemas/session-git';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export {

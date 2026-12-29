@@ -1,0 +1,58 @@
+{
+  "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+  "pullRequests": [
+    {
+      "repository": "example-org/gadgets",
+      "number": 7,
+      "linkedAt": "2026-01-22T09:00:10.000Z"
+    }
+  ],
+  "operations": [
+    {
+      "kind": "push",
+      "action": null,
+      "occurredAt": "2026-01-22T09:01:06.000Z",
+      "branch": "agent/sort",
+      "pullRequest": null,
+      "agentId": "d2d2d201",
+      "agentType": "subagent",
+      "subagentType": "general-purpose",
+      "agentDescription": "Synthetic subagent task: sort them."
+    },
+    {
+      "kind": "commit",
+      "action": "committed",
+      "occurredAt": "2026-01-22T09:00:04.000Z",
+      "branch": "feat/gadgets",
+      "pullRequest": null,
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null
+    },
+    {
+      "kind": "pr",
+      "action": "created",
+      "occurredAt": "2026-01-22T09:00:04.000Z",
+      "branch": null,
+      "pullRequest": {
+        "number": 7,
+        "repository": "example-org/gadgets"
+      },
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null
+    }
+  ],
+  "coverage": {
+    "partial": null,
+    "pullRequests": 1,
+    "operations": {
+      "branch": 0,
+      "commit": 1,
+      "push": 1,
+      "pr": 1
+    }
+  }
+}
