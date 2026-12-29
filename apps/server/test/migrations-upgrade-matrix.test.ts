@@ -590,4 +590,33 @@ describe('historical-database upgrade matrix (QA-10)', () => {
       db.close();
     }
   });
+
+  it('migration 43 moves no token, no cost and no agent, and prunes nothing', () => {
+    const db = tempDb('attribution');
+    try {
+      runMigrations(
+        db,
+        migrations.filter((m) => m.id <= 42),
+      );
+      seed(db, { schema: 42, shape: shapeOf(db) });
+      const read = (): unknown => {
+        // Every other table, row for row: the ledger, its roll-ups and the agents among them.
+        const { usage_attribution: labels = [], ...data } = dumpData(db);
+        expect(labels).toEqual([]);
+        return [tokensPerBucket(db), ledgerUsd(db), getCostSummary(db, 10), data];
+      };
+      const before = read();
+      expect(tokensPerBucket(db)).toEqual(EXPECTED_TOKENS);
+      expect(
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 43),
+        ).appliedIds,
+      ).toEqual([43]);
+      expect(read()).toEqual(before);
+      expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(ledgerUsd(db), 9);
+    } finally {
+      db.close();
+    }
+  });
 });

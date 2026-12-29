@@ -2,7 +2,8 @@
  * Fixture `session-records` - the records Claude Code writes about a session
  * beside its conversation: hook runs, usage-limit refusals, a `/usage` answer,
  * context compactions, the route of the requests, the names a person gave, the
- * linked pull request, git operations and how the subagent was spawned.
+ * linked pull request, git operations, how the subagent was spawned, and what
+ * each message's tokens were spent on.
  *
  * Flat layout, base join path 1 (like `flat-tool-use`): one `Agent` spawn, and
  * the child transcript carries a hook run, a refusal and a compaction of its
@@ -18,7 +19,10 @@
  * - the last request route that names a credential kind decides, and the later
  *   `unrecorded` takes nothing back;
  * - the last title and name win; a pull request is its repository and number;
- * - the spawn asked for the background and ran in the foreground: two facts.
+ * - the spawn asked for the background and ran in the foreground: two facts;
+ * - a message says its skill, MCP server and tool, agent type and effort itself,
+ *   and names the request that says who asked; the second main message says none
+ *   of it, which is unknown and not "no skill".
  *
  * All content is SYNTHETIC - invented ids, hex, timestamps and prose.
  */
@@ -50,9 +54,14 @@ function record(
   };
 }
 
-function turn(id: string, content: unknown[]): Record<string, unknown> {
+function turn(
+  id: string,
+  content: unknown[],
+  labels: Record<string, unknown> = {},
+): Record<string, unknown> {
   return {
     type: 'assistant',
+    ...labels,
     message: {
       id,
       type: 'message',
@@ -118,6 +127,11 @@ function named(type: string, fields: Record<string, unknown>): Record<string, un
   return { type, sessionId: SESSION_RECORDS_SESSION_ID, ...fields };
 }
 
+/** The request a message's `requestRef` names; it carries no `uuid` either. */
+function request(id: string, querySource: string): Record<string, unknown> {
+  return named('api-request', { id, querySource });
+}
+
 const mainLines = [
   record(0, 1, {
     type: 'user',
@@ -126,12 +140,22 @@ const mainLines = [
   }),
   route('unrecorded'),
   route('login'),
+  request('req_synth_records_0001', 'sdk'),
   record(
     0,
     2,
-    turn('msg_synth_records_0001', [
-      { type: 'tool_use', id: BASH_ID, name: 'Bash', input: { command: 'ls synthetic-gadgets' } },
-    ]),
+    turn(
+      'msg_synth_records_0001',
+      [{ type: 'tool_use', id: BASH_ID, name: 'Bash', input: { command: 'ls synthetic-gadgets' } }],
+      {
+        attributionSkill: 'gadget-kit:sort',
+        attributionPlugin: 'gadget-kit',
+        attributionMcpServer: 'gadget-store',
+        attributionMcpTool: 'list_gadgets',
+        requestRef: 'req_synth_records_0001',
+        effort: 'high',
+      },
+    ),
   ),
   record(
     0,
@@ -249,7 +273,16 @@ const childLines = [
     type: 'user',
     message: { role: 'user', content: 'Synthetic subagent task: sort them.' },
   }),
-  record(1, 2, turn('msg_synth_records_child_0001', [{ type: 'text', text: 'Sorting.' }])),
+  request('req_synth_records_0002', 'agent:builtin:general-purpose'),
+  record(
+    1,
+    2,
+    turn('msg_synth_records_child_0001', [{ type: 'text', text: 'Sorting.' }], {
+      attributionAgent: 'general-purpose',
+      requestRef: 'req_synth_records_0002',
+      effort: 'low',
+    }),
+  ),
   record(
     1,
     3,
@@ -289,8 +322,8 @@ export const sessionRecords: Fixture = {
   description:
     'Records about the session beside its conversation: hook runs (sync, async, cancelled), ' +
     'usage-limit refusals on two agents, a /usage answer, compactions on two agents and the ' +
-    'request routes, the title and name a person gave, a linked pull request, git operations and ' +
-    'the spawn parameters. Flat layout, base join path 1. Each record belongs to the agent whose ' +
+    'request routes, the title and name a person gave, a linked pull request, git operations, ' +
+    'the spawn parameters and what each message was spent on. Flat layout, base join path 1. Each record belongs to the agent whose ' +
     'transcript holds it, and no command line, output or message may be stored.',
   files: [
     { relativePath: `${SESSION_RECORDS_SESSION_ID}.jsonl`, lines: mainLines },

@@ -14,6 +14,7 @@ import type { CredentialKind } from './credential-kind';
 import type { ParsedHookRun } from './hook-runs';
 import type { ParsedGitOperation, ParsedPullRequest } from './identity-records';
 import type { ParsedToolCall } from './tool-calls';
+import type { ParsedUsageAttribution } from './usage-attribution';
 import type { ParsedLimitRefusal, ParsedUsageSnapshot } from './usage-limits';
 
 export type ParsedAgentType = 'main' | 'subagent';
@@ -152,6 +153,13 @@ export interface ParsedSession {
   edges: ParsedEdge[];
   /** Usage deduped by `message.id` (parser-spec section 5.2); `agentId === null` is ROOT/main usage. */
   usage: DedupedUsage[];
+  /**
+   * The labels of each {@link usage} entry - skill, MCP server and tool, agent
+   * type, request source, effort - one to one, by `messageId`. Optional on the
+   * type, always present on `parseSession`'s output, for the same additive
+   * reason as `outcomes`.
+   */
+  usageAttribution?: ParsedUsageAttribution[];
   /**
    * Observed run outcomes, one per agent that has one. Almost always EMPTY —
    * corpus-wide only 33 spawn results out of 1276 carried an error at all, and

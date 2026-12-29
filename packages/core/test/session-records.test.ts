@@ -59,6 +59,42 @@ describe('parseSession - session records', () => {
     ]);
   });
 
+  it('reads the labels of every billed message, in the order of the ledger', () => {
+    const none = { skill: null, plugin: null, mcpServer: null, mcpTool: null };
+    expect(parsed.usageAttribution).toEqual([
+      {
+        messageId: 'msg_synth_records_0001',
+        agentId: null,
+        skill: 'gadget-kit:sort',
+        plugin: 'gadget-kit',
+        mcpServer: 'gadget-store',
+        mcpTool: 'list_gadgets',
+        agentType: null,
+        requestSource: 'sdk',
+        effort: 'high',
+      },
+      {
+        messageId: 'msg_synth_records_0002',
+        agentId: null,
+        ...none,
+        agentType: null,
+        requestSource: null,
+        effort: null,
+      },
+      {
+        messageId: 'msg_synth_records_child_0001',
+        agentId: CHILD,
+        ...none,
+        agentType: 'general-purpose',
+        requestSource: 'agent:builtin',
+        effort: 'low',
+      },
+    ]);
+    expect(parsed.usageAttribution!.map((entry) => entry.messageId)).toEqual(
+      parsed.usage.map((row) => row.messageId),
+    );
+  });
+
   it('reads the compactions of both agents', () => {
     expect(
       parsed.compactions!.map((c) => [c.agentId, c.trigger, c.tokensBefore, c.tokensAfter]),

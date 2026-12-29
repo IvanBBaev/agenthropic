@@ -59,6 +59,7 @@ import {
   type ParsedSpawnSidecar,
 } from './spawn-facts';
 import { extractWorkflowRuns, type WorkflowJournal } from './workflow-journal';
+import { extractUsageAttribution } from './usage-attribution';
 import { extractUsageLimits } from './usage-limits';
 import { modelCallsAsAssistantRecords } from './model-calls';
 import { censusFormat } from './format-census';
@@ -1312,10 +1313,10 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     .filter((file) => file.classification.kind === 'model-calls')
     .flatMap((file) => modelCallsAsAssistantRecords(recordValues(file.records)));
 
-  const extracted = extractUsageRows(
-    [...transcripts, { owner: sessionId, isMain: true, records: modelCalls }],
-    forkParents,
-  );
+  // One list for both readers: the labels join the ledger row for row only when
+  // they are read from the same records under the same fork map.
+  const billed = [...transcripts, { owner: sessionId, isMain: true, records: modelCalls }];
+  const extracted = extractUsageRows(billed, forkParents);
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
   const apiErrors = extractApiErrors(transcripts, forkParents);
   const toolCalls = extractToolCalls(transcripts, forkParents);
@@ -1331,6 +1332,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     agents,
     edges,
     usage,
+    usageAttribution: extractUsageAttribution(billed, forkParents),
     outcomes,
     statusEvidence: resolveAgentRuns(transcripts, subjects),
     claudeCodeVersions: collectClaudeCodeVersions(files),

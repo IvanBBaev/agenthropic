@@ -115,8 +115,11 @@ import type { SqliteDatabase } from './connection';
  *    `agent_spawns`, `workflow_runs`, `workflow_run_agents` and the session's
  *    `custom_title` and `agent_name`. A revision-12 checkpoint would leave all
  *    of them empty.
+ *  - 14: migration 43 added `usage_attribution`. A revision-13 checkpoint would
+ *    leave the messages of every finished session without a skill, an MCP
+ *    server, a request source or an effort level.
  */
-export const REPLAY_CHECKPOINT_REVISION = 13;
+export const REPLAY_CHECKPOINT_REVISION = 14;
 
 export interface ReplayCheckpointStore {
   /**

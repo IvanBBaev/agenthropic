@@ -202,6 +202,17 @@ describe('extractUsageAttribution', () => {
     }
   });
 
+  it('finds a request another transcript of the session recorded, its own first', () => {
+    const source = (own: unknown[]) =>
+      extractUsageAttribution([
+        transcript(SESSION, [request('req_1', 'sdk')]),
+        transcript(AGENT, [said('msg_1', { requestRef: 'req_1' }), ...own]),
+      ])[0]?.requestSource;
+    expect(source([])).toBe('sdk');
+    expect(source([request('req_1', 'agent:custom')])).toBe('agent:custom');
+    expect(source([request('req_1', 'not-a-source')])).toBe('sdk');
+  });
+
   it('has no request source when the reference or the request id is unusable', () => {
     const records = [request(undefined, 'sdk'), request(5, 'sdk'), request('req_1', 'sdk')];
     for (const requestRef of [undefined, 5, 'req_gone']) {

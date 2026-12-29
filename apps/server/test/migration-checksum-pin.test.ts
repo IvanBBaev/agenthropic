@@ -34,9 +34,9 @@
  *
  *   vitest (vite's transform, esbuild at the time; what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for THIRTY-SEVEN of the forty-two migrations - ids 1-6, 8, 9,
+ *   checksum for THIRTY-EIGHT of the forty-three migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33, 34, 35, 36, 37, 38, 39, 40, 41 and 42. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
+ *   33, 34, 35, 36, 37, 38, 39, 40, 41, 42 and 43. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
  *   whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
@@ -157,6 +157,10 @@
  * Migration 42 (`identity-outcomes`, appended 2026-12-29) is one `db.exec` of
  * literal SQL and was measured identical under tsx and vitest
  * (37d86c34ef86992a3ca3dc8db1f6076611db022f7a5550e42bcdffbe87da1ec4) on the
+ * day it was written.
+ * Migration 43 (`usage-attribution`, appended 2026-12-29) is one `db.exec` of
+ * literal SQL and was measured identical under tsx and vitest
+ * (7f4ac0ccacdb4d2d93b716d927a0db1d2ca83607179340717eaa4d1c433667c4) on the
  * day it was written.
  *
  * RE-MEASURED 2026-12-25 for vite 8, whose transform is oxc and no longer
@@ -502,6 +506,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 42,
     name: 'identity-outcomes',
     checksum: '37d86c34ef86992a3ca3dc8db1f6076611db022f7a5550e42bcdffbe87da1ec4',
+  },
+  {
+    id: 43,
+    name: 'usage-attribution',
+    checksum: '7f4ac0ccacdb4d2d93b716d927a0db1d2ca83607179340717eaa4d1c433667c4',
   },
 ];
 

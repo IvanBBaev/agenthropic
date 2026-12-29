@@ -38,6 +38,13 @@ export type {
   ParsedGitOperation,
   ParsedPullRequest,
 } from './parser/identity-records';
+export { extractUsageAttribution } from './parser/usage-attribution';
+export type {
+  ParsedUsageAttribution,
+  UsageAttributionTranscript,
+  UsageEffort,
+  UsageRequestSource,
+} from './parser/usage-attribution';
 export { extractUsageLimits } from './parser/usage-limits';
 export type {
   ParsedLimitRefusal,

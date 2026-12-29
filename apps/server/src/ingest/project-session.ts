@@ -49,6 +49,7 @@ import {
 import { upsertSession } from '../db/sessions';
 import { insertToolCalls, withoutStoredToolCalls } from '../db/tool-calls';
 import { insertTokenUsageRows, withoutStoredUsage } from '../db/token-usage';
+import { withoutStoredAttribution, writeUsageAttribution } from '../db/usage-attribution';
 import { reconcilePendingSubagentStops } from '../hooks/liveness-status';
 import type { AgentStatusChangedEvent } from './ingest-events';
 import type { NormalizedSession } from './normalize-session';
@@ -69,7 +70,7 @@ export interface ProjectionCounts {
   readonly apiErrorsInserted: number;
   /** `tool_calls` rows genuinely inserted (migration 35); 0 on an unchanged replay. */
   readonly toolCallsInserted: number;
-  /** Rows genuinely inserted into the tables of migrations 41 and 42; 0 on an unchanged replay. */
+  /** Rows genuinely inserted into the tables of migrations 41 to 43; 0 on an unchanged replay. */
   readonly sessionRecordsInserted: number;
   /**
    * Status transitions produced by replaying stored SubagentStop hooks onto
@@ -102,6 +103,11 @@ export function projectSession(
 
   const versionBeforeRead = dataVersion(db);
   const newUsage = withoutStoredUsage(db, normalized.sessionId, normalized.usage);
+  const newAttribution = withoutStoredAttribution(
+    db,
+    normalized.sessionId,
+    normalized.usageAttribution,
+  );
   const newHookRuns = withoutStoredRecords(
     db,
     HOOK_RUNS,
@@ -151,6 +157,12 @@ export function projectSession(
     usageRowsInserted = usageResult.inserted;
     crossSessionUsageCollisions = usageResult.crossSessionCollisions;
     crossSessionUsageMessageIds = usageResult.crossSessionMessageIds;
+    // After the ledger, which decides whose message each one is.
+    const attributionInserted = writeUsageAttribution(
+      db,
+      normalized.sessionId,
+      readIsCurrent ? newAttribution : normalized.usageAttribution,
+    );
 
     // Written where the usage rows are, in the same transaction, after the
     // session row the ownership rule reads its start from.
@@ -168,6 +180,7 @@ export function projectSession(
     const mergedInto = <Row>(table: FactTable<Row>, rows: readonly Row[]): number =>
       mergeFacts(db, table, normalized.sessionId, rows);
     sessionRecordsInserted =
+      attributionInserted +
       insertedInto(HOOK_RUNS, readIsCurrent ? newHookRuns : normalized.hookRuns) +
       insertedInto(COMPACTIONS, readIsCurrent ? newCompactions : normalized.compactions) +
       insertedInto(LIMIT_REFUSALS, normalized.limitRefusals) +

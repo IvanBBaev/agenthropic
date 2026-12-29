@@ -303,6 +303,7 @@ describe('parseSession - unknown record types and version attribution', () => {
     );
     expect([...types].sort()).toEqual([
       'agent-name',
+      'api-request',
       'api-request-route',
       'assistant',
       'attachment',

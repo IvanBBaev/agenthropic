@@ -20,7 +20,10 @@
  *
  * THE REQUEST SOURCE is not on the usage record. It is `querySource` on the
  * `type: 'api-request'` record whose `id` the usage record's `requestRef`
- * names. 549,321 of the references resolved within their own transcript:
+ * names. 549,321 of the references resolved within their own transcript; 188 more
+ * name a request that another transcript of the session records, so a reference
+ * is looked up in its own transcript first and then in the session. No request
+ * id was recorded with two sources. The counts are for the first lookup:
  *
  *   querySource                 usage records
  *   sdk                         185,904  all on main transcripts
@@ -47,7 +50,9 @@
  * ATTRIBUTION AND IDENTITY are the usage ledger's (parser-spec 5.1 to 5.3): one
  * entry per `message.id`, owned by the transcript it sits on, `agentId: null`
  * for the main one, in the ledger's order. A message with usage and no label is
- * an entry of nulls, so the entries and `parseSession`'s usage match one to one.
+ * an entry of nulls, so the entries and `parseSession`'s usage match one to one:
+ * 441,701 of 441,701 messages over 554 sessions (2026-12-29), same owner and same
+ * order. Without `forkParents`, 188 messages of 4 sessions get another owner.
  * Labels on a record without usage are not read: there are no tokens to name.
  *
  * FORK COPIES follow the ledger too: a copy at the head of a `fork-context-ref`
@@ -166,9 +171,11 @@ function ownersByMessage(
   return owners;
 }
 
-/** The source of every request one transcript records, by request id. */
-function sourcesByRequest(records: readonly unknown[]): Map<unknown, UsageRequestSource> {
-  const sources = new Map<unknown, UsageRequestSource>();
+/** Add the source of every request one transcript records, by request id. */
+function addSources(
+  sources: Map<unknown, UsageRequestSource>,
+  records: readonly unknown[],
+): Map<unknown, UsageRequestSource> {
   for (const raw of records) {
     const record = asRecord(raw);
     if (record?.['type'] !== 'api-request' || typeof record['id'] !== 'string') continue;
@@ -185,7 +192,7 @@ function opensWithForkReference(records: readonly unknown[]): boolean {
   );
 }
 
-function labelsOf(record: JsonRecord, sources: ReadonlyMap<unknown, UsageRequestSource>): Labels {
+function labelsOf(record: JsonRecord, requestSource: UsageRequestSource | null): Labels {
   const effort = record['effort'];
   return {
     skill: named(record['attributionSkill'], NAME),
@@ -193,7 +200,7 @@ function labelsOf(record: JsonRecord, sources: ReadonlyMap<unknown, UsageRequest
     mcpServer: named(record['attributionMcpServer'], SERVER_NAME, CONNECTOR_NAME),
     mcpTool: named(record['attributionMcpTool'], NAME),
     agentType: named(record['attributionAgent'], NAME),
-    requestSource: sources.get(record['requestRef']) ?? null,
+    requestSource,
     effort: EFFORTS.has(effort) ? (effort as UsageEffort) : null,
   };
 }
@@ -224,11 +231,13 @@ export function extractUsageAttribution(
 ): ParsedUsageAttribution[] {
   const owners = ownersByMessage(transcripts);
   const entries = new Map<string, ParsedUsageAttribution>();
+  const sessionSources = new Map<unknown, UsageRequestSource>();
+  for (const { records } of transcripts) addSources(sessionSources, records);
   for (const { owner, isMain, records } of transcripts) {
     const agentId = isMain ? null : owner;
     const isFork = opensWithForkReference(records);
     const forkParent = forkParents.get(owner);
-    const sources = sourcesByRequest(records);
+    const ownSources = addSources(new Map(), records);
     for (const raw of records) {
       const usage = usageRecord(raw);
       if (usage === undefined) continue;
@@ -239,7 +248,11 @@ export function extractUsageAttribution(
       if (forkParent !== undefined && holders.has(forkParent)) continue;
       const known = entries.get(messageId);
       if (known !== undefined && known.agentId !== agentId) continue;
-      const labels = labelsOf(record, sources);
+      const request = record['requestRef'];
+      const labels = labelsOf(
+        record,
+        ownSources.get(request) ?? sessionSources.get(request) ?? null,
+      );
       entries.set(
         messageId,
         known === undefined ? { messageId, agentId, ...labels } : filled(known, labels),

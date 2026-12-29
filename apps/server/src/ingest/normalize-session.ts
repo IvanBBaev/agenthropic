@@ -46,6 +46,7 @@ import type {
 import type { SessionUpsert } from '../db/sessions';
 import type { StatusEvidence } from '../db/status-evidence';
 import type { ToolCallRow } from '../db/tool-calls';
+import type { UsageAttributionRow } from '../db/usage-attribution';
 import { storedLabel } from './label';
 import { storedToolName } from './tool-name';
 
@@ -116,6 +117,8 @@ export interface NormalizedSession {
   readonly edges: readonly NormalizedEdge[];
   /** Deduped usage, passed through untouched — the fan-out is WP-D8's rule. */
   readonly usage: readonly DedupedUsage[];
+  /** The labels of those messages (migration 43), by message id; names exact or null. */
+  readonly usageAttribution: readonly UsageAttributionRow[];
   /**
    * The session's failed API attempts (migration 34), attributed and shaped
    * for storage: the main agent resolved to the session id, as the usage
@@ -383,6 +386,19 @@ export function normalizeSession(
       hostId: options.hostId,
     })),
     usage: parsed.usage,
+    // Names somebody chose, each used to group spend: a masked or cut one would
+    // group under a name that does not exist. Source and effort are closed sets,
+    // held by the parser and by the columns' CHECKs.
+    usageAttribution: (parsed.usageAttribution ?? []).map((entry) => ({
+      messageId: entry.messageId,
+      skill: storedName(entry.skill),
+      plugin: storedName(entry.plugin),
+      mcpServer: storedName(entry.mcpServer),
+      mcpTool: storedName(entry.mcpTool),
+      agentType: storedName(entry.agentType),
+      requestSource: entry.requestSource,
+      effort: entry.effort,
+    })),
     apiErrors: (parsed.apiErrors ?? []).map((error) => ({
       uuid: error.uuid,
       agentId: error.agentId ?? parsed.sessionId,
