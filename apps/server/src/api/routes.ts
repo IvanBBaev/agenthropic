@@ -45,6 +45,7 @@ import {
   SessionTreeResponseSchema,
   ContextSchema,
   LimitHitsSchema,
+  CompactionsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -70,6 +71,10 @@ import {
   DEFAULT_CONTEXT_ROWS,
   DEFAULT_CONTEXT_WINDOW_HOURS,
   DEFAULT_LIMIT_HIT_ROWS,
+  DEFAULT_COMPACTION_ROWS,
+  DEFAULT_COMPACTION_WINDOW_HOURS,
+  MAX_COMPACTION_ROWS,
+  MAX_COMPACTION_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -92,6 +97,7 @@ import {
   getThroughput,
   getContext,
   getLimitHits,
+  getCompactions,
   sessionHasAgent,
   getSessionTools,
   getSessionTree,
@@ -100,6 +106,7 @@ import {
   listSessions,
   normalizeSinceInstant,
   sessionExists,
+  type CompactionScope,
   type ContextScope,
 } from './queries';
 import {
@@ -361,6 +368,25 @@ const LimitHitsQuerySchema = Type.Object(
       minimum: 1,
       maximum: MAX_LIMIT_HIT_ROWS,
       default: DEFAULT_LIMIT_HIT_ROWS,
+    }),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * LIM-5 - the scope of `/api/compactions`: a period of every session (`hours`,
+ * `until`), or one session read whole (`session`), never both. `hours` has no
+ * default here so that the handler can tell it was sent.
+ */
+const CompactionsQuerySchema = Type.Object(
+  {
+    hours: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_COMPACTION_WINDOW_HOURS })),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_COMPACTION_ROWS,
+      default: DEFAULT_COMPACTION_ROWS,
     }),
   },
   { additionalProperties: false },
@@ -700,6 +726,66 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...hits,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LIM-5 - the compactions of a period or of one session, per session and per
+  // agent, with a mark on an agent that is thrashing (read-models/compactions.ts).
+  typed.get(
+    '/api/compactions',
+    {
+      schema: {
+        querystring: CompactionsQuerySchema,
+        response: {
+          200: CompactionsSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, session, limit } = request.query;
+      if (session !== undefined && (hours !== undefined || until !== undefined)) {
+        return reply.code(400).send({
+          error: 'A `session` is read whole: send either `session` or `hours` and `until`.',
+        });
+      }
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      if (session !== undefined && !sessionExists(db, session)) {
+        const rejected = rejectedSession(session, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      const scope: CompactionScope =
+        session === undefined
+          ? {
+              kind: 'period',
+              untilMs: Date.parse(end),
+              hours: hours ?? DEFAULT_COMPACTION_WINDOW_HOURS,
+            }
+          : { kind: 'session', sessionId: session };
+      const compactions = readSnapshot(db, () => getCompactions(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...compactions,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

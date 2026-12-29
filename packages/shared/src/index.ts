@@ -260,6 +260,20 @@ export type {
   LimitHitsDto,
 } from './schemas/limit-hits';
 export {
+  CompactionDroppedSchema,
+  CompactionDurationSchema,
+  CompactionSessionSchema,
+  CompactionAgentSchema,
+  CompactionsSchema,
+} from './schemas/compactions';
+export type {
+  CompactionDroppedDto,
+  CompactionDurationDto,
+  CompactionSessionDto,
+  CompactionAgentDto,
+  CompactionsDto,
+} from './schemas/compactions';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

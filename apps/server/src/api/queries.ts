@@ -24,7 +24,8 @@
  * `leakage` (2026-12-26) shares `delegating-sessions` with `savings`;
  * `all-throughput` (2026-12-26) reads one time window of every session;
  * `context` (2026-12-26) reads such a window, or one session, per request;
- * `limit-hits` (2026-12-29) groups the refused requests by the limit they hit.
+ * `limit-hits` (2026-12-29) groups the refused requests by the limit they hit;
+ * `compactions` (2026-12-29) groups the compactions by session and by agent.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -53,6 +54,7 @@ export { getSessionThroughput, type ThroughputProbe } from './read-models/throug
 export { getThroughput } from './read-models/all-throughput';
 export { type ContextScope, getContext, sessionHasAgent } from './read-models/context';
 export { getLimitHits } from './read-models/limit-hits';
+export { type CompactionScope, getCompactions } from './read-models/compactions';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
