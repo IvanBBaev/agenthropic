@@ -79,7 +79,7 @@ describe('extractIdentityRecords: title and name', () => {
   });
 
   it('does not let a value of only invisible characters replace a visible one', () => {
-    const invisible = '\u200b\u2060 \u202e\u0007\u2028';
+    const invisible = '\u200b\u2060 \u202e\u0007\u2028\u3164\ufe0f';
     const result = main(title('Kept'), name('kept'), title(invisible), name(invisible));
     expect(result).toEqual({
       ...EMPTY,

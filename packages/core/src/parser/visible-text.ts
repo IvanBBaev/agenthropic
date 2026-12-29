@@ -1,5 +1,5 @@
-/** Control, separator and invisible format characters, and white space. */
-const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}\p{Cf}\s]+/gu;
+/** Control, separator and format characters, others that draw nothing (U+3164, U+FE0F), white space. */
+const INVISIBLE = /[\p{Cc}\p{Zl}\p{Zp}\p{Cf}\p{Default_Ignorable_Code_Point}\s]+/gu;
 
 /**
  * `value` verbatim when it is a string a reader could see something of; null

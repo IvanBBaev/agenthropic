@@ -274,12 +274,15 @@ key ids, JWTs, the password in `scheme://user:password@host`, inline `Bearer` fr
 and PEM `PRIVATE KEY` blocks (body included; a block cut off before its END line is masked
 to the end of the string) - and each match is masked in place. A secret of any other shape
 is not recognised by this rule and is stored as typed, unless one of the other two rules
-covers it. Last (since 2026-10-10), a shell / env / config
-assignment `NAME=value` inside a string value whose NAME the first rule calls
-secret-bearing keeps its name and loses its value (`export DASHBOARD_TOKEN=[REDACTED]`,
-`?token=[REDACTED]&page=2`): the value of such an assignment is a random string no shape
-recognises, and `export X=...` in a prompt or a Bash tool input is the commonest way a
-credential reaches a hook payload at all.
+covers it. So are some secrets of a known shape: among others a token with an invisible
+character inside it, an `AIza` key or an AWS key id with more text directly after it, a
+prefix in the wrong case, and a URL password with a `/`, a quote or a space in it. The
+[threat model](docs/site/security/threat-model.md) has the full list of these limits. Last
+(since 2026-10-10), a shell / env / config assignment `NAME=value` inside a string value
+whose NAME the first rule calls secret-bearing keeps its name and loses its value (`export
+DASHBOARD_TOKEN=[REDACTED]`, `?token=[REDACTED]&page=2`): the value of such an assignment
+is a random string no shape recognises, and `export X=...` in a prompt or a Bash tool
+input is the commonest way a credential reaches a hook payload at all.
 
 Redaction is defence in depth, not a promise that your database holds no sensitive text:
 the JSONL corpus is ingested for token counts and structure, and it is your own prompt

@@ -48,6 +48,8 @@ describe('extractSessionTitle', () => {
       '',
       '   \n\t',
       '\u200b\u202e\u0007',
+      '\u3164',
+      '\ufe0f',
       ['a'],
       { text: 'a' },
     ]) {

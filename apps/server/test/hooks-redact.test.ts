@@ -182,6 +182,8 @@ describe('maskCredentialShapes (WP-IN14)', () => {
         expect(maskCredentialShapes(masked)).toBe(masked);
       }
     }
+    // After `_`, an `sk-` key of no known vendor form needs a long unbroken body.
+    expect(maskCredentialShapes(`x_${['sk', mixed(20)].join('-')}`)).toBe(`x_${REDACTED}`);
     // An AWS id also ends at `_` or a lower-case letter.
     expect(maskCredentialShapes(`${TOKENS['aws']}_old`)).toBe(`${REDACTED}_old`);
     expect(maskCredentialShapes('log_Bearer abc123.def')).toBe(`log_${REDACTED}`);
@@ -211,6 +213,7 @@ describe('maskCredentialShapes (WP-IN14)', () => {
       'http://localhost:3000?email=a@b.example',
       '["http://localhost:80","a@b.example"]',
       'http://localhost:80 mail a@b.example',
+      'http://localhost:5173,a@b.example',
     ]) {
       expect(maskCredentialShapes(text)).toBe(text);
     }
@@ -242,6 +245,10 @@ describe('maskCredentialShapes (WP-IN14)', () => {
       `${TOKENS['google']}xyz`,
       'forbearer something',
       'mcp__task-server__list_open_items',
+      'feature_sk-learn-upgrade',
+      'i18n_sk-translations.json',
+      'mcp__desk_sk-search-docs',
+      'mcp__desk_sk-search-docs-by-title-and-owner-v2',
     ]) {
       expect(maskCredentialShapes(text)).toBe(text);
     }
@@ -265,7 +272,8 @@ describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
   // assignment patterns are quadratic, so it is only ever fed short strings
   // here. (DP-3 changed the leading boundary, in both.)
   const PLAIN_SHAPES: readonly RegExp[] = [
-    /(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}/g,
+    /(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{8,}/g,
+    /(?<=_)sk-(?=[A-Za-z]{0,19}[0-9])[A-Za-z0-9]{20}[A-Za-z0-9_-]*/g,
     /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
     /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
     /(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,

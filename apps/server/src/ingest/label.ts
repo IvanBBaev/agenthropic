@@ -9,11 +9,11 @@
  *  1. MASKED FIRST. `maskCredentialShapes` (the hook redactor's string pass)
  *     runs over the WHOLE raw value before anything is cut. Cutting first
  *     could shorten a credential into a shape the masks no longer recognise
- *     and store the surviving half. It runs AGAIN after rule 2, because an
- *     invisible character inside a token hides it from the first pass and
- *     removing that character puts the token back together. The second pass
- *     does not replace the first: the removal can also glue a letter to the
- *     front of a prefix, where the masks no longer count it.
+ *     and store the surviving half. An invisible character inside a token does
+ *     the same to the masks: they see only the part before it. So they run
+ *     first over the value with those characters removed (see
+ *     {@link maskHidden}), and over the value as written only when that found
+ *     nothing. They run AGAIN after rule 2, whose spaces can complete a shape.
  *  2. ONE LINE. Control characters and line/paragraph separators become a
  *     space; invisible format characters (bidi overrides, zero-width marks)
  *     are removed; whitespace runs collapse to one space. A label is rendered
@@ -33,11 +33,36 @@ import { maskCredentialShapes } from '../hooks/redact';
 export const MAX_LABEL_LENGTH = 120;
 
 /**
- * Invisible characters that are not in `Cf`, such as variation selectors and
- * the Hangul fillers. An ordinary label needs them (an emoji carries one), so
- * they are stored; {@link maskAroundInvisible} looks past them.
+ * One run of characters that draw nothing: format characters, variation
+ * selectors, the Hangul fillers. An ordinary label can need one (an emoji
+ * carries a selector), so {@link maskHidden} looks past them and does not
+ * remove them from a label that holds no credential.
  */
-const INVISIBLE = /\p{Default_Ignorable_Code_Point}+/gu;
+const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Cf}]+/gu;
+
+/** What {@link maskHidden} writes for a run: `GAP` inside a word, `EDGE` before a token. */
+const GAP = '\u200b';
+const EDGE = '\u2060';
+
+/**
+ * A gap between a letter, digit or `_` and a prefix that the masks count only
+ * after something else. Removing it would hide the start of the token
+ * (`x<gap>sk-...` would read `xsk-...`), so it becomes an edge. The prefix may
+ * hold gaps itself.
+ */
+const HIDDEN_START = new RegExp(
+  `(?<=[A-Za-z0-9_])${GAP}(?=${['sk-', 'gh[opsur]_', 'github_pat_', 'xox[a-z]-', 'eyJ', '[Bb]earer']
+    .map((prefix) => (prefix.match(/\[[^\]]+\]|./g) as string[]).join(`${GAP}?`))
+    .join('|')})`,
+  'g',
+);
+
+/** `raw` with its credentials masked, those broken up by invisible characters included. */
+function maskHidden(raw: string): string {
+  const joined = raw.replace(INVISIBLE, GAP).replace(HIDDEN_START, EDGE).replaceAll(GAP, '');
+  const masked = maskCredentialShapes(joined);
+  return masked === joined ? maskCredentialShapes(raw) : masked.replaceAll(EDGE, '');
+}
 
 /** Rule 2. */
 function onOneLine(text: string): string {
@@ -48,20 +73,13 @@ function onOneLine(text: string): string {
     .trim();
 }
 
-/** `text` as it is, unless it spells a credential once {@link INVISIBLE} is removed. */
-function maskAroundInvisible(text: string): string {
-  const bare = onOneLine(text.replace(INVISIBLE, ''));
-  const masked = maskCredentialShapes(bare);
-  return masked === bare ? text : masked;
-}
-
 /** `raw` as it may be stored, or null when it holds nothing a reader could see. */
 export function storedLabel(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) {
     return null;
   }
-  const oneLine = maskAroundInvisible(maskCredentialShapes(onOneLine(maskCredentialShapes(raw))));
-  if (oneLine === '') {
+  const oneLine = maskCredentialShapes(onOneLine(maskHidden(raw)));
+  if (oneLine.replace(INVISIBLE, '').trim() === '') {
     return null;
   }
   const points = [...oneLine];

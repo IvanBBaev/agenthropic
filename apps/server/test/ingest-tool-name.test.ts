@@ -19,6 +19,10 @@ describe('storedToolName', () => {
     }
   });
 
+  it('keeps a name that only contains a key prefix (DP-3)', () => {
+    expect(storedToolName('mcp__desk_sk-search-docs')).toBe('mcp__desk_sk-search-docs');
+  });
+
   it('refuses a missing, blank, too long or out-of-alphabet name whole', () => {
     for (const name of [
       null,

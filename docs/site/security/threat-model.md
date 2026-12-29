@@ -652,13 +652,34 @@ pass the same list:
 A prefix counts at the start of the text and after anything but an ASCII letter or digit, so
 `fix_ghp_…` is masked. Directly after a letter or digit, `sk-`, GitHub, Slack and JWT shapes
 count only in their full, typical form, because ordinary words contain the prefixes
-(`task-…`, `highs_…`).
+(`task-…`, `highs_…`). `sk-` is held to that after `_` too, because `i18n_sk-translations` is an
+ordinary name. There it also counts before 20 letters and digits without a hyphen, one of the
+first 20 a digit.
 
 **What is not masked is stored as typed.** A password, a customer name or a token of any other
-kind in a title or a branch is stored as it stands. So is a token used as the user name of a
-URL (`https://<token>@host`) when it has none of the shapes above, and a known token that was
-cut short or broken by a character a reader can see, a space included. In a stored label, a
-token split only by invisible characters is masked. No API carries the values of migration 42 yet.
+kind in a title or a branch is stored as it stands. No API carries the values of migration 42
+yet. The known gaps, for stored labels and hook payloads alike:
+
+- **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
+  and an `AKIA` or `ASIA` id directly followed by an upper-case letter or a digit, are stored
+  whole.
+- **URL passwords.** A password that contains `/`, `?`, `#`, `"`, `'`, `` ` ``, `<`, `>`, `\` or
+  white space is not masked. Nor is one that opens with one to five digits and a comma (that is a
+  port in a list), one after a user name with `@` in it, one in a JSON-escaped or percent-encoded
+  URL, or `user:password@host` with no scheme. A token used as the user name
+  (`https://<token>@host`) is masked only when it has one of the shapes above.
+- **Two tokens joined by `_` or `-`.** The body of the second one can stay readable.
+- **Other spellings.** A prefix in the wrong case, a token that was cut short, an assignment whose
+  name opens with a digit, and any shape that is not in the list are stored as typed. So is a
+  token broken by a space, a control character or any other character that takes up room.
+
+**Invisible characters.** In a stored label, a token broken by characters that draw nothing (a
+zero-width space, a variation selector, a word joiner) is masked whole, wherever they stand in
+it, and also when one of them glues it to a letter or digit. A test tries every position for every
+shape. Two combinations stay open: an assignment whose name follows a digit and is itself broken,
+and an `AIza`, `AKIA` or `ASIA` key that an invisible character glues to more text, when the same
+label holds a second, broken credential. The strings of a hook payload do not get this treatment:
+there, a token with an invisible character inside it can be stored in part or whole.
 
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)

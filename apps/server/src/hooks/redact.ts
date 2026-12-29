@@ -95,13 +95,17 @@ const TOKEN_COUNT_ALLOWLIST: ReadonlySet<string> = new Set([
  *
  * AMENDED 2026-12-29 (DP-3): the prefixes used to open with `\b`, and `_` is a
  * word character, so `fix_ghp_...` was stored in the clear. A prefix now counts
- * after anything but an ASCII letter or digit. After a letter or digit it counts
- * only in a stricter form that an ordinary identifier does not take.
+ * after anything but an ASCII letter or digit (`sk-`: nor `_`, because names such
+ * as `i18n_sk-translations` and `mcp__desk_sk-search-docs` are ordinary). After
+ * one of those it counts only in a stricter form that an ordinary identifier does
+ * not take.
  */
 const CREDENTIAL_SHAPES: readonly (readonly [RegExp, string])[] = [
   // Anthropic / OpenAI style secret keys (sk-ant-..., sk-proj-..., sk-...).
-  [/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}/g, REDACTED],
-  // The same keys glued to a letter or digit, where `task-` and `disk-` live:
+  [/(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{8,}/g, REDACTED],
+  // After `_`: 20 letters and digits without a hyphen, a digit among them.
+  [/(?<=_)sk-(?=[A-Za-z]{0,19}[0-9])[A-Za-z0-9]{20}[A-Za-z0-9_-]*/g, REDACTED],
+  // The same keys glued to a letter, digit or `_`, where `task-` and `disk-` live:
   // Anthropic's typed prefix, OpenRouter's 64 hex digits, and OpenAI's project
   // and legacy keys, whose body mixes upper case, lower case and digits.
   [/sk-ant-[a-z]{3,8}[0-9]{2}-[A-Za-z0-9_-]{8,}/g, REDACTED],
@@ -150,8 +154,10 @@ const CREDENTIAL_SHAPES: readonly (readonly [RegExp, string])[] = [
     `$1${REDACTED}`,
   ],
   // The password of a URL, `scheme://user:password@host`; the user stays. The
-  // class stops at `/`, so each `://` scans its own authority once.
-  [/:\/\/([^\s/?#@:"'`<>\\]*):[^\s/?#"'`<>\\]+@/g, `://$1:${REDACTED}@`],
+  // class stops at `/`, so each `://` scans its own authority once. One to five
+  // digits and a comma are a port in a list (`http://localhost:80,a@b.example`),
+  // so a password that opens that way is not masked.
+  [/:\/\/([^\s/?#@:"'`<>\\]*):(?![0-9]{1,5},)[^\s/?#"'`<>\\]+@/g, `://$1:${REDACTED}@`],
   // Inline bearer credentials inside header-ish strings.
   [/(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, REDACTED],
   // SEC-5 (2026-10-10): PEM private-key blocks (RSA, EC, OPENSSH, PKCS#8 ...),

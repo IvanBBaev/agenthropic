@@ -325,7 +325,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Credential masks.** A token written after `_`, as in `fix_ghp_...`, was stored as typed.
   The masks for hook payloads and stored labels now find it, and also when it follows a
-  letter or a digit. They also cover the password of a URL (`https://user:password@host`),
+  letter or a digit. (An `sk-` key there needs its full form: `i18n_sk-translations` is kept.) They also cover the password of a URL (`https://user:password@host`),
   GitLab `glpat-`, `npm_` and Google `AIza` tokens, and temporary AWS key ids (`ASIA`). A
   stored label also masks a token split by an invisible character. Hook payloads that are
   already stored are not changed.
