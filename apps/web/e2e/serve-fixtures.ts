@@ -5,9 +5,10 @@
  * migration checksums in apps/server/package.json) and waits for the port.
  *
  * Everything lives under `E2E_ROOT`, a throwaway directory the Playwright
- * config creates: the corpus (`projects/`), the database and its backups. The
- * real `~/.claude/projects` is never read - `CLAUDE_PROJECTS_DIR` pins the
- * corpus root, and the boot refuses to run without `E2E_ROOT`.
+ * config creates: the corpus (`projects/`), a synthetic Claude Code
+ * `settings.json`, the database and its backups. The real `~/.claude` is never
+ * read - `CLAUDE_PROJECTS_DIR` pins the corpus root, `CLAUDE_CONFIG_DIR` pins
+ * the settings, and the boot refuses to run without `E2E_ROOT`.
  *
  * All fixture content is synthetic (packages/test-fixtures). The two synthetic
  * models are priced at 1 USD/Mtok so the views have dollar figures to render.
@@ -17,7 +18,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDatabase, runMigrations, start } from '@agenthropic/server';
 import { getFixture, listFixtures, type Fixture } from '@agenthropic/test-fixtures';
-import { E2E_SLUG, corpusRoot as e2eCorpusRoot, requireEnv } from './env';
+import {
+  E2E_CLAUDE_SETTINGS,
+  E2E_SLUG,
+  claudeConfigDir,
+  corpusRoot as e2eCorpusRoot,
+  requireEnv,
+} from './env';
 
 const SYNTHETIC_MODELS = ['synthetic-model-a', 'synthetic-model-b'] as const;
 const BUCKETS = ['input', 'output', 'cache_read', 'cache_write_5m', 'cache_write_1h'] as const;
@@ -52,6 +59,7 @@ function materialize(corpusRoot: string, fixture: Fixture): void {
 const corpusRoot = e2eCorpusRoot();
 const dbPath = join(requireEnv('E2E_ROOT'), 'agenthropic.db');
 for (const name of listFixtures()) materialize(corpusRoot, getFixture(name));
+writeFileSync(join(claudeConfigDir(), 'settings.json'), JSON.stringify(E2E_CLAUDE_SETTINGS));
 
 const seed = openDatabase(dbPath);
 runMigrations(seed);
@@ -68,6 +76,7 @@ await start({
   DASHBOARD_PORT: requireEnv('E2E_PORT'),
   DASHBOARD_DB_PATH: dbPath,
   CLAUDE_PROJECTS_DIR: corpusRoot,
+  CLAUDE_CONFIG_DIR: claudeConfigDir(),
   DASHBOARD_WEB_ROOT: fileURLToPath(new URL('../dist', import.meta.url)),
   DASHBOARD_POLL_INTERVAL_MS: '250',
   DASHBOARD_LOG_LEVEL: 'warn',

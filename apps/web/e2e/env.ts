@@ -14,6 +14,16 @@ export const E2E_SLUG = '-Users-synthetic-e2e-project';
 /** Loopback only, like every other way of running the server. */
 export const E2E_HOST = '127.0.0.1';
 
+/**
+ * The synthetic Claude Code settings: only the two keys the server reads, each
+ * different from its default (30 days; no known window for a synthetic model),
+ * so a page that shows them did read this file.
+ */
+export const E2E_CLAUDE_SETTINGS = {
+  cleanupPeriodDays: 200,
+  autoCompactWindow: 250_000,
+} as const;
+
 export function requireEnv(name: 'E2E_ROOT' | 'E2E_TOKEN' | 'E2E_PORT'): string {
   const value = process.env[name];
   if (value === undefined || value === '') {
@@ -25,4 +35,9 @@ export function requireEnv(name: 'E2E_ROOT' | 'E2E_TOKEN' | 'E2E_PORT'): string 
 /** The corpus root the server watches: `<E2E_ROOT>/projects`. */
 export function corpusRoot(): string {
   return join(requireEnv('E2E_ROOT'), 'projects');
+}
+
+/** Stands in for `~/.claude`: the server reads `settings.json` from it. */
+export function claudeConfigDir(): string {
+  return requireEnv('E2E_ROOT');
 }

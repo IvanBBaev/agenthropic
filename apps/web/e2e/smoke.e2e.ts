@@ -22,7 +22,9 @@
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
- * serve-fixtures.ts: `depth-2-sync` writes 1,675 tokens, i.e. $0.001675.
+ * serve-fixtures.ts: `depth-2-sync` writes 1,675 tokens, i.e. $0.001675. The
+ * transcript retention and the auto-compact window are fixture facts too, from
+ * the synthetic Claude Code settings in env.ts.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -30,7 +32,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { getFixture } from '@agenthropic/test-fixtures';
-import { E2E_SLUG, corpusRoot, requireEnv } from './env';
+import { E2E_CLAUDE_SETTINGS, E2E_SLUG, corpusRoot, requireEnv } from './env';
 
 /** The known session: the `depth-2-sync` fixture's main transcript stem. */
 function knownSessionId(): string {
@@ -442,27 +444,19 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   ).toContainText('0');
   await expect(strip).toHaveCount(1);
 
-  // 1b. How long Claude Code keeps its transcripts. The server reads that from
-  //     the Claude Code settings of whoever runs this suite, so the number is
-  //     no fixture fact: the page is held to what the server served.
+  // 1b. How long Claude Code keeps its transcripts, from the synthetic settings
+  //     that serve-fixtures.ts writes: 200 days, short of the recommended 365.
   const health = await page.request.get('/api/health', {
     headers: { Authorization: `Bearer ${requireEnv('E2E_TOKEN')}` },
   });
-  const { transcriptRetention } = (await health.json()) as {
-    transcriptRetention: { source: string; days?: number; recommendedMinDays: number };
-  };
-  expect(transcriptRetention.recommendedMinDays).toBe(365);
-  const { source, days } = transcriptRetention;
-  const retention = page.getByTestId('fact-retention');
-  if (days !== undefined) {
-    await expect(retention).toContainText(
-      new RegExp(`kept ${days < 365 ? 'only ' : ''}${String(days)} days?\\b`),
-    );
-  } else {
-    await expect(retention).toContainText(
-      source === 'default' ? "not found, Claude Code's default applies" : 'setting unreadable',
-    );
-  }
+  expect(await health.json()).toMatchObject({
+    transcriptRetention: {
+      source: 'settings',
+      days: E2E_CLAUDE_SETTINGS.cleanupPeriodDays,
+      recommendedMinDays: 365,
+    },
+  });
+  await expect(page.getByTestId('fact-retention')).toContainText('kept only 200 days');
 
   // 2. Live: the filter narrows the board on the server, and clears. No
   //    fixture leaves a question open, so the "waiting for your answer" band is
@@ -627,8 +621,7 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   // 7. Limits: the last 24 hours hold one request, the one the first test
   //    wrote: 20,000 input and 30,000 output tokens by one agent. Its context
   //    is the input alone, for it read and wrote no cache. The window beside
-  //    it depends on the settings of whoever runs this suite and is not
-  //    asserted.
+  //    it is the 250,000 tokens of the synthetic settings, of which 20,000 is 8%.
   await openRoute(page, 'limits');
   await expect(page.getByTestId('limits-scope')).toContainText(
     'It does not know the limits of your plan',
@@ -641,14 +634,15 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(used).toContainText('The highest is 1 agent,');
   const context = page.getByTestId('limits-context');
   await expect(context.getByTestId('limits-context-summary')).toContainText(
-    '1 request by 1 agent. The largest carried 20.0k,',
+    '1 request by 1 agent. The largest carried 20.0k, 8% of 250.0k (settings),',
   );
   const contextRow = context
     .getByRole('table', { name: 'context per agent' })
     .getByRole('row')
     .filter({ hasText: 'synthetic-model-a' });
   await expect(contextRow).toHaveCount(1);
-  await expect(contextRow).toContainText('20.0k');
+  await expect(contextRow).toContainText('20.0k 8%');
+  await expect(contextRow).toContainText('250.0k (settings)');
 
   expect(consoleProblems).toEqual([]);
 });
