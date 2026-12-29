@@ -146,22 +146,26 @@ describe('/api/dag/global (WP-U4)', () => {
     ]);
   });
 
-  it('names each session of the returned nodes once, in node order, with its title', async () => {
+  it('names each session of the returned nodes once, in node order, with its titles', async () => {
     const sessions = async (url: string): Promise<unknown> =>
       (await app.inject({ method: 'GET', url, headers: AUTH })).json().sessions;
     expect(await sessions('/api/dag/global')).toEqual([
-      { id: 's2', title: null },
-      { id: 's1', title: null },
+      { id: 's2', title: null, customTitle: null },
+      { id: 's1', title: null, customTitle: null },
     ]);
 
     // A title recorded after the first read shows on the next one.
-    temp.db.exec(`UPDATE sessions SET title = 'Fix the flaky login test' WHERE id = 's1'`);
+    temp.db.exec(
+      `UPDATE sessions SET title = 'Fix the flaky login test', custom_title = 'Login' WHERE id = 's1'`,
+    );
     expect(await sessions('/api/dag/global')).toEqual([
-      { id: 's2', title: null },
-      { id: 's1', title: 'Fix the flaky login test' },
+      { id: 's2', title: null, customTitle: null },
+      { id: 's1', title: 'Fix the flaky login test', customTitle: 'Login' },
     ]);
     // Only the sessions of the nodes the cap kept.
-    expect(await sessions('/api/dag/global?limit=2')).toEqual([{ id: 's2', title: null }]);
+    expect(await sessions('/api/dag/global?limit=2')).toEqual([
+      { id: 's2', title: null, customTitle: null },
+    ]);
   });
 
   it('caps nodes at ?limit, keeps only edges with both endpoints, and flags truncation', async () => {

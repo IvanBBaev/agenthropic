@@ -140,6 +140,8 @@ export {
   SessionStatusCountsSchema,
   SessionOutcomeCauseCountsSchema,
   SessionSummarySchema,
+  SessionAgentNameSchema,
+  SessionCustomTitleSchema,
   SessionTitleSchema,
   SessionListResponseSchema,
   SESSION_SORT_KEYS,

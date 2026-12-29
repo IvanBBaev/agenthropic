@@ -182,6 +182,8 @@ export const SessionCostSchema = Type.Object(
     sessionId: Type.String(),
     /** The session's title, or null - see `SessionTitleSchema` in `sessions.ts`. */
     title: nullable(Type.String()),
+    /** The title the person gave it, or null - see `SessionCustomTitleSchema` there. */
+    customTitle: nullable(Type.String()),
     projectSlug: nullable(Type.String()),
     tokens: Type.Integer({ minimum: 0 }),
     costUsd: Type.Number({ minimum: 0 }),

@@ -33,4 +33,29 @@ describe('SessionName', () => {
     expect(container.querySelector('.session-title')).toBeNull();
     expect(container.textContent).toBe('aaaaaaaa…');
   });
+
+  it('prints the title the person set, with the generated one as its tooltip', () => {
+    const { container } = render(<SessionName id={ID} title="Generated" customTitle="Mine" />);
+    expect(container.textContent).toBe('Mine aaaaaaaa…');
+    expect(container.querySelector('.session-title')?.getAttribute('title')).toBe(
+      'Generated title: Generated',
+    );
+  });
+
+  it('adds the agent name after the id, unless it repeats the name', () => {
+    const named = render(<SessionName id={ID} title="Generated" agentName="sorter" />);
+    expect(named.container.textContent).toBe('Generated aaaaaaaa… agent name sorter');
+    named.unmount();
+    const same = render(<SessionName id={ID} title={null} customTitle="Mine" agentName="Mine" />);
+    expect(same.container.textContent).toBe('Mine aaaaaaaa…');
+  });
+
+  it('adds no element or attribute for a session without the two facts', () => {
+    const { container } = render(
+      <SessionName id={ID} title="Generated" customTitle={null} agentName={null} />,
+    );
+    expect(container.innerHTML).toBe(
+      '<span class="session-title">Generated</span> <code>aaaaaaaa…</code>',
+    );
+  });
 });

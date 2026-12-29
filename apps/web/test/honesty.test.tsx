@@ -259,6 +259,7 @@ describe('a missing project slug', () => {
             {
               sessionId: 's1',
               title: null,
+              customTitle: null,
               partial: null,
               usageRecordsDropped: 0,
               projectSlug: null,
@@ -488,6 +489,7 @@ describe('the cost-flow session labels', () => {
             {
               sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
               title: null,
+              customTitle: null,
               partial: null,
               usageRecordsDropped: 0,
               projectSlug: 'agenthropic',
@@ -514,6 +516,7 @@ describe('the cost-flow session labels', () => {
           {
             sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -583,6 +586,7 @@ describe('the chart text alternatives', () => {
         {
           sessionId: 's1',
           title: null,
+          customTitle: null,
           partial: null,
           usageRecordsDropped: 0,
           projectSlug: 'agenthropic',

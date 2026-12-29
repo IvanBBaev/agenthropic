@@ -117,6 +117,7 @@ import { CaveatDetails, caveatCountLabel } from './caveats';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { SessionName } from './SessionName';
 import { SessionEventsPanel } from './session/SessionEventsPanel';
+import { SessionHeader } from './session/SessionHeader';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
@@ -1139,7 +1140,12 @@ function SessionsPage({
                       aria-pressed={session.id === selectedId}
                       onClick={() => selectSession(session.id)}
                     >
-                      <SessionName id={session.id} title={session.title} />{' '}
+                      <SessionName
+                        id={session.id}
+                        title={session.title}
+                        customTitle={session.customTitle}
+                        agentName={session.agentName}
+                      />{' '}
                       <span className={session.projectSlug === null ? 'muted' : undefined}>
                         {projectLabel(session.projectSlug)}
                       </span>{' '}
@@ -1187,6 +1193,15 @@ function SessionsPage({
             ))}
         </div>
         <div>
+          {selectedId !== null && (
+            <SessionHeader
+              key={`header-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              listed={list.sessions.find((session) => session.id === selectedId)}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
           <h2>Agent tree</h2>
           {treeState.kind === 'idle' && (
             <p className="empty-state">Select a session to see its persisted agent tree.</p>

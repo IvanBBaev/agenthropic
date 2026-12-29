@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import type { GlobalDagDto } from '../../dto';
+import { sessionName } from '../../format';
 import { customPeriodError } from '../cost/scope';
 import { AGENT_STATUSES, STATUS_META } from '../status';
 import { isDagFiltered, NO_DAG_FILTER, type DagFilter } from './dag-filter';
@@ -91,7 +92,7 @@ export function DagFilterForm({
       <datalist id="dag-filter-sessions">
         {sessions.map((session) => (
           <option key={session.id} value={session.id}>
-            {session.title}
+            {sessionName(session)}
           </option>
         ))}
       </datalist>{' '}

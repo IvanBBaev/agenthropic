@@ -346,7 +346,11 @@ export function ApiErrorsPanel({
                   {retryText(row.retryAttempt, row.maxRetries, row.retryInMs)}
                   {row.source === null ? '' : ` (${row.source})`} -{' '}
                   <a href={sessionHash(row.sessionId)} title="Open this session's agent tree">
-                    <SessionName id={row.sessionId} title={row.sessionTitle} />
+                    <SessionName
+                      id={row.sessionId}
+                      title={row.sessionTitle}
+                      customTitle={row.sessionCustomTitle}
+                    />
                   </a>{' '}
                   <span className="muted">
                     {projectLabel(row.projectSlug)}, {agentText(row)}

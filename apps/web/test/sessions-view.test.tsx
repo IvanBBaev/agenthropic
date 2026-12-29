@@ -88,6 +88,20 @@ describe('SessionsView', () => {
     expect(screen.getByText('Select a session to see its persisted agent tree.')).toBeDefined();
   });
 
+  it('names a session by the title the person set, in the list and above its tree (DIM-1)', async () => {
+    const named = { title: 'Generated', customTitle: 'Mine', agentName: 'sorter' };
+    routeFetch({ list: jsonResponse(200, sessionList([sessionSummary(named)])) });
+    renderView();
+
+    const row = await screen.findByRole('button', { name: /agenthropic/ });
+    expect(row.textContent).toContain('Mine aaaaaaaa… agent name sorter');
+    expect(screen.queryByTestId('session-header')).toBeNull();
+    fireEvent.click(row);
+    expect(screen.getByTestId('session-header').textContent).toContain(
+      'generated title: Generated',
+    );
+  });
+
   it('mounts one Models, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     routeFetch();

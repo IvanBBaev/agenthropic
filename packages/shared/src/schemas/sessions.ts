@@ -57,10 +57,27 @@ export type SessionOutcomeCauseCountsDto = Static<typeof SessionOutcomeCauseCoun
  */
 export const SessionTitleSchema = nullable(Type.String());
 
+/**
+ * The last title the person gave the session in Claude Code, stored under the
+ * same rule as the generated one, or null when they gave none. `title` stays
+ * the generated title. A reader of either shows this one first and the
+ * generated one when it is null.
+ */
+export const SessionCustomTitleSchema = nullable(Type.String());
+
+/**
+ * The last agent name recorded for the session, or null. It says which named
+ * agent the session ran as. It is shown beside a session's name and is never
+ * the name itself.
+ */
+export const SessionAgentNameSchema = nullable(Type.String());
+
 export const SessionSummarySchema = Type.Object(
   {
     id: Type.String(),
     title: SessionTitleSchema,
+    customTitle: SessionCustomTitleSchema,
+    agentName: SessionAgentNameSchema,
     projectSlug: nullable(Type.String()),
     status: nullable(Type.String()),
     /** The evidence `status` rests on and its instant - see `AgentNodeSchema`. */

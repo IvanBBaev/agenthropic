@@ -69,6 +69,8 @@ function sessionSummarySelect(idCount: number): string {
   SELECT
     s.id AS id,
     s.title AS title,
+    s.custom_title AS custom_title,
+    s.agent_name AS agent_name,
     s.project_slug AS project_slug,
     s.status AS status,
     s.status_source AS status_source,
@@ -103,6 +105,8 @@ function sessionSummarySelect(idCount: number): string {
 interface SessionSummaryRow {
   readonly id: string;
   readonly title: string | null;
+  readonly custom_title: string | null;
+  readonly agent_name: string | null;
   readonly project_slug: string | null;
   readonly status: string | null;
   readonly status_source: string | null;
@@ -157,6 +161,8 @@ function toSessionSummary(row: SessionSummaryRow): SessionSummaryDto {
   return {
     id: row.id,
     title: row.title,
+    customTitle: row.custom_title,
+    agentName: row.agent_name,
     projectSlug: row.project_slug,
     status: row.status,
     statusSource: row.status_source as SessionSummaryDto['statusSource'],
@@ -190,8 +196,9 @@ function toSessionSummary(row: SessionSummaryRow): SessionSummaryDto {
 /**
  * UX-12: optional narrowing of the session list. `status` is an exact match on
  * the stored session status; `search` is a case-insensitive substring of the
- * session id, the project slug OR the title (the name a reader actually
- * remembers a session by). `instr` rather than `LIKE`, so a `%` or `_` the
+ * session id, the project slug, either title (the names a reader actually
+ * remembers a session by) OR the agent name. Both titles match, although only
+ * one is shown: the reader may remember the other. `instr` rather than `LIKE`, so a `%` or `_` the
  * reader types is matched literally instead of as a wildcard. `lower()` folds
  * ASCII only, so a non-ASCII title matches in the case it was written in.
  *
@@ -227,9 +234,11 @@ function sessionFilterWhere(filter: SessionListFilter): { sql: string; params: s
   if (filter.search !== undefined) {
     clauses.push(
       "(instr(lower(s.id), lower(?)) > 0 OR instr(lower(COALESCE(s.project_slug, '')), lower(?)) > 0" +
-        " OR instr(lower(COALESCE(s.title, '')), lower(?)) > 0)",
+        " OR instr(lower(COALESCE(s.title, '')), lower(?)) > 0" +
+        " OR instr(lower(COALESCE(s.custom_title, '')), lower(?)) > 0" +
+        " OR instr(lower(COALESCE(s.agent_name, '')), lower(?)) > 0)",
     );
-    params.push(filter.search, filter.search, filter.search);
+    params.push(...Array.from({ length: 5 }, () => filter.search as string));
   }
   if (filter.project !== undefined) {
     clauses.push('s.project_slug = ?');

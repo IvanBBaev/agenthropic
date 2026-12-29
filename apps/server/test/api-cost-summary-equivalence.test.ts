@@ -554,7 +554,7 @@ function ledgerOracle(
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
     .slice(0, topN);
   const sessionOf = db.prepare(
-    `SELECT title, project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
+    `SELECT title, custom_title, project_slug, partial_reason, partial_skipped_bytes, usage_records_dropped
        FROM sessions WHERE id = ?`,
   );
   // The lower-bound counts follow the PROJECT and never the window: what a
@@ -607,6 +607,7 @@ function ledgerOracle(
       const row = sessionOf.get(sessionId) as
         | {
             title: string | null;
+            custom_title: string | null;
             project_slug: string | null;
             partial_reason: 'main-transcript-oversize' | null;
             partial_skipped_bytes: number | null;
@@ -616,6 +617,7 @@ function ledgerOracle(
       return {
         sessionId,
         title: row?.title ?? null,
+        customTitle: row?.custom_title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
         credentialKind: kindOf(sessionId) as CredentialKindDto,
@@ -1232,6 +1234,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
     expect(summary.topSessions[0]).toEqual({
       sessionId: orphan,
       title: null,
+      customTitle: null,
       projectSlug: null,
       tokens: 4_000_000,
       costUsd: 12,
@@ -1705,6 +1708,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       {
         sessionId: 'sc-span',
         title: null,
+        customTitle: null,
         projectSlug: 'proj-span',
         tokens: 1_500_000,
         // 1M input at $4/Mtok on day one + 0.5M output at $4/Mtok on day two.

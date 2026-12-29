@@ -72,6 +72,8 @@ const edge: OrchestrationEdgeDto = {
 const sessionSummary: SessionSummaryDto = {
   id: 'session-1',
   title: null,
+  customTitle: null,
+  agentName: null,
   projectSlug: 'demo',
   status: 'active',
   statusSource: 'hook',
@@ -481,6 +483,7 @@ describe('cost and DAG schemas', () => {
         {
           sessionId: 'session-1',
           title: 'Add session titles',
+          customTitle: null,
           projectSlug: null,
           tokens: 5000,
           costUsd: 0.07,
@@ -777,8 +780,8 @@ describe('cost and DAG schemas', () => {
       nodes: [agentNode],
       edges: [edge],
       sessions: [
-        { id: 'session-1', title: 'Fix the flaky login test' },
-        { id: 'session-2', title: null },
+        { id: 'session-1', title: 'Fix the flaky login test', customTitle: null },
+        { id: 'session-2', title: null, customTitle: null },
       ],
       counts: {
         totalSessions: 1,
@@ -814,7 +817,11 @@ describe('cost and DAG schemas', () => {
     ]) {
       expect(Value.Check(GlobalDagResponseSchema, { ...dag, scope })).toBe(false);
     }
-    for (const session of [{ id: 'session-1' }, { id: 'session-1', title: null, extra: 1 }]) {
+    for (const session of [
+      { id: 'session-1' },
+      { id: 'session-1', title: null },
+      { id: 'session-1', title: null, customTitle: null, extra: 1 },
+    ]) {
       expect(Value.Check(GlobalDagResponseSchema, { ...dag, sessions: [session] })).toBe(false);
     }
   });

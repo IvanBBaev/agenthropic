@@ -109,6 +109,15 @@ describe('/api/cost/summary (WP-U4)', () => {
     });
   });
 
+  it('serves the title the person set beside the generated one (DIM-1)', async () => {
+    temp.db.exec(`UPDATE sessions SET title = 'Generated', custom_title = 'Mine' WHERE id = 's1'`);
+    const response = await app.inject({ method: 'GET', url: '/api/cost/summary', headers: AUTH });
+    expect(response.json().topSessions).toEqual([
+      expect.objectContaining({ sessionId: 's1', title: 'Generated', customTitle: 'Mine' }),
+      expect.objectContaining({ sessionId: 's2', title: null, customTitle: null }),
+    ]);
+  });
+
   it('ranks top sessions by cost and honors the topN cap', async () => {
     const all = await app.inject({ method: 'GET', url: '/api/cost/summary', headers: AUTH });
     const { topSessions } = all.json();

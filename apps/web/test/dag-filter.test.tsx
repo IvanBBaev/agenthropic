@@ -95,13 +95,14 @@ describe('the filter form of the global DAG', () => {
     expect(requested()[2]).toBe(BASE);
   });
 
-  it('suggests the sessions of the drawn agents with their titles', async () => {
+  it('suggests the sessions of the drawn agents with their names', async () => {
     serve(
       globalDag({
         nodes: [agentNode({ sessionId: 's1' })],
         sessions: [
-          { id: 's1', title: 'Fix the login test' },
-          { id: 's2', title: null },
+          { id: 's1', title: 'Fix the login test', customTitle: null },
+          { id: 's2', title: null, customTitle: null },
+          { id: 's3', title: 'Generated', customTitle: 'Mine' },
         ],
       }),
     );
@@ -115,6 +116,7 @@ describe('the filter form of the global DAG', () => {
     ).toEqual([
       ['s1', 'Fix the login test'],
       ['s2', ''],
+      ['s3', 'Mine'],
     ]);
   });
 

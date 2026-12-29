@@ -487,9 +487,15 @@ describe('one ingest', () => {
       const full = normalizeSession(parsed, options);
       const session = { ...full.session, customTitle: null, agentName: null };
       expect(full.agentSpawns.length).toBeGreaterThan(0);
+      // A summary names its sessions: the names may differ, no figure may.
+      const costs = (): unknown => {
+        const summary = getCostSummary(temp.db, 10);
+        const topSessions = summary.topSessions.map((row) => ({ ...row, customTitle: null }));
+        return { ...summary, topSessions };
+      };
       const read = (): unknown => [
         all('token_usage'),
-        getCostSummary(temp.db, 10),
+        costs(),
         temp.db.prepare('SELECT id, parent_agent_id, type FROM agents ORDER BY id').all(),
         all('orchestration_edges').length,
         all('sessions').map((row) => ({ ...row, custom_title: null, agent_name: null })),

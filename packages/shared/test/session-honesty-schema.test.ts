@@ -23,6 +23,8 @@ const PARTIAL: SessionPartialDto = { reason: 'main-transcript-oversize', skipped
 const summary: SessionSummaryDto = {
   id: 's',
   title: null,
+  customTitle: null,
+  agentName: null,
   projectSlug: null,
   status: null,
   statusSource: null,
@@ -105,6 +107,7 @@ describe('per-session DTOs require both honesty fields', () => {
     const row = {
       sessionId: 's',
       title: null,
+      customTitle: null,
       projectSlug: null,
       tokens: 1,
       costUsd: 0,

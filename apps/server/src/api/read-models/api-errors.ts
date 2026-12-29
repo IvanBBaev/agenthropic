@@ -56,6 +56,7 @@ interface EventRow {
   readonly occurredAt: string;
   readonly sessionId: string;
   readonly sessionTitle: string | null;
+  readonly sessionCustomTitle: string | null;
   readonly projectSlug: string | null;
   readonly agentId: string;
   readonly agentType: string | null;
@@ -150,7 +151,8 @@ export function getApiErrorReport(
     db
       .prepare(
         `SELECT e.uuid AS id, e.occurred_at AS occurredAt, e.session_id AS sessionId,
-                s.title AS sessionTitle, s.project_slug AS projectSlug, e.agent_id AS agentId,
+                s.title AS sessionTitle, s.custom_title AS sessionCustomTitle,
+                s.project_slug AS projectSlug, e.agent_id AS agentId,
                 a.type AS agentType, a.subagent_type AS subagentType,
                 a.description AS agentDescription, e.status AS status,
                 e.connection_code AS connectionCode, e.network_down AS networkDown,

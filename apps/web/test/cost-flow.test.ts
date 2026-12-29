@@ -34,6 +34,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p1',
@@ -44,6 +45,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's2',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -86,6 +88,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p1',
@@ -236,6 +239,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p1',
@@ -283,6 +287,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 'priced',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p',
@@ -293,6 +298,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 'unpriced-only',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'q',
@@ -309,10 +315,16 @@ describe('computeCostFlow', () => {
     expect(flow.otherSessionsCost).toBeCloseTo(0.4, 10);
   });
 
-  it('labels a session node by its title first, then its slug, then its id', () => {
-    const row = (sessionId: string, title: string | null, projectSlug: string | null) => ({
+  it('labels a session node by its name first, then its slug, then its id', () => {
+    const row = (
+      sessionId: string,
+      title: string | null,
+      projectSlug: string | null,
+      customTitle: string | null = null,
+    ) => ({
       sessionId,
       title,
+      customTitle,
       partial: null,
       usageRecordsDropped: 0,
       projectSlug,
@@ -327,7 +339,7 @@ describe('computeCostFlow', () => {
         topSessions: [
           // Two sessions of one project: the slug alone would print one label twice.
           row('s1', 'Add session titles', 'agenthropic'),
-          row('s2', 'Fix the retention test', 'agenthropic'),
+          row('s2', 'Fix the retention test', 'agenthropic', 'Retention'),
           row('s3', '  ', 'agenthropic'),
           row('s4', null, null),
         ],
@@ -336,7 +348,7 @@ describe('computeCostFlow', () => {
 
     expect(flow.nodes.filter((node) => node.kind === 'session').map((node) => node.label)).toEqual([
       'Add session titles',
-      'Fix the retention test',
+      'Retention',
       'agenthropic',
       's4',
     ]);
@@ -353,6 +365,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -363,6 +376,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's2',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -395,6 +409,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -466,6 +481,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's-ok',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'agenthropic',
@@ -476,6 +492,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's-neg',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'refunded',
@@ -486,6 +503,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: null,
@@ -496,6 +514,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's-zero',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'quiet',
@@ -539,6 +558,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p',
@@ -579,6 +599,7 @@ describe('computeCostFlow', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p',
@@ -659,6 +680,7 @@ describe('the hub node and its prose alternative', () => {
           {
             sessionId: 's1',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'p',
@@ -758,6 +780,7 @@ describe('computeCostFlow - names the server left blank (lane-P)', () => {
           {
             sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: 'agenthropic',
@@ -786,6 +809,7 @@ describe('computeCostFlow - names the server left blank (lane-P)', () => {
           {
             sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: '',
@@ -809,6 +833,7 @@ describe('computeCostFlow - names the server left blank (lane-P)', () => {
           {
             sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
             title: null,
+            customTitle: null,
             partial: null,
             usageRecordsDropped: 0,
             projectSlug: '',

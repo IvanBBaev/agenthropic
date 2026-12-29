@@ -777,13 +777,18 @@ export function getCostSummary(
       ? []
       : (db
           .prepare(
-            `SELECT id, title, project_slug, partial_reason, partial_skipped_bytes,
+            `SELECT id, title, custom_title, project_slug, partial_reason, partial_skipped_bytes,
                     usage_records_dropped
                FROM sessions
               WHERE id IN (${Array.from({ length: top.length }, () => '?').join(', ')})`,
           )
           .all(...top.map(([id]) => id)) as Array<
-          HonestyRow & { id: string; title: string | null; project_slug: string | null }
+          HonestyRow & {
+            id: string;
+            title: string | null;
+            custom_title: string | null;
+            project_slug: string | null;
+          }
         >);
   const sessionRows = new Map(slugRows.map((row) => [row.id, row]));
   // Owner decisions 1 and 2: how many sessions' totals are a lower bound, and
@@ -833,6 +838,7 @@ export function getCostSummary(
       return {
         sessionId,
         title: row?.title ?? null,
+        customTitle: row?.custom_title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
         credentialKind: kindOf(sessionId),

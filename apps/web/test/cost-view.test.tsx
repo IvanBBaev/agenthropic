@@ -129,6 +129,7 @@ function richSummary() {
       {
         sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
         title: null,
+        customTitle: null,
         partial: null,
         usageRecordsDropped: 0,
         projectSlug: 'agenthropic',
@@ -139,6 +140,7 @@ function richSummary() {
       {
         sessionId: 'bbbbbbbb-5555-6666-7777-888888888888',
         title: null,
+        customTitle: null,
         partial: null,
         usageRecordsDropped: 0,
         projectSlug: null,
@@ -1198,6 +1200,7 @@ describe('CostView', () => {
               {
                 sessionId: 's1',
                 title: null,
+                customTitle: null,
                 partial: null,
                 usageRecordsDropped: 0,
                 projectSlug: 'p',
@@ -1529,6 +1532,7 @@ describe('CostView', () => {
       return {
         sessionId: `s${String(index)}`,
         title: null,
+        customTitle: null,
         projectSlug: 'agenthropic',
         tokens: 1000,
         costUsd,
@@ -1580,6 +1584,7 @@ describe('CostView', () => {
               {
                 sessionId: 's1',
                 title: null,
+                customTitle: null,
                 partial: null,
                 usageRecordsDropped: 0,
                 projectSlug: 'p',
@@ -2455,6 +2460,7 @@ describe('CostView - a model the server did not name (lane-P)', () => {
             {
               sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
               title: null,
+              customTitle: null,
               partial: null,
               usageRecordsDropped: 0,
               projectSlug: 'agenthropic',

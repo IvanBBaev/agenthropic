@@ -206,6 +206,7 @@ describe('top sessions CSV', () => {
           sessionCost({
             sessionId: 's-1',
             title: 'Fix, "quickly"',
+            customTitle: 'Quick fix',
             tokens: 40_000,
             costUsd: 1.25,
             unpricedTokens: 300,
@@ -227,13 +228,14 @@ describe('top sessions CSV', () => {
     expect(file.sliceOf).toBeNull();
     expect(lines(file.content)).toEqual([
       SESSION_COLUMNS.join(','),
-      's-1,"Fix, ""quickly""",agenthropic,true,40000,1.25,300,main-transcript-oversize,73400320,2',
-      's-2,,,false,1000,0.0043,0,,,0',
-      "s-3,'=cmd,agenthropic,true,1000,1,0,main-transcript-oversize,,0",
+      's-1,"Fix, ""quickly""",Quick fix,agenthropic,true,40000,1.25,300,main-transcript-oversize,73400320,2',
+      's-2,,,,false,1000,0.0043,0,,,0',
+      "s-3,'=cmd,,agenthropic,true,1000,1,0,main-transcript-oversize,,0",
     ]);
     expect(SESSION_COLUMNS).toEqual([
       'session_id',
       'title',
+      'custom_title',
       'project_slug',
       'project_recorded',
       'tokens',
@@ -263,7 +265,7 @@ describe('top sessions CSV', () => {
       }),
     );
     expect(lines(file.content)[1]).toBe(
-      'aaaaaaaa-1111-2222-3333-444444444444,,agenthropic,true,unreadable,-0.5,0,,,0',
+      'aaaaaaaa-1111-2222-3333-444444444444,,,agenthropic,true,unreadable,-0.5,0,,,0',
     );
   });
 });

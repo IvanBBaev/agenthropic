@@ -3,6 +3,8 @@
     {
       "id": "66666666-7777-4888-8999-aaaaaaaaaaaa",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "waiting",
       "statusSource": "hook",
@@ -34,6 +36,8 @@
     {
       "id": "c0c0b000-1111-4222-8333-444444444444",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -65,6 +69,8 @@
     {
       "id": "c0c0a000-1111-4222-8333-444444444444",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -96,6 +102,8 @@
     {
       "id": "d2d2d2d2-1111-4222-8333-444444444444",
       "title": null,
+      "customTitle": "Gadget sorting, second try",
+      "agentName": "gadget-sorter",
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -127,6 +135,8 @@
     {
       "id": "c7a5bed0-1111-4222-8333-444444444444",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -158,6 +168,8 @@
     {
       "id": "a9c0de00-1111-4222-8333-444444444444",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -189,6 +201,8 @@
     {
       "id": "55555555-6666-4777-8888-999999999999",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "working",
       "statusSource": "own_transcript",
@@ -220,6 +234,8 @@
     {
       "id": "99999999-aaaa-4bbb-8ccc-dddddddddddd",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -251,6 +267,8 @@
     {
       "id": "44444444-5555-4666-8777-888888888888",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -282,6 +300,8 @@
     {
       "id": "33333333-4444-4555-8666-777777777777",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -313,6 +333,8 @@
     {
       "id": "22222222-3333-4444-8555-666666666666",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",
@@ -344,6 +366,8 @@
     {
       "id": "11111111-2222-4333-8444-555555555555",
       "title": null,
+      "customTitle": null,
+      "agentName": null,
       "projectSlug": "-Users-synthetic-p0-project",
       "status": "unknown",
       "statusSource": "watchdog",

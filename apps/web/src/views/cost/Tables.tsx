@@ -10,6 +10,7 @@ import {
   hasVisibleText,
   nameOrBlank,
   projectLabel,
+  sessionName,
   shortId,
 } from '../../format';
 import { isReadableDay } from '../cost-windows';
@@ -375,8 +376,8 @@ export function PerDayTable({
 }
 
 const SESSION_COLUMNS = {
-  // By what the cell shows: the title, or the id of a session without one.
-  session: (row: SessionCostDto) => row.title ?? row.sessionId,
+  // By what the cell shows: the name, or the id of a session without one.
+  session: (row: SessionCostDto) => sessionName(row) ?? row.sessionId,
   project: (row: SessionCostDto) => row.projectSlug,
   tokens: (row: SessionCostDto) => row.tokens,
   cost: (row: SessionCostDto) => row.costUsd,
@@ -581,7 +582,11 @@ export function TopSessionsTable({
                       onAnalyse(session.sessionId);
                     }}
                   >
-                    <SessionName id={session.sessionId} title={session.title} />
+                    <SessionName
+                      id={session.sessionId}
+                      title={session.title}
+                      customTitle={session.customTitle}
+                    />
                   </button>{' '}
                   <a
                     href={sessionHash(session.sessionId)}

@@ -35,9 +35,11 @@ import {
   agentTypeLabel,
   formatTokens,
   formatUsd,
-  sessionTitle,
+  replacedTitle,
+  sessionName,
   shortId,
   truncateLabel,
+  type SessionTitles,
 } from '../../format';
 import { agentHash, sessionHash } from '../../router';
 import { AgentOpenList } from '../agent/AgentOpenList';
@@ -103,14 +105,27 @@ function foldTitlePart(canFold: boolean, isFolded: boolean, badge: FoldBadge | u
   } - click to unfold`;
 }
 
+/** A session no title is recorded for. */
+const UNTITLED: SessionTitles = { title: null };
+
+/** A session's name in a node tooltip, with the generated title it replaced. */
+function sessionTitlePart(titles: SessionTitles): string {
+  const name = sessionName(titles);
+  if (name === null) return '';
+  const replaced = replacedTitle(titles);
+  return ` "${name}"${replaced === null ? '' : ` (generated title "${replaced}")`}`;
+}
+
 /**
- * The title of every session of the read, or null where none is recorded.
+ * The titles of every session of the read, null where none is recorded.
  * Built from the nodes, so a server older than `sessions` still gives a list.
  */
-function sessionTitles(dag: GlobalDagDto): ReadonlyMap<string, string | null> {
-  const titles = new Map<string, string | null>(dag.nodes.map((node) => [node.sessionId, null]));
+function sessionTitles(dag: GlobalDagDto): ReadonlyMap<string, SessionTitles | null> {
+  const titles = new Map<string, SessionTitles | null>(
+    dag.nodes.map((node) => [node.sessionId, null]),
+  );
   const served: GlobalDagDto['sessions'] | undefined = dag.sessions;
-  for (const session of served ?? []) titles.set(session.id, sessionTitle(session.title));
+  for (const session of served ?? []) titles.set(session.id, session);
   return titles;
 }
 
@@ -366,10 +381,10 @@ export function DagCanvas({
         <details className="caveat-details" data-testid="dag-session-list">
           <summary>Open a session of this read ({countOf(titles.size, 'session')})</summary>
           <ul className="fold-list">
-            {[...titles].map(([id, title]) => (
+            {[...titles].map(([id, titled]) => (
               <li key={id}>
                 <a href={sessionHash(id)} title="Open this session's agent tree">
-                  <SessionName id={id} title={title} />
+                  <SessionName id={id} {...(titled ?? UNTITLED)} />
                 </a>
               </li>
             ))}
@@ -429,7 +444,8 @@ export function DagCanvas({
             const foldable = canFold.has(agent.id);
             const isFolded = foldable && folded.has(agent.id);
             const badge = picture.badges.get(agent.id);
-            const title = titles.get(agent.sessionId) ?? null;
+            const titled = titles.get(agent.sessionId) ?? UNTITLED;
+            const name = sessionName(titled);
             return (
               <g
                 key={agent.id}
@@ -441,7 +457,7 @@ export function DagCanvas({
                 onClick={foldable ? () => toggle(agent.id) : undefined}
               >
                 <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${title === null ? '' : ` "${title}"`} - ${statusText} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
+                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${sessionTitlePart(titled)} - ${statusText} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
                 </title>
                 {foldable && <circle className="node-hit" cx={placed.x} cy={placed.y} r={14} />}
                 {isFolded && (
@@ -458,7 +474,7 @@ export function DagCanvas({
                   onClick={(event) => event.stopPropagation()}
                 >
                   <text className="node-label" x={placed.x} y={placed.y + 22} textAnchor="middle">
-                    {title === null ? shortId(agent.sessionId) : truncateLabel(title, LABEL_CHARS)}
+                    {name === null ? shortId(agent.sessionId) : truncateLabel(name, LABEL_CHARS)}
                   </text>
                 </a>
                 {badge !== undefined && (

@@ -198,6 +198,7 @@ describe('the page', () => {
         sessionId: '55555555-0000-4000-8000-000000000000',
         projectSlug: '-p',
         title: null,
+        customTitle: null,
         tokens: 10,
         costUsd: 1,
         unpricedTokens: 0,

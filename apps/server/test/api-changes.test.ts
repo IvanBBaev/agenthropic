@@ -214,6 +214,16 @@ describe('/api/changes (WP-U11)', () => {
     expect(body.totals.agentsAppeared).toBe(3);
   });
 
+  it('serves the title the person set beside the generated one (DIM-1)', async () => {
+    temp.db.exec(
+      `UPDATE sessions SET title = 'Generated', custom_title = 'Mine' WHERE id = 's-new'`,
+    );
+    const response = await app.inject({ method: 'GET', url: url(`since=${SINCE}`), headers: AUTH });
+    const byId = new Map((response.json() as ChangesDto).sessions.map((s) => [s.id, s]));
+    expect(byId.get('s-new')).toMatchObject({ title: 'Generated', customTitle: 'Mine' });
+    expect(byId.get('s-updated')).toMatchObject({ title: null, customTitle: null });
+  });
+
   it('discloses what it could not date instead of dropping it silently', async () => {
     const response = await app.inject({ method: 'GET', url: url(`since=${SINCE}`), headers: AUTH });
     const body = response.json() as ChangesDto;
@@ -673,6 +683,7 @@ describe('assertChangesInvariants (WP-U11)', () => {
         {
           id: 's-new',
           title: null,
+          customTitle: null,
           projectSlug: 'proj-a',
           status: 'active',
           startedAt: '2026-07-11T00:00:00Z',

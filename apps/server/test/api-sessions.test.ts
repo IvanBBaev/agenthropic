@@ -217,6 +217,14 @@ describe('session endpoints (WP-U3)', () => {
       ids: ['session-a'],
       total: 1,
     });
+    // So are the title the person set and the agent name. The generated title
+    // still matches when another one is shown in its place.
+    temp.db.exec(
+      `UPDATE sessions SET custom_title = 'Hot loop', agent_name = 'Profiler' WHERE id = 'session-a'`,
+    );
+    for (const text of ['hot%20LOOP', 'profiler', 'watcher']) {
+      expect(await ids(`q=${text}`)).toEqual({ ids: ['session-a'], total: 1 });
+    }
     // Filters combine with AND, and pagination applies to the matching rows.
     expect(await ids('q=session&status=active&limit=1')).toEqual({ ids: ['session-b'], total: 2 });
     expect(await ids('q=proj-b&status=completed')).toEqual({ ids: [], total: 0 });
@@ -347,6 +355,22 @@ describe('session endpoints (WP-U3)', () => {
     });
     expect(detail.statusCode).toBe(200);
     expect(detail.json().title).toBe('Add session titles');
+  });
+
+  it('serves the title the person set and the agent name beside the generated title (DIM-1)', async () => {
+    temp.db.exec(
+      `UPDATE sessions SET title = 'Generated', custom_title = 'Mine', agent_name = 'sorter'
+        WHERE id = 'session-a'`,
+    );
+    const get = async (url: string) =>
+      (await app.inject({ method: 'GET', url, headers: AUTH })).json();
+    const names = { title: 'Generated', customTitle: 'Mine', agentName: 'sorter' };
+    const { sessions } = await get('/api/sessions');
+    expect(sessions).toEqual([
+      expect.objectContaining({ id: 'session-b', title: null, customTitle: null, agentName: null }),
+      expect.objectContaining({ id: 'session-a', ...names }),
+    ]);
+    expect(await get('/api/sessions/session-a')).toMatchObject(names);
   });
 
   it('serves the session detail with edge count and per-model cost rollup', async () => {

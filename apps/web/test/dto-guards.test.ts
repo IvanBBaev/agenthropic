@@ -395,6 +395,7 @@ describe('isCostSummary', () => {
               {
                 sessionId: 's',
                 title: null,
+                customTitle: null,
                 partial: null,
                 usageRecordsDropped: 0,
                 projectSlug: null,
@@ -1148,6 +1149,7 @@ describe('isCostSummary - the corpus-scope pair (L1)', () => {
       {
         sessionId: 's',
         title: null,
+        customTitle: null,
         partial: null,
         usageRecordsDropped: 0,
         projectSlug: null,

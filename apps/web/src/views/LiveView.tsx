@@ -660,7 +660,12 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
             href={sessionHash(session.id)}
             title="Open this session's agent tree"
           >
-            <SessionName id={session.id} title={session.title} />{' '}
+            <SessionName
+              id={session.id}
+              title={session.title}
+              customTitle={session.customTitle}
+              agentName={session.agentName}
+            />{' '}
             <span className={session.projectSlug === null ? 'muted' : undefined}>
               {projectLabel(session.projectSlug)}
             </span>

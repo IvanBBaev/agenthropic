@@ -54,7 +54,9 @@ afterEach(() => {
 const SESSIONS = Array.from({ length: 60 }, (_, index) =>
   sessionCost({
     sessionId: `s${String(index).padStart(2, '0')}`,
-    title: index === 0 ? 'Zeta work' : null,
+    title: index === 0 ? 'Alpha work' : null,
+    // The name the cell shows and the column sorts by.
+    customTitle: index === 0 ? 'Zeta work' : null,
     projectSlug: index === 1 ? null : 'agenthropic',
     tokens: 100 + index,
     costUsd: 60 - index,

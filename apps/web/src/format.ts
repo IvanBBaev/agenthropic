@@ -263,6 +263,44 @@ export function sessionTitle(title: string | null | undefined): string | null {
   return typeof title === 'string' && hasVisibleText(title) ? title : null;
 }
 
+/** The titles an answer carries for a session; an older server sends no custom one. */
+export interface SessionTitles {
+  /** The title Claude Code generated. */
+  readonly title: string | null | undefined;
+  /** The last title the person set in Claude Code. */
+  readonly customTitle?: string | null | undefined;
+}
+
+/**
+ * The one rule for what a session is called on every page: the title the
+ * person set, else the generated one, else null, and the caller then has the
+ * id alone. The server's `sessionName` is the same rule for the CLI.
+ */
+export function sessionName({ title, customTitle }: SessionTitles): string | null {
+  return sessionTitle(customTitle) ?? sessionTitle(title);
+}
+
+/**
+ * The generated title when `sessionName` shows another one in its place, else
+ * null: there is nothing to add when it is already the name on screen.
+ */
+export function replacedTitle(titles: SessionTitles): string | null {
+  const generated = sessionTitle(titles.title);
+  return generated === sessionName(titles) ? null : generated;
+}
+
+/**
+ * The agent name to print beside a session's name, or null when none is
+ * recorded or it only repeats the name.
+ */
+export function sessionAgentName(
+  titles: SessionTitles,
+  agentName: string | null | undefined,
+): string | null {
+  const name = sessionTitle(agentName);
+  return name === sessionName(titles) ? null : name;
+}
+
 /**
  * An agent's recorded description when it holds something a reader can see,
  * else null - the agent-node twin of `sessionTitle`, under the same rule: the

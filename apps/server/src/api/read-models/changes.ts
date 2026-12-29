@@ -138,6 +138,7 @@ interface ChangeClassRow {
 interface ChangedSessionRow {
   readonly id: string;
   readonly title: string | null;
+  readonly custom_title: string | null;
   readonly project_slug: string | null;
   readonly status: string | null;
   readonly started_at: string | null;
@@ -417,6 +418,7 @@ function computeChanges(
       `SELECT
          s.id AS id,
          s.title AS title,
+         s.custom_title AS custom_title,
          s.project_slug AS project_slug,
          s.status AS status,
          s.started_at AS started_at,
@@ -524,6 +526,7 @@ function computeChanges(
       return {
         id: row.id,
         title: row.title,
+        customTitle: row.custom_title,
         projectSlug: row.project_slug,
         status: row.status,
         startedAt: row.started_at,

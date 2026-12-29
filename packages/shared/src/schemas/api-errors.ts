@@ -132,6 +132,8 @@ export const ApiErrorEventSchema = Type.Object(
     sessionId: Type.String(),
     /** The session's title, or null - see `SessionTitleSchema`. */
     sessionTitle: nullable(Type.String()),
+    /** The title the person gave it, or null - see `SessionCustomTitleSchema`. */
+    sessionCustomTitle: nullable(Type.String()),
     projectSlug: nullable(Type.String()),
     /** The agent whose transcript recorded it; the session id for the main agent. */
     agentId: Type.String(),

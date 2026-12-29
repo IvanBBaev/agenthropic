@@ -579,9 +579,9 @@ describe('DagView - links to the sessions', () => {
   const titled = (): GlobalDagDto => ({
     ...family(),
     sessions: [
-      { id: agentNode().sessionId, title: null },
-      { id: SESSION_B, title: TITLE },
-      { id: SESSION_C, title: '  ' },
+      { id: agentNode().sessionId, title: null, customTitle: null },
+      { id: SESSION_B, title: TITLE, customTitle: null },
+      { id: SESSION_C, title: '  ', customTitle: null },
     ],
   });
   const link = (id: string) => node(id).querySelector('a')!;
@@ -597,6 +597,19 @@ describe('DagView - links to the sessions', () => {
     // Nothing visible recorded: the short id, as before.
     expect(link('loner').textContent).toBe('cccccccc…');
     expect(titleOf('loner')).toContain(' - session cccccccc… - ');
+  });
+
+  it('names a session by the title the person set, with the generated one on hover', async () => {
+    await renderDag({
+      ...titled(),
+      sessions: [{ id: SESSION_B, title: TITLE, customTitle: 'Login' }],
+    });
+
+    expect(link('leaf').textContent).toBe('Login');
+    expect(titleOf('leaf')).toContain(
+      ` - session bbbbbbbb… "Login" (generated title "${TITLE}") - `,
+    );
+    expect(list().getByText('Login').getAttribute('title')).toBe(`Generated title: ${TITLE}`);
   });
 
   it('offers every session as a real link too, folded ones included', async () => {

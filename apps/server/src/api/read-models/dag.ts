@@ -27,12 +27,14 @@ import {
 import { pricingFingerprint } from './cost';
 import { UNSTAMPED } from './savings';
 
-/** An agent row of the global DAG, with its session's change stamp and title. */
+/** An agent row of the global DAG, with its session's change stamp and titles. */
 interface DagAgentRow extends Omit<AgentNodeRow, 'total_tokens' | 'cost_usd' | 'unpriced_tokens'> {
   /** `sessions.ingest_seq`, or null when the sessions row is missing. */
   readonly ingest_seq: number | null;
   /** `sessions.title`, or null when none is recorded or the row is missing. */
   readonly session_title: string | null;
+  /** `sessions.custom_title`, null under the same rule. */
+  readonly session_custom_title: string | null;
 }
 
 /** One agent's usage rollup inside its own session. */
@@ -139,8 +141,13 @@ function dagUsageBySession(
 
 /** The distinct sessions of the selected agents, in the order their first agent appears. */
 function sessionsOf(agentRows: readonly DagAgentRow[]): DagSessionDto[] {
-  const titles = new Map(agentRows.map((row) => [row.session_id, row.session_title]));
-  return [...titles].map(([id, title]) => ({ id, title }));
+  const sessions = new Map(
+    agentRows.map((row) => [
+      row.session_id,
+      { id: row.session_id, title: row.session_title, customTitle: row.session_custom_title },
+    ]),
+  );
+  return [...sessions.values()];
 }
 
 /**
@@ -392,7 +399,8 @@ export function getGlobalDag(
          ag.outcome_cause AS outcome_cause,
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
-         s.ingest_seq AS ingest_seq, s.title AS session_title
+         s.ingest_seq AS ingest_seq, s.title AS session_title,
+         s.custom_title AS session_custom_title
        FROM ${AGENTS_WITH_SESSION}
        WHERE ag.id IN ${idList}
        ORDER BY ${AGENT_RECENCY_ORDER}`,

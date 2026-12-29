@@ -93,6 +93,8 @@ export function sessionSummary(overrides: Partial<SessionSummaryDto> = {}): Sess
   return {
     id: 'aaaaaaaa-1111-2222-3333-444444444444',
     title: null,
+    customTitle: null,
+    agentName: null,
     projectSlug: 'agenthropic',
     status: 'working',
     statusSource: null,
@@ -312,7 +314,11 @@ export function globalDag(
     // The server names every session its nodes belong to; untitled by default.
     sessions:
       overrides.sessions ??
-      [...new Set(nodes.map((node) => node.sessionId))].map((id) => ({ id, title: null })),
+      [...new Set(nodes.map((node) => node.sessionId))].map((id) => ({
+        id,
+        title: null,
+        customTitle: null,
+      })),
   };
 }
 
@@ -480,6 +486,7 @@ export function sessionCost(overrides: Partial<SessionCostDto> = {}): SessionCos
   return {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
     title: null,
+    customTitle: null,
     projectSlug: 'agenthropic',
     tokens: 1000,
     costUsd: 1,
@@ -813,6 +820,7 @@ export function changedSession(overrides: Partial<ChangedSessionDto> = {}): Chan
   return {
     id: 'cccccccc-1111-2222-3333-444444444444',
     title: null,
+    customTitle: null,
     projectSlug: 'agenthropic',
     status: 'completed',
     startedAt: '2026-09-29T08:00:00.000Z',
@@ -870,6 +878,7 @@ export function apiErrorEvent(overrides: Partial<ApiErrorEventDto> = {}): ApiErr
     occurredAt: '2026-12-22T09:30:00.000Z',
     sessionId: 'sess-1111-2222-3333-444444444444',
     sessionTitle: null,
+    sessionCustomTitle: null,
     projectSlug: 'agenthropic',
     agentId: 'sess-1111-2222-3333-444444444444',
     agentType: 'main',

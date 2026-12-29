@@ -125,6 +125,18 @@ describe('LiveView', () => {
     expect(links[0]?.getAttribute('href')).toBe(`#/sessions/${titled.id}`);
   });
 
+  it('names a card by the title the person set, with the agent name after the id (DIM-1)', async () => {
+    const named = sessionSummary({ title: 'Generated', customTitle: 'Mine', agentName: 'sorter' });
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionList([named])));
+    const { container } = renderView();
+    await screen.findByRole('list', { name: 'sessions' });
+
+    expect(container.querySelector('a.card-link')?.textContent).toBe(
+      'Mine aaaaaaaa… agent name sorter agenthropic',
+    );
+    expect(screen.getByText('Mine').getAttribute('title')).toBe('Generated title: Generated');
+  });
+
   it('prints the observed outcome causes as plain text on the card (D9)', async () => {
     const withCauses = sessionSummary({
       outcomeCauseCounts: outcomeCauseCounts({ concurrency_limit: 2, terminated_early: 1 }),

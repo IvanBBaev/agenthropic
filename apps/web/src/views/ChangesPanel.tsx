@@ -194,7 +194,11 @@ function ChangesResult({
           {sessions.map((session) => (
             <li key={session.id}>
               <a href={sessionHash(session.id)} title="Open this session's agent tree">
-                <SessionName id={session.id} title={session.title} />
+                <SessionName
+                  id={session.id}
+                  title={session.title}
+                  customTitle={session.customTitle}
+                />
               </a>{' '}
               {projectLabel(session.projectSlug)} - {changeKindText(session.change)} at{' '}
               {session.changedAt} · {plural(session.agentsAppeared, 'agent')} appeared ·{' '}

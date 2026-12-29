@@ -70,6 +70,8 @@ function session(fields: Record<string, unknown>): Record<string, unknown> {
   return {
     id: 's',
     title: null,
+    customTitle: null,
+    agentName: null,
     projectSlug: null,
     status: null,
     statusSource: null,
@@ -112,10 +114,10 @@ describe('against the real server', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-07-11T23:30:00Z') });
     temp = createMigratedTempDb();
     temp.db.exec(`
-      INSERT INTO sessions (id, project_slug, title, started_at, last_activity_at, status) VALUES
-        ('a1', 'proj-a', 'Fix the build', '2026-07-10T00:00:00Z', '2026-07-11T02:00:00Z', 'working'),
-        ('b1', 'proj-b', NULL, '2026-07-11T00:00:00Z', '2026-07-11T03:00:00Z', 'waiting'),
-        ('c1', 'proj-b', 'Old work', '2026-07-09T00:00:00Z', '2026-07-09T03:00:00Z', 'completed');
+      INSERT INTO sessions (id, project_slug, title, custom_title, started_at, last_activity_at, status) VALUES
+        ('a1', 'proj-a', 'Generated build work', 'Fix the build', '2026-07-10T00:00:00Z', '2026-07-11T02:00:00Z', 'working'),
+        ('b1', 'proj-b', NULL, NULL, '2026-07-11T00:00:00Z', '2026-07-11T03:00:00Z', 'waiting'),
+        ('c1', 'proj-b', 'Old work', NULL, '2026-07-09T00:00:00Z', '2026-07-09T03:00:00Z', 'completed');
       INSERT INTO agents (id, session_id, type, subagent_type, description, status) VALUES
         ('a1', 'a1', 'main', NULL, NULL, 'working'),
         ('sub-1', 'a1', 'subagent', 'Explore', 'Find the cause', 'completed'),
@@ -181,6 +183,7 @@ describe('against the real server', () => {
   it.each([
     [['--status', 'completed'], ['c1']],
     [['--search', 'build'], ['a1']],
+    [['--search', 'generated'], ['a1']],
     [
       ['--project', 'proj-b'],
       ['b1', 'c1'],
@@ -454,7 +457,9 @@ describe('text', () => {
       '/api/cost/summary': {
         ...EMPTY_SUMMARY,
         sessionCount: 1,
-        topSessions: [{ ...row, sessionId: 's', title: HOSTILE, usageRecordsDropped: 1 }],
+        topSessions: [
+          { ...row, sessionId: 's', title: HOSTILE, customTitle: null, usageRecordsDropped: 1 },
+        ],
       },
     });
     const result = await runCommandLine(['top', 'sessions'], context(fetchImpl));

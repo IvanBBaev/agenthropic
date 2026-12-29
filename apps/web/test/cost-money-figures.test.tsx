@@ -11,7 +11,8 @@ import { MockEventSource } from './mock-event-source';
  * CST-4 changed labels and the order of presentation, and no figure. `BEFORE`
  * is what the page printed from the recorded P0 corpus on the commit before it:
  * every tile and every table row, with the hover title that carries the
- * unrounded amount.
+ * unrounded amount. One line changed since: DIM-1 names a session by the title
+ * the person set, and the corpus has one.
  */
 const BEFORE: readonly string[] = [
   'Today (local time) | $0.20 | since 00:00 · 201.7k tokens',
@@ -62,7 +63,7 @@ const BEFORE: readonly string[] = [
   'top sessions by cost: 55555555… Open | -Users-synthetic-p0-project | 177.3k | $0.18 | 0',
   'top sessions by cost: 22222222… Open | -Users-synthetic-p0-project | 4,686 | <$0.01 [$0.0047] | 0',
   'top sessions by cost: 33333333… Open | -Users-synthetic-p0-project | 3,183 | <$0.01 [$0.0032] | 0',
-  'top sessions by cost: d2d2d2d2… Open | -Users-synthetic-p0-project | 2,850 | <$0.01 [$0.0029] | 0',
+  'top sessions by cost: Gadget sorting, second try d2d2d2d2… Open | -Users-synthetic-p0-project | 2,850 | <$0.01 [$0.0029] | 0',
   'top sessions by cost: c0c0a000… Open | -Users-synthetic-p0-project | 2,403 | <$0.01 [$0.0024] | 0',
 ];
 

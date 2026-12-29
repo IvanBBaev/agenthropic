@@ -34,8 +34,8 @@
  * now a claim no larger than the ribbons support.
  */
 import { sankey, sankeyLinkHorizontal, type SankeyGraph, type SankeyLink } from 'd3-sankey';
-import type { CostSummaryDto } from '../../dto';
-import { hasVisibleText, nameOrBlank, sessionTitle, shortId } from '../../format';
+import type { CostSummaryDto, SessionCostDto } from '../../dto';
+import { hasVisibleText, nameOrBlank, sessionName, shortId } from '../../format';
 
 /** Categorical slots are fixed, never cycled; extra models fold into Other. */
 export const MAX_MODEL_NODES = 7;
@@ -325,7 +325,7 @@ function undrawableModelLabel(model: string): string {
 
 /**
  * The session name as this layout is willing to print it (2026-09-23, lane-P):
- * the session's recorded title, otherwise a real project slug in full,
+ * the session's name (`sessionName`), otherwise a real project slug in full,
  * otherwise the shortened session id.
  *
  * Deliberately not `projectSlug ?? shortId(...)`. That coalesces on null only,
@@ -336,12 +336,9 @@ function undrawableModelLabel(model: string): string {
  * shares its slug, so a diagram of five sessions from one repository printed
  * the same label five times; the title is the only name that tells them apart.
  */
-function sessionNodeLabel(
-  title: string | null | undefined,
-  projectSlug: string | null,
-  sessionId: string,
-): string {
-  const name = sessionTitle(title);
+function sessionNodeLabel(session: SessionCostDto): string {
+  const { projectSlug, sessionId } = session;
+  const name = sessionName(session);
   if (name !== null) return name;
   return projectSlug !== null && hasVisibleText(projectSlug) ? projectSlug : shortId(sessionId);
 }
@@ -419,7 +416,7 @@ export function computeCostFlow(
     // and without this line it would leave the diagram with nothing said.
     if (isUndrawableCost(session.costUsd)) {
       undrawable.push({
-        label: `session ${sessionNodeLabel(session.title, session.projectSlug, session.sessionId)}`,
+        label: `session ${sessionNodeLabel(session)}`,
         costUsd: session.costUsd,
       });
     }
@@ -563,7 +560,7 @@ export function computeCostFlow(
       // catches only null and a slug of `''` was therefore winning over the id
       // fallback sitting unused in the same row - leaving the one node that
       // identifies a session with no name at all.
-      label: sessionNodeLabel(session.title, session.projectSlug, session.sessionId),
+      label: sessionNodeLabel(session),
       kind: 'session',
       colorIndex: null,
       unpricedTokens: session.unpricedTokens,

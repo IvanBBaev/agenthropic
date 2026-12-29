@@ -46,12 +46,14 @@ export const DagCountsSchema = Type.Object(
 
 export type DagCountsDto = Static<typeof DagCountsSchema>;
 
-/** A session the returned nodes belong to, with the title it is recorded under. */
+/** A session the returned nodes belong to, with the titles it is recorded under. */
 export const DagSessionSchema = Type.Object(
   {
     id: Type.String(),
     /** Null when the session has no recorded title, or no session row at all. */
     title: Type.Union([Type.String(), Type.Null()]),
+    /** The title the person gave it, or null - see `SessionCustomTitleSchema`. */
+    customTitle: Type.Union([Type.String(), Type.Null()]),
   },
   { additionalProperties: false },
 );

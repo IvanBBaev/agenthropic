@@ -12,6 +12,7 @@ import {
   type SessionListDto,
   type SessionSummaryDto,
 } from '@agenthropic/shared';
+import { sessionName } from '../api/session-name';
 import {
   oneOf,
   queryOf,
@@ -69,7 +70,7 @@ export function sessionsTable(sessions: readonly SessionSummaryDto[]): string[] 
       tokensCell(usage),
       costCell(usage),
       session.projectSlug,
-      session.title,
+      sessionName(session),
     ];
   });
   return [...table(COLUMNS, rows), ...usageLegend(sessions.map(usageOf))];
@@ -102,7 +103,7 @@ export const SESSIONS_COMMAND = readCommand({
     '',
     'options:',
     `  --status <status>   one of: ${STATUSES.join(', ')}`,
-    '  --search <text>     part of a session id, a title or a project',
+    '  --search <text>     part of a session id, a title, an agent name or a project',
     '  --project <slug>    one project, by its exact slug',
     '  --from <day>        last active on this UTC day or later (YYYY-MM-DD)',
     '  --to <day>          last active on this UTC day or earlier',

@@ -23,6 +23,9 @@ import {
   openCallTool,
   projectLabel,
   branchLabel,
+  replacedTitle,
+  sessionAgentName,
+  sessionName,
   sessionTitle,
   sessionWhenText,
   shortId,
@@ -306,6 +309,35 @@ describe('sessionTitle', () => {
     expect(sessionTitle('')).toBeNull();
     expect(sessionTitle(' \t')).toBeNull();
     expect(sessionTitle(7 as unknown as string)).toBeNull();
+  });
+});
+
+describe('sessionName', () => {
+  it('prefers the title the person set, then the generated one', () => {
+    expect(sessionName({ title: 'Generated', customTitle: 'Mine' })).toBe('Mine');
+    expect(sessionName({ title: 'Generated', customTitle: null })).toBe('Generated');
+    expect(sessionName({ title: null, customTitle: 'Mine' })).toBe('Mine');
+    expect(sessionName({ title: null, customTitle: null })).toBeNull();
+  });
+
+  it('falls through a blank custom title, and one an older server does not send', () => {
+    expect(sessionName({ title: 'Generated', customTitle: ' ' })).toBe('Generated');
+    expect(sessionName({ title: 'Generated' })).toBe('Generated');
+  });
+
+  it('keeps the generated title only when another name replaced it', () => {
+    expect(replacedTitle({ title: 'Generated', customTitle: 'Mine' })).toBe('Generated');
+    expect(replacedTitle({ title: 'Same', customTitle: 'Same' })).toBeNull();
+    expect(replacedTitle({ title: 'Generated', customTitle: null })).toBeNull();
+    expect(replacedTitle({ title: null, customTitle: 'Mine' })).toBeNull();
+  });
+
+  it('gives the agent name only when it says more than the name', () => {
+    const titles = { title: 'Generated', customTitle: null };
+    expect(sessionAgentName(titles, 'sorter')).toBe('sorter');
+    expect(sessionAgentName(titles, 'Generated')).toBeNull();
+    expect(sessionAgentName(titles, null)).toBeNull();
+    expect(sessionAgentName({ title: null }, undefined)).toBeNull();
   });
 });
 

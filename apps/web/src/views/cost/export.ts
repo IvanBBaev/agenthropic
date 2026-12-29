@@ -222,6 +222,7 @@ const WHOLE = { hasMore: false, count: 0 } as const;
 export const SESSION_COLUMNS = [
   'session_id',
   'title',
+  'custom_title',
   'project_slug',
   'project_recorded',
   'tokens',
@@ -236,6 +237,7 @@ function sessionRow(row: SessionCostDto): CsvValue[] {
   return [
     row.sessionId,
     row.title,
+    row.customTitle,
     row.projectSlug,
     row.projectSlug !== null,
     row.tokens,

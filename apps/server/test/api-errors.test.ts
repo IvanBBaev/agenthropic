@@ -27,9 +27,9 @@ const AUTH = { authorization: `Bearer ${TEST_TOKEN}` };
 
 function seed(temp: TempDb): void {
   temp.db.exec(`
-    INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status, title) VALUES
-      ('s1', 'proj-a', '2026-12-19T00:00:00.000Z', '2026-12-20T11:00:00.000Z', 'working', 'Fix the retries'),
-      ('s2', 'proj-b', '2026-12-20T00:00:00.000Z', '2026-12-21T06:00:00.000Z', 'working', NULL);
+    INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status, title, custom_title) VALUES
+      ('s1', 'proj-a', '2026-12-19T00:00:00.000Z', '2026-12-20T11:00:00.000Z', 'working', 'Fix the retries', 'Retries'),
+      ('s2', 'proj-b', '2026-12-20T00:00:00.000Z', '2026-12-21T06:00:00.000Z', 'working', NULL, NULL);
     INSERT INTO agents (id, session_id, type, subagent_type, status, parent_agent_id,
                         first_seen_at, last_seen_at, description) VALUES
       ('s1', 's1', 'main', NULL, 'working', NULL, '2026-12-19T00:00:00.000Z', '2026-12-20T11:00:00.000Z', NULL),
@@ -113,6 +113,7 @@ describe('getApiErrorReport', () => {
     expect(byId.get('e6')).toMatchObject({
       sessionId: 'ghost',
       sessionTitle: null,
+      sessionCustomTitle: null,
       projectSlug: null,
       agentType: null,
       status: null,
@@ -132,6 +133,7 @@ describe('getApiErrorReport', () => {
       occurredAt: '2026-12-20T00:00:00.000Z',
       sessionId: 's1',
       sessionTitle: 'Fix the retries',
+      sessionCustomTitle: 'Retries',
       projectSlug: 'proj-a',
       agentId: 'ag1',
       agentType: 'subagent',

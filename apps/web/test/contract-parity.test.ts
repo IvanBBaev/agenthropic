@@ -229,7 +229,7 @@ const BUILDERS: ReadonlyArray<{
       }),
       fixtures.globalDag({
         nodes: [fixtures.agentNode({ sessionId: 's1' })],
-        sessions: [{ id: 's1', title: 'Fix the flaky login test' }],
+        sessions: [{ id: 's1', title: 'Fix the flaky login test', customTitle: null }],
       }),
       fixtures.globalDag({
         counts: { edgesAcrossScope: 2 },

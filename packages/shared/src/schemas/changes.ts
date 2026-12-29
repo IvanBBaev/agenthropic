@@ -75,6 +75,8 @@ export const ChangedSessionSchema = Type.Object(
     id: Type.String(),
     /** The session's title, or null - see `SessionTitleSchema` in `sessions.ts`. */
     title: nullable(Type.String()),
+    /** The title the person gave it, or null - see `SessionCustomTitleSchema` there. */
+    customTitle: nullable(Type.String()),
     projectSlug: nullable(Type.String()),
     status: nullable(Type.String()),
     startedAt: nullable(Type.String()),

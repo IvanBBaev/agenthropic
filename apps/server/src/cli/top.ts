@@ -11,6 +11,7 @@ import {
   type CostSummaryDto,
   type TopAgentsDto,
 } from '@agenthropic/shared';
+import { sessionName } from '../api/session-name';
 import { completenessNotes, completenessOf, readCostSummary, undatedNote } from './cost-summary';
 import { queryOf, readApi, readCommand, scopeOf, wholeNumber } from './read-command';
 import { costCell, formatCount, table, tokensCell, usageLegend } from './terminal';
@@ -79,7 +80,7 @@ function sessionsText(summary: CostSummaryDto): string[] {
         tokensCell(row),
         row.sessionId,
         row.projectSlug,
-        row.title,
+        sessionName(row),
       ]),
     ),
     ...usageLegend(rows),

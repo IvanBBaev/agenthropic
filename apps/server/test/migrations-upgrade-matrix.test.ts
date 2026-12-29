@@ -572,7 +572,9 @@ describe('historical-database upgrade matrix (QA-10)', () => {
         tokensPerBucket(db),
         db.prepare('SELECT * FROM token_usage ORDER BY id').all(),
         db.prepare('SELECT * FROM agents ORDER BY id').all(),
-        getCostSummary(db, 10),
+        // The ledger's dollars: the summary also names its sessions, with a
+        // column this migration adds. The matrix above compares whole summaries.
+        ledgerUsd(db),
       ];
       const before = read();
       expect(tokensPerBucket(db)).toEqual(EXPECTED_TOKENS);
@@ -583,6 +585,7 @@ describe('historical-database upgrade matrix (QA-10)', () => {
         ).appliedIds,
       ).toEqual([42]);
       expect(read()).toEqual(before);
+      expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(ledgerUsd(db), 9);
     } finally {
       db.close();
     }
