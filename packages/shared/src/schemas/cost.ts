@@ -710,6 +710,8 @@ export const CostAnalysisSchema = Type.Object(
   {
     compaction: CompactionAnalysisSchema,
     delegationSavings: DelegationSavingsSchema,
+    /** How the session was paid for, from its stored row; `not_recorded` without one. */
+    credentialKind: CredentialKindSchema,
     ...SessionHonestyFields,
   },
   { additionalProperties: false },
@@ -951,6 +953,12 @@ export const TopAgentsScopeSchema = Type.Object(
   { additionalProperties: false },
 );
 
+/** One ranked agent, with how its session was paid for: the basis of its dollars. */
+export const TopAgentSchema = Type.Composite(
+  [AgentNodeSchema, Type.Object({ credentialKind: CredentialKindSchema })],
+  { additionalProperties: false },
+);
+
 /**
  * The agents that burned the most tokens inside a scope, ranked over EVERY
  * persisted agent rather than over a page of them.
@@ -965,7 +973,7 @@ export const TopAgentsSchema = Type.Object(
      * agent id. `models` and the three figures count only usage in the scope;
      * every other field is the agent as persisted.
      */
-    entries: Type.Array(AgentNodeSchema),
+    entries: Type.Array(TopAgentSchema),
     /** Agents with any tokens in the scope - what the list is the top of. */
     rankedCount: Type.Integer({ minimum: 0 }),
     /** Agents of the project scope with no tokens in the scope; never listed. */
@@ -975,5 +983,6 @@ export const TopAgentsSchema = Type.Object(
   { additionalProperties: false },
 );
 
+export type TopAgentDto = Static<typeof TopAgentSchema>;
 export type TopAgentsScopeDto = Static<typeof TopAgentsScopeSchema>;
 export type TopAgentsDto = Static<typeof TopAgentsSchema>;

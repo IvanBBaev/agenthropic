@@ -19,6 +19,7 @@ describe('formatTelegram', () => {
         '[agenthropic] Cost threshold reached',
         'Session: sess-abc',
         'Cost: $5.00 (threshold $5.00)',
+        'Dollars: payment not recorded',
         'Rule: cost-5',
         'Fired: 2026-10-24T10:00:00.000Z',
         'Event: evt-1',
@@ -27,6 +28,22 @@ describe('formatTelegram', () => {
     expect(
       formatTelegram({ ...base, kind: 'cost_threshold', costUsd: 12.345, thresholdUsd: 0.1 }),
     ).toContain('Cost: $12.35 (threshold $0.10)');
+  });
+
+  it.each([
+    ['api_key', 'API bill'],
+    ['subscription_login', 'API-equivalent'],
+    ['not_recorded', 'payment not recorded'],
+  ] as const)('says what the dollars of a %s session are', (credentialKind, label) => {
+    expect(
+      formatTelegram({
+        ...base,
+        kind: 'cost_threshold',
+        costUsd: 5,
+        thresholdUsd: 5,
+        credentialKind,
+      }),
+    ).toContain(`\nDollars: ${label}\n`);
   });
 
   it('renders stuck_agent', () => {

@@ -42,6 +42,7 @@ import {
   type SessionTitles,
 } from '../../format';
 import { agentHash, sessionHash } from '../../router';
+import { BASIS_LABEL, basisOfKind } from '../cost/money-basis';
 import { AgentOpenList } from '../agent/AgentOpenList';
 import { agentNodeId, openAgent } from '../agent/open-agent';
 import { SessionName } from '../SessionName';
@@ -105,8 +106,14 @@ function foldTitlePart(canFold: boolean, isFolded: boolean, badge: FoldBadge | u
   } - click to unfold`;
 }
 
-/** A session no title is recorded for. */
-const UNTITLED: SessionTitles = { title: null };
+type ServedSession = GlobalDagDto['sessions'][number];
+
+/** A session the read says nothing about: no title, and no record of payment. */
+const UNTITLED: Omit<ServedSession, 'id'> = {
+  title: null,
+  customTitle: null,
+  credentialKind: 'not_recorded',
+};
 
 /** A session's name in a node tooltip, with the generated title it replaced. */
 function sessionTitlePart(titles: SessionTitles): string {
@@ -120,8 +127,8 @@ function sessionTitlePart(titles: SessionTitles): string {
  * The titles of every session of the read, null where none is recorded.
  * Built from the nodes, so a server older than `sessions` still gives a list.
  */
-function sessionTitles(dag: GlobalDagDto): ReadonlyMap<string, SessionTitles | null> {
-  const titles = new Map<string, SessionTitles | null>(
+function sessionTitles(dag: GlobalDagDto): ReadonlyMap<string, ServedSession | null> {
+  const titles = new Map<string, ServedSession | null>(
     dag.nodes.map((node) => [node.sessionId, null]),
   );
   const served: GlobalDagDto['sessions'] | undefined = dag.sessions;
@@ -457,7 +464,7 @@ export function DagCanvas({
                 onClick={foldable ? () => toggle(agent.id) : undefined}
               >
                 <title>
-                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${sessionTitlePart(titled)} - ${statusText} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
+                  {`${agentTypeLabel(agent.subagentType, agent.type)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - session ${shortId(agent.sessionId)}${sessionTitlePart(titled)} - ${statusText} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)} (${BASIS_LABEL[basisOfKind(titled.credentialKind)]})${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${asOf}${foldTitlePart(foldable, isFolded, badge)}`}
                 </title>
                 {foldable && <circle className="node-hit" cx={placed.x} cy={placed.y} r={14} />}
                 {isFolded && (

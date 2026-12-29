@@ -8,7 +8,7 @@
  * Two steps, because pricing is the expensive half: a plain token sum ranks
  * every agent, and only the agents that can still reach the list are priced.
  */
-import type { TopAgentsDto } from '@agenthropic/shared';
+import type { CredentialKindDto, TopAgentsDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { byBinary, type CostSummaryFilter } from './cost';
 import { type AgentNodeRow, toAgentNode } from './sessions';
@@ -20,7 +20,11 @@ interface RankedRow {
   readonly tokens: number;
 }
 
-type AgentRow = Omit<AgentNodeRow, 'total_tokens' | 'cost_usd' | 'unpriced_tokens'>;
+interface RankedAgentRow extends AgentNodeRow {
+  readonly credential_kind: CredentialKindDto | null;
+}
+
+type AgentRow = Omit<RankedAgentRow, 'total_tokens' | 'cost_usd' | 'unpriced_tokens'>;
 
 /** Most tokens first, then the higher cost, then the agent id in byte order. */
 function byBurn(a: AgentNodeRow, b: AgentNodeRow): number {
@@ -66,7 +70,8 @@ export function getTopAgents(
 
   const agentRow = db.prepare(
     `SELECT id, session_id, type, subagent_type, description, status, status_source,
-            status_at, ended_as, outcome_cause, parent_agent_id, first_seen_at, last_seen_at
+            status_at, ended_as, outcome_cause, parent_agent_id, first_seen_at, last_seen_at,
+            (SELECT credential_kind FROM sessions WHERE id = agents.session_id) AS credential_kind
      FROM agents WHERE id = ? AND session_id = ?`,
   );
   const cost = db.prepare(
@@ -82,7 +87,7 @@ export function getTopAgents(
   );
 
   const entries = candidates
-    .map((row): AgentNodeRow => {
+    .map((row): RankedAgentRow => {
       const agent = agentRow.get(row.agent_id, row.session_id) as AgentRow;
       const figures = cost.get(row.session_id, row.agent_id, ...dated.params) as Pick<
         AgentNodeRow,
@@ -94,10 +99,11 @@ export function getTopAgents(
     .slice(0, topN)
     .map((row) => {
       const ran = models.all(row.session_id, row.id, ...dated.params) as Array<{ model: string }>;
-      return toAgentNode(
+      const agent = toAgentNode(
         row,
         ran.map((entry) => entry.model),
       );
+      return { ...agent, credentialKind: row.credential_kind ?? 'not_recorded' };
     });
 
   const agents = db

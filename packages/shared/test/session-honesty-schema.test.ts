@@ -21,6 +21,7 @@ import {
 const PARTIAL: SessionPartialDto = { reason: 'main-transcript-oversize', skippedBytes: 73400320 };
 
 const summary: SessionSummaryDto = {
+  credentialKind: 'not_recorded',
   id: 's',
   title: null,
   customTitle: null,
@@ -85,6 +86,7 @@ describe('per-session DTOs require both honesty fields', () => {
   it('tree', () => {
     const tree = {
       sessionId: 's',
+      credentialKind: 'not_recorded',
       startedAt: null,
       lastActivityAt: null,
       openCalls: [],

@@ -9,6 +9,7 @@ import { Value } from '@sinclair/typebox/value';
 import { CostAnalysisSchema, type CostAnalysisDto } from '../src/index';
 
 const validAnalysis: CostAnalysisDto = {
+  credentialKind: 'subscription_login',
   compaction: {
     naiveUsd: 0.003183,
     repricedUsd: 0.003183,

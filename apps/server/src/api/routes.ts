@@ -102,6 +102,7 @@ import {
   getDelegationLeakage,
   getTopAgents,
   getGlobalDag,
+  getSessionCredentialKind,
   getSessionDetail,
   getSessionEvents,
   getSessionThroughput,
@@ -1206,6 +1207,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             pricing,
             topTierModel === undefined ? {} : { topTierModel },
           ),
+          credentialKind: getSessionCredentialKind(db, request.params.id),
           partial: resolved.partial,
           usageRecordsDropped: resolved.usageRecordsDropped,
         };

@@ -40,7 +40,14 @@ const answer = (over: Partial<NowDto> = {}): NowDto => ({
   sessions: { working: 1, waiting: 0 },
   agents: { working: 3, waiting: 1 },
   subagents: { working: 2, waiting: 0 },
-  today: { day: '2026-12-02', tokens: 12_345_678, costUsd: 4.561, unpricedTokens: 0, sessions: 2 },
+  today: {
+    day: '2026-12-02',
+    tokens: 12_345_678,
+    costUsd: 4.561,
+    costBasis: 'API-equivalent',
+    unpricedTokens: 0,
+    sessions: 2,
+  },
   limits: { lastHit: null, lastWithoutResetAt: null },
   session: null,
   ...over,
@@ -73,7 +80,9 @@ describe('shortCount', () => {
 
 describe('segmentOf', () => {
   it('says the usage of today, the agents working and that no limit was reached', () => {
-    expect(segmentOf(answer())).toBe('today 12.3M tok $4.56 | 3 agents working | no limit reached');
+    expect(segmentOf(answer())).toBe(
+      'today 12.3M tok $4.56 (API-equivalent) | 3 agents working | no limit reached',
+    );
     expect(segmentOf(answer({ agents: { working: 1, waiting: 0 } }))).toContain(
       '| 1 agent working |',
     );
@@ -82,18 +91,31 @@ describe('segmentOf', () => {
   it('marks a cost that lacks a price as a lower bound, and never prices at $0', () => {
     const today = answer().today;
     expect(segmentOf(answer({ today: { ...today, unpricedTokens: 5 } }))).toContain(
-      'today 12.3M tok >=$4.56 |',
+      'today 12.3M tok >=$4.56 (API-equivalent) |',
     );
     const unpriced = { ...today, costUsd: 0, unpricedTokens: today.tokens };
     expect(segmentOf(answer({ today: unpriced }))).toContain('today 12.3M tok (no price) |');
-    expect(segmentOf(answer({ today: { ...today, tokens: 0, costUsd: 0 } }))).toContain(
-      'today 0 tok $0.00 |',
+    expect(
+      segmentOf(answer({ today: { ...today, tokens: 0, costUsd: 0, costBasis: '' } })),
+    ).toContain('today 0 tok $0.00 |');
+  });
+
+  it('says what the dollars are only when the server does', () => {
+    const older = Object.fromEntries(
+      Object.entries(answer().today).filter(([field]) => field !== 'costBasis'),
     );
+    expect(segmentOf(answer({ today: older as NowDto['today'] }))).toContain(
+      'today 12.3M tok $4.56 |',
+    );
+    const hostile = { ...answer().today, costBasis: 'bill\u001b[2J' };
+    expect(segmentOf(answer({ today: hostile }))).toContain('$4.56 (bill?[2J) |');
   });
 
   it('marks both figures as lower bounds while a session cannot be read', () => {
     const coverage = { sessionsExcluded: 1 } as NonNullable<NowDto['coverage']>;
-    expect(segmentOf(answer({ coverage }))).toContain('today >=12.3M tok >=$4.56 |');
+    expect(segmentOf(answer({ coverage }))).toContain(
+      'today >=12.3M tok >=$4.56 (API-equivalent) |',
+    );
   });
 
   it.each([

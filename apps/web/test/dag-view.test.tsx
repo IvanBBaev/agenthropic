@@ -201,7 +201,7 @@ describe('DagView', () => {
     // rather than claiming the generic word "agent" as a fact; the $0 is
     // qualified by the unpriced tokens right next to it.
     expect(node.querySelector('title')?.textContent).toBe(
-      'type unrecorded agent-x - session aaaaaaaa… - unknown - 1,500 tokens, $0.00, ~2,500 unpriced',
+      'type unrecorded agent-x - session aaaaaaaa… - unknown - 1,500 tokens, $0.00 (payment not recorded), ~2,500 unpriced',
     );
     // The watchdog's honest 'unknown' is rendered, never filtered away.
     expect(node.getAttribute('class')).toBe('status-unknown');

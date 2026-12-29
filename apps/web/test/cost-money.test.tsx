@@ -16,6 +16,7 @@ import { TOKENS_FIRST_KEY } from '../src/views/cost/tokens-first';
 import {
   aggregateSavings,
   changes,
+  costAnalysis,
   costScope,
   costSummary,
   credentialTokens,
@@ -215,6 +216,8 @@ describe('the page', () => {
 
   function stub(summary: CostSummaryDto) {
     const fetchMock = vi.fn((url: string) => {
+      if (url.includes('/cost-analysis'))
+        return Promise.resolve(jsonResponse(200, costAnalysis({ credentialKind: 'api_key' })));
       if (url.startsWith('/api/changes')) return Promise.resolve(jsonResponse(200, changes()));
       if (url.includes('/api/cost/top-agents'))
         return Promise.resolve(jsonResponse(200, topAgents()));
@@ -266,13 +269,12 @@ describe('the page', () => {
     expect(within(table).getAllByRole('cell', { name: 'payment not recorded' })).toHaveLength(2);
   });
 
-  it('labels the analysed session by its own kind', async () => {
-    const [first] = SUMMARY.topSessions;
-    await open({ ...SUMMARY, topSessions: [{ ...first!, credentialKind: 'api_key' }] });
+  it('labels the analysed session by the kind its own analysis serves', async () => {
+    await open();
     expect(screen.queryByTestId('session-basis')).toBeNull();
     const table = screen.getByRole('table', { name: 'top sessions by cost' });
     fireEvent.click(within(table).getAllByRole('button', { name: /55555555/ })[0]!);
-    expect(screen.getByTestId('session-basis').textContent).toContain('API bill');
+    expect((await screen.findByTestId('session-basis')).textContent).toContain('API bill');
   });
 
   it('leads with dollars until asked, then with tokens, and asks the server nothing', async () => {

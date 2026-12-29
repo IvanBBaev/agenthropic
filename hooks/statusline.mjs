@@ -2,7 +2,7 @@
  * One line for a Claude Code status line (CLI-5): the usage of today, the
  * agents working now and the last limit reached, from `GET /api/now`.
  *
- *   today 12.3M tok $4.56 | 3 agents working | limit five_hour until 18:00
+ *   today 12.3M tok $4.56 (API-equivalent) | 3 agents working | limit five_hour until 18:00
  *
  * It is a segment to call from a status line script of your own. Nothing
  * installs it: see "Status line segment" in README.md.
@@ -40,7 +40,7 @@ export function shortCount(count) {
   return String(count);
 }
 
-/** Text from a transcript: printable ASCII only, so it cannot drive the terminal. */
+/** Text from the answer: printable ASCII only, so it cannot drive the terminal. */
 function safeName(name) {
   return name.replace(/[^\x20-\x7e]/g, '?').slice(0, MAX_NAME_LENGTH);
 }
@@ -63,7 +63,10 @@ function todayText({ today, coverage }) {
   if (tokens > 0 && unpricedTokens >= tokens) {
     return `${count} (no price)`;
   }
-  return `${count} ${unread || unpricedTokens > 0 ? '>=' : ''}$${costUsd.toFixed(2)}`;
+  // What the dollars are, in the server's words: empty with no usage today,
+  // absent from a server older than the field.
+  const basis = today.costBasis ? ` (${safeName(today.costBasis)})` : '';
+  return `${count} ${unread || unpricedTokens > 0 ? '>=' : ''}$${costUsd.toFixed(2)}${basis}`;
 }
 
 function limitText({ at, limits: { lastHit, lastWithoutResetAt } }) {

@@ -146,25 +146,48 @@ describe('/api/dag/global (WP-U4)', () => {
     ]);
   });
 
-  it('names each session of the returned nodes once, in node order, with its titles', async () => {
+  it('names each session of the returned nodes once, in node order, with its titles and how it was paid for', async () => {
     const sessions = async (url: string): Promise<unknown> =>
       (await app.inject({ method: 'GET', url, headers: AUTH })).json().sessions;
     expect(await sessions('/api/dag/global')).toEqual([
-      { id: 's2', title: null, customTitle: null },
-      { id: 's1', title: null, customTitle: null },
+      { id: 's2', title: null, customTitle: null, credentialKind: 'not_recorded' },
+      { id: 's1', title: null, customTitle: null, credentialKind: 'not_recorded' },
     ]);
 
     // A title recorded after the first read shows on the next one.
     temp.db.exec(
-      `UPDATE sessions SET title = 'Fix the flaky login test', custom_title = 'Login' WHERE id = 's1'`,
+      `UPDATE sessions SET title = 'Fix the flaky login test', custom_title = 'Login',
+         credential_kind = 'api_key' WHERE id = 's1'`,
     );
     expect(await sessions('/api/dag/global')).toEqual([
-      { id: 's2', title: null, customTitle: null },
-      { id: 's1', title: 'Fix the flaky login test', customTitle: 'Login' },
+      { id: 's2', title: null, customTitle: null, credentialKind: 'not_recorded' },
+      {
+        id: 's1',
+        title: 'Fix the flaky login test',
+        customTitle: 'Login',
+        credentialKind: 'api_key',
+      },
     ]);
     // Only the sessions of the nodes the cap kept.
     expect(await sessions('/api/dag/global?limit=2')).toEqual([
-      { id: 's2', title: null, customTitle: null },
+      { id: 's2', title: null, customTitle: null, credentialKind: 'not_recorded' },
+    ]);
+  });
+
+  it('says payment is not recorded for a node whose session has no row', async () => {
+    temp.db.pragma('foreign_keys = OFF');
+    temp.db.exec(`
+      UPDATE sessions SET credential_kind = 'api_key';
+      DELETE FROM sessions WHERE id = 's2';
+    `);
+    const response = await app.inject({ method: 'GET', url: '/api/dag/global', headers: AUTH });
+    expect(
+      response
+        .json()
+        .sessions.map((s: { id: string; credentialKind: string }) => [s.id, s.credentialKind]),
+    ).toEqual([
+      ['s2', 'not_recorded'],
+      ['s1', 'api_key'],
     ]);
   });
 

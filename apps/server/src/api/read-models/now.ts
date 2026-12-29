@@ -6,6 +6,7 @@
  * `sessions` and `agents`. Only a named session touches the ledger, through
  * `idx_token_usage_agent_id`: the rows of its main agent, no others.
  */
+import { BASIS_LABEL, basisOfTokens } from '@agenthropic/shared';
 import type {
   AgentStatus,
   ContextRequestDto,
@@ -99,12 +100,13 @@ export function getNow(
     readonly sub_waiting: number;
   };
   const { hits, withoutReset } = getLimitHits(db, 1);
+  const { credentialTokens, ...usage } = getDayUsage(db, day);
   return {
     at,
     sessions: db.prepare(ACTIVE_SESSIONS_SQL).get() as NowActivityDto,
     agents: { working: agents.working, waiting: agents.waiting },
     subagents: { working: agents.sub_working, waiting: agents.sub_waiting },
-    today: { day, ...getDayUsage(db, day) },
+    today: { day, ...usage, costBasis: BASIS_LABEL[basisOfTokens(credentialTokens)] },
     limits: { lastHit: hits[0] ?? null, lastWithoutResetAt: withoutReset.lastAt },
     session: sessionId === null ? null : readSession(db, sessionId, windowFor),
   };

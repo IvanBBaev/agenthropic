@@ -53,6 +53,8 @@
 import { useEffect, useState } from 'react';
 import { fetchCostAnalysis } from '../api';
 import type { CostAnalysisDto } from '../dto';
+import { SessionBasis } from './cost/money';
+import { basisOfKind } from './cost/money-basis';
 import { formatTokens, formatUsd, hasVisibleText, nameOrBlank, shortId } from '../format';
 import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { sessionRejectionText, type RejectionFields } from './session-rejection';
@@ -400,6 +402,7 @@ export function SessionCostAnalysis({
           />
         </p>
       )}
+      <SessionBasis basis={basisOfKind(state.analysis.credentialKind)} />
       <h3>Compaction repricing</h3>
       {compaction.compactionCount === 0 ? (
         // A partial read skipped the main transcript, which is where the

@@ -19,6 +19,7 @@
       "agentsAppeared": 3,
       "tokensAdded": 1675,
       "costAddedUsd": 0.001675,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -34,6 +35,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 2403,
       "costAddedUsd": 0.002403,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -49,6 +51,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 2403,
       "costAddedUsd": 0.002403,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -64,6 +67,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 2850,
       "costAddedUsd": 0.00285,
+      "credentialKind": "subscription_login",
       "unpricedTokensAdded": 0
     },
     {
@@ -79,6 +83,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 1798,
       "costAddedUsd": 0.0017980000000000001,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -94,6 +99,7 @@
       "agentsAppeared": 3,
       "tokensAdded": 1815,
       "costAddedUsd": 0.001815,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -109,6 +115,7 @@
       "agentsAppeared": 1,
       "tokensAdded": 177324,
       "costAddedUsd": 0.177324,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -124,6 +131,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 1287,
       "costAddedUsd": 0.001287,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -139,6 +147,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 600,
       "costAddedUsd": 0.0006000000000000001,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -154,6 +163,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 3183,
       "costAddedUsd": 0.003183,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -169,6 +179,7 @@
       "agentsAppeared": 3,
       "tokensAdded": 4686,
       "costAddedUsd": 0.004686,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     },
     {
@@ -184,6 +195,7 @@
       "agentsAppeared": 2,
       "tokensAdded": 1666,
       "costAddedUsd": 0.001666,
+      "credentialKind": "not_recorded",
       "unpricedTokensAdded": 0
     }
   ],
@@ -195,6 +207,11 @@
     "tokensAdded": 201690,
     "costAddedUsd": 0.20169,
     "unpricedTokensAdded": 0,
+    "credentialTokens": {
+      "subscriptionLogin": 2850,
+      "apiKey": 0,
+      "notRecorded": 198840
+    },
     "tokensAddedOutsideChangedSessions": 0
   },
   "coverage": {

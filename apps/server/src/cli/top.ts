@@ -4,10 +4,12 @@
  * order and serves no other, so the text says which one it is.
  */
 import {
+  BASIS_LABEL,
   DEFAULT_TOP_AGENTS,
   MAX_COST_TOP_N,
   MAX_TOP_AGENTS,
   TopAgentsSchema,
+  basisOfKind,
   type CostSummaryDto,
   type TopAgentsDto,
 } from '@agenthropic/shared';
@@ -31,6 +33,7 @@ function agentsText({ entries, rankedCount, scope }: TopAgentsDto): string[] {
       [
         { title: 'TOKENS', align: 'right' },
         { title: 'COST', align: 'right' },
+        { title: 'BASIS' },
         { title: 'STATUS' },
         { title: 'TYPE' },
         { title: 'AGENT' },
@@ -41,6 +44,7 @@ function agentsText({ entries, rankedCount, scope }: TopAgentsDto): string[] {
       rows.map((row) => [
         tokensCell(row),
         costCell(row),
+        BASIS_LABEL[basisOfKind(row.credentialKind)],
         row.status,
         row.subagentType ?? row.type,
         row.id,
@@ -70,6 +74,7 @@ function sessionsText(summary: CostSummaryDto): string[] {
     ...table(
       [
         { title: 'COST', align: 'right' },
+        { title: 'BASIS' },
         { title: 'TOKENS', align: 'right' },
         { title: 'SESSION' },
         { title: 'PROJECT' },
@@ -77,6 +82,7 @@ function sessionsText(summary: CostSummaryDto): string[] {
       ],
       rows.map((row) => [
         costCell(row),
+        BASIS_LABEL[basisOfKind(row.credentialKind)],
         tokensCell(row),
         row.sessionId,
         row.projectSlug,

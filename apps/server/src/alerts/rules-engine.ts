@@ -66,7 +66,8 @@ function evaluateCostRule(db: SqliteDatabase, rule: AlertRuleRow, nowIso: string
   // The CHECK on alert_rules guarantees a cost rule carries a threshold.
   const thresholdUsd = rule.thresholdUsd as number;
   let recorded = 0;
-  for (const { sessionId, costUsd } of listSessionCostsAtLeast(db, rule.armedAt, thresholdUsd)) {
+  const reached = listSessionCostsAtLeast(db, rule.armedAt, thresholdUsd);
+  for (const { sessionId, costUsd, credentialKind } of reached) {
     if (recorded >= MAX_EVENTS_PER_RULE_PER_PASS) break;
     // A session that already fired is rejected by the UNIQUE dedupe key.
     recorded += record(db, {
@@ -79,6 +80,7 @@ function evaluateCostRule(db: SqliteDatabase, rule: AlertRuleRow, nowIso: string
         sessionId,
         firedAt: nowIso,
         costUsd,
+        credentialKind,
         thresholdUsd,
       },
     });

@@ -333,6 +333,21 @@ describe('/api/sessions/:id/cost-analysis (WP-C4 + WP-C5)', () => {
     expect(agent.isEstimate).toBe(true);
   });
 
+  it('says how the session was paid for, and that nothing says so without a stored row', async () => {
+    const corpusRoot = newCorpusRoot();
+    materializeFixture(corpusRoot, getFixture('task-notification-recovery'));
+    const { app, db } = await startApp(providerFor(corpusRoot));
+    seedPricing(db, 'synthetic-model-a', 1);
+    const kind = async () =>
+      (await app.inject({ method: 'GET', url: URL, headers: AUTH })).json().credentialKind;
+    expect(await kind()).toBe('not_recorded');
+    db.prepare(
+      `INSERT INTO sessions (id, project_slug, status, credential_kind)
+       VALUES (?, 'proj', 'completed', 'api_key')`,
+    ).run(SESSION_ID);
+    expect(await kind()).toBe('api_key');
+  });
+
   it('replies 422 naming the priceless model - never a silent $0', async () => {
     const app = await startFixtureApp([]); // no pricing rows at all
     const response = await app.inject({ method: 'GET', url: URL, headers: AUTH });

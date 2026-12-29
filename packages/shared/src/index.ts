@@ -38,6 +38,13 @@ export type {
   ErrorNotification,
   AlertNotification,
 } from './schemas/alerts';
+export {
+  BASIS_LABEL,
+  basisOfKind,
+  basisOfTokens,
+  credentialTokensOf,
+  type MoneyBasis,
+} from './money-basis';
 export { HealthSchema, VersionFormatDriftSchema } from './schemas/health';
 export type {
   FormatDriftDto,
@@ -207,6 +214,7 @@ export {
   DelegationLeakageScopeSchema,
   DEFAULT_TOP_AGENTS,
   MAX_TOP_AGENTS,
+  TopAgentSchema,
   TopAgentsSchema,
   TopAgentsScopeSchema,
   CostAnalysisSchema,
@@ -244,6 +252,7 @@ export type {
   AggregateDelegationSavingsDto,
   AggregateSavingsScopeDto,
   DelegationLeakageDto,
+  TopAgentDto,
   TopAgentsDto,
   TopAgentsScopeDto,
   CostAnalysisDto,

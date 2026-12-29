@@ -161,7 +161,7 @@ describe('export controls on the cost page', () => {
     expect(revoked).toEqual([download?.href]);
     vi.useRealTimers();
     expect((await download?.blob.text())?.split('\r\n')[1]).toBe(
-      'myproject,true,main,true,1,3000,3,0',
+      'myproject,true,main,true,1,3000,3,0,payment not recorded',
     );
   });
 

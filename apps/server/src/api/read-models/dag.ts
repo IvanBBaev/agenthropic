@@ -7,6 +7,7 @@
  */
 import {
   type AgentStatus,
+  type CredentialKindDto,
   type DagRange,
   type DagScopeDto,
   type DagSessionDto,
@@ -35,6 +36,8 @@ interface DagAgentRow extends Omit<AgentNodeRow, 'total_tokens' | 'cost_usd' | '
   readonly session_title: string | null;
   /** `sessions.custom_title`, null under the same rule. */
   readonly session_custom_title: string | null;
+  /** `sessions.credential_kind`, or null when the row is missing. */
+  readonly session_credential_kind: CredentialKindDto | null;
 }
 
 /** One agent's usage rollup inside its own session. */
@@ -144,7 +147,12 @@ function sessionsOf(agentRows: readonly DagAgentRow[]): DagSessionDto[] {
   const sessions = new Map(
     agentRows.map((row) => [
       row.session_id,
-      { id: row.session_id, title: row.session_title, customTitle: row.session_custom_title },
+      {
+        id: row.session_id,
+        title: row.session_title,
+        customTitle: row.session_custom_title,
+        credentialKind: row.session_credential_kind ?? 'not_recorded',
+      },
     ]),
   );
   return [...sessions.values()];
@@ -400,7 +408,8 @@ export function getGlobalDag(
          ag.parent_agent_id AS parent_agent_id,
          ag.first_seen_at AS first_seen_at, ag.last_seen_at AS last_seen_at,
          s.ingest_seq AS ingest_seq, s.title AS session_title,
-         s.custom_title AS session_custom_title
+         s.custom_title AS session_custom_title,
+         s.credential_kind AS session_credential_kind
        FROM ${AGENTS_WITH_SESSION}
        WHERE ag.id IN ${idList}
        ORDER BY ${AGENT_RECENCY_ORDER}`,

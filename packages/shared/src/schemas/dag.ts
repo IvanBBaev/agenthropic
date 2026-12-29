@@ -5,6 +5,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { AgentStatusSchema } from './common';
+import { CredentialKindSchema } from './cost';
 import { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './graph';
 
 /**
@@ -54,6 +55,8 @@ export const DagSessionSchema = Type.Object(
     title: Type.Union([Type.String(), Type.Null()]),
     /** The title the person gave it, or null - see `SessionCustomTitleSchema`. */
     customTitle: Type.Union([Type.String(), Type.Null()]),
+    /** The basis of its nodes' dollars; `not_recorded` when it has no row. */
+    credentialKind: CredentialKindSchema,
   },
   { additionalProperties: false },
 );

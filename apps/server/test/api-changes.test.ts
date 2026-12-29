@@ -207,6 +207,27 @@ describe('/api/changes (WP-U11)', () => {
     expect(pageTokens).toBeLessThan(body.totals.tokensAdded);
   });
 
+  it('says how the tokens of the window and each session were paid for', async () => {
+    temp.db.exec(`
+      UPDATE sessions SET credential_kind = 'api_key' WHERE id = 's-new';
+      UPDATE sessions SET credential_kind = 'subscription_login' WHERE id = 's-updated';
+    `);
+    const response = await app.inject({ method: 'GET', url: url(`since=${SINCE}`), headers: AUTH });
+    const body = response.json() as ChangesDto;
+    // The whole window: s-old did not change in it, its tokens still count.
+    expect(body.totals.credentialTokens).toEqual({
+      subscriptionLogin: 2_000_000,
+      apiKey: 1_000_500,
+      notRecorded: 3_000_000,
+    });
+    expect(Object.fromEntries(body.sessions.map((s) => [s.id, s.credentialKind]))).toEqual({
+      's-new': 'api_key',
+      's-updated': 'subscription_login',
+      's-unknown': 'not_recorded',
+      's-offset': 'not_recorded',
+    });
+  });
+
   it('counts every agent that appeared in the window, session-changed or not', async () => {
     const response = await app.inject({ method: 'GET', url: url(`since=${SINCE}`), headers: AUTH });
     const body = response.json() as ChangesDto;
@@ -622,6 +643,7 @@ describe('/api/changes on an empty database (WP-U11)', () => {
         tokensAdded: 0,
         costAddedUsd: 0,
         unpricedTokensAdded: 0,
+        credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 0 },
         tokensAddedOutsideChangedSessions: 0,
       },
       coverage: { undatedSessions: 0, undatedAgents: 0, undatedUsageRows: 0 },
@@ -683,6 +705,7 @@ describe('assertChangesInvariants (WP-U11)', () => {
         {
           id: 's-new',
           title: null,
+          credentialKind: 'not_recorded',
           customTitle: null,
           projectSlug: 'proj-a',
           status: 'active',
@@ -704,6 +727,7 @@ describe('assertChangesInvariants (WP-U11)', () => {
         tokensAdded: 5000,
         costAddedUsd: 5,
         unpricedTokensAdded: 100,
+        credentialTokens: { subscriptionLogin: 0, apiKey: 1000, notRecorded: 4000 },
         tokensAddedOutsideChangedSessions: 4000,
       },
       coverage: { undatedSessions: 0, undatedAgents: 0, undatedUsageRows: 0 },

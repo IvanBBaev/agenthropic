@@ -1,5 +1,6 @@
 {
   "sessionId": "22222222-3333-4444-8555-666666666666",
+  "credentialKind": "not_recorded",
   "runs": [
     {
       "runId": "wf_9f8e7d6c5b4a",

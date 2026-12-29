@@ -76,6 +76,7 @@
     "skippedAgentIds": [],
     "isEstimate": true
   },
+  "credentialKind": "not_recorded",
   "partial": null,
   "usageRecordsDropped": 0
 }

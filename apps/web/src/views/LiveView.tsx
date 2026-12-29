@@ -90,6 +90,8 @@ import {
 import { sessionHash } from '../router';
 import { CaveatDetails } from './caveats';
 import { ChangesPanel } from './ChangesPanel';
+import { BasisTag } from './cost/money';
+import { basisOfKind } from './cost/money-basis';
 import { ApiErrorsPanel } from './live/ApiErrorsPanel';
 import { BoardFilterForm } from './live/BoardFilterForm';
 import type { BoardFilter, BoardQuery } from './live/board-filter';
@@ -738,7 +740,10 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
             {session.agentCount} agent{session.agentCount === 1 ? '' : 's'}
           </span>
           <span>{formatTokens(session.totalTokens)} tokens</span>
-          <span>{formatUsd(session.totalCostUsd)}</span>
+          <span>
+            {formatUsd(session.totalCostUsd)}{' '}
+            <BasisTag basis={basisOfKind(session.credentialKind)} />
+          </span>
           {/* A3 (2026-09-23): was `session.unpricedTokens > 0 && ...`,
                         which withdrew this whole clause when the count arrived
                         unreadable - the card then showed a dollar figure with

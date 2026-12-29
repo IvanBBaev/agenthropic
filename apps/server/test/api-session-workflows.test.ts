@@ -76,9 +76,15 @@ describe('getSessionWorkflows', () => {
   it('serves no run for a session that ran no workflow', () => {
     expect(getSessionWorkflows(temp.db, 'empty')).toEqual({
       sessionId: 'empty',
+      credentialKind: 'not_recorded',
       runs: [],
       coverage: {},
     });
+  });
+
+  it('says how the session was paid for', () => {
+    temp.db.exec(`UPDATE sessions SET credential_kind = 'subscription_login' WHERE id = 's1'`);
+    expect(getSessionWorkflows(temp.db, 's1')?.credentialKind).toBe('subscription_login');
   });
 
   it('orders runs by the first activity of their agents, and one with no agent last', () => {

@@ -51,6 +51,7 @@ export {
   getSessionProjectSlug,
   isUtcDay,
   listSessionCostsAtLeast,
+  getSessionCredentialKind,
   type SessionCostRow,
   sessionExists,
 } from './read-models/cost';

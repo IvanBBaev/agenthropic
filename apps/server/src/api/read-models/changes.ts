@@ -5,7 +5,12 @@
  * entry point and re-exports this module. The cost and honesty rules that
  * govern every read here are documented at the top of that file.
  */
-import { type ChangesDto, type LateIngestedDto, type SessionChangeKind } from '@agenthropic/shared';
+import {
+  type ChangesDto,
+  type CredentialKindDto,
+  type LateIngestedDto,
+  type SessionChangeKind,
+} from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { COST_USD, UNPRICED, canonicalInstant, pricedCte } from './shared';
 
@@ -139,6 +144,7 @@ interface ChangedSessionRow {
   readonly id: string;
   readonly title: string | null;
   readonly custom_title: string | null;
+  readonly credential_kind: CredentialKindDto;
   readonly project_slug: string | null;
   readonly status: string | null;
   readonly started_at: string | null;
@@ -164,6 +170,8 @@ interface WindowTotalsRow {
   readonly cost_added_usd: number;
   readonly unpriced_tokens_added: number;
   readonly tokens_outside: number;
+  readonly tokens_subscription: number;
+  readonly tokens_api_key: number;
 }
 
 interface ChangesCoverageRow {
@@ -176,6 +184,13 @@ interface WindowMoney {
   readonly tokens: number;
   readonly cost: number;
   readonly unpriced: number;
+}
+
+/** The window's tokens from the sessions of one credential kind. */
+function tokensOfKind(kind: CredentialKindDto): string {
+  return `COALESCE(SUM(CASE WHEN session_id IN (
+    SELECT id FROM sessions WHERE credential_kind = '${kind}'
+  ) THEN tokens END), 0)`;
 }
 
 /** A session with no usage dated inside the window added exactly nothing. */
@@ -195,6 +210,9 @@ function changeMeasurements(dto: ChangesDto): ReadonlyArray<readonly [string, nu
     ['totals.tokensAdded', totals.tokensAdded],
     ['totals.costAddedUsd', totals.costAddedUsd],
     ['totals.unpricedTokensAdded', totals.unpricedTokensAdded],
+    ['totals.credentialTokens.subscriptionLogin', totals.credentialTokens.subscriptionLogin],
+    ['totals.credentialTokens.apiKey', totals.credentialTokens.apiKey],
+    ['totals.credentialTokens.notRecorded', totals.credentialTokens.notRecorded],
     ['totals.tokensAddedOutsideChangedSessions', totals.tokensAddedOutsideChangedSessions],
     ['coverage.undatedSessions', coverage.undatedSessions],
     ['coverage.undatedAgents', coverage.undatedAgents],
@@ -419,6 +437,7 @@ function computeChanges(
          s.id AS id,
          s.title AS title,
          s.custom_title AS custom_title,
+         s.credential_kind AS credential_kind,
          s.project_slug AS project_slug,
          s.status AS status,
          s.started_at AS started_at,
@@ -490,7 +509,9 @@ function computeChanges(
          COALESCE(${UNPRICED}, 0) AS unpriced_tokens_added,
          COALESCE(SUM(CASE WHEN session_id IN (
            SELECT s.id FROM sessions s WHERE ${SESSION_WINDOW}
-         ) THEN 0 ELSE tokens END), 0) AS tokens_outside
+         ) THEN 0 ELSE tokens END), 0) AS tokens_outside,
+         ${tokensOfKind('subscription_login')} AS tokens_subscription,
+         ${tokensOfKind('api_key')} AS tokens_api_key
        FROM priced`,
     )
     .get(since, until, since, until) as WindowTotalsRow;
@@ -536,6 +557,7 @@ function computeChanges(
         agentsAppeared: appeared.get(row.id) ?? 0,
         tokensAdded: added.tokens,
         costAddedUsd: added.cost,
+        credentialKind: row.credential_kind,
         unpricedTokensAdded: added.unpriced,
       };
     }),
@@ -547,6 +569,13 @@ function computeChanges(
       tokensAdded: totalsRow.tokens_added,
       costAddedUsd: totalsRow.cost_added_usd,
       unpricedTokensAdded: totalsRow.unpriced_tokens_added,
+      credentialTokens: {
+        subscriptionLogin: totalsRow.tokens_subscription,
+        apiKey: totalsRow.tokens_api_key,
+        // The rest, so that usage whose session has no row is counted here.
+        notRecorded:
+          totalsRow.tokens_added - totalsRow.tokens_subscription - totalsRow.tokens_api_key,
+      },
       tokensAddedOutsideChangedSessions: totalsRow.tokens_outside,
     },
     coverage: {

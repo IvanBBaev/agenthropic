@@ -14,6 +14,7 @@
       "agentCount": 3,
       "totalTokens": 1675,
       "totalCostUsd": 0.001675,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 1,
@@ -47,6 +48,7 @@
       "agentCount": 2,
       "totalTokens": 2403,
       "totalCostUsd": 0.002403,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -80,6 +82,7 @@
       "agentCount": 2,
       "totalTokens": 2403,
       "totalCostUsd": 0.002403,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -113,6 +116,7 @@
       "agentCount": 2,
       "totalTokens": 2850,
       "totalCostUsd": 0.00285,
+      "credentialKind": "subscription_login",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -146,6 +150,7 @@
       "agentCount": 2,
       "totalTokens": 1798,
       "totalCostUsd": 0.0017980000000000001,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -179,6 +184,7 @@
       "agentCount": 3,
       "totalTokens": 1815,
       "totalCostUsd": 0.001815,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -212,6 +218,7 @@
       "agentCount": 1,
       "totalTokens": 177324,
       "totalCostUsd": 0.177324,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -245,6 +252,7 @@
       "agentCount": 2,
       "totalTokens": 1287,
       "totalCostUsd": 0.001287,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -278,6 +286,7 @@
       "agentCount": 2,
       "totalTokens": 600,
       "totalCostUsd": 0.0006000000000000001,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -311,6 +320,7 @@
       "agentCount": 2,
       "totalTokens": 3183,
       "totalCostUsd": 0.003183,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -344,6 +354,7 @@
       "agentCount": 3,
       "totalTokens": 4686,
       "totalCostUsd": 0.004686,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,
@@ -377,6 +388,7 @@
       "agentCount": 2,
       "totalTokens": 1666,
       "totalCostUsd": 0.001666,
+      "credentialKind": "not_recorded",
       "unpricedTokens": 0,
       "statusCounts": {
         "working": 0,

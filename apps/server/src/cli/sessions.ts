@@ -3,12 +3,14 @@
  * orders that route serves.
  */
 import {
+  BASIS_LABEL,
   DEFAULT_PAGE_LIMIT,
   MAX_PAGE_LIMIT,
   MAX_PAGE_OFFSET,
   SESSION_SORT_KEYS,
   SessionListResponseSchema,
   SessionStatusCountsSchema,
+  basisOfKind,
   type SessionListDto,
   type SessionSummaryDto,
 } from '@agenthropic/shared';
@@ -42,6 +44,7 @@ const COLUMNS: readonly Column[] = [
   { title: 'AGENTS', align: 'right' },
   { title: 'TOKENS', align: 'right' },
   { title: 'COST', align: 'right' },
+  { title: 'BASIS' },
   { title: 'PROJECT' },
   { title: 'TITLE' },
 ];
@@ -69,6 +72,7 @@ export function sessionsTable(sessions: readonly SessionSummaryDto[]): string[] 
       formatCount(session.agentCount),
       tokensCell(usage),
       costCell(usage),
+      BASIS_LABEL[basisOfKind(session.credentialKind)],
       session.projectSlug,
       sessionName(session),
     ];

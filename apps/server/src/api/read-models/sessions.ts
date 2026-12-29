@@ -8,6 +8,7 @@
 import {
   type AgentNodeDto,
   type AgentSpawnDto,
+  type CredentialKindDto,
   type ModelCostDto,
   type OrchestrationEdgeDto,
   type SessionDetailDto,
@@ -71,6 +72,7 @@ function sessionSummarySelect(idCount: number): string {
     s.title AS title,
     s.custom_title AS custom_title,
     s.agent_name AS agent_name,
+    s.credential_kind AS credential_kind,
     s.project_slug AS project_slug,
     s.status AS status,
     s.status_source AS status_source,
@@ -107,6 +109,7 @@ interface SessionSummaryRow {
   readonly title: string | null;
   readonly custom_title: string | null;
   readonly agent_name: string | null;
+  readonly credential_kind: CredentialKindDto;
   readonly project_slug: string | null;
   readonly status: string | null;
   readonly status_source: string | null;
@@ -172,6 +175,7 @@ function toSessionSummary(row: SessionSummaryRow): SessionSummaryDto {
     agentCount: row.agent_count,
     totalTokens: row.total_tokens,
     totalCostUsd: row.cost_usd,
+    credentialKind: row.credential_kind,
     unpricedTokens: row.unpriced_tokens,
     statusCounts: {
       working: row.working_count,
@@ -557,11 +561,12 @@ function readAgentSpawns(db: SqliteDatabase, sessionId: string): Map<string, Age
 export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTreeDto | undefined {
   const session = db
     .prepare(
-      `SELECT started_at, last_activity_at,
+      `SELECT started_at, last_activity_at, credential_kind,
               partial_reason, partial_skipped_bytes, usage_records_dropped
          FROM sessions WHERE id = ?`,
     )
-    .get(sessionId) as (HonestyRow & SessionSpanRow) | undefined;
+    .get(sessionId) as
+    (HonestyRow & SessionSpanRow & Pick<SessionSummaryRow, 'credential_kind'>) | undefined;
   if (session === undefined) {
     return undefined;
   }
@@ -614,6 +619,7 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
   };
   return {
     sessionId,
+    credentialKind: session.credential_kind,
     startedAt: session.started_at,
     lastActivityAt: session.last_activity_at,
     agents: agentRows.map((row) => ({

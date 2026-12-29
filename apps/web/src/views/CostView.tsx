@@ -94,8 +94,7 @@ import {
   TOP_BURNERS_N,
 } from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
-import { MoneyContext, MoneyNote, SessionBasis } from './cost/money';
-import { basisOfKind } from './cost/money-basis';
+import { MoneyContext, MoneyNote } from './cost/money';
 import { useTokensFirst } from './cost/tokens-first';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { snapshotAge } from './snapshot';
@@ -309,8 +308,6 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     summary.partialSessions !== 0 || summary.usageRecordsDropped !== 0 || hasMalformedLines;
   const costHonestyDescribedBy = hasCostHonesty ? COST_HONESTY_ID : undefined;
 
-  const analysed = summary.topSessions.find((row) => row.sessionId === analysedSessionId);
-
   return (
     <section aria-label="cost summary">
       <MoneyContext value={{ tokensFirst, summary }}>
@@ -423,16 +420,11 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
             would have cost without delegation.
           </p>
         ) : (
-          <>
-            {analysed !== undefined && (
-              <SessionBasis basis={basisOfKind(analysed.credentialKind)} />
-            )}
-            <SessionCostAnalysis
-              token={token}
-              sessionId={analysedSessionId}
-              onAuthRejected={onAuthRejected}
-            />
-          </>
+          <SessionCostAnalysis
+            token={token}
+            sessionId={analysedSessionId}
+            onAuthRejected={onAuthRejected}
+          />
         )}
         <PricingDriftPanel
           token={token}

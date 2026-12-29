@@ -39,6 +39,8 @@ import {
   quoteRawValue,
 } from '../format';
 import { sessionHash } from '../router';
+import { BasisTag } from './cost/money';
+import { basisOfKind, basisOfTokens } from './cost/money-basis';
 import { snapshotAge } from './snapshot';
 import { UNRECOGNISED_STATUS_LABEL } from './status';
 import { SessionName } from './SessionName';
@@ -130,7 +132,8 @@ function ChangesResult({
         {plural(total, 'session')} changed in the whole window: {totals.sessionsNew} new,{' '}
         {totals.sessionsUpdated} updated, {totals.sessionsUnknownStart} unknown (start unreadable,
         so whether it is new cannot be said). {plural(totals.agentsAppeared, 'agent')} appeared;{' '}
-        {formatTokens(totals.tokensAdded)} tokens · {formatUsd(totals.costAddedUsd)} added
+        {formatTokens(totals.tokensAdded)} tokens · {formatUsd(totals.costAddedUsd)} added{' '}
+        <BasisTag basis={basisOfTokens(totals.credentialTokens)} />
         <UnpricedNote tokens={totals.unpricedTokensAdded} lead=" · " />.
       </p>
       {/* WEB-5 (2026-10-10): both `> 0` gates below are false of NaN and of a
@@ -202,7 +205,8 @@ function ChangesResult({
               </a>{' '}
               {projectLabel(session.projectSlug)} - {changeKindText(session.change)} at{' '}
               {session.changedAt} · {plural(session.agentsAppeared, 'agent')} appeared ·{' '}
-              {formatTokens(session.tokensAdded)} tokens · {formatUsd(session.costAddedUsd)} added
+              {formatTokens(session.tokensAdded)} tokens · {formatUsd(session.costAddedUsd)} added{' '}
+              <BasisTag basis={basisOfKind(session.credentialKind)} />
               <UnpricedNote tokens={session.unpricedTokensAdded} lead=" · " />
             </li>
           ))}

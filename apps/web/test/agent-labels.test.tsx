@@ -353,7 +353,16 @@ describe('burners table - names and models', () => {
     const headers = Array.from(
       screen.getByRole('table', { name: 'top agents by token burn' }).querySelectorAll('th'),
     ).map((cell) => cell.textContent);
-    expect(headers).toEqual(['#', 'Agent', 'Models', 'Session', 'Tokens', 'Cost', 'Unpriced']);
+    expect(headers).toEqual([
+      '#',
+      'Agent',
+      'Models',
+      'Session',
+      'Tokens',
+      'Cost',
+      'Basis',
+      'Unpriced',
+    ]);
   });
 
   it('prints the description before the type and id, and the models it ran on', () => {

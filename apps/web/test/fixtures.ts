@@ -24,6 +24,7 @@ import type {
   CostReconciliationDto,
   CostScopeDto,
   CostSummaryDto,
+  CredentialKindDto,
   CredentialTokensDto,
   GlobalDagDto,
   OpenToolCallDto,
@@ -75,6 +76,10 @@ import type {
 } from '../src/dto';
 import type { RowBudget } from '../src/views/cost/table-controls';
 
+/** A served row whose `credentialKind` a test may leave out. */
+type WithoutKind<T extends { credentialKind: CredentialKindDto }> = Omit<T, 'credentialKind'> &
+  Partial<Pick<T, 'credentialKind'>>;
+
 export function statusCounts(
   overrides: Partial<SessionStatusCountsDto> = {},
 ): SessionStatusCountsDto {
@@ -98,6 +103,7 @@ export function outcomeCauseCounts(
 export function sessionSummary(overrides: Partial<SessionSummaryDto> = {}): SessionSummaryDto {
   return {
     id: 'aaaaaaaa-1111-2222-3333-444444444444',
+    credentialKind: 'not_recorded',
     title: null,
     customTitle: null,
     agentName: null,
@@ -270,6 +276,7 @@ export function sessionTree(overrides: SessionTreeOverrides = {}): SessionTreeDt
   const edges = overrides.edges ?? [orchestrationEdge()];
   return {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    credentialKind: 'not_recorded',
     startedAt: '2026-07-29T10:00:00.000Z',
     lastActivityAt: '2026-07-29T10:05:00.000Z',
     agentCount: agents.length,
@@ -285,7 +292,8 @@ export function sessionTree(overrides: SessionTreeOverrides = {}): SessionTreeDt
 }
 
 export function globalDag(
-  overrides: Omit<Partial<GlobalDagDto>, 'counts' | 'scope'> & {
+  overrides: Omit<Partial<GlobalDagDto>, 'counts' | 'scope' | 'sessions'> & {
+    sessions?: readonly WithoutKind<GlobalDagDto['sessions'][number]>[];
     counts?: Partial<GlobalDagDto['counts']>;
     scope?: Partial<GlobalDagDto['scope']>;
   } = {},
@@ -318,13 +326,15 @@ export function globalDag(
     nodes,
     edges,
     // The server names every session its nodes belong to; untitled by default.
-    sessions:
+    // A session given without its credential kind did not record one.
+    sessions: (
       overrides.sessions ??
       [...new Set(nodes.map((node) => node.sessionId))].map((id) => ({
         id,
         title: null,
         customTitle: null,
-      })),
+      }))
+    ).map((session) => ({ credentialKind: 'not_recorded', ...session })),
   };
 }
 
@@ -519,10 +529,17 @@ export function rowBudget(overrides: Partial<RowBudget> = {}): RowBudget {
  * `GET /api/cost/top-agents` (UX-7). The default is the empty corpus; with
  * `entries` given, `rankedCount` follows them unless the test sets it.
  */
-export function topAgents(overrides: Partial<TopAgentsDto> = {}): TopAgentsDto {
-  const entries = overrides.entries ?? [];
+export function topAgents(
+  overrides: Omit<Partial<TopAgentsDto>, 'entries'> & {
+    entries?: readonly WithoutKind<TopAgentsDto['entries'][number]>[];
+  } = {},
+): TopAgentsDto {
+  // An agent given without its session's credential kind did not record one.
+  const entries = (overrides.entries ?? []).map((entry) => ({
+    credentialKind: 'not_recorded' as const,
+    ...entry,
+  }));
   return {
-    entries,
     rankedCount: entries.length,
     zeroUsageCount: 0,
     scope: {
@@ -532,6 +549,7 @@ export function topAgents(overrides: Partial<TopAgentsDto> = {}): TopAgentsDto {
       undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
     },
     ...overrides,
+    entries,
   };
 }
 
@@ -663,6 +681,7 @@ export function driftSession(
  */
 export function costAnalysis(overrides: Partial<CostAnalysisDto> = {}): CostAnalysisDto {
   return {
+    credentialKind: 'not_recorded',
     compaction: {
       naiveUsd: 0,
       repricedUsd: 0,
@@ -825,6 +844,7 @@ export function outcomeCauseAgents(): readonly AgentNodeDto[] {
 export function changedSession(overrides: Partial<ChangedSessionDto> = {}): ChangedSessionDto {
   return {
     id: 'cccccccc-1111-2222-3333-444444444444',
+    credentialKind: 'not_recorded',
     title: null,
     customTitle: null,
     projectSlug: 'agenthropic',
@@ -864,6 +884,7 @@ export function changes(overrides: Partial<ChangesDto> = {}): ChangesDto {
       tokensAdded: 12_000,
       costAddedUsd: 0.42,
       unpricedTokensAdded: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 12_000 },
       tokensAddedOutsideChangedSessions: 0,
     },
     coverage: { undatedSessions: 0, undatedAgents: 0, undatedUsageRows: 0 },
@@ -1532,6 +1553,7 @@ export function sessionWorkflows(
 ): SessionWorkflowsDto {
   return {
     sessionId: 'sess-1111-2222-3333-444444444444',
+    credentialKind: 'not_recorded',
     runs: [],
     coverage: {},
     ...overrides,

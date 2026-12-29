@@ -144,6 +144,26 @@ describe('GET /api/cost/top-agents', () => {
     expect(unwritten).toMatchObject({ statusSource: null, statusAt: null, endedAs: null });
   });
 
+  it("carries how each agent's session was paid for", async () => {
+    seed(temp.db);
+    temp.db.exec(`UPDATE sessions SET credential_kind = 'api_key' WHERE id = 's-alpha'`);
+    const kinds = async () =>
+      (await get()).entries.map((entry) => [entry.id, entry.credentialKind]);
+    expect(await kinds()).toEqual([
+      ['a-alpha', 'api_key'],
+      ['m-alpha', 'api_key'],
+      ['m-beta', 'not_recorded'],
+    ]);
+    // An agent whose session has no row: nothing says how it was paid for.
+    temp.db.pragma('foreign_keys = OFF');
+    temp.db.exec(`DELETE FROM sessions WHERE id = 's-alpha'`);
+    expect(await kinds()).toEqual([
+      ['a-alpha', 'not_recorded'],
+      ['m-alpha', 'not_recorded'],
+      ['m-beta', 'not_recorded'],
+    ]);
+  });
+
   it('counts only the usage inside the window, both days inclusive', async () => {
     seed(temp.db);
     const first = await get(`?to=${D1}`);

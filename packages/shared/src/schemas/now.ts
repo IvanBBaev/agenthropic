@@ -33,6 +33,12 @@ export const NowTodaySchema = Type.Object(
     tokens: Type.Integer({ minimum: 0 }),
     /** Of the priced tokens only: a lower bound when `unpricedTokens` is not 0. */
     costUsd: Type.Number({ minimum: 0 }),
+    /**
+     * The label of `costUsd`, in the words of `BASIS_LABEL`; empty when there is
+     * no usage today. Served as text so that a hook, which imports nothing, does
+     * not need the rule.
+     */
+    costBasis: Type.String(),
     unpricedTokens: Type.Integer({ minimum: 0 }),
     /** Sessions with usage today. */
     sessions: Type.Integer({ minimum: 0 }),

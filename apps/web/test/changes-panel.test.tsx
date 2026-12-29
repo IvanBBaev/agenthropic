@@ -151,7 +151,7 @@ describe('ChangesPanel', () => {
     const items = list.querySelectorAll('li');
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toBe(
-      'cccccccc… agenthropic - new at 2026-09-29T09:30:00.000Z · 2 agents appeared · 12.0k tokens · $0.42 added',
+      'cccccccc… agenthropic - new at 2026-09-29T09:30:00.000Z · 2 agents appeared · 12.0k tokens · $0.42 added payment not recorded',
     );
     expect(items[1]?.textContent).toContain(
       'project unknown - unknown at 2026-09-29T07:00:00.000Z',
@@ -193,6 +193,7 @@ describe('ChangesPanel', () => {
             tokensAdded: 90_000,
             costAddedUsd: 3.5,
             unpricedTokensAdded: 1_200,
+            credentialTokens: { subscriptionLogin: 0, apiKey: 30_000, notRecorded: 60_000 },
             tokensAddedOutsideChangedSessions: 0,
           },
         }),
@@ -202,7 +203,9 @@ describe('ChangesPanel', () => {
     await askAndWait('2026-09-28');
     const totals = screen.getByTestId('changes-totals').textContent;
     expect(totals).toContain('7 sessions changed in the whole window: 3 new, 2 updated, 2 unknown');
-    expect(totals).toContain('1 agent appeared; 90.0k tokens · $3.50 added · ~ 1,200 unpriced.');
+    expect(totals).toContain(
+      '1 agent appeared; 90.0k tokens · $3.50 added mixed, not a bill · ~ 1,200 unpriced.',
+    );
   });
 
   it('discloses the slice when the window holds more sessions than the page', async () => {

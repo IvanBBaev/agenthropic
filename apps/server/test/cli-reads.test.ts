@@ -72,6 +72,7 @@ function session(fields: Record<string, unknown>): Record<string, unknown> {
     title: null,
     customTitle: null,
     agentName: null,
+    credentialKind: 'not_recorded',
     projectSlug: null,
     status: null,
     statusSource: null,
@@ -114,10 +115,10 @@ describe('against the real server', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-07-11T23:30:00Z') });
     temp = createMigratedTempDb();
     temp.db.exec(`
-      INSERT INTO sessions (id, project_slug, title, custom_title, started_at, last_activity_at, status) VALUES
-        ('a1', 'proj-a', 'Generated build work', 'Fix the build', '2026-07-10T00:00:00Z', '2026-07-11T02:00:00Z', 'working'),
-        ('b1', 'proj-b', NULL, NULL, '2026-07-11T00:00:00Z', '2026-07-11T03:00:00Z', 'waiting'),
-        ('c1', 'proj-b', 'Old work', NULL, '2026-07-09T00:00:00Z', '2026-07-09T03:00:00Z', 'completed');
+      INSERT INTO sessions (id, project_slug, title, custom_title, credential_kind, started_at, last_activity_at, status) VALUES
+        ('a1', 'proj-a', 'Generated build work', 'Fix the build', 'api_key', '2026-07-10T00:00:00Z', '2026-07-11T02:00:00Z', 'working'),
+        ('b1', 'proj-b', NULL, NULL, 'subscription_login', '2026-07-11T00:00:00Z', '2026-07-11T03:00:00Z', 'waiting'),
+        ('c1', 'proj-b', 'Old work', NULL, 'not_recorded', '2026-07-09T00:00:00Z', '2026-07-09T03:00:00Z', 'completed');
       INSERT INTO agents (id, session_id, type, subagent_type, description, status) VALUES
         ('a1', 'a1', 'main', NULL, NULL, 'working'),
         ('sub-1', 'a1', 'subagent', 'Explore', 'Find the cause', 'completed'),
@@ -145,20 +146,20 @@ describe('against the real server', () => {
     expect(result.lines).toEqual([
       'Today, 2026-07-11 (UTC)',
       '',
-      'MODEL               TOKENS      COST',
-      'claude-fable-5     200,000    $10.00',
-      'claude-sonnet-5  1,000,000    $10.00',
-      'unknown-model          400  no price',
-      'all models       1,200,400  >=$20.00',
+      'MODEL               TOKENS      COST  BASIS',
+      'claude-fable-5     200,000    $10.00  API-equivalent',
+      'claude-sonnet-5  1,000,000    $10.00  API bill',
+      'unknown-model          400  no price  API-equivalent',
+      'all models       1,200,400  >=$20.00  mixed, not a bill',
       expect.stringContaining('>= the real figure is higher'),
       expect.stringContaining('no price: '),
       'Sessions with usage today: 2.',
       'Not included: 500 tokens with no recorded time, which belong to no day.',
       '',
       'Active now: 1 working, 1 waiting.',
-      'SESSION  STATUS   LAST ACTIVITY         AGENTS     TOKENS      COST  PROJECT  TITLE',
-      'a1       working  2026-07-11T02:00:00Z       2  2,000,000    $20.00  proj-a   Fix the build',
-      'b1       waiting  2026-07-11T03:00:00Z       1    200,900  >=$10.00  proj-b   -',
+      'SESSION  STATUS   LAST ACTIVITY         AGENTS     TOKENS      COST  BASIS           PROJECT  TITLE',
+      'a1       working  2026-07-11T02:00:00Z       2  2,000,000    $20.00  API bill        proj-a   Fix the build',
+      'b1       waiting  2026-07-11T03:00:00Z       1    200,900  >=$10.00  API-equivalent  proj-b   -',
       expect.stringContaining('>= the real figure is higher'),
       'Tokens and cost are of the whole session, not of today.',
     ]);
@@ -170,6 +171,11 @@ describe('against the real server', () => {
       usage: {
         scope: { from: '2026-07-11', to: '2026-07-11' },
         totals: { tokens: 1_200_400, unpricedTokens: 400 },
+        perCredential: {
+          apiKey: { tokens: 1_000_000 },
+          subscriptionLogin: { tokens: 200_400 },
+          notRecorded: { tokens: 0 },
+        },
         sessionCount: 2,
         partialSessions: 0,
       },
@@ -214,9 +220,9 @@ describe('against the real server', () => {
   it('top: ranks the agents by tokens inside the scope', async () => {
     const result = await runCommandLine(['top', '--from', '2026-07-11'], live);
     expect(result.lines).toEqual([
-      '   TOKENS      COST  STATUS     TYPE     AGENT  SESSION  MODELS                        DESCRIPTION',
-      '1,000,000    $10.00  completed  Explore  sub-1  a1       claude-sonnet-5               Find the cause',
-      '  200,400  >=$10.00  waiting    main     b1     b1       claude-fable-5,unknown-model  -',
+      '   TOKENS      COST  BASIS           STATUS     TYPE     AGENT  SESSION  MODELS                        DESCRIPTION',
+      '1,000,000    $10.00  API bill        completed  Explore  sub-1  a1       claude-sonnet-5               Find the cause',
+      '  200,400  >=$10.00  API-equivalent  waiting    main     b1     b1       claude-fable-5,unknown-model  -',
       expect.stringContaining('>= the real figure is higher'),
       '',
       'Top 2 of 2 agents, most tokens first.',
@@ -229,9 +235,9 @@ describe('against the real server', () => {
   it('top sessions: ranks the sessions by cost', async () => {
     const result = await runCommandLine(['top', 'sessions'], live);
     expect(result.lines).toEqual([
-      '    COST     TOKENS  SESSION  PROJECT  TITLE',
-      '  $20.00  2,000,000  a1       proj-a   Fix the build',
-      '>=$10.00    200,900  b1       proj-b   -',
+      '    COST  BASIS              TOKENS  SESSION  PROJECT  TITLE',
+      '  $20.00  API bill        2,000,000  a1       proj-a   Fix the build',
+      '>=$10.00  API-equivalent    200,900  b1       proj-b   -',
       expect.stringContaining('>= the real figure is higher'),
       '',
       'Top 2 of 2 sessions, highest cost first.',
@@ -418,6 +424,7 @@ describe('text', () => {
           {
             id: 'x',
             sessionId: 's',
+            credentialKind: 'api_key',
             type: null,
             subagentType: null,
             description: null,
@@ -441,7 +448,19 @@ describe('text', () => {
       },
     });
     const result = await runCommandLine(['top'], context(fetchImpl));
-    expect(result.lines[1]?.split(/\s+/)).toEqual(['', '1', '$1.00', '-', '-', 'x', 's', '-', '-']);
+    expect(result.lines[1]?.split(/\s+/)).toEqual([
+      '',
+      '1',
+      '$1.00',
+      'API',
+      'bill',
+      '-',
+      '-',
+      'x',
+      's',
+      '-',
+      '-',
+    ]);
   });
 
   it('marks the top sessions the same way', async () => {
@@ -463,7 +482,9 @@ describe('text', () => {
       },
     });
     const result = await runCommandLine(['top', 'sessions'], context(fetchImpl));
-    expect(result.lines[1]).toBe('>=$1.00     >=5  s        -         [2J 31mevil end');
+    expect(result.lines[1]).toBe(
+      '>=$1.00  payment not recorded     >=5  s        -         [2J 31mevil end',
+    );
   });
 });
 

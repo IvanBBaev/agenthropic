@@ -38,6 +38,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { nullable } from './common';
+import { CredentialKindSchema, CredentialTokensSchema } from './cost';
 
 /**
  * How a session came to be in the window.
@@ -86,6 +87,8 @@ export const ChangedSessionSchema = Type.Object(
     agentsAppeared: Type.Integer({ minimum: 0 }),
     tokensAdded: Type.Integer({ minimum: 0 }),
     costAddedUsd: Type.Number({ minimum: 0 }),
+    /** How the session was paid for: the basis of `costAddedUsd`. */
+    credentialKind: CredentialKindSchema,
     unpricedTokensAdded: Type.Integer({ minimum: 0 }),
   },
   { additionalProperties: false },
@@ -114,6 +117,8 @@ export const ChangeTotalsSchema = Type.Object(
     tokensAdded: Type.Integer({ minimum: 0 }),
     costAddedUsd: Type.Number({ minimum: 0 }),
     unpricedTokensAdded: Type.Integer({ minimum: 0 }),
+    /** `tokensAdded` by how its sessions were paid for; adds up to it. */
+    credentialTokens: CredentialTokensSchema,
     tokensAddedOutsideChangedSessions: Type.Integer({ minimum: 0 }),
   },
   { additionalProperties: false },

@@ -12,7 +12,13 @@ import { plural } from '../cost/shared';
 /** What the panel reads of `GET /api/sessions/:id`. */
 export type SessionModels = Pick<
   SessionDetailDto,
-  'models' | 'totalTokens' | 'totalCostUsd' | 'unpricedTokens' | 'partial' | 'usageRecordsDropped'
+  | 'models'
+  | 'totalTokens'
+  | 'totalCostUsd'
+  | 'credentialKind'
+  | 'unpricedTokens'
+  | 'partial'
+  | 'usageRecordsDropped'
 >;
 
 export function modelsSummaryText(detail: SessionModels): string {

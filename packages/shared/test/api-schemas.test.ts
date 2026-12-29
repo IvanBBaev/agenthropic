@@ -70,6 +70,7 @@ const edge: OrchestrationEdgeDto = {
 };
 
 const sessionSummary: SessionSummaryDto = {
+  credentialKind: 'not_recorded',
   id: 'session-1',
   title: null,
   customTitle: null,
@@ -344,6 +345,7 @@ describe('session schemas', () => {
   it('accepts a session tree with agents, edges and the unattributed rollup', () => {
     const tree = {
       sessionId: 'session-1',
+      credentialKind: 'api_key',
       startedAt: '2026-07-11T10:00:00Z',
       lastActivityAt: null,
       openCalls: [],
@@ -780,8 +782,13 @@ describe('cost and DAG schemas', () => {
       nodes: [agentNode],
       edges: [edge],
       sessions: [
-        { id: 'session-1', title: 'Fix the flaky login test', customTitle: null },
-        { id: 'session-2', title: null, customTitle: null },
+        {
+          id: 'session-1',
+          title: 'Fix the flaky login test',
+          customTitle: null,
+          credentialKind: 'subscription_login',
+        },
+        { id: 'session-2', title: null, customTitle: null, credentialKind: 'not_recorded' },
       ],
       counts: {
         totalSessions: 1,
@@ -820,7 +827,15 @@ describe('cost and DAG schemas', () => {
     for (const session of [
       { id: 'session-1' },
       { id: 'session-1', title: null },
-      { id: 'session-1', title: null, customTitle: null, extra: 1 },
+      { id: 'session-1', title: null, customTitle: null },
+      { id: 'session-1', title: null, customTitle: null, credentialKind: 'free' },
+      {
+        id: 'session-1',
+        title: null,
+        customTitle: null,
+        credentialKind: 'not_recorded',
+        extra: 1,
+      },
     ]) {
       expect(Value.Check(GlobalDagResponseSchema, { ...dag, sessions: [session] })).toBe(false);
     }

@@ -6,7 +6,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { nullable, StatusSourceSchema } from './common';
 import { OrchestrationEdgeDtoSchema, SessionTreeAgentSchema } from './graph';
-import { ModelCostSchema, SessionHonestyFields } from './cost';
+import { CredentialKindSchema, ModelCostSchema, SessionHonestyFields } from './cost';
 import { OpenToolCallSchema } from './open-calls';
 
 /**
@@ -88,6 +88,8 @@ export const SessionSummarySchema = Type.Object(
     agentCount: Type.Integer({ minimum: 0 }),
     totalTokens: Type.Integer({ minimum: 0 }),
     totalCostUsd: Type.Number({ minimum: 0 }),
+    /** How the session was paid for, which is what its dollars are read by. */
+    credentialKind: CredentialKindSchema,
     unpricedTokens: Type.Integer({ minimum: 0 }),
     statusCounts: SessionStatusCountsSchema,
     outcomeCauseCounts: SessionOutcomeCauseCountsSchema,
@@ -147,6 +149,8 @@ export type SessionDetailDto = Static<typeof SessionDetailSchema>;
 export const SessionTreeResponseSchema = Type.Object(
   {
     sessionId: Type.String(),
+    /** How the session was paid for: the basis of every dollar in this tree. */
+    credentialKind: CredentialKindSchema,
     /** The session's own first and last recorded instants, as on the summary. */
     startedAt: nullable(Type.String()),
     lastActivityAt: nullable(Type.String()),

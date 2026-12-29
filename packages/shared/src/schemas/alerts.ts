@@ -13,6 +13,7 @@
  * file is a typo the operator must hear about, not a setting silently ignored.
  */
 import { Type, type Static } from '@sinclair/typebox';
+import type { CredentialKindDto } from './cost';
 
 /** The three rule kinds WP-A5 fixes (AD-5). Mirrors the `alert_rules.kind` CHECK. */
 export const AlertKindSchema = Type.Union([
@@ -155,6 +156,8 @@ interface NotificationBase {
 export interface CostThresholdNotification extends NotificationBase {
   kind: 'cost_threshold';
   costUsd: number;
+  /** How the session was paid for. Absent on a notification stored before it was kept. */
+  credentialKind?: CredentialKindDto;
   thresholdUsd: number;
 }
 

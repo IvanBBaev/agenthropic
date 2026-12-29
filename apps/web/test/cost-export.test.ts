@@ -43,6 +43,7 @@ import {
   branchCost,
   costScope,
   costSummary,
+  credentialTokens,
   OVERSIZE_PARTIAL,
   projectCost,
   sessionCost,
@@ -228,9 +229,9 @@ describe('top sessions CSV', () => {
     expect(file.sliceOf).toBeNull();
     expect(lines(file.content)).toEqual([
       SESSION_COLUMNS.join(','),
-      's-1,"Fix, ""quickly""",Quick fix,agenthropic,true,40000,1.25,300,main-transcript-oversize,73400320,2',
-      's-2,,,,false,1000,0.0043,0,,,0',
-      "s-3,'=cmd,,agenthropic,true,1000,1,0,main-transcript-oversize,,0",
+      's-1,"Fix, ""quickly""",Quick fix,agenthropic,true,40000,1.25,300,main-transcript-oversize,73400320,2,payment not recorded',
+      's-2,,,,false,1000,0.0043,0,,,0,payment not recorded',
+      "s-3,'=cmd,,agenthropic,true,1000,1,0,main-transcript-oversize,,0,payment not recorded",
     ]);
     expect(SESSION_COLUMNS).toEqual([
       'session_id',
@@ -244,6 +245,7 @@ describe('top sessions CSV', () => {
       'partial',
       'partial_skipped_bytes',
       'usage_records_dropped',
+      'cost_basis',
     ]);
   });
 
@@ -265,7 +267,7 @@ describe('top sessions CSV', () => {
       }),
     );
     expect(lines(file.content)[1]).toBe(
-      'aaaaaaaa-1111-2222-3333-444444444444,,,agenthropic,true,unreadable,-0.5,0,,,0',
+      'aaaaaaaa-1111-2222-3333-444444444444,,,agenthropic,true,unreadable,-0.5,0,,,0,payment not recorded',
     );
   });
 });
@@ -286,9 +288,9 @@ describe('per project CSV', () => {
     expect(file.sliceOf).toBeNull();
     expect(lines(file.content)).toEqual([
       PROJECT_COLUMNS.join(','),
-      'myproject,true,2,1000,3,0,1000,0,0,0,0,0',
-      "'-Users-x-other,true,1,1000,1,0,1000,0,0,0,0,0",
-      ',false,1,1000,0.5,10,1000,0,0,0,0,0',
+      'myproject,true,2,1000,3,0,1000,0,0,0,0,0,payment not recorded',
+      "'-Users-x-other,true,1,1000,1,0,1000,0,0,0,0,0,payment not recorded",
+      ',false,1,1000,0.5,10,1000,0,0,0,0,0,payment not recorded',
     ]);
     expect(csvLabel('per-project', file)).toBe('Download per-project CSV');
   });
@@ -307,10 +309,10 @@ describe('per branch CSV', () => {
     expect(file?.fileName).toBe('agenthropic-cost-per-branch-all-time.csv');
     expect(lines(file?.content ?? '')).toEqual([
       BRANCH_COLUMNS.join(','),
-      'agenthropic,true,"feat/a,b",true,3,40000,1,0',
-      'agenthropic,true,HEAD,true,1,1000,0.25,0',
-      ',false,,false,1,1000,0,800',
-      "agenthropic,true,'-rf,true,1,1000,1,0",
+      'agenthropic,true,"feat/a,b",true,3,40000,1,0,payment not recorded',
+      'agenthropic,true,HEAD,true,1,1000,0.25,0,payment not recorded',
+      ',false,,false,1,1000,0,800,payment not recorded',
+      "agenthropic,true,'-rf,true,1,1000,1,0,payment not recorded",
     ]);
   });
 
@@ -342,10 +344,10 @@ describe('per day CSV', () => {
     expect(file.fileName).toBe('agenthropic-cost-per-day-all-time.csv');
     expect(lines(file.content)).toEqual([
       DAY_COLUMNS.join(','),
-      '2026-12-22,utc-day,100,0.5,0,100,0,0,0,0,0',
-      ',undated,20,0.01,5,20,0,0,0,0,0',
-      '2026-8-5,unreadable,1,0.0000001,0,1,0,0,0,0,0',
-      "'=bad,unreadable,1,unreadable,0,1,0,0,0,0,0",
+      '2026-12-22,utc-day,100,0.5,0,100,0,0,0,0,0,payment not recorded',
+      ',undated,20,0.01,5,20,0,0,0,0,0,payment not recorded',
+      '2026-8-5,unreadable,1,0.0000001,0,1,0,0,0,0,0,payment not recorded',
+      "'=bad,unreadable,1,unreadable,0,1,0,0,0,0,0,payment not recorded",
     ]);
   });
 });
@@ -385,11 +387,58 @@ describe('per model CSV', () => {
     expect(file.fileName).toBe('agenthropic-cost-per-model-2026-12-22.csv');
     expect(lines(file.content)).toEqual([
       MODEL_COLUMNS.join(','),
-      'claude-opus-4-1,5000,2.5,0,500,1000,75,800,2625,0.65625',
+      'claude-opus-4-1,5000,2.5,0,500,1000,75,800,2625,0.65625,payment not recorded',
       // No prompt tokens: the ratio is an empty cell, not a zero.
-      'claude-haiku-4,7,1,0,0,7,0,0,0,',
-      ',10,0,10,10,0,0,0,0,0',
+      'claude-haiku-4,7,1,0,0,7,0,0,0,,payment not recorded',
+      ',10,0,10,10,0,0,0,0,0,payment not recorded',
     ]);
+  });
+});
+
+describe('cost_basis', () => {
+  const COLUMNS = [SESSION_COLUMNS, PROJECT_COLUMNS, BRANCH_COLUMNS, DAY_COLUMNS, MODEL_COLUMNS];
+
+  it('is the last column of every file, so the columns before it keep their places', () => {
+    for (const columns of COLUMNS) {
+      expect(columns.at(-1)).toBe('cost_basis');
+      expect(columns.filter((column) => column === 'cost_basis')).toHaveLength(1);
+    }
+  });
+
+  it('says what a session row was paid with, from the kind its transcript records', () => {
+    const file = topSessionsCsv(
+      costSummary({
+        topSessions: [
+          sessionCost({ credentialKind: 'api_key' }),
+          sessionCost({ credentialKind: 'subscription_login' }),
+          sessionCost({ credentialKind: 'not_recorded' }),
+        ],
+      }),
+    );
+    const [, apiKey, login, unknown] = lines(file.content);
+    expect(apiKey).toMatch(/,API bill$/);
+    expect(login).toMatch(/,API-equivalent$/);
+    expect(unknown).toMatch(/,payment not recorded$/);
+  });
+
+  it('calls a sum a bill only when every token came from an API key', () => {
+    const file = perProjectCsv(
+      costSummary({
+        perProject: [
+          projectCost({ credentialTokens: credentialTokens({ apiKey: 1000 }) }),
+          projectCost({ credentialTokens: credentialTokens({ subscriptionLogin: 1000 }) }),
+          projectCost({ credentialTokens: credentialTokens({ apiKey: 999, notRecorded: 1 }) }),
+          projectCost({ tokens: 0, costUsd: 0, credentialTokens: credentialTokens() }),
+        ],
+      }),
+    );
+    const [, bill, equivalent, mixed, none] = lines(file.content);
+    expect(bill).toMatch(/,API bill$/);
+    expect(equivalent).toMatch(/,API-equivalent$/);
+    // The label with a comma in it is one quoted cell.
+    expect(mixed).toMatch(/,"mixed, not a bill"$/);
+    // No tokens: there is no payment to name, so the cell stays empty.
+    expect(none).toMatch(/,$/);
   });
 });
 

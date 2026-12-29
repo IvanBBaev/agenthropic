@@ -42,10 +42,15 @@
  *    `unpriced_tokens` sits beside every `cost_usd`, as on the page: the
  *    dollars do not include those tokens.
  *
- *  - **The token split follows the figures it splits**, at the end of the
+ *  - **The token split follows the figures it splits** in the
  *    per-model, per-day and per-project files. The two cache-write buckets are
  *    two columns, and `cache_hit_ratio` is the served fraction (0 to 1), empty
  *    where the page says "not available".
+ *
+ *  - **`cost_basis` is the last column of every CSV file**: what the row's
+ *    dollars are, in the page's own labels (`API bill`, `API-equivalent`,
+ *    `payment not recorded`, `mixed, not a bill`). Empty for a row with no
+ *    tokens, which has no dollars to label.
  *
  *  - **Formula injection is guarded.** Session titles, branch names, model
  *    names and project slugs are free text read off transcripts, and a
@@ -90,6 +95,7 @@ import type {
   SessionCostDto,
 } from '../../dto';
 import { isReadableDay } from '../cost-windows';
+import { BASIS_LABEL, basisOfKind, basisOfTokens } from './money-basis';
 
 /** One cell before it is written: text is guarded, a number is formatted. */
 export type CsvValue = string | number | boolean | null;
@@ -231,6 +237,7 @@ export const SESSION_COLUMNS = [
   'partial',
   'partial_skipped_bytes',
   'usage_records_dropped',
+  'cost_basis',
 ] as const;
 
 function sessionRow(row: SessionCostDto): CsvValue[] {
@@ -246,6 +253,7 @@ function sessionRow(row: SessionCostDto): CsvValue[] {
     row.partial === null ? null : row.partial.reason,
     row.partial === null ? null : row.partial.skippedBytes,
     row.usageRecordsDropped,
+    BASIS_LABEL[basisOfKind(row.credentialKind)],
   ];
 }
 
@@ -260,7 +268,7 @@ export function topSessionsCsv(summary: CostSummaryDto): CsvExport {
   );
 }
 
-/** The last columns of the per-model, per-day and per-project files. */
+/** The token columns of the per-model, per-day and per-project files. */
 const SPLIT_COLUMNS = [
   'input_tokens',
   'output_tokens',
@@ -284,6 +292,10 @@ function splitCells({
   ];
 }
 
+function basisCell({ credentialTokens }: Pick<ModelUsageCostDto, 'credentialTokens'>): string {
+  return BASIS_LABEL[basisOfTokens(credentialTokens)];
+}
+
 export const PROJECT_COLUMNS = [
   'project_slug',
   'project_recorded',
@@ -292,6 +304,7 @@ export const PROJECT_COLUMNS = [
   'cost_usd',
   'unpriced_tokens',
   ...SPLIT_COLUMNS,
+  'cost_basis',
 ] as const;
 
 function projectRow(row: ProjectCostDto): CsvValue[] {
@@ -303,6 +316,7 @@ function projectRow(row: ProjectCostDto): CsvValue[] {
     row.costUsd,
     row.unpricedTokens,
     ...splitCells(row),
+    basisCell(row),
   ];
 }
 
@@ -326,6 +340,7 @@ export const BRANCH_COLUMNS = [
   'tokens',
   'cost_usd',
   'unpriced_tokens',
+  'cost_basis',
 ] as const;
 
 function branchRow(row: BranchCostDto): CsvValue[] {
@@ -338,6 +353,7 @@ function branchRow(row: BranchCostDto): CsvValue[] {
     row.tokens,
     row.costUsd,
     row.unpricedTokens,
+    basisCell(row),
   ];
 }
 
@@ -364,6 +380,7 @@ export const DAY_COLUMNS = [
   'cost_usd',
   'unpriced_tokens',
   ...SPLIT_COLUMNS,
+  'cost_basis',
 ] as const;
 
 /** The server's day for usage with no timestamp - see `DailyCostSchema`. */
@@ -379,6 +396,7 @@ function dayRow(row: DailyCostDto): CsvValue[] {
     row.costUsd,
     row.unpricedTokens,
     ...splitCells(row),
+    basisCell(row),
   ];
 }
 
@@ -399,10 +417,18 @@ export const MODEL_COLUMNS = [
   'cost_usd',
   'unpriced_tokens',
   ...SPLIT_COLUMNS,
+  'cost_basis',
 ] as const;
 
 function modelRow(row: ModelUsageCostDto): CsvValue[] {
-  return [row.model, row.tokens, row.costUsd, row.unpricedTokens, ...splitCells(row)];
+  return [
+    row.model,
+    row.tokens,
+    row.costUsd,
+    row.unpricedTokens,
+    ...splitCells(row),
+    basisCell(row),
+  ];
 }
 
 /** The "Per model" table. */

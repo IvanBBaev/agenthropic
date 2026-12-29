@@ -116,6 +116,29 @@ describe('alert rules engine (WP-A5)', () => {
       expect(notifications(db)).toHaveLength(2);
     });
 
+    it('carries how the session was paid for', () => {
+      sessionCosting(db, 's-key', 3);
+      sessionCosting(db, 's-login', 3);
+      sessionCosting(db, 's-unknown', 3);
+      const set = db.prepare('UPDATE sessions SET credential_kind = ? WHERE id = ?');
+      set.run('api_key', 's-key');
+      set.run('subscription_login', 's-login');
+      syncAlertsConfig(
+        db,
+        configWith([{ id: 'spend', kind: 'cost_threshold', targetId: 'ops', thresholdUsd: 3 }]),
+        ARMED,
+      );
+      evaluateAlertRules(db, NOW);
+      const kinds = notifications(db).map((n) =>
+        n.kind === 'cost_threshold' ? [n.sessionId, n.credentialKind] : [],
+      );
+      expect(Object.fromEntries(kinds)).toEqual({
+        's-key': 'api_key',
+        's-login': 'subscription_login',
+        's-unknown': 'not_recorded',
+      });
+    });
+
     it('ignores sessions last active before the rule was armed', () => {
       sessionCosting(db, 's-old', 50, BEFORE_ARMED);
       sessionCosting(db, 's-new', 5);

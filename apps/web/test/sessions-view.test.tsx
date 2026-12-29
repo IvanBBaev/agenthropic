@@ -278,7 +278,7 @@ describe('SessionsView', () => {
     // No subagentType and no type: the identity says the type was never
     // recorded, and the $0 is immediately qualified by the unpriced tokens.
     expect(node.querySelector('title')?.textContent).toBe(
-      'type unrecorded agent-x - unknown - 640 tokens, $0.00, ~640 unpriced',
+      'type unrecorded agent-x - unknown - 640 tokens, $0.00 (payment not recorded), ~640 unpriced',
     );
     expect(node.querySelector('.node-label')?.textContent).toBe('type unrecorded');
     expect(node.getAttribute('class')).toBe('status-unknown');

@@ -16,6 +16,7 @@ import {
   BASIS_LABEL,
   BASIS_MEANING,
   basisOfTokens,
+  credentialTokensOf,
   MIXED_RULE,
   type MoneyBasis,
 } from './money-basis';
@@ -40,16 +41,7 @@ export function useLedOrder(): typeof BY_TOKENS | null {
   return useTokensLead() ? BY_TOKENS : null;
 }
 
-function credentialTokensOf(summary: CostSummaryDto): CredentialTokensDto {
-  const { subscriptionLogin, apiKey, notRecorded } = summary.perCredential;
-  return {
-    subscriptionLogin: subscriptionLogin.tokens,
-    apiKey: apiKey.tokens,
-    notRecorded: notRecorded.tokens,
-  };
-}
-
-/** The label of a tile's dollars. Nothing for a figure with no tokens under it. */
+/** The label of one figure's dollars. Nothing for a figure with no tokens under it. */
 export function BasisTag({ basis }: { readonly basis: MoneyBasis }) {
   return basis === 'none' ? null : (
     <span className="muted kpi-note money-basis">{BASIS_LABEL[basis]}</span>

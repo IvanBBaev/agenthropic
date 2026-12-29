@@ -63,6 +63,21 @@ describe('session endpoints (WP-U3)', () => {
     }
   });
 
+  it('says on the list, the detail and the tree how a session was paid for', async () => {
+    temp.db.exec(`UPDATE sessions SET credential_kind = 'api_key' WHERE id = 'session-a'`);
+    const read = async (url: string) =>
+      (await app.inject({ method: 'GET', url, headers: AUTH })).json();
+    const list = await read('/api/sessions');
+    expect(
+      list.sessions.map((s: { id: string; credentialKind: string }) => [s.id, s.credentialKind]),
+    ).toEqual([
+      ['session-b', 'not_recorded'],
+      ['session-a', 'api_key'],
+    ]);
+    expect(await read('/api/sessions/session-a')).toMatchObject({ credentialKind: 'api_key' });
+    expect(await read('/api/sessions/session-a/tree')).toMatchObject({ credentialKind: 'api_key' });
+  });
+
   it('lists sessions recent-first with agent, token, cost and status rollups', async () => {
     const response = await app.inject({ method: 'GET', url: '/api/sessions', headers: AUTH });
     expect(response.statusCode).toBe(200);

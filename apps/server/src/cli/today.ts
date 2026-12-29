@@ -6,7 +6,14 @@
  * `working` or `waiting`. They are two requests, and their counts are printed
  * side by side, never added.
  */
-import { DEFAULT_PAGE_LIMIT, type CostSummaryDto, type SessionListDto } from '@agenthropic/shared';
+import {
+  BASIS_LABEL,
+  DEFAULT_PAGE_LIMIT,
+  basisOfTokens,
+  credentialTokensOf,
+  type CostSummaryDto,
+  type SessionListDto,
+} from '@agenthropic/shared';
 import { completenessNotes, completenessOf, readCostSummary, undatedNote } from './cost-summary';
 import { readCommand } from './read-command';
 import { readSessions, sessionsTable } from './sessions';
@@ -14,7 +21,8 @@ import { costCell, formatCount, table, tokensCell, usageLegend } from './termina
 
 function usageText(summary: CostSummaryDto): string[] {
   const { totals, perModel, sessionCount, scope } = summary;
-  const rows = [...perModel, { model: 'all models', ...totals }].map((row) => ({
+  const all = { model: 'all models', ...totals, credentialTokens: credentialTokensOf(summary) };
+  const rows = [...perModel, all].map((row) => ({
     ...row,
     incomplete: false,
   }));
@@ -27,8 +35,18 @@ function usageText(summary: CostSummaryDto): string[] {
   }
   return [
     ...table(
-      [{ title: 'MODEL' }, { title: 'TOKENS', align: 'right' }, { title: 'COST', align: 'right' }],
-      rows.map((row) => [row.model, tokensCell(row), costCell(row)]),
+      [
+        { title: 'MODEL' },
+        { title: 'TOKENS', align: 'right' },
+        { title: 'COST', align: 'right' },
+        { title: 'BASIS' },
+      ],
+      rows.map((row) => [
+        row.model,
+        tokensCell(row),
+        costCell(row),
+        BASIS_LABEL[basisOfTokens(row.credentialTokens)],
+      ]),
     ),
     ...usageLegend(rows),
     `Sessions with usage today: ${formatCount(sessionCount)}.`,
@@ -65,10 +83,17 @@ export const TODAY_COMMAND = readCommand({
     const active = { sort: 'recent', limit: String(DEFAULT_PAGE_LIMIT) };
     const working = await readSessions(context, { ...active, status: 'working' });
     const waiting = await readSessions(context, { ...active, status: 'waiting' });
-    const { scope, totals, perModel, sessionCount } = summary;
+    const { scope, totals, perCredential, perModel, sessionCount } = summary;
     return {
       json: {
-        usage: { scope, totals, perModel, sessionCount, ...completenessOf(summary) },
+        usage: {
+          scope,
+          totals,
+          perCredential,
+          perModel,
+          sessionCount,
+          ...completenessOf(summary),
+        },
         active: { working, waiting },
       },
       text: [`Today, ${day} (UTC)`, '', ...usageText(summary), '', ...activeText(working, waiting)],

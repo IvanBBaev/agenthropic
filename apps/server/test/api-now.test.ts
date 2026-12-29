@@ -113,7 +113,7 @@ describe('getNow', () => {
       sessions: { working: 0, waiting: 0 },
       agents: { working: 0, waiting: 0 },
       subagents: { working: 0, waiting: 0 },
-      today: { day: TODAY, tokens: 0, costUsd: 0, unpricedTokens: 0, sessions: 0 },
+      today: { day: TODAY, tokens: 0, costUsd: 0, unpricedTokens: 0, sessions: 0, costBasis: '' },
       limits: { lastHit: null, lastWithoutResetAt: null },
       session: null,
     });
@@ -135,6 +135,19 @@ describe('getNow', () => {
     expect(today.costUsd).toBeGreaterThan(0);
     const { totals } = getCostSummary(db, 1, undefined, { from: TODAY, to: TODAY });
     expect(today).toMatchObject(totals);
+  });
+
+  it.each([
+    ['api_key', 'api_key', 'API bill'],
+    ['subscription_login', 'subscription_login', 'API-equivalent'],
+    ['not_recorded', 'not_recorded', 'payment not recorded'],
+    ['api_key', 'not_recorded', 'mixed, not a bill'],
+  ])('says what the dollars of a day of %s and %s are', (s, t, label) => {
+    seedFixture();
+    const set = db.prepare('UPDATE sessions SET credential_kind = ? WHERE id = ?');
+    set.run(s, 'S');
+    set.run(t, 'T');
+    expect(getNow(db, NOW, null, noWindow).today.costBasis).toBe(label);
   });
 
   it('names the last limit reached, and the last refusal without a reset time', () => {

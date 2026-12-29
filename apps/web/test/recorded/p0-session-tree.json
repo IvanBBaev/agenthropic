@@ -1,5 +1,6 @@
 {
   "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+  "credentialKind": "not_recorded",
   "startedAt": "2026-04-02T00:00:00.000Z",
   "lastActivityAt": "2026-04-02T00:00:05.000Z",
   "agents": [

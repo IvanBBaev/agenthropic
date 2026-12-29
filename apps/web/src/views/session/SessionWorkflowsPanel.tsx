@@ -19,6 +19,8 @@ import { formatTokens, formatUsd } from '../../format';
 import { agentHash } from '../../router';
 import { openAgent } from '../agent/open-agent';
 import { CaveatDetails } from '../caveats';
+import { BasisTag } from '../cost/money';
+import { basisOfKind } from '../cost/money-basis';
 import { sessionRejectionText, type SessionRejectionText } from '../session-rejection';
 import { snapshotAge } from '../snapshot';
 import { UnpricedNote } from '../unpriced';
@@ -72,7 +74,13 @@ function AgentCell({
   );
 }
 
-function Run({ run, sessionId }: { readonly run: WorkflowRunDto; readonly sessionId: string }) {
+function Run({
+  run,
+  workflows: { sessionId, credentialKind },
+}: {
+  readonly run: WorkflowRunDto;
+  readonly workflows: SessionWorkflowsDto;
+}) {
   return (
     <>
       <h3>Run {run.runId}</h3>
@@ -95,7 +103,8 @@ function Run({ run, sessionId }: { readonly run: WorkflowRunDto; readonly sessio
                     <th scope="rowgroup" colSpan={3}>
                       {phaseText(group.phase)}{' '}
                       <span className="muted">
-                        {formatTokens(group.usage.tokens)} tokens, {formatUsd(group.usage.costUsd)}
+                        {formatTokens(group.usage.tokens)} tokens, {formatUsd(group.usage.costUsd)}{' '}
+                        <BasisTag basis={basisOfKind(credentialKind)} />
                         <UnpricedNote tokens={group.usage.unpricedTokens} lead=", " />
                         {span !== null && `, ${span}`}
                       </span>
@@ -208,7 +217,7 @@ export function SessionWorkflowsPanel({
           </p>
         )}
         {workflows.runs.map((run) => (
-          <Run key={run.runId} run={run} sessionId={workflows.sessionId} />
+          <Run key={run.runId} run={run} workflows={workflows} />
         ))}
       </>
     );

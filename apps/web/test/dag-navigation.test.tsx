@@ -579,9 +579,9 @@ describe('DagView - links to the sessions', () => {
   const titled = (): GlobalDagDto => ({
     ...family(),
     sessions: [
-      { id: agentNode().sessionId, title: null, customTitle: null },
-      { id: SESSION_B, title: TITLE, customTitle: null },
-      { id: SESSION_C, title: '  ', customTitle: null },
+      { id: agentNode().sessionId, title: null, customTitle: null, credentialKind: 'not_recorded' },
+      { id: SESSION_B, title: TITLE, customTitle: null, credentialKind: 'not_recorded' },
+      { id: SESSION_C, title: '  ', customTitle: null, credentialKind: 'not_recorded' },
     ],
   });
   const link = (id: string) => node(id).querySelector('a')!;
@@ -602,7 +602,9 @@ describe('DagView - links to the sessions', () => {
   it('names a session by the title the person set, with the generated one on hover', async () => {
     await renderDag({
       ...titled(),
-      sessions: [{ id: SESSION_B, title: TITLE, customTitle: 'Login' }],
+      sessions: [
+        { id: SESSION_B, title: TITLE, customTitle: 'Login', credentialKind: 'not_recorded' },
+      ],
     });
 
     expect(link('leaf').textContent).toBe('Login');

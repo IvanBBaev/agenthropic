@@ -96,9 +96,10 @@ export function getSessionWorkflows(
   db: SqliteDatabase,
   sessionId: string,
 ): SessionWorkflowsDto | undefined {
-  if (db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(sessionId) === undefined) {
-    return undefined;
-  }
+  const session = db
+    .prepare('SELECT credential_kind AS credentialKind FROM sessions WHERE id = ?')
+    .get(sessionId) as Pick<SessionWorkflowsDto, 'credentialKind'> | undefined;
+  if (session === undefined) return undefined;
   const runs = db
     .prepare(
       `SELECT r.run_id AS runId, r.journal_recorded AS journalRecorded
@@ -110,7 +111,7 @@ export function getSessionWorkflows(
         ORDER BY MIN(${canonicalInstant('a.first_seen_at')}) ASC NULLS LAST, r.run_id ASC`,
     )
     .all(sessionId) as RunRow[];
-  if (runs.length === 0) return { sessionId, runs: [], coverage: {} };
+  if (runs.length === 0) return { sessionId, ...session, runs: [], coverage: {} };
 
   const agents = db
     .prepare(
@@ -140,6 +141,7 @@ export function getSessionWorkflows(
 
   return {
     sessionId,
+    ...session,
     runs: runs.map((run): WorkflowRunDto => ({
       runId: run.runId,
       journalRecorded: run.journalRecorded === 1,

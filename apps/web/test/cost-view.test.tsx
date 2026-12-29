@@ -2800,6 +2800,7 @@ describe('CostView local-time windows (R21, UX-8)', () => {
             tokensAdded: 9_000,
             costAddedUsd: 0.42,
             unpricedTokensAdded: 2_500,
+            credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 9_000 },
             tokensAddedOutsideChangedSessions: 0,
           },
         }),

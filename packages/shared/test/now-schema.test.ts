@@ -12,7 +12,14 @@ const valid: NowDto = {
   sessions: { working: 1, waiting: 2 },
   agents: { working: 3, waiting: 2 },
   subagents: { working: 2, waiting: 0 },
-  today: { day: '2026-12-01', tokens: 10, costUsd: 0.5, unpricedTokens: 4, sessions: 2 },
+  today: {
+    day: '2026-12-01',
+    tokens: 10,
+    costUsd: 0.5,
+    costBasis: 'API bill',
+    unpricedTokens: 4,
+    sessions: 2,
+  },
   limits: {
     lastHit: {
       window: 'five_hour',

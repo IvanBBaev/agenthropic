@@ -107,6 +107,8 @@ import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
 import { outcomeCauseText } from './outcome-cause';
 import { edgeProvenance, EDGE_PROVENANCE_LEGEND, statusWithSource } from './provenance';
+import { BasisTag, SessionBasis } from './cost/money';
+import { BASIS_LABEL, basisOfKind } from './cost/money-basis';
 import { customPeriodError } from './cost/scope';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { ThroughputPanel } from './session/ThroughputPanel';
@@ -448,6 +450,7 @@ function TreePanel({
   // Appended to each node's hover text only once the snapshot is aged. A node
   // read a second ago needs no qualifier, and a qualifier on every node in
   // every state is the kind of uniform caveat that stops being read.
+  const basisLabel = BASIS_LABEL[basisOfKind(tree.credentialKind)];
   const asOf = age.aged ? ` - as recorded ${age.label}` : '';
   // SV-2 (2026-09-07): the SAME qualifier, in the prose that stands in for
   // those hidden titles. role="img" hides the SVG subtree, so a reader who
@@ -692,7 +695,7 @@ function TreePanel({
                 }
               >
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${marks === undefined ? '' : ` - ${marks.map(({ words }) => words).join(', ')}`}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)} (${basisLabel})${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${marks === undefined ? '' : ` - ${marks.map(({ words }) => words).join(', ')}`}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
@@ -853,6 +856,7 @@ function TreePanel({
           />
         </p>
       )}
+      <SessionBasis basis={basisOfKind(tree.credentialKind)} />
       <p className="unattributed" data-testid="unattributed">
         Unattributed to any agent: {formatTokens(tree.unattributed.totalTokens)} tokens ·{' '}
         {formatUsd(tree.unattributed.costUsd)}
@@ -1154,7 +1158,8 @@ function SessionsPage({
                       <StatusChip served={session} nowMs={nowMs} />{' '}
                       <span className="muted">
                         {session.agentCount} agent{session.agentCount === 1 ? '' : 's'} ·{' '}
-                        {formatUsd(session.totalCostUsd)}
+                        {formatUsd(session.totalCostUsd)}{' '}
+                        <BasisTag basis={basisOfKind(session.credentialKind)} />
                         {/* SES-1: the row carries the figure it is ranked by. */}
                         {list.sort === 'tokens' && ` · ${formatTokens(session.totalTokens)} tokens`}
                       </span>

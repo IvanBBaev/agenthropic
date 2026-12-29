@@ -23,6 +23,8 @@ import {
   shortId,
 } from '../../format';
 import { agentHash, sessionHash, viewHash, type AgentHostView, type AgentRef } from '../../router';
+import { BasisTag } from '../cost/money';
+import { basisOfKind } from '../cost/money-basis';
 import { outcomeCauseText } from '../outcome-cause';
 import { statusWithSource } from '../provenance';
 import { AgentTable } from '../session/SessionToolsPanel';
@@ -198,7 +200,8 @@ function AgentFacts({
       )}
       <h3>Usage</h3>
       <p>
-        {formatTokens(agent.totalTokens)} tokens · {formatUsd(agent.costUsd)}
+        {formatTokens(agent.totalTokens)} tokens · {formatUsd(agent.costUsd)}{' '}
+        <BasisTag basis={basisOfKind(tree.credentialKind)} />
         <UnpricedNote tokens={agent.unpricedTokens} lead=" · " />
       </p>
       {(tree.partial !== null || tree.usageRecordsDropped !== 0) && (

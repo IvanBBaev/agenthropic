@@ -285,6 +285,13 @@ function hasSavingsNumbers(row: Record<string, unknown>): boolean {
 /** The one partial reason the contract knows; any other is a newer server. */
 const PARTIAL_REASONS: readonly unknown[] = ['main-transcript-oversize'];
 
+const CREDENTIAL_KINDS: readonly unknown[] = ['subscription_login', 'api_key', 'not_recorded'];
+
+/** How a session was paid for: it decides what its dollars are called. */
+function hasCredentialKind(row: Record<string, unknown>): boolean {
+  return CREDENTIAL_KINDS.includes(row['credentialKind']);
+}
+
 /**
  * `partial` + `usageRecordsDropped`, on every row that shows a session total.
  * Both GATE a disclosure - the "totals are a lower bound" badge and the
@@ -331,7 +338,8 @@ function isSessionSummary(row: Record<string, unknown>): boolean {
   return (
     recordAt(row, 'statusCounts') !== null &&
     hasNumbers(row, SESSION_SUMMARY_NUMBERS) &&
-    hasHonesty(row)
+    hasHonesty(row) &&
+    hasCredentialKind(row)
   );
 }
 
@@ -364,6 +372,7 @@ export function isSessionDetail(body: Record<string, unknown>): boolean {
   return (
     hasNumbers(body, SESSION_DETAIL_NUMBERS) &&
     hasHonesty(body) &&
+    hasCredentialKind(body) &&
     isArrayOfRecords(body['models'], hasCostRowNumbers)
   );
 }
@@ -406,6 +415,7 @@ export function isSessionTree(body: Record<string, unknown>): boolean {
     hasAgentNumbers(unattributed) &&
     hasNumbers(body, SESSION_TREE_NUMBERS) &&
     hasHonesty(body) &&
+    hasCredentialKind(body) &&
     isArrayOfRecords(body['agents'], isTreeAgent) &&
     isArrayOfRecords(body['openCalls'], isOpenToolCall) &&
     // Edges carry no figure - only ids, which are checked nowhere by design -
@@ -449,7 +459,7 @@ export function isGlobalDag(body: Record<string, unknown>): boolean {
     isArrayOfRecords(body['nodes'], hasAgentNumbers) &&
     hasDagScope(body, counts) &&
     // A server older than the field sends none, and the DAG then labels by id.
-    (body['sessions'] === undefined || isArrayOfRecords(body['sessions'], () => true)) &&
+    (body['sessions'] === undefined || isArrayOfRecords(body['sessions'], hasCredentialKind)) &&
     Array.isArray(body['edges'])
   );
 }
@@ -485,8 +495,6 @@ const COST_SUMMARY_NUMBERS = [
   'malformedLinesSkipped',
 ] as const;
 
-const CREDENTIAL_KINDS: readonly unknown[] = ['subscription_login', 'api_key', 'not_recorded'];
-
 const CREDENTIAL_FIELDS = ['subscriptionLogin', 'apiKey', 'notRecorded'] as const;
 
 /**
@@ -494,9 +502,7 @@ const CREDENTIAL_FIELDS = ['subscriptionLogin', 'apiKey', 'notRecorded'] as cons
  * and the kind that decides what its dollars are called (2026-12-29).
  */
 function isTopSession(row: Record<string, unknown>): boolean {
-  return (
-    hasCostRowNumbers(row) && hasHonesty(row) && CREDENTIAL_KINDS.includes(row['credentialKind'])
-  );
+  return hasCostRowNumbers(row) && hasHonesty(row) && hasCredentialKind(row);
 }
 
 /**
@@ -716,7 +722,7 @@ export function isDelegationLeakage(body: Record<string, unknown>): boolean {
 export function isTopAgents(body: Record<string, unknown>): boolean {
   return (
     hasNumbers(body, ['rankedCount', 'zeroUsageCount']) &&
-    isArrayOfRecords(body['entries'], hasAgentNumbers) &&
+    isArrayOfRecords(body['entries'], (row) => hasAgentNumbers(row) && hasCredentialKind(row)) &&
     hasCostScope(body)
   );
 }
@@ -850,8 +856,10 @@ export function isCostAnalysis(body: Record<string, unknown>): boolean {
     // Counted (`.length`) to report how many subagents were left out; an absent
     // array crashes the panel, and an absent COUNT would erase the exclusion.
     Array.isArray(delegationSavings['skippedAgentIds']) &&
-    // The analysis prints session figures, so it carries the honesty pair.
-    hasHonesty(body)
+    // The analysis prints session figures, so it carries the honesty pair and
+    // the kind that labels its dollars.
+    hasHonesty(body) &&
+    hasCredentialKind(body)
   );
 }
 
@@ -905,10 +913,14 @@ export function isChanges(body: Record<string, unknown>): boolean {
     typeof body['until'] === 'string' &&
     totals !== null &&
     hasNumbers(totals, CHANGE_TOTALS_NUMBERS) &&
+    hasCredentialTokens(totals) &&
     coverage !== null &&
     hasNumbers(coverage, CHANGES_COVERAGE_NUMBERS) &&
     hasNumbers(body, CHANGES_NUMBERS) &&
-    isArrayOfRecords(body['sessions'], (row) => hasNumbers(row, CHANGED_SESSION_NUMBERS))
+    isArrayOfRecords(
+      body['sessions'],
+      (row) => hasNumbers(row, CHANGED_SESSION_NUMBERS) && hasCredentialKind(row),
+    )
   );
 }
 
@@ -1441,6 +1453,7 @@ export function isSessionWorkflows(body: Record<string, unknown>): boolean {
   const coverage = recordAt(body, 'coverage');
   return (
     typeof body['sessionId'] === 'string' &&
+    hasCredentialKind(body) &&
     isArrayOfRecords(
       body['runs'],
       (run) =>

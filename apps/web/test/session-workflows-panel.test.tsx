@@ -108,9 +108,11 @@ describe('the runs', () => {
       .map((row) => [...row.children].map((cell) => cell.textContent));
     expect(rows).toEqual([
       ['Agent', 'Label', 'Result'],
-      ['Review 1,200 tokens, $0.50, ~ 200 unpriced, 5m from first to last agent activity'],
+      [
+        'Review 1,200 tokens, $0.50 payment not recorded, ~ 200 unpriced, 5m from first to last agent activity',
+      ],
       ['Explore deadbe01', 'review:gadgets', 'recorded'],
-      ['phase not recorded 0 tokens, $0.00'],
+      ['phase not recorded 0 tokens, $0.00 payment not recorded'],
       ['Explore deadbe02', '-', 'not recorded'],
     ]);
   });

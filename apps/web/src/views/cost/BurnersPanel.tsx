@@ -12,7 +12,7 @@ import {
   shortId,
 } from '../../format';
 import { UsdCell } from '../UsdCell';
-import { PanelBasis } from './money';
+import { BASIS_LABEL, basisOfKind } from './money-basis';
 import { isScoped, isWindowed, scopeNote } from './scope';
 import { BURNERS_ROWS_CAP, TOP_BURNERS_N, UnpricedCell } from './shared';
 import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
@@ -88,7 +88,6 @@ function BurnersPanel({
   return (
     <>
       {scopeLine}
-      <PanelBasis scope={scope} />
       <p className="muted" data-testid="burners-scope">
         {entries.length < rankedCount
           ? `Top ${String(entries.length)} of ${String(rankedCount)} agents with recorded usage${within}.`
@@ -116,6 +115,7 @@ function BurnersPanel({
             <SortableTh sort={sort} column="cost" numeric>
               Cost
             </SortableTh>
+            <th scope="col">Basis</th>
             <SortableTh sort={sort} column="unpriced" numeric>
               Unpriced
             </SortableTh>
@@ -149,6 +149,7 @@ function BurnersPanel({
               </td>
               <td className="num">{formatTokens(agent.totalTokens)}</td>
               <UsdCell costUsd={agent.costUsd} />
+              <td className="money-basis">{BASIS_LABEL[basisOfKind(agent.credentialKind)]}</td>
               <UnpricedCell tokens={agent.unpricedTokens} />
             </tr>
           ))}

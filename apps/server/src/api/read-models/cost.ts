@@ -60,13 +60,13 @@ interface SplitCostBucket extends CostBucket {
 }
 
 /** The response field each stored `sessions.credential_kind` counts under. */
-const CREDENTIAL_FIELD: Record<CredentialKindDto, keyof CredentialTokensDto> = {
+export const CREDENTIAL_FIELD: Record<CredentialKindDto, keyof CredentialTokensDto> = {
   subscription_login: 'subscriptionLogin',
   api_key: 'apiKey',
   not_recorded: 'notRecorded',
 };
 
-function emptyCredentials(): CredentialTokensDto {
+export function emptyCredentials(): CredentialTokensDto {
   return { subscriptionLogin: 0, apiKey: 0, notRecorded: 0 };
 }
 
@@ -225,6 +225,7 @@ export function byBinary(a: string, b: string): number {
 export interface SessionCostRow {
   readonly sessionId: string;
   readonly costUsd: number;
+  readonly credentialKind: CredentialKindDto;
 }
 
 /**
@@ -243,14 +244,23 @@ export function listSessionCostsAtLeast(
   const rows = db
     .prepare(
       `WITH ${pricedCte('WHERE tu.session_id IN (SELECT id FROM sessions WHERE last_activity_at >= ?)')}
-       SELECT session_id, ${COST_USD} AS cost_usd
+       SELECT session_id, ${COST_USD} AS cost_usd,
+         (SELECT credential_kind FROM sessions WHERE id = session_id) AS credential_kind
        FROM priced
        GROUP BY session_id
        HAVING ${COST_USD} >= ?
        ORDER BY session_id`,
     )
-    .all(sinceIso, minCostUsd) as Array<{ session_id: string; cost_usd: number }>;
-  return rows.map((row) => ({ sessionId: row.session_id, costUsd: row.cost_usd }));
+    .all(sinceIso, minCostUsd) as Array<{
+    session_id: string;
+    cost_usd: number;
+    credential_kind: CredentialKindDto;
+  }>;
+  return rows.map((row) => ({
+    sessionId: row.session_id,
+    costUsd: row.cost_usd,
+    credentialKind: row.credential_kind,
+  }));
 }
 
 /**
@@ -260,6 +270,13 @@ export function listSessionCostsAtLeast(
  */
 export function sessionExists(db: SqliteDatabase, sessionId: string): boolean {
   return db.prepare('SELECT 1 FROM sessions WHERE id = ?').get(sessionId) !== undefined;
+}
+
+/** How a session was paid for; `not_recorded` for one that is not stored. */
+export function getSessionCredentialKind(db: SqliteDatabase, sessionId: string): CredentialKindDto {
+  const row = db.prepare('SELECT credential_kind FROM sessions WHERE id = ?').get(sessionId) as
+    { credential_kind: CredentialKindDto } | undefined;
+  return row?.credential_kind ?? 'not_recorded';
 }
 
 /**
@@ -488,17 +505,21 @@ export const DAY_USAGE_SQL = `SELECT
 export function getDayUsage(
   db: SqliteDatabase,
   day: string,
-): CostBucket & { readonly sessions: number } {
+): CostBucket & { readonly credentialTokens: CredentialTokensDto; readonly sessions: number } {
   const rates = readRateTable(db);
   const rows = db.prepare(DAY_USAGE_SQL).all(day) as Omit<CostRollupRow, 'day'>[];
   const totals: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
-  const sessions = new Set<string>();
+  const credentialTokens = emptyCredentials();
+  const fields = new Map<string, keyof CredentialTokensDto>();
   for (const row of rows) {
     const rate = row.rate_effective_from === '' ? null : rateFor(rates, row);
     addCost(totals, priceTokens(row.tokens, row.long_tokens, rate));
-    sessions.add(row.session_id);
+    const field =
+      fields.get(row.session_id) ?? CREDENTIAL_FIELD[getSessionCredentialKind(db, row.session_id)];
+    fields.set(row.session_id, field);
+    credentialTokens[field] += row.tokens;
   }
-  return { ...totals, sessions: sessions.size };
+  return { ...totals, credentialTokens, sessions: fields.size };
 }
 
 export function getCostSummary(

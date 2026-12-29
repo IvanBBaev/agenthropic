@@ -17,6 +17,8 @@ import { fetchSessionDetail } from '../../api';
 import { readNowMs } from '../../clock';
 import { formatTokens, hasVisibleText, nameOrBlank } from '../../format';
 import { CaveatDetails } from '../caveats';
+import { SessionBasis } from '../cost/money';
+import { basisOfKind } from '../cost/money-basis';
 import { UnpricedCell } from '../cost/shared';
 import { DroppedUsageNote, PartialBadge } from '../session-honesty';
 import { sessionRejectionText, type SessionRejectionText } from '../session-rejection';
@@ -164,7 +166,12 @@ export function SessionModelsPanel({
           </p>
         )}
         <UnpricedModelsBanner perModel={detail.models} />
-        {detail.models.length > 0 && <ModelsTable detail={detail} />}
+        {detail.models.length > 0 && (
+          <>
+            <SessionBasis basis={basisOfKind(detail.credentialKind)} />
+            <ModelsTable detail={detail} />
+          </>
+        )}
       </>
     );
   }

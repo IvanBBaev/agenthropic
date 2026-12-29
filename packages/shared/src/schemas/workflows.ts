@@ -11,7 +11,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { AgentTypeSchema, nullable } from './common';
-import { CostTotalsSchema } from './cost';
+import { CostTotalsSchema, CredentialKindSchema } from './cost';
 
 /** One agent of a run. */
 export const WorkflowAgentSchema = Type.Object(
@@ -72,6 +72,8 @@ export type WorkflowRunDto = Static<typeof WorkflowRunSchema>;
 export const SessionWorkflowsResponseSchema = Type.Object(
   {
     sessionId: Type.String(),
+    /** How the session was paid for: the basis of every phase's dollars. */
+    credentialKind: CredentialKindSchema,
     /** By the first activity of their agents; empty for a session with no run. */
     runs: Type.Array(WorkflowRunSchema),
     coverage: Type.Object(

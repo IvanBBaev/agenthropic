@@ -16,7 +16,7 @@
  *   length is capped, so the message stays well under Telegram's 4096-character
  *   limit.
  */
-import type { AlertNotification } from '@agenthropic/shared';
+import { BASIS_LABEL, basisOfKind, type AlertNotification } from '@agenthropic/shared';
 
 /** Longest id rendered verbatim; longer values are cut with an ellipsis. */
 export const MAX_FIELD_LENGTH = 128;
@@ -27,6 +27,8 @@ export function formatTelegram(n: AlertNotification): string {
       return lines(n, 'Cost threshold reached', [
         `Session: ${field(n.sessionId)}`,
         `Cost: ${usd(n.costUsd)} (threshold ${usd(n.thresholdUsd)})`,
+        // A notification without the kind did not record it either.
+        `Dollars: ${BASIS_LABEL[basisOfKind(n.credentialKind ?? 'not_recorded')]}`,
       ]);
     case 'stuck_agent':
       return lines(n, 'Agent appears stuck', [
