@@ -18,6 +18,7 @@
  * string, or holds nothing a reader could see, is skipped. It never erases an
  * earlier usable title, and it never throws.
  */
+import { visibleText } from './visible-text';
 
 /** The record `type` Claude Code writes its generated session title under. */
 export const AI_TITLE_RECORD_TYPE = 'ai-title';
@@ -32,10 +33,7 @@ export function extractSessionTitle(mainRecords: readonly unknown[]): string | n
     if (typeof value !== 'object' || value === null) continue;
     const record = value as Record<string, unknown>;
     if (record['type'] !== AI_TITLE_RECORD_TYPE) continue;
-    const candidate = record['aiTitle'];
-    if (typeof candidate === 'string' && candidate.trim() !== '') {
-      title = candidate;
-    }
+    title = visibleText(record['aiTitle']) ?? title;
   }
   return title;
 }

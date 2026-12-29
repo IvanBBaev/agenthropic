@@ -64,6 +64,7 @@
  */
 import { canonicalizeTimestamp } from '../time';
 import { recordUuid } from './record-uuid';
+import { visibleText } from './visible-text';
 
 /** The kinds of git operation Claude Code records, by their key in `gitOperation`. */
 export type GitOperationKind = 'branch' | 'commit' | 'push' | 'pr';
@@ -155,11 +156,6 @@ function asRecord(value: unknown): JsonRecord | undefined {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as JsonRecord)
     : undefined;
-}
-
-/** A string a reader could see, verbatim; null otherwise. */
-function visibleText(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' ? value : null;
 }
 
 /** The canonical instant of an ISO timestamp, or null when it is not one. */

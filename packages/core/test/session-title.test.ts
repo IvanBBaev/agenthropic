@@ -41,7 +41,16 @@ describe('extractSessionTitle', () => {
   });
 
   it('skips a record whose aiTitle is not a visible string, without erasing an earlier one', () => {
-    for (const unusable of [undefined, null, 42, '', '   \n\t', ['a'], { text: 'a' }]) {
+    for (const unusable of [
+      undefined,
+      null,
+      42,
+      '',
+      '   \n\t',
+      '\u200b\u202e\u0007',
+      ['a'],
+      { text: 'a' },
+    ]) {
       expect(extractSessionTitle([aiTitle(unusable)]), String(unusable)).toBeNull();
       expect(extractSessionTitle([aiTitle('kept'), aiTitle(unusable)]), String(unusable)).toBe(
         'kept',

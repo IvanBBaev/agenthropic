@@ -78,6 +78,17 @@ describe('extractIdentityRecords: title and name', () => {
     expect(result).toEqual({ ...EMPTY, customTitle: 'Kept', unreadableNames: 3 });
   });
 
+  it('does not let a value of only invisible characters replace a visible one', () => {
+    const invisible = '\u200b\u2060 \u202e\u0007\u2028';
+    const result = main(title('Kept'), name('kept'), title(invisible), name(invisible));
+    expect(result).toEqual({
+      ...EMPTY,
+      customTitle: 'Kept',
+      agentName: 'kept',
+      unreadableNames: 2,
+    });
+  });
+
   it('reads them from the main transcript only', () => {
     const records = [title('Subagent title'), name('subagent'), title('')];
     expect(extractIdentityRecords([transcript(AGENT, records)])).toEqual(EMPTY);

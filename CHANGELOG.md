@@ -328,6 +328,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   letter or a digit. They also cover the password of a URL (`https://user:password@host`),
   GitLab `glpat-`, `npm_` and Google `AIza` tokens, and temporary AWS key ids (`ASIA`). Hook
   payloads that are already stored are not changed.
+- **Session titles.** A title made only of invisible characters no longer replaces an earlier
+  title that a reader can see.
 - **Ingest no longer blocks the server.** Reading and parsing a long session held the API,
   the live stream and the hook receiver for seconds each time the session changed. Ingest
   now runs in a worker thread with its own database connection. The thread is not given
