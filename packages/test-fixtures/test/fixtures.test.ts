@@ -148,8 +148,10 @@ describe('nested-workflow (base join path 2)', () => {
   });
 
   it('journal started lines cross-match agent file hex, inline agentId, and one shared promptId', () => {
-    const journal = parsedLines(fixture, journalPath);
-    expect(journal.every((entry) => entry.type === 'started')).toBe(true);
+    const lines = parsedLines(fixture, journalPath);
+    const journal = lines.filter((entry) => entry.type === 'started');
+    // One agent finished: its result line follows the started lines.
+    expect(lines.slice(journal.length).map((entry) => entry.type)).toEqual(['result']);
 
     const promptIds = new Set(journal.map((entry) => entry.promptId));
     expect(promptIds.size).toBe(1); // promptId is a batch key, not an ordinal (EMP-1)

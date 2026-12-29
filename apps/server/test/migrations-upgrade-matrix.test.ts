@@ -559,4 +559,32 @@ describe('historical-database upgrade matrix (QA-10)', () => {
       }
     },
   );
+
+  it('migration 42 moves no token, no cost and no parent', () => {
+    const db = tempDb('identity');
+    try {
+      runMigrations(
+        db,
+        migrations.filter((m) => m.id <= 41),
+      );
+      seed(db, { schema: 41, shape: shapeOf(db) });
+      const read = (): unknown => [
+        tokensPerBucket(db),
+        db.prepare('SELECT * FROM token_usage ORDER BY id').all(),
+        db.prepare('SELECT * FROM agents ORDER BY id').all(),
+        getCostSummary(db, 10),
+      ];
+      const before = read();
+      expect(tokensPerBucket(db)).toEqual(EXPECTED_TOKENS);
+      expect(
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 42),
+        ).appliedIds,
+      ).toEqual([42]);
+      expect(read()).toEqual(before);
+    } finally {
+      db.close();
+    }
+  });
 });

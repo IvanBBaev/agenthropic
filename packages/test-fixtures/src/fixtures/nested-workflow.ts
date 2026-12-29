@@ -71,6 +71,8 @@ const journal = [
     agentId: AGENT_A_HEX,
     promptId: PROMPT_ID,
     timestamp: '2026-01-16T09:00:05.000Z',
+    phase: 'Review',
+    label: 'review:gadgets',
   }),
   jsonLine({
     type: 'started',
@@ -78,6 +80,13 @@ const journal = [
     agentId: AGENT_B_HEX,
     promptId: PROMPT_ID,
     timestamp: '2026-01-16T09:00:05.002Z',
+  }),
+  // The journal's result text is the agent's answer: read as a fact, never as text.
+  jsonLine({
+    type: 'result',
+    key: 'a1f4e9c803b7d2650918f6a4c2e7b3d0',
+    agentId: AGENT_A_HEX,
+    result: 'Synthetic private answer.',
   }),
 ];
 

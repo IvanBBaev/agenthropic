@@ -12,6 +12,7 @@ import type { FormatCensus } from './format-census';
 import type { ParsedCompaction } from './compaction';
 import type { CredentialKind } from './credential-kind';
 import type { ParsedHookRun } from './hook-runs';
+import type { ParsedGitOperation, ParsedPullRequest } from './identity-records';
 import type { ParsedToolCall } from './tool-calls';
 import type { ParsedLimitRefusal, ParsedUsageSnapshot } from './usage-limits';
 
@@ -304,4 +305,74 @@ export interface ParsedSession {
    * present on `parseSession`'s output; `0` means nothing was left out.
    */
   compactionRecordsUnreadable?: number;
+  /**
+   * The last title a person gave the session (`custom-title`), verbatim, or
+   * `null`. Distinct from {@link title}, which Claude Code generates. Optional
+   * on the type, always present on `parseSession`'s output, for the same
+   * additive reason as `outcomes`.
+   */
+  customTitle?: string | null;
+  /** The last `agent-name` of the session, or `null`; same additive rule. */
+  agentName?: string | null;
+  /** The pull requests Claude Code linked to the session (see `identity-records.ts`). */
+  pullRequests?: ParsedPullRequest[];
+  /**
+   * The session's git operations: kind, instant, branch and pull request
+   * number, never a commit message or a command. Attributed like usage,
+   * deduplicated by record `uuid` and kind.
+   */
+  gitOperations?: ParsedGitOperation[];
+  /**
+   * Names, links and operations left out of the four fields above because a
+   * part they need could not be read. `0` means nothing was left out.
+   */
+  identityRecordsUnreadable?: number;
+  /** How each subagent was spawned; agents without any evidence are absent. */
+  agentSpawns?: ParsedAgentSpawn[];
+  /** Spawn calls left out because they had no usable id; `0` means none. */
+  spawnCallsUnreadable?: number;
+  /** The session's workflow runs and the agents of each. */
+  workflowRuns?: ParsedSessionWorkflowRun[];
+  /** Workflow journal records that could not be read; `0` means none. */
+  workflowRecordsUnreadable?: number;
+}
+
+/**
+ * The spawn parameters of one subagent. `asked*` is what the spawner's call
+ * named; `null` means the call named nothing or was not read. The rest comes
+ * from the agent's sidecar, except {@link isFork}, which either can say.
+ */
+export interface ParsedAgentSpawn {
+  agentId: string;
+  askedBackground: boolean | null;
+  /** How the sidecar says it ran; can differ from {@link askedBackground}. */
+  ranBackground: boolean | null;
+  askedModel: string | null;
+  askedEffort: string | null;
+  askedIsolation: string | null;
+  isFork: boolean;
+  /** The CLI's own depth figure. The tree is built from parents, never from this. */
+  spawnDepth: number | null;
+  worktreePath: string | null;
+  worktreeBranch: string | null;
+  worktreeRemoved: boolean;
+}
+
+/** One agent of a workflow run. */
+export interface ParsedSessionWorkflowAgent {
+  agentId: string;
+  /** Its place in the journal, from 0; `null` when only its transcript was found. */
+  position: number | null;
+  phase: string | null;
+  label: string | null;
+  /** Whether the journal recorded a result; `null` when it does not name the agent. */
+  resultRecorded: boolean | null;
+}
+
+/** One workflow run: its `wf_*` id and its agents, in journal order first. */
+export interface ParsedSessionWorkflowRun {
+  runId: string;
+  /** False when only agent transcripts were found, no journal. */
+  journalRead: boolean;
+  agents: ParsedSessionWorkflowAgent[];
 }

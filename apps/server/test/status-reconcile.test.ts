@@ -67,6 +67,11 @@ function normalizedWith(agents: readonly AgentUpsert[]): NormalizedSession {
     limitRefusals: [],
     usageLimitSnapshots: [],
     compactions: [],
+    pullRequests: [],
+    gitOperations: [],
+    agentSpawns: [],
+    workflowRuns: [],
+    workflowRunAgents: [],
   };
 }
 

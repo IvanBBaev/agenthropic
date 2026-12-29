@@ -29,6 +29,15 @@ import { insertApiErrors } from '../db/api-errors';
 import type { SqliteDatabase } from '../db/connection';
 import { insertOrchestrationEdge } from '../db/edges';
 import {
+  AGENT_SPAWNS,
+  GIT_OPERATIONS,
+  PULL_REQUESTS,
+  WORKFLOW_RUNS,
+  WORKFLOW_RUN_AGENTS,
+  mergeFacts,
+  type FactTable,
+} from '../db/identity-records';
+import {
   COMPACTIONS,
   HOOK_RUNS,
   LIMIT_REFUSALS,
@@ -60,7 +69,7 @@ export interface ProjectionCounts {
   readonly apiErrorsInserted: number;
   /** `tool_calls` rows genuinely inserted (migration 35); 0 on an unchanged replay. */
   readonly toolCallsInserted: number;
-  /** Rows genuinely inserted into the four tables of migration 41; 0 on an unchanged replay. */
+  /** Rows genuinely inserted into the tables of migrations 41 and 42; 0 on an unchanged replay. */
   readonly sessionRecordsInserted: number;
   /**
    * Status transitions produced by replaying stored SubagentStop hooks onto
@@ -152,15 +161,22 @@ export function projectSession(
       readIsCurrent ? newToolCalls : normalized.toolCalls,
     ).inserted;
 
-    // The last two hold a handful of rows in a whole corpus: written as they
-    // are, not pre-read.
+    // The others hold few rows in a whole corpus: written as they are, not
+    // pre-read.
     const insertedInto = <Row>(table: RecordTable<Row>, rows: readonly Row[]): number =>
       insertRecords(db, table, normalized.sessionId, rows).inserted;
+    const mergedInto = <Row>(table: FactTable<Row>, rows: readonly Row[]): number =>
+      mergeFacts(db, table, normalized.sessionId, rows);
     sessionRecordsInserted =
       insertedInto(HOOK_RUNS, readIsCurrent ? newHookRuns : normalized.hookRuns) +
       insertedInto(COMPACTIONS, readIsCurrent ? newCompactions : normalized.compactions) +
       insertedInto(LIMIT_REFUSALS, normalized.limitRefusals) +
-      insertedInto(USAGE_LIMIT_SNAPSHOTS, normalized.usageLimitSnapshots);
+      insertedInto(USAGE_LIMIT_SNAPSHOTS, normalized.usageLimitSnapshots) +
+      insertedInto(GIT_OPERATIONS, normalized.gitOperations) +
+      mergedInto(PULL_REQUESTS, normalized.pullRequests) +
+      mergedInto(AGENT_SPAWNS, ownSpawns(db, normalized)) +
+      mergedInto(WORKFLOW_RUNS, normalized.workflowRuns) +
+      mergedInto(WORKFLOW_RUN_AGENTS, normalized.workflowRunAgents);
   }).immediate();
 
   return {
@@ -174,6 +190,18 @@ export function projectSession(
     sessionRecordsInserted,
     statusReconciliations,
   };
+}
+
+/**
+ * The spawn facts of agents this session owns. An agent id two sessions carry
+ * belongs to the one stored first, and so do the facts about it.
+ */
+function ownSpawns(
+  db: SqliteDatabase,
+  { sessionId, agentSpawns }: NormalizedSession,
+): NormalizedSession['agentSpawns'] {
+  const owned = db.prepare('SELECT 1 FROM agents WHERE id = ? AND session_id = ?');
+  return agentSpawns.filter(({ agentId }) => owned.get(agentId, sessionId) !== undefined);
 }
 
 /** Changes when, and only when, another connection has committed to the database. */

@@ -68,6 +68,41 @@ describe('parseSession - session records', () => {
     ]);
   });
 
+  it('reads the names a person gave, the linked pull request and the git operations', () => {
+    expect(parsed).toMatchObject({
+      customTitle: 'Gadget sorting, second try',
+      agentName: 'gadget-sorter',
+      pullRequests: [
+        { repository: 'example-org/gadgets', number: 7, linkedAt: '2026-01-22T09:00:10.000Z' },
+      ],
+    });
+    expect(
+      parsed.gitOperations!.map((op) => [op.agentId, op.kind, op.branch, op.pullRequestNumber]),
+    ).toEqual([
+      [null, 'commit', 'feat/gadgets', null],
+      [null, 'pr', null, 7],
+      [CHILD, 'push', 'agent/sort', null],
+    ]);
+  });
+
+  it('joins the spawn call to the agent and keeps asked and ran apart', () => {
+    expect(parsed.agentSpawns).toEqual([
+      {
+        agentId: CHILD,
+        askedBackground: true,
+        ranBackground: false,
+        askedModel: 'haiku',
+        askedEffort: 'high',
+        askedIsolation: 'worktree',
+        isFork: false,
+        spawnDepth: 1,
+        worktreePath: '/tmp/synthetic-worktrees/sort',
+        worktreeBranch: 'agent/sort',
+        worktreeRemoved: false,
+      },
+    ]);
+  });
+
   it('hands on no command line, output or message', () => {
     expect(JSON.stringify(parsed)).not.toContain('private');
   });
@@ -90,11 +125,85 @@ describe('parseSession - session records', () => {
       usageLimitRecordsUnreadable: 3,
       compactions: [],
       compactionRecordsUnreadable: 2,
+      gitOperations: [],
+      identityRecordsUnreadable: 3,
     });
     expect(parsed).toMatchObject({
       hookRunRecordsUnreadable: 0,
       usageLimitRecordsUnreadable: 0,
       compactionRecordsUnreadable: 0,
+      identityRecordsUnreadable: 0,
+      spawnCallsUnreadable: 0,
+      workflowRecordsUnreadable: 0,
     });
+  });
+});
+
+describe('parseSession - spawn evidence with a part missing', () => {
+  const without = (drop: (path: string) => boolean) =>
+    parseSession({ files: fixture.files.filter((file) => !drop(file.relativePath)) });
+
+  it('keeps what the sidecar says when the call was not read', () => {
+    const [spawn] = without((path) => !path.includes('/')).agentSpawns!;
+    expect(spawn).toMatchObject({ askedBackground: null, askedModel: null, ranBackground: false });
+  });
+
+  it('leaves out an agent with neither a call nor a sidecar', () => {
+    expect(without((path) => path.endsWith('.meta.json')).agentSpawns).toEqual([]);
+  });
+
+  it('keeps what the call says when a recovered agent has no sidecar', () => {
+    const { agentSpawns } = parseSession(getFixture('flat-tool-use'));
+    expect(agentSpawns!.every((spawn) => spawn.isFork === false)).toBe(true);
+  });
+});
+
+describe('parseSession - workflow runs', () => {
+  const nested = getFixture('nested-workflow');
+  const RUN = 'wf_9f8e7d6c5b4a';
+
+  it('places each agent in its run with phase, label and result', () => {
+    const parsed = parseSession(nested);
+    expect(parsed.workflowRuns).toEqual([
+      {
+        runId: RUN,
+        journalRead: true,
+        agents: [
+          {
+            agentId: 'deadbe01',
+            position: 0,
+            phase: 'Review',
+            label: 'review:gadgets',
+            resultRecorded: true,
+          },
+          { agentId: 'deadbe02', position: 1, phase: null, label: null, resultRecorded: false },
+        ],
+      },
+    ]);
+    expect(JSON.stringify(parsed)).not.toContain('private answer');
+  });
+
+  it('places the agents of a run without a journal by their directory', () => {
+    const files = nested.files.filter((file) => !file.relativePath.endsWith('journal.jsonl'));
+    const unnamed = { position: null, phase: null, label: null, resultRecorded: null };
+    expect(parseSession({ files }).workflowRuns).toEqual([
+      {
+        runId: RUN,
+        journalRead: false,
+        agents: [
+          { agentId: 'deadbe01', ...unnamed },
+          { agentId: 'deadbe02', ...unnamed },
+        ],
+      },
+    ]);
+  });
+
+  it('names no run for a journal outside a run directory', () => {
+    const files = nested.files.map((file) =>
+      file.relativePath.endsWith('journal.jsonl')
+        ? { ...file, relativePath: 'subagents/journal.jsonl' }
+        : file,
+    );
+    expect(parseSession({ files }).workflowRuns).toMatchObject([{ journalRead: false }]);
   });
 });

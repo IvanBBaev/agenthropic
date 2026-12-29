@@ -11,6 +11,10 @@ import {
   type IdentityTranscript,
 } from '../src/parser/identity-records';
 
+const OP_1 = '00000001-0000-4000-8000-000000000000';
+const OP_2 = '00000002-0000-4000-8000-000000000000';
+const OP_3 = '00000003-0000-4000-8000-000000000000';
+
 const SESSION = 'e0e0e0e0-1111-4222-8333-444444444444';
 const AGENT = 'a1a1a1a1';
 const FORK = 'b2b2b2b2';
@@ -38,7 +42,7 @@ const link = (over: Record<string, unknown> = {}) => ({
 /** A synthetic tool result that performed `gitOperation`. */
 const git = (gitOperation: unknown, over: Record<string, unknown> = {}) => ({
   type: 'user',
-  uuid: 'op-1',
+  uuid: OP_1,
   timestamp: AT,
   toolUseResult: { stdout: 'private output', gitOperation },
   ...over,
@@ -117,7 +121,7 @@ describe('extractIdentityRecords: linked pull requests', () => {
 
 describe('extractIdentityRecords: git operations', () => {
   const NO_FACTS = {
-    uuid: 'op-1',
+    uuid: OP_1,
     agentId: null,
     occurredAt: AT,
     action: null,
@@ -182,8 +186,8 @@ describe('extractIdentityRecords: git operations', () => {
   it('keeps both operations of one record', () => {
     const result = main(git({ commit: { kind: 'committed' }, push: { branch: 'main' } }));
     expect(result.gitOperations.map(({ uuid, kind }) => [uuid, kind])).toEqual([
-      ['op-1', 'commit'],
-      ['op-1', 'push'],
+      [OP_1, 'commit'],
+      [OP_1, 'push'],
     ]);
   });
 
@@ -191,8 +195,8 @@ describe('extractIdentityRecords: git operations', () => {
     const result = main(
       git({ push: { branch: 'main' }, tag: { name: 'v1' }, commit: 'text', pr: { number: -1 } }),
       git({ push: {}, commit: {} }, { uuid: ' ' }),
-      git({ push: {} }, { uuid: 'op-2', timestamp: 'yesterday' }),
-      git({ push: {} }, { uuid: 'op-3', timestamp: undefined }),
+      git({ push: {} }, { uuid: OP_2, timestamp: 'yesterday' }),
+      git({ push: {} }, { uuid: OP_3, timestamp: undefined }),
     );
     expect(result.gitOperations).toHaveLength(1);
     expect(result.unreadableOperations).toBe(7);
@@ -200,20 +204,20 @@ describe('extractIdentityRecords: git operations', () => {
 
   it('attributes a subagent operation to its transcript and drops a repeated record', () => {
     const push = git({ push: { branch: 'main' } });
-    const own = git({ push: { branch: 'main' } }, { uuid: 'op-2' });
+    const own = git({ push: { branch: 'main' } }, { uuid: OP_2 });
     const result = extractIdentityRecords([
       transcript(SESSION, [push, push]),
       transcript(AGENT, [push, own]),
     ]);
     expect(result.gitOperations.map(({ uuid, agentId }) => [uuid, agentId])).toEqual([
-      ['op-1', null],
-      ['op-2', AGENT],
+      [OP_1, null],
+      [OP_2, AGENT],
     ]);
   });
 
   it('leaves a copied record to the resolved parent of an inline fork', () => {
     const copied = git({ push: { branch: 'main' } });
-    const own = git({ push: { branch: 'main' } }, { uuid: 'op-2' });
+    const own = git({ push: { branch: 'main' } }, { uuid: OP_2 });
     // The fork is read first, so only the parent rule can settle the owner.
     const transcripts = [transcript(FORK, [copied, own]), transcript(AGENT, [null, copied])];
     const owners = (parents?: ReadonlyMap<string, string>) =>
@@ -222,12 +226,12 @@ describe('extractIdentityRecords: git operations', () => {
         agentId,
       ]);
     expect(owners(new Map([[FORK, AGENT]]))).toEqual([
-      ['op-2', FORK],
-      ['op-1', AGENT],
+      [OP_2, FORK],
+      [OP_1, AGENT],
     ]);
     expect(owners(new Map([[FORK, 'missing']]))).toEqual([
-      ['op-1', FORK],
-      ['op-2', FORK],
+      [OP_1, FORK],
+      [OP_2, FORK],
     ]);
   });
 });

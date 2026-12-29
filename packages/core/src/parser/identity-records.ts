@@ -63,6 +63,7 @@
  * Pure: no I/O, never throws.
  */
 import { canonicalizeTimestamp } from '../time';
+import { recordUuid } from './record-uuid';
 
 /** The kinds of git operation Claude Code records, by their key in `gitOperation`. */
 export type GitOperationKind = 'branch' | 'commit' | 'push' | 'pr';
@@ -313,7 +314,7 @@ export function extractIdentityRecords(
       const operations = gitOperationOf(record);
       if (operations === undefined) continue;
       const entries = Object.entries(operations);
-      const uuid = visibleText(record['uuid']);
+      const uuid = recordUuid(record['uuid']);
       const occurredAt = instant(record['timestamp']);
       if (uuid === null || occurredAt === null) {
         unreadableOperations += entries.length;

@@ -111,8 +111,12 @@ import type { SqliteDatabase } from './connection';
  *    `usage_limit_snapshots`, `compactions`, `sessions.credential_kind` and
  *    `tool_calls.result_at`, all read from the transcripts. A revision-11
  *    checkpoint would leave the tables empty and every session 'not_recorded'.
+ *  - 13: migration 42 added `session_pull_requests`, `git_operations`,
+ *    `agent_spawns`, `workflow_runs`, `workflow_run_agents` and the session's
+ *    `custom_title` and `agent_name`. A revision-12 checkpoint would leave all
+ *    of them empty.
  */
-export const REPLAY_CHECKPOINT_REVISION = 12;
+export const REPLAY_CHECKPOINT_REVISION = 13;
 
 export interface ReplayCheckpointStore {
   /**

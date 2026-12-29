@@ -62,6 +62,10 @@ export interface SessionUpsert {
    * its own.
    */
   readonly title?: string | null;
+  /** The title a person gave the session; same source, shaping and rule as `title`. */
+  readonly customTitle?: string | null;
+  /** The agent name set for the session; same source, shaping and rule as `title`. */
+  readonly agentName?: string | null;
   /**
    * Which kind of credential the main transcript says the session used, never
    * the credential. Omitted or null is stored as `not_recorded`. Follows the
@@ -80,11 +84,11 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
     `INSERT INTO sessions (id, project_slug, started_at, last_activity_at, status,
                            partial_reason, partial_skipped_bytes, usage_records_dropped,
                            claude_code_versions, format_census, cost_state, title,
-                           credential_kind, status_source, status_at)
+                           credential_kind, status_source, status_at, custom_title, agent_name)
      VALUES (@id, @projectSlug, @startedAt, @lastActivityAt, @status,
              @partialReason, @partialSkippedBytes, @usageRecordsDropped,
              @claudeCodeVersions, @formatCensus, @costState, @title,
-             @credentialKind, @statusSource, @statusAt)
+             @credentialKind, @statusSource, @statusAt, @customTitle, @agentName)
      ON CONFLICT(id) DO UPDATE SET
        project_slug     = excluded.project_slug,
        -- Honesty facts about THIS pass, not accumulations: overwritten, so a
@@ -111,6 +115,17 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
          WHEN excluded.partial_reason IS NOT NULL
            THEN COALESCE(excluded.title, sessions.title)
          ELSE excluded.title
+       END,
+       -- Both from the main transcript only: the same rule.
+       custom_title          = CASE
+         WHEN excluded.partial_reason IS NOT NULL
+           THEN COALESCE(excluded.custom_title, sessions.custom_title)
+         ELSE excluded.custom_title
+       END,
+       agent_name            = CASE
+         WHEN excluded.partial_reason IS NOT NULL
+           THEN COALESCE(excluded.agent_name, sessions.agent_name)
+         ELSE excluded.agent_name
        END,
        -- Read from the main transcript only, so the same rule again. Here the
        -- word for "no evidence" is 'not_recorded', not NULL.
@@ -165,6 +180,8 @@ export function upsertSession(db: SqliteDatabase, row: SessionUpsert): void {
     formatCensus: row.formatCensus == null ? null : JSON.stringify(row.formatCensus),
     costState: row.costState == null ? null : JSON.stringify(row.costState),
     title: row.title ?? null,
+    customTitle: row.customTitle ?? null,
+    agentName: row.agentName ?? null,
     credentialKind: row.credentialKind ?? 'not_recorded',
     statusSource: row.statusEvidence?.source ?? null,
     statusAt: row.statusEvidence?.at ?? null,

@@ -51,6 +51,14 @@ import { extractToolCalls } from './tool-calls';
 import { extractCompactions } from './compaction';
 import { extractCredentialKind } from './credential-kind';
 import { extractHookRuns } from './hook-runs';
+import { extractIdentityRecords } from './identity-records';
+import {
+  extractSpawnCalls,
+  readSpawnSidecar,
+  type ParsedSpawnCall,
+  type ParsedSpawnSidecar,
+} from './spawn-facts';
+import { extractWorkflowRuns, type WorkflowJournal } from './workflow-journal';
 import { extractUsageLimits } from './usage-limits';
 import { modelCallsAsAssistantRecords } from './model-calls';
 import { censusFormat } from './format-census';
@@ -58,9 +66,11 @@ import { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './types';
 import type {
   ParsedAgent,
   ParsedAgentOutcome,
+  ParsedAgentSpawn,
   ParsedEdge,
   ParsedEdgeSource,
   ParsedSession,
+  ParsedSessionWorkflowRun,
 } from './types';
 import type { SessionSubstrate } from './substrate';
 
@@ -108,9 +118,15 @@ const MODEL_CALLS_RE = /(?:^|\/)model-calls\/calls\.jsonl\.record$/;
 // --- File classification ----------------------------------------------------
 
 type FileClassification =
-  | { kind: 'main' | 'journal' | 'model-calls' | 'other' }
+  | { kind: 'main' | 'model-calls' | 'other' }
+  | { kind: 'journal'; workflowId: string | undefined }
   | { kind: 'meta'; hex: string }
   | { kind: 'agent'; hex: string; workflowId: string | undefined };
+
+/** The `wf_*` directory a file lies under, the run id of a workflow; `undefined` outside one. */
+function workflowIdOf(relativePath: string): string | undefined {
+  return relativePath.split('/').find((segment) => WORKFLOW_DIR_RE.test(segment));
+}
 
 function classifyFile(relativePath: string): FileClassification {
   const basename = relativePath.slice(relativePath.lastIndexOf('/') + 1);
@@ -130,12 +146,11 @@ function classifyFile(relativePath: string): FileClassification {
 
   if (AGENT_FILE_RE.test(basename)) {
     const hex = basename.slice(AGENT_FILE_PREFIX.length, -JSONL_SUFFIX.length);
-    const workflowId = relativePath.split('/').find((segment) => WORKFLOW_DIR_RE.test(segment));
-    return { kind: 'agent', hex, workflowId };
+    return { kind: 'agent', hex, workflowId: workflowIdOf(relativePath) };
   }
 
   if (basename === 'journal.jsonl') {
-    return { kind: 'journal' };
+    return { kind: 'journal', workflowId: workflowIdOf(relativePath) };
   }
 
   if (MODEL_CALLS_RE.test(relativePath)) {
@@ -271,6 +286,8 @@ interface AgentSidecar {
    * four on the author's corpus - older CLI versions did not write it.
    */
   description: string | undefined;
+  /** Background flag and worktree, read by `spawn-facts.ts`. */
+  spawn: ParsedSpawnSidecar;
 }
 
 /**
@@ -423,6 +440,7 @@ function collectSidecars(files: readonly ParsedFile[]): Map<string, AgentSidecar
       isFork: record['isFork'] === true,
       finished: record['finished'] === true,
       description: asVisibleString(record['description']),
+      spawn: readSpawnSidecar(record),
     });
   }
   return sidecars;
@@ -1216,6 +1234,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const edges: ParsedEdge[] = [];
   const outcomes: ParsedAgentOutcome[] = [];
   const subjects: OutcomeSubject[] = [];
+  const anchors = new Map<string, string>();
 
   if (hasMain) {
     const span = transcriptTimespan(mainRecords, `main transcript (session "${sessionId}")`);
@@ -1269,6 +1288,7 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     // transcript and must not be read as a failure.
     let spawnError: SpawnError | undefined;
     if (resolution.anchor !== null) {
+      anchors.set(agentFile.hex, resolution.anchor);
       spawnError = indices.failedSpawns.get(resolution.anchor);
       if (spawnError !== undefined) {
         outcomes.push({
@@ -1302,6 +1322,9 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const hookRuns = extractHookRuns(transcripts, forkParents);
   const usageLimits = extractUsageLimits(transcripts, forkParents);
   const compactions = extractCompactions(transcripts, forkParents);
+  const identity = extractIdentityRecords(transcripts, forkParents);
+  const spawnCalls = extractSpawnCalls(transcripts, forkParents);
+  const workflows = collectWorkflowRuns(files, agentFiles);
 
   return {
     sessionId,
@@ -1336,7 +1359,98 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     usageLimitRecordsUnreadable: usageLimits.unreadable,
     compactions: compactions.compactions,
     compactionRecordsUnreadable: compactions.unreadable,
+    customTitle: identity.customTitle,
+    agentName: identity.agentName,
+    pullRequests: identity.pullRequests,
+    gitOperations: identity.gitOperations,
+    identityRecordsUnreadable:
+      identity.unreadableNames + identity.unreadableLinks + identity.unreadableOperations,
+    agentSpawns: collectAgentSpawns(agentFiles, sidecars, anchors, spawnCalls.calls),
+    spawnCallsUnreadable: spawnCalls.unreadable,
+    workflowRuns: workflows.runs,
+    workflowRecordsUnreadable: workflows.unreadable,
   };
+}
+
+/**
+ * One row per subagent that left evidence of how it was spawned: the call its
+ * parent anchor resolved to, its sidecar, or both. The two background flags
+ * stay apart, because a call that asked for the background can still have run
+ * in the foreground. An agent with neither is left out, not given empty facts.
+ */
+function collectAgentSpawns(
+  agentFiles: readonly AgentFile[],
+  sidecars: ReadonlyMap<string, AgentSidecar>,
+  anchors: ReadonlyMap<string, string>,
+  calls: readonly ParsedSpawnCall[],
+): ParsedAgentSpawn[] {
+  const callById = new Map(calls.map((call) => [call.toolUseId, call]));
+  const spawns: ParsedAgentSpawn[] = [];
+  for (const { hex } of agentFiles) {
+    const sidecar = sidecars.get(hex);
+    const call = callById.get(anchors.get(hex) ?? '');
+    if (sidecar === undefined && call === undefined) {
+      continue;
+    }
+    spawns.push({
+      agentId: hex,
+      askedBackground: call?.background ?? null,
+      ranBackground: sidecar?.spawn.background ?? null,
+      askedModel: call?.model ?? null,
+      askedEffort: call?.effort ?? null,
+      askedIsolation: call?.isolation ?? null,
+      isFork: sidecar?.isFork === true || call?.fork === true,
+      spawnDepth: sidecar?.spawnDepth ?? null,
+      worktreePath: sidecar?.spawn.worktreePath ?? null,
+      worktreeBranch: sidecar?.spawn.worktreeBranch ?? null,
+      worktreeRemoved: sidecar?.spawn.worktreeRemoved === true,
+    });
+  }
+  return spawns;
+}
+
+/**
+ * The workflow runs of the session: what each journal says, plus the agents
+ * whose transcripts lie in the run's directory although no journal names them.
+ * Membership is the directory, a fact of the disk; phase, label and result are
+ * the journal's and stay `null` without it.
+ */
+function collectWorkflowRuns(
+  files: readonly ParsedFile[],
+  agentFiles: readonly AgentFile[],
+): { runs: ParsedSessionWorkflowRun[]; unreadable: number } {
+  const journals: WorkflowJournal[] = [];
+  for (const { classification, records } of files) {
+    if (classification.kind === 'journal' && classification.workflowId !== undefined) {
+      journals.push({ runId: classification.workflowId, records: recordValues(records) });
+    }
+  }
+  const extracted = extractWorkflowRuns(journals);
+  const runs = new Map<string, ParsedSessionWorkflowRun>();
+  for (const { runId, agents } of extracted.runs) {
+    runs.set(runId, {
+      runId,
+      journalRead: true,
+      agents: agents.map((agent, position) => ({ ...agent, position })),
+    });
+  }
+  for (const { hex, workflowId } of agentFiles) {
+    if (workflowId === undefined) {
+      continue;
+    }
+    const run = runs.get(workflowId) ?? { runId: workflowId, journalRead: false, agents: [] };
+    runs.set(workflowId, run);
+    if (!run.agents.some((agent) => agent.agentId === hex)) {
+      run.agents.push({
+        agentId: hex,
+        position: null,
+        phase: null,
+        label: null,
+        resultRecorded: null,
+      });
+    }
+  }
+  return { runs: [...runs.values()], unreadable: extracted.unreadable };
 }
 
 /**

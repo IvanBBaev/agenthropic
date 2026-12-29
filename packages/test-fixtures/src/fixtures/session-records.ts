@@ -1,7 +1,8 @@
 /**
  * Fixture `session-records` - the records Claude Code writes about a session
  * beside its conversation: hook runs, usage-limit refusals, a `/usage` answer,
- * context compactions and the route of the requests.
+ * context compactions, the route of the requests, the names a person gave, the
+ * linked pull request, git operations and how the subagent was spawned.
  *
  * Flat layout, base join path 1 (like `flat-tool-use`): one `Agent` spawn, and
  * the child transcript carries a hook run, a refusal and a compaction of its
@@ -15,7 +16,9 @@
  * - the hook is known by its script's base name - the directory, the flags and
  *   the output (all marked `private` below) must reach no store;
  * - the last request route that names a credential kind decides, and the later
- *   `unrecorded` takes nothing back.
+ *   `unrecorded` takes nothing back;
+ * - the last title and name win; a pull request is its repository and number;
+ * - the spawn asked for the background and ran in the foreground: two facts.
  *
  * All content is SYNTHETIC - invented ids, hex, timestamps and prose.
  */
@@ -110,6 +113,11 @@ function route(credential: string): Record<string, unknown> {
   };
 }
 
+/** A record that names something about the session; these carry no `uuid`. */
+function named(type: string, fields: Record<string, unknown>): Record<string, unknown> {
+  return { type, sessionId: SESSION_RECORDS_SESSION_ID, ...fields };
+}
+
 const mainLines = [
   record(0, 1, {
     type: 'user',
@@ -149,7 +157,19 @@ const mainLines = [
         { type: 'tool_result', tool_use_id: BASH_ID, content: 'gadget-a', is_error: false },
       ],
     },
-    toolUseResult: { stdout: 'gadget-a', stderr: '', interrupted: false },
+    toolUseResult: {
+      stdout: 'gadget-a',
+      stderr: '',
+      interrupted: false,
+      gitOperation: {
+        commit: { kind: 'committed', sha: 'private-sha', branch: 'feat/gadgets' },
+        pr: {
+          action: 'created',
+          number: 7,
+          url: 'https://github.com/example-org/gadgets/pull/7',
+        },
+      },
+    },
   }),
   record(
     0,
@@ -174,7 +194,14 @@ const mainLines = [
         type: 'tool_use',
         id: SPAWN_ID,
         name: 'Agent',
-        input: { prompt: 'Synthetic subagent task: sort them.', subagent_type: 'general-purpose' },
+        input: {
+          prompt: 'Synthetic subagent task: sort them.',
+          subagent_type: 'general-purpose',
+          run_in_background: true,
+          model: 'haiku',
+          effort: 'high',
+          isolation: 'worktree',
+        },
       },
     ]),
   ),
@@ -205,6 +232,15 @@ const mainLines = [
     },
   }),
   record(0, 9, compaction('manual', 150_000, 18_000)),
+  named('custom-title', { customTitle: 'Gadget sorting' }),
+  named('custom-title', { customTitle: 'Gadget sorting, second try' }),
+  named('agent-name', { agentName: 'gadget-sorter' }),
+  named('pr-link', {
+    prNumber: 7,
+    prRepository: 'example-org/gadgets',
+    prUrl: 'https://github.com/example-org/gadgets/pull/7',
+    timestamp: '2026-01-22T09:00:10.000Z',
+  }),
   route('unrecorded'),
 ].map(jsonLine);
 
@@ -229,6 +265,11 @@ const childLines = [
   ),
   record(1, 4, compaction('auto', 167_000, 21_000)),
   record(1, 5, refusal()),
+  record(1, 6, {
+    type: 'user',
+    message: { role: 'user', content: 'Synthetic tool result.' },
+    toolUseResult: { gitOperation: { push: { branch: 'agent/sort' } } },
+  }),
 ].map(jsonLine);
 
 const childMeta = [
@@ -237,6 +278,9 @@ const childMeta = [
     description: 'Synthetic subagent task: sort them.',
     toolUseId: SPAWN_ID,
     spawnDepth: 1,
+    requestShape: 'foreground',
+    worktreePath: '/tmp/synthetic-worktrees/sort',
+    worktreeBranch: 'agent/sort',
   }),
 ];
 
@@ -245,7 +289,8 @@ export const sessionRecords: Fixture = {
   description:
     'Records about the session beside its conversation: hook runs (sync, async, cancelled), ' +
     'usage-limit refusals on two agents, a /usage answer, compactions on two agents and the ' +
-    'request routes. Flat layout, base join path 1. Each record belongs to the agent whose ' +
+    'request routes, the title and name a person gave, a linked pull request, git operations and ' +
+    'the spawn parameters. Flat layout, base join path 1. Each record belongs to the agent whose ' +
     'transcript holds it, and no command line, output or message may be stored.',
   files: [
     { relativePath: `${SESSION_RECORDS_SESSION_ID}.jsonl`, lines: mainLines },

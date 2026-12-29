@@ -32,6 +32,12 @@ export { extractCredentialKind, REQUEST_ROUTE_RECORD_TYPE } from './parser/crede
 export type { CredentialKind } from './parser/credential-kind';
 export { extractHookRuns, hookLabel } from './parser/hook-runs';
 export type { ParsedHookRun, ParsedHookRuns } from './parser/hook-runs';
+export { extractIdentityRecords } from './parser/identity-records';
+export type {
+  GitOperationKind,
+  ParsedGitOperation,
+  ParsedPullRequest,
+} from './parser/identity-records';
 export { extractUsageLimits } from './parser/usage-limits';
 export type {
   ParsedLimitRefusal,
@@ -68,8 +74,11 @@ export type { TokenBuckets, UsageRow, DedupedUsage, PricingEntry, SiblingWave } 
 export { LEGACY_EXPLORE_EDGE_SOURCE, PROMPT_ID_EDGE_SOURCE } from './parser/types';
 export type {
   ParsedSession,
+  ParsedSessionWorkflowAgent,
+  ParsedSessionWorkflowRun,
   ParsedAgent,
   ParsedAgentOutcome,
+  ParsedAgentSpawn,
   ParsedEdge,
   ParsedEdgeSource,
   ParsedAgentType,

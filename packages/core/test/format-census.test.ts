@@ -294,7 +294,7 @@ describe('parseSession - unknown record types and version attribution', () => {
     }
   });
 
-  it('reports none of the session records as unknown (hook runs, limits, compactions, routes)', () => {
+  it('reports none of the session records as unknown (hook runs, limits, compactions, routes, names, links)', () => {
     const fixture = getFixture('session-records');
     const types = new Set(
       fixture.files
@@ -302,9 +302,12 @@ describe('parseSession - unknown record types and version attribution', () => {
         .flatMap((file) => file.lines.map((line) => (JSON.parse(line) as { type: string }).type)),
     );
     expect([...types].sort()).toEqual([
+      'agent-name',
       'api-request-route',
       'assistant',
       'attachment',
+      'custom-title',
+      'pr-link',
       'system',
       'user',
     ]);

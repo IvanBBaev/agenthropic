@@ -31,6 +31,13 @@ import type { AgentUpsert } from '../db/agents';
 import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
 import type {
+  AgentSpawnRow,
+  GitOperationRow,
+  PullRequestRow,
+  WorkflowRunAgentRow,
+  WorkflowRunRow,
+} from '../db/identity-records';
+import type {
   CompactionRow,
   HookRunRow,
   LimitRefusalRow,
@@ -129,6 +136,16 @@ export interface NormalizedSession {
   readonly limitRefusals: readonly LimitRefusalRow[];
   readonly usageLimitSnapshots: readonly UsageLimitSnapshotRow[];
   readonly compactions: readonly CompactionRow[];
+  /**
+   * The tables of migration 42. A name that is only of use when exact - a
+   * repository, a branch, a path, a model - is stored as
+   * recorded or not at all.
+   */
+  readonly pullRequests: readonly PullRequestRow[];
+  readonly gitOperations: readonly GitOperationRow[];
+  readonly agentSpawns: readonly AgentSpawnRow[];
+  readonly workflowRuns: readonly WorkflowRunRow[];
+  readonly workflowRunAgents: readonly WorkflowRunAgentRow[];
 }
 
 /** The per-ingest facts the normalizer cannot derive from the substrate. */
@@ -334,6 +351,7 @@ export function normalizeSession(
   }
 
   const lastActivityAt = maxLastActivity(parsedAgents);
+  const workflowRuns = (parsed.workflowRuns ?? []).filter((run) => WORKFLOW_RUN_ID.test(run.runId));
   return {
     sessionId: parsed.sessionId,
     session: {
@@ -351,6 +369,8 @@ export function normalizeSession(
       formatCensus: parsed.formatCensus ?? null,
       costState: parsed.costState ?? null,
       title: storedLabel(parsed.title),
+      customTitle: storedLabel(parsed.customTitle),
+      agentName: storedLabel(parsed.agentName),
       credentialKind: parsed.credentialKind ?? null,
     },
     agents,
@@ -429,5 +449,51 @@ export function normalizeSession(
       agentId: compaction.agentId ?? parsed.sessionId,
       trigger: storedLabel(compaction.trigger),
     })),
+    pullRequests: (parsed.pullRequests ?? []).flatMap((link) => {
+      const repository = storedName(link.repository);
+      return repository === null ? [] : [{ ...link, repository }];
+    }),
+    gitOperations: (parsed.gitOperations ?? []).map((operation) => ({
+      ...operation,
+      agentId: operation.agentId ?? parsed.sessionId,
+      action: storedLabel(operation.action),
+      branch: storedName(operation.branch),
+      pullRequestRepository: storedName(operation.pullRequestRepository),
+    })),
+    agentSpawns: (parsed.agentSpawns ?? []).map((spawn) => ({
+      ...spawn,
+      askedModel: storedName(spawn.askedModel),
+      askedEffort: storedName(spawn.askedEffort),
+      askedIsolation: storedName(spawn.askedIsolation),
+      spawnDepth: storedCount(spawn.spawnDepth),
+      worktreePath: storedName(spawn.worktreePath),
+      worktreeBranch: storedName(spawn.worktreeBranch),
+    })),
+    workflowRuns: workflowRuns.map(({ runId, journalRead }) => ({ runId, journalRead })),
+    workflowRunAgents: workflowRuns.flatMap(({ runId, agents: members }) =>
+      members.map((member) => ({
+        ...member,
+        runId,
+        phase: storedLabel(member.phase),
+        label: storedLabel(member.label),
+      })),
+    ),
   };
+}
+
+/** The directory name of a workflow run. Anything else is not one, and is not stored. */
+const WORKFLOW_RUN_ID = /^wf_[\w-]{1,64}$/;
+
+/**
+ * A name that must be exact to be of use, or null when the label storage rule
+ * would change it in any way: a cut branch or path, or a masked repository,
+ * names something else that may well exist.
+ */
+function storedName(raw: string | null): string | null {
+  return storedLabel(raw) === raw ? raw : null;
+}
+
+/** A count the column's CHECK accepts, or null: a malformed one must not fail the session. */
+function storedCount(value: number | null): number | null {
+  return value !== null && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }

@@ -33,6 +33,8 @@ const WHOLE = {
   claude_code_versions: null,
   format_census: null,
   cost_state: null,
+  custom_title: null,
+  agent_name: null,
   credential_kind: 'not_recorded',
   title: null,
 };
@@ -401,3 +403,40 @@ describe('upsertSession - credential_kind column (migration 41)', () => {
     expect(write({ ...partial, credentialKind: 'api_key' })).toBe('api_key');
   });
 });
+
+describe.each(['customTitle', 'agentName'] as const)(
+  'upsertSession - %s (migration 42)',
+  (field) => {
+    let temp: TempDb;
+
+    beforeEach(() => {
+      temp = createMigratedTempDb();
+    });
+
+    afterEach(() => {
+      temp.cleanup();
+    });
+
+    function write(row: Partial<SessionUpsert>): unknown {
+      upsertSession(temp.db, {
+        id: 'session-n',
+        projectSlug: 'proj',
+        startedAt: null,
+        lastActivityAt: null,
+        status: 'working',
+        ...row,
+      });
+      const column = field === 'customTitle' ? 'custom_title' : 'agent_name';
+      return temp.db.prepare(`SELECT ${column} FROM sessions`).pluck().get();
+    }
+
+    it('is overwritten by a whole pass and kept by a partial one that read none', () => {
+      const partial = { partialReason: 'main-transcript-oversize' as const };
+      expect(write({})).toBeNull();
+      expect(write({ [field]: 'one' })).toBe('one');
+      expect(write(partial)).toBe('one');
+      expect(write({ ...partial, [field]: 'two' })).toBe('two');
+      expect(write({ [field]: null })).toBeNull();
+    });
+  },
+);
