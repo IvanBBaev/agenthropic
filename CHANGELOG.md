@@ -154,6 +154,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the latest one. An agent that refills its context within three requests, three times in a
   row, is marked as thrashing. It is served by the new `GET /api/compactions`, over the last
   `hours` (1 to 168, default 24) or for one `session`. No migration.
+- **Usage windows now.** The Limits page starts with the five-hour and the seven-day window
+  open at this moment: when each began, when it resets, and the tokens and requests this
+  machine used in it. A window is worked out from the last reset time Claude Code recorded and
+  is labelled an estimate once that time has passed. The percentages of the last `/usage`
+  answer are shown as they were, with their time. It is served by the new
+  `GET /api/limits/windows`. No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.

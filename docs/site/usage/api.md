@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-two routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-one `GET`
+> - **Twenty-three routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty-two `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -25,7 +25,7 @@
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
->   `/api/limits/hits` and `/api/compactions`) and one
+>   `/api/limits/hits`, `/api/compactions` and `/api/limits/windows`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -673,6 +673,35 @@ for the same window and reset time, in any session, are one hit.
   They cannot be assigned to a hit, so they are counted here and in `refusalCount` only.
 - **What it cannot tell.** A limit is seen only when it refuses a request, so one that ran out
   while nothing was asked is not here. Nor does it say how close you are to the next one.
+- `coverage` is as on `/api/throughput`.
+
+**`GET /api/limits/windows`** → `{ at, windows, snapshot, untimedUsage, coverage }`.
+
+*(Added 2026-12-29.)* The five-hour and the seven-day usage window open at one instant, worked
+out from recorded reset times and recorded usage, and the last `/usage` answer.
+
+- **Parameters.** `until` is the instant to work out, default now; `at` repeats it. Only what
+  was recorded by then is used. A bad value is a `400`.
+- **A window** is `{ window, state, startsAt, resetsAt, anchor, usage }`. `windows` always has
+  `five_hour` first and `seven_day` second.
+- **`state`** says how sure it is. `observed`: a recorded reset time is still ahead.
+  `estimated`: worked out from earlier reset times or from usage alone. `idle`: nothing was
+  used since the last five-hour window ended, so none is open. `unknown`: no reset time of the
+  seven-day window is recorded. In the last two, `startsAt`, `resetsAt` and `usage` are `null`.
+- **`anchor`** is the recorded reset time the window rests on: `{ resetsAt, seenAt, source }`,
+  where `source` is `refusal` or `usage_command`, or `null` when there is none.
+- **How an estimate is made.** Seven-day windows follow each other without a gap. A five-hour
+  window opens with the first request after the last one ended, at that time rounded down to
+  ten minutes. The rounding is what recorded reset times show, not a documented rule.
+- **`usage`** is `{ tokens: { input, cacheWrite, output, cacheRead }, requests }` from
+  `startsAt` to `at`, over everything recorded, API-key sessions included. `untimedUsage` is
+  `true` when some usage has no timestamp and so is in no window.
+- **`snapshot`** is the last `/usage` answer, `{ at, limits }`, or `null`. A limit is `{ kind,
+  group, scopeModel, percent, resetsAt }` as recorded. `percent` was true at `snapshot.at`; it
+  is not brought up to date.
+- **What it cannot tell.** Work on another computer or on claude.ai can open a five-hour window
+  that is not seen here, so an estimate can be hours off. The size of a limit is not recorded,
+  so nothing says how much is left.
 - `coverage` is as on `/api/throughput`.
 
 **`GET /api/compactions`** → `{ sessionId, from, until, compactionCount, sessionCount,

@@ -1289,9 +1289,27 @@ your plan, so it cannot say how much is left**, and the page says so at the top.
 The page is read when it opens, when the window changes and on **Refresh throughput**. It
 does not follow the stream, so it prints the age of the read.
 
+### Usage windows now
+
+*Added 2026-12-29.* The first panel shows the five-hour and the seven-day window open now, from
+[`GET /api/limits/windows`](api.md), with its own **Refresh usage windows** button.
+
+- **State**: **observed** while a reset time that Claude Code recorded is still ahead,
+  **estimate** after that, **none open** when nothing was used since the last five-hour window
+  ended, and **not known** when no seven-day reset is recorded.
+- **Based on** names the recorded reset time behind the row: seen in a refused request or in an
+  answer of `/usage`, and when.
+- **An estimate can be hours off.** Work on another computer or on claude.ai can open a
+  five-hour window that this machine does not see.
+- **The usage** is everything recorded on this machine since the window began, API-key sessions
+  included.
+- **Last `/usage` answer**: the percentages that Claude Code printed, with the time they were
+  true at. Usage since is not in them, and a line whose reset has passed says that its window
+  is over. Run `/usage` in Claude Code to record a new one.
+
 ### Context per request
 
-*Added 2026-12-27.* The second panel of the page shows how much context the requests of each
+*Added 2026-12-27.* The third panel of the page shows how much context the requests of each
 agent carried, from [`GET /api/context`](api.md). **Context is the input, cache-read and
 cache-write tokens of one request, added up as recorded.** It has its own **Period** list and
 its own **Refresh context** button.
@@ -1311,7 +1329,7 @@ its own **Refresh context** button.
 
 ### Compactions
 
-*Added 2026-12-29.* The third panel shows how often conversations were compacted, from
+*Added 2026-12-29.* The fourth panel shows how often conversations were compacted, from
 [`GET /api/compactions`](api.md). It has its own **Compacted in** list, with the same periods
 as the top of the page, and its own **Refresh compactions** button.
 
