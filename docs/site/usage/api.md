@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-eight routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-30). Twenty-seven `GET`
+> - **Twenty-nine routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-30). Twenty-eight `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -27,8 +27,8 @@
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, and since
->   2026-12-30 `/api/sessions/:id/workflows`) and one `POST` (`/api/hooks/event`, the hook
->   liveness receiver).
+>   2026-12-30 `/api/sessions/:id/workflows` and `/api/sessions/:id/git`) and one `POST`
+>   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -368,7 +368,7 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
-  `/timeline`, `/workflows` and `/cost-analysis`, and `GET /api/context?session=`.
+  `/timeline`, `/workflows`, `/git` and `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -920,6 +920,29 @@ session tree.
   `null`. `resultRecorded: false` is not a failure, and `null` means that the journal does not
   name the agent.
 - **`coverage`** is `{ latestIngestFailed? }`, as on `/tools`.
+
+**`GET /api/sessions/:id/git`** → `{ sessionId, pullRequests, operations, coverage }`.
+
+*(Added 2026-12-30.)* The pull requests linked to one session and the git operations recorded in
+it. Both lists are empty for a session with neither. They come from different records and can
+name the same pull request, so do not add them up. The server never contacts the host of a
+repository. The refusals are those of the session tree.
+
+- **A pull request** is `{ repository, number, linkedAt }`, last linked first, at most 200.
+  `repository` is `owner/name`; the address and the host are not stored. `linkedAt` is when
+  Claude Code first linked it to the session, not when it was opened, and is `null` when no
+  readable time was recorded.
+- **An operation** is `{ kind, action, occurredAt, branch, pullRequest, agentId, agentType,
+  subagentType, agentDescription }`, newest first, at most 500. `kind` is `branch`, `commit`,
+  `push` or `pr`; `action` is the word of the record, or `null`. `pullRequest` is
+  `{ number, repository }` or `null`, and its `repository` can be `null`. `branch` can be a
+  remote ref. One tool result can report two operations, such as a commit and a push.
+- **A `null`** means that the record did not say, or that the value looked like a credential and
+  was not stored. No commit id, commit message or command is stored, so no field carries one.
+- **`coverage`** is `{ partial, pullRequests, operations, latestIngestFailed? }`. `pullRequests`
+  and `operations` (`{ branch, commit, push, pr }`) count everything stored, including what the
+  caps left out. The other two are as on `/tools`. An operation is stored only when a tool
+  result reported it, so an empty list does not mean that no git command ran.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

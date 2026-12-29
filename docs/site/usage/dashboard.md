@@ -633,6 +633,26 @@ and age line, and does not follow the stream.
 - **A run whose journal was not found** still lists its agents, without phases, labels or
   results.
 
+### Git and pull requests: what the session left in git
+
+*Added 2026-12-30.* A session with a linked pull request or a recorded git operation gets a
+**Git and pull requests** panel under the panels above - the browser side of
+`GET /api/sessions/:id/git` ([API reference](api.md#response-payloads-field-by-field)). A session
+with neither has no such panel. That means that nothing was recorded, not that no git command
+ran. It is read once when a session is selected, has its own **Refresh git operations** button
+and age line, and does not follow the stream.
+
+- **Linked pull requests** are those that Claude Code linked to the session. *First linked* is
+  the time of the link, not when the pull request was opened.
+- **Git operations** are what tool results reported: commits, pushes, merges, rebases and pull
+  request actions, newest first, each with its branch or pull request. Click the agent to open
+  its details.
+- **The two lists are not added up.** Both can name the same pull request.
+- **A pull request is a link** to github.com that opens in a new tab. The host is not recorded,
+  so the link is wrong for a repository on another host. The server itself never opens it.
+- **Not recorded** in place of a branch means that the record names none, or that the name looked
+  like a credential and was not stored. No commit id, message or command is stored.
+
 ### Hook events: what the hooks reported
 
 *Added 2026-12-26.* Last in the column, the selected session gets a **Hook events**

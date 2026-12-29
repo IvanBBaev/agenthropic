@@ -22,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agents grouped by phase, their labels, whether a result was recorded, and the tokens and
   cost of each phase. Each agent opens its details. A run's name, status and duration are not
   recorded, and the panel says so. `GET /api/sessions/:id/workflows` serves it.
+- **Git and pull requests.** A session with a linked pull request or a recorded git operation
+  has a Git and pull requests panel: the pull requests that Claude Code linked to it, and the
+  commits, pushes, merges, rebases and pull request actions that its tool results reported,
+  each with its branch or pull request and its agent. The two lists can name the same pull
+  request, so they are never added up. No commit id, message or command is stored.
+  `GET /api/sessions/:id/git` serves it.
 - **`doctor` command.** `pnpm run cli doctor` checks an installation and reports: the
   token, the installed hooks, whether hooks are delivered (from `/api/health`), whether
   the program of each configured hook exists, the file modes of the database, journal and
