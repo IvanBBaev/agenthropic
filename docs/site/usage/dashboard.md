@@ -1309,9 +1309,29 @@ its own **Refresh context** button.
   can change the window without this page seeing it.
 - **At most 50 agents and 50 requests are listed**; the panel says so when there are more.
 
+### Compactions
+
+*Added 2026-12-29.* The third panel shows how often conversations were compacted, from
+[`GET /api/compactions`](api.md). It has its own **Compacted in** list, with the same periods
+as the top of the page, and its own **Refresh compactions** button.
+
+- **Two tables**: one row per session and one row per agent. A subagent has its own context,
+  so ten agents compacted once each are not one agent compacted ten times.
+- **Tokens dropped and time compacting** are sums of what Claude Code recorded. When some
+  compactions did not record the figure, the cell says how many did.
+- **Last compaction** of an agent shows its time, the tokens before and after it, and what
+  triggered it.
+- **thrashing** marks an agent that filled its context again within three requests of a
+  compaction, three times in a row. It spends its work on compacting; a smaller task or
+  smaller files and tool results usually help. The rule is this dashboard's own.
+- **Only the chosen period counts for the mark**, so a run that began earlier can be missed in
+  a short period.
+- **At most 50 sessions and 50 agents are listed**, thrashing ones first; the panel says so
+  when there are more.
+
 ### Limits reached
 
-*Added 2026-12-29.* The third panel lists every usage limit that refused a request, from
+*Added 2026-12-29.* The last panel lists every usage limit that refused a request, from
 [`GET /api/limits/hits`](api.md). It covers everything recorded, so it has no **Period** list;
 **Refresh limits reached** reads it again.
 

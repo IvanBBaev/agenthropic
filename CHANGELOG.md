@@ -149,6 +149,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   request, with its window, when it was reached and resets, the agent refused first and the
   state of extra usage. Requests refused by the same limit are one row. It is served by the
   new `GET /api/limits/hits`. No migration.
+- **Compactions.** The Limits page has a panel with the compactions of the last 6 hours to 7
+  days, per session and per agent: how many, the tokens they dropped, the time they took and
+  the latest one. An agent that refills its context within three requests, three times in a
+  row, is marked as thrashing. It is served by the new `GET /api/compactions`, over the last
+  `hours` (1 to 168, default 24) or for one `session`. No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.
