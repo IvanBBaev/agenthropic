@@ -4,6 +4,7 @@
  * new one is a single line below.
  */
 import { AllThroughputPanel } from './limits/AllThroughputPanel';
+import { CompactionsPanel } from './limits/CompactionsPanel';
 import { ContextPanel } from './limits/ContextPanel';
 import { LimitHitsPanel } from './limits/LimitHitsPanel';
 import type { ViewProps } from './types';
@@ -17,6 +18,7 @@ export function LimitsView(props: ViewProps) {
       </p>
       <AllThroughputPanel {...props} />
       <ContextPanel {...props} />
+      <CompactionsPanel {...props} />
       <LimitHitsPanel {...props} />
     </>
   );

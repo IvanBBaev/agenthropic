@@ -1,0 +1,23 @@
+{
+  "sessionId": null,
+  "from": "2026-04-01T23:30:00.000Z",
+  "until": "2026-04-02T00:30:00.000Z",
+  "compactionCount": 0,
+  "sessionCount": 0,
+  "agentCount": 0,
+  "thrashingAgentCount": 0,
+  "dropped": {
+    "tokens": 0,
+    "compactions": 0
+  },
+  "duration": {
+    "ms": 0,
+    "compactions": 0
+  },
+  "rule": {
+    "requests": 3,
+    "inARow": 3
+  },
+  "sessions": [],
+  "agents": []
+}

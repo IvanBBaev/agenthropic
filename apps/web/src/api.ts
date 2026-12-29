@@ -48,6 +48,7 @@ import type {
   SessionListDto,
   SessionSort,
   ContextDto,
+  CompactionsDto,
   LimitHitsDto,
   SessionThroughputDto,
   ThroughputDto,
@@ -70,6 +71,7 @@ import {
   isSessionList,
   isSessionThroughput,
   isContext,
+  isCompactions,
   isLimitHits,
   isThroughput,
   isSessionTools,
@@ -596,6 +598,24 @@ export function fetchLimitHits(
     `/api/limits/hits?limit=${String(limit)}`,
     token,
     isLimitHits,
+    signal,
+  );
+}
+
+/**
+ * GET /api/compactions (LIM-5) - the compactions of the last `hours` hours, per
+ * session and per agent; `limit` caps both lists. The server bounds both.
+ */
+export function fetchCompactions(
+  token: string,
+  hours: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<CompactionsDto>> {
+  return getJson<CompactionsDto>(
+    `/api/compactions?hours=${String(hours)}&limit=${String(limit)}`,
+    token,
+    isCompactions,
     signal,
   );
 }

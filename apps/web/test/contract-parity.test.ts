@@ -65,6 +65,8 @@ import {
   ContextRequestSchema,
   ContextSchema,
   LimitHitSchema,
+  CompactionAgentSchema,
+  CompactionsSchema,
   LimitHitsSchema,
   SessionThroughputSchema,
   SessionTreeResponseSchema,
@@ -87,6 +89,7 @@ import {
   isSessionEvents,
   isSessionList,
   isContext,
+  isCompactions,
   isLimitHits,
   isSessionThroughput,
   isThroughput,
@@ -430,6 +433,16 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.context()],
   },
   {
+    name: 'compactionAgent',
+    schema: CompactionAgentSchema,
+    samples: () => [fixtures.compactionAgent()],
+  },
+  {
+    name: 'compactions',
+    schema: CompactionsSchema,
+    samples: () => [fixtures.compactions()],
+  },
+  {
     name: 'limitHit',
     schema: LimitHitSchema,
     samples: () => [fixtures.limitHit()],
@@ -534,6 +547,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
   },
   { recording: 'throughput', schema: ThroughputSchema, guard: isThroughput },
   { recording: 'context', schema: ContextSchema, guard: isContext },
+  { recording: 'compactions', schema: CompactionsSchema, guard: isCompactions },
   { recording: 'limit-hits', schema: LimitHitsSchema, guard: isLimitHits },
   { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
 ];
@@ -657,6 +671,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   { label: 'fixture sessionThroughput', body: fixtures.sessionThroughput() },
   { label: 'fixture throughput', body: fixtures.throughput() },
   { label: 'fixture context', body: fixtures.context() },
+  { label: 'fixture compactions', body: fixtures.compactions() },
   { label: 'fixture limitHits', body: fixtures.limitHits() },
   {
     label: 'fixture sessionTools',

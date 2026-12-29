@@ -15,7 +15,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   onAuthRejected.mockReset();
   vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-    url.startsWith('/api/context') || url.startsWith('/api/limits/hits')
+    ['/api/context', '/api/compactions', '/api/limits/hits'].some((path) => url.startsWith(path))
       ? new Promise<Response>(() => undefined)
       : (fetchMock(url, init) as Promise<Response>),
   );
@@ -60,6 +60,11 @@ describe('LimitsView', () => {
   it('mounts the context panel under the throughput', async () => {
     await show();
     expect(screen.getByText('Loading context sizes…')).toBeDefined();
+  });
+
+  it('mounts the compactions', async () => {
+    await show();
+    expect(screen.getByText('Loading compactions…')).toBeDefined();
   });
 
   it('mounts the log of limits reached', async () => {

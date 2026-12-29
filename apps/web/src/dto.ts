@@ -67,6 +67,8 @@ export type {
   ContextDto,
   ContextRequestDto,
   ContextWindowDto,
+  CompactionAgentDto,
+  CompactionsDto,
   LimitHitDto,
   LimitHitsDto,
   LimitOverageDto,

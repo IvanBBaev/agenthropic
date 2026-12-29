@@ -39,6 +39,8 @@ import type {
   SessionSummaryDto,
   ContextDto,
   ContextRequestDto,
+  CompactionAgentDto,
+  CompactionsDto,
   LimitHitDto,
   LimitHitsDto,
   SessionThroughputDto,
@@ -1074,6 +1076,58 @@ export function limitHits(overrides: Partial<LimitHitsDto> = {}): LimitHitsDto {
     refusalCount: 3,
     withoutReset: { refusals: 0, lastAt: null },
     hits: [limitHit()],
+    ...overrides,
+  };
+}
+
+/** LIM-5: one agent, compacted twice; one of the two recorded no figures. */
+export function compactionAgent(overrides: Partial<CompactionAgentDto> = {}): CompactionAgentDto {
+  return {
+    sessionId: 'session-1',
+    agentId: 'agent-1',
+    type: 'subagent',
+    subagentType: 'Explore',
+    description: 'synthetic search',
+    compactions: 2,
+    thrashing: false,
+    dropped: { tokens: 151_000, compactions: 1 },
+    duration: { ms: 125_000, compactions: 1 },
+    latest: {
+      at: '2026-04-02T00:10:00.000Z',
+      trigger: 'auto',
+      tokensBefore: 160_000,
+      tokensAfter: 9_000,
+      durationMs: 125_000,
+    },
+    ...overrides,
+  };
+}
+
+export function compactions(overrides: Partial<CompactionsDto> = {}): CompactionsDto {
+  const { dropped, duration, latest } = compactionAgent();
+  return {
+    sessionId: null,
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    compactionCount: 2,
+    sessionCount: 1,
+    agentCount: 1,
+    thrashingAgentCount: 0,
+    dropped,
+    duration,
+    rule: { requests: 3, inARow: 3 },
+    sessions: [
+      {
+        sessionId: 'session-1',
+        compactions: 2,
+        agents: 1,
+        thrashingAgents: 0,
+        lastAt: latest.at,
+        dropped,
+        duration,
+      },
+    ],
+    agents: [compactionAgent()],
     ...overrides,
   };
 }

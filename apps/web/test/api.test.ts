@@ -8,6 +8,7 @@ import {
   fetchChanges,
   fetchSessionThroughput,
   fetchContext,
+  fetchCompactions,
   fetchLimitHits,
   fetchThroughput,
   fetchCostAnalysis,
@@ -32,6 +33,7 @@ import {
   costSummary,
   globalDag,
   context,
+  compactions,
   limitHits,
   jsonResponse,
   sessionDetail,
@@ -456,6 +458,15 @@ describe('fetchLimitHits', () => {
   });
 });
 
+describe('fetchCompactions', () => {
+  it('asks for a period and a row cap and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, compactions()));
+    const result = await fetchCompactions('secret-token', 72, 50);
+    expect(lastRequest().url).toBe('/api/compactions?hours=72&limit=50');
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -793,6 +804,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
+    ['fetchCompactions', (token) => fetchCompactions(token, 24, 50)],
     ['fetchLimitHits', (token) => fetchLimitHits(token, 50)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],

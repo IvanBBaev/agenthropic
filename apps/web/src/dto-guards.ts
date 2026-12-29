@@ -1098,6 +1098,52 @@ export function isLimitHits(body: Record<string, unknown>): boolean {
   );
 }
 
+/** The two sums of a compaction row, each beside the number of compactions behind it. */
+function hasCompactionSums(value: Record<string, unknown>): boolean {
+  const dropped = recordAt(value, 'dropped');
+  const duration = recordAt(value, 'duration');
+  return (
+    dropped !== null &&
+    hasNumbers(dropped, ['tokens', 'compactions']) &&
+    duration !== null &&
+    hasNumbers(duration, ['ms', 'compactions'])
+  );
+}
+
+/**
+ * LIM-5. `GET /api/compactions` - the Limits page's compaction panel. The rule
+ * behind `thrashing` is printed, so its numbers are required; a token count that
+ * the latest compaction did not record is an explicit null.
+ */
+export function isCompactions(body: Record<string, unknown>): boolean {
+  const rule = recordAt(body, 'rule');
+  return (
+    hasNumbers(body, ['compactionCount', 'sessionCount', 'agentCount', 'thrashingAgentCount']) &&
+    hasCompactionSums(body) &&
+    rule !== null &&
+    hasNumbers(rule, ['requests', 'inARow']) &&
+    isArrayOfRecords(
+      body['sessions'],
+      (session) =>
+        typeof session['sessionId'] === 'string' &&
+        hasNumbers(session, ['compactions', 'agents', 'thrashingAgents']) &&
+        hasCompactionSums(session),
+    ) &&
+    isArrayOfRecords(body['agents'], (agent) => {
+      const latest = recordAt(agent, 'latest');
+      return (
+        typeof agent['sessionId'] === 'string' &&
+        typeof agent['thrashing'] === 'boolean' &&
+        hasNumbers(agent, ['compactions']) &&
+        hasCompactionSums(agent) &&
+        latest !== null &&
+        hasNullableNumbers(latest, ['tokensBefore', 'tokensAfter'])
+      );
+    }) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',
