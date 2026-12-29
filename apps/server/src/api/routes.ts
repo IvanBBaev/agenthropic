@@ -10,7 +10,7 @@
  * is read-only (queries.ts).
  */
 import type { FastifyBaseLogger, FastifyError, FastifyPluginAsync } from 'fastify';
-import { Type, type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import { Type, type Static, type TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import {
   AggregateDelegationSavingsSchema,
   DEFAULT_TOP_AGENTS,
@@ -49,6 +49,7 @@ import {
   CompactionsSchema,
   LimitWindowsSchema,
   NowSchema,
+  HookDeliverySchema,
   HookHealthSchema,
   ThroughputSchema,
   type AgentStatus,
@@ -108,6 +109,7 @@ import {
   getCompactions,
   getLimitWindows,
   getNow,
+  getHookDelivery,
   getHookHealth,
   sessionHasAgent,
   getSessionTimeline,
@@ -913,6 +915,51 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     },
   );
 
+  /** HK-1, HK-2 - the scope a hook route was asked for, or why it cannot be read. */
+  const readHookScope = (
+    { hours, until, project, session }: Static<typeof HookHealthQuerySchema>,
+    log: FastifyBaseLogger,
+  ) => {
+    if (
+      session !== undefined &&
+      (hours !== undefined || until !== undefined || project !== undefined)
+    ) {
+      return {
+        refused: 400,
+        body: {
+          error:
+            'A `session` is read whole: send either `session` or `hours`, `until` and `project`.',
+        },
+      } as const;
+    }
+    const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+    if (end === null) {
+      return {
+        refused: 400,
+        body: {
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        },
+      } as const;
+    }
+    if (session !== undefined && !sessionExists(db, session)) {
+      const rejected = rejectedSession(session, log);
+      return rejected === undefined
+        ? ({ refused: 404, body: { error: 'Session not found.' } } as const)
+        : ({ refused: 409, body: rejected } as const);
+    }
+    const scope: HookScope =
+      session === undefined
+        ? {
+            kind: 'period',
+            untilMs: Date.parse(end),
+            hours: hours ?? DEFAULT_HOOK_HEALTH_WINDOW_HOURS,
+            project,
+          }
+        : { kind: 'session', sessionId: session };
+    return { refused: null, scope } as const;
+  };
+
   // HK-1 - how the hooks ran in a period, in one project's part of it, or in one
   // session (read-models/hook-health.ts). A hook is its script's base name: no
   // command line, output or message is stored, so none can be served.
@@ -931,43 +978,52 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       },
     },
     async (request, reply) => {
-      const { hours, until, project, session, limit } = request.query;
-      if (
-        session !== undefined &&
-        (hours !== undefined || until !== undefined || project !== undefined)
-      ) {
-        return reply.code(400).send({
-          error:
-            'A `session` is read whole: send either `session` or `hours`, `until` and `project`.',
-        });
-      }
-      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
-      if (end === null) {
-        return reply.code(400).send({
-          error:
-            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
-        });
-      }
-      if (session !== undefined && !sessionExists(db, session)) {
-        const rejected = rejectedSession(session, request.log);
-        if (rejected !== undefined) {
-          return reply.code(409).send(rejected);
-        }
-        return reply.code(404).send({ error: 'Session not found.' });
-      }
-      const scope: HookScope =
-        session === undefined
-          ? {
-              kind: 'period',
-              untilMs: Date.parse(end),
-              hours: hours ?? DEFAULT_HOOK_HEALTH_WINDOW_HOURS,
-              project,
-            }
-          : { kind: 'session', sessionId: session };
-      const health = readSnapshot(db, () => getHookHealth(db, scope, limit));
+      const read = readHookScope(request.query, request.log);
+      if (read.refused === 400) return reply.code(400).send(read.body);
+      if (read.refused === 404) return reply.code(404).send(read.body);
+      if (read.refused === 409) return reply.code(409).send(read.body);
+      const { limit } = request.query;
+      const health = readSnapshot(db, () => getHookHealth(db, read.scope, limit));
       const exclusions = options.ingestExclusions?.();
       return {
         ...health,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // HK-2 - this dashboard's own hooks: runs in the transcripts (an upper bound)
+  // beside the events received (exact); see read-models/hook-delivery.ts.
+  typed.get(
+    '/api/hooks/delivery',
+    {
+      schema: {
+        querystring: HookHealthQuerySchema,
+        response: {
+          200: HookDeliverySchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const read = readHookScope(request.query, request.log);
+      if (read.refused === 400) return reply.code(400).send(read.body);
+      if (read.refused === 404) return reply.code(404).send(read.body);
+      if (read.refused === 409) return reply.code(409).send(read.body);
+      const { limit } = request.query;
+      const delivery = readSnapshot(db, () => getHookDelivery(db, read.scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...delivery,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

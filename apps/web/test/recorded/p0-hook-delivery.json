@@ -1,0 +1,36 @@
+{
+  "sessionId": null,
+  "project": null,
+  "from": "2026-04-01T23:30:00.000Z",
+  "until": "2026-04-02T00:30:00.000Z",
+  "runs": 0,
+  "asyncRuns": 0,
+  "curlRuns": 0,
+  "unnamedRuns": 0,
+  "received": 2,
+  "receivedWithoutSession": 0,
+  "gap": 0,
+  "firstReceivedAt": "2026-04-02T00:00:40.000Z",
+  "lastReceivedAt": "2026-04-02T00:00:40.000Z",
+  "rowCount": 2,
+  "rows": [
+    {
+      "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "project": "-Users-synthetic-p0-project",
+      "event": "Stop",
+      "runs": 0,
+      "received": 1,
+      "gap": 0,
+      "lastAt": "2026-04-02T00:00:40.000Z"
+    },
+    {
+      "sessionId": "66666666-7777-4888-8999-aaaaaaaaaaaa",
+      "project": "-Users-synthetic-p0-project",
+      "event": "SubagentStop",
+      "runs": 0,
+      "received": 1,
+      "gap": 0,
+      "lastAt": "2026-04-02T00:00:40.000Z"
+    }
+  ]
+}

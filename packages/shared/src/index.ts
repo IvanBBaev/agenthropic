@@ -319,6 +319,8 @@ export type {
   HookToolCallDto,
   HookHealthDto,
 } from './schemas/hook-health';
+export { HookDeliveryRowSchema, HookDeliverySchema } from './schemas/hook-delivery';
+export type { HookDeliveryRowDto, HookDeliveryDto } from './schemas/hook-delivery';
 export {
   DAG_RANGE_KEYS,
   DagCountsSchema,

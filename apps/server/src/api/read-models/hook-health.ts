@@ -64,7 +64,7 @@ export const PROJECT_RUNS_SQL = runsSql(
 export const SESSION_RUNS_SQL = runsSql('session_id = ?');
 
 /** The scope's bounds and its statement. The caller bounds `hours` (limits.ts). */
-function readScope(scope: HookScope) {
+export function readScope(scope: HookScope) {
   if (scope.kind === 'session') {
     const { sessionId } = scope;
     return {

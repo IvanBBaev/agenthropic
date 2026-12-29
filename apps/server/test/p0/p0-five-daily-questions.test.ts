@@ -150,6 +150,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/compactions' },
   { method: 'GET' as const, url: '/api/now' },
   { method: 'GET' as const, url: '/api/hooks/health' },
+  { method: 'GET' as const, url: '/api/hooks/delivery' },
   { method: 'GET' as const, url: '/api/cost/summary' },
   { method: 'GET' as const, url: '/api/cost/top-agents' },
   { method: 'GET' as const, url: '/api/cost/delegation-leakage' },
@@ -1167,6 +1168,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'limit-windows', url: '/api/limits/windows?until=2026-04-02T00:29:30Z' },
       { name: 'compactions', url: '/api/compactions?hours=1&until=2026-04-02T00:29:30Z' },
       { name: 'hook-health', url: '/api/hooks/health?hours=1&until=2026-01-22T09:59:30Z' },
+      { name: 'hook-delivery', url: '/api/hooks/delivery?hours=1&until=2026-04-02T00:29:30Z' },
       // The session whose spawns came back as errors, so the recording
       // carries answered and flagged calls, not only unanswered ones.
       { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },

@@ -29,6 +29,7 @@
  * `limit-windows` (2026-12-29) works out the usage windows open at one instant;
  * `now` (2026-12-29) answers for this moment without walking the ledger.
  * `hook-health` (2026-12-29) groups the hook runs by hook, session and tool call.
+ * `hook-delivery` (2026-12-29) sets the runs of our own hooks beside the events received.
  * `timeline` (2026-12-29) pages one session's tool calls by time.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
@@ -62,6 +63,7 @@ export { type CompactionScope, getCompactions } from './read-models/compactions'
 export { getLimitWindows } from './read-models/limit-windows';
 export { getNow } from './read-models/now';
 export { getHookHealth, type HookScope } from './read-models/hook-health';
+export { getHookDelivery } from './read-models/hook-delivery';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
