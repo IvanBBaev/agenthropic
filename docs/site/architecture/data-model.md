@@ -451,10 +451,10 @@ It is a closed set of three words, never the credential or a part of it. A dolla
 means something different for a subscription than for an API key, and this column is what
 can tell them apart. `not_recorded` covers a session whose transcript names no kind, a row
 created by a hook, and a row not re-read since the migration. A whole read overwrites the
-value; a partial pass keeps the stored one. `GET /api/cost/summary`
-and the sessions, workflows, DAG, top-agents and changes answers read it. The spelling of
-the API key case is unverified: no session
-on the author's corpus names an API key. There, 66 of 552 sessions say `subscription_login`
+value; a partial pass keeps the stored one. Every answer that names what its dollars are
+reads it, among them `/api/cost/summary`, `/api/sessions`, `/api/sessions/:id/cost-analysis`,
+`/api/sessions/:id/workflows`, `/api/changes`, `/api/now`, the DAG and the top agents. The
+spelling of the API key case is unverified: no session on the author's corpus names an API key. There, 66 of 552 sessions say `subscription_login`
 and the rest `not_recorded` (2026-12-26, `PROVISIONAL`).
 
 **Amended 2026-12-29 (migration 42).** Two names a person can set in Claude Code:
@@ -890,7 +890,10 @@ CREATE TABLE usage_attribution (
   holds under the session being ingested. A copy of that message in another session brings no
   label.
 - **Labels are merged.** A re-read replaces a label with a newer value and never with `NULL`,
-  and an identical replay updates no row.
+  and an identical replay updates no row. So a re-read does not remove a name that a later,
+  stricter storage rule rejects: the name stays until its message's ledger rows go. A change that
+  tightens the rule must clear the stored labels in its own migration and force a re-read, which
+  stores again the ones that pass.
 - **Rows go with the ledger's.** A trigger deletes the row with the last ledger row of its
   message. There is no retention rule of its own.
 - **The kind of credential is the session's.** A label row does not say whether its dollars were

@@ -647,6 +647,11 @@ in it, `NULL` otherwise. The request source and the effort level come from fixed
 other value is `NULL`. A server's address, command and settings, and the input and output of
 its tools, are not read for this.
 
+A stored name of this table is never replaced by `NULL`. If a later version of the rule rejects a
+name that is already stored, a replay does not remove it: it stays until the ledger rows of its
+message go. A change that tightens the rule must therefore clear the stored labels in its own
+migration and force a re-read, which stores again the ones that pass.
+
 The rule masks a fixed list of shapes (`apps/server/src/hooks/redact.ts`), and hook payloads
 pass the same list:
 
@@ -667,7 +672,9 @@ first 20 a digit.
 **What is not masked is stored as typed.** A password, a customer name or a token of any other
 kind in a title or a branch is stored as it stands. The session routes
 (`/api/sessions`, and `tree`, `git` and `workflows` of one session) serve the values of
-migration 42; no API serves the labels of migration 43 yet. The known gaps, for stored labels and hook payloads alike:
+migration 42, and other answers that name a session, such as `/api/cost/summary`,
+`/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. No API
+serves the labels of migration 43 yet. The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
   and an `AKIA` or `ASIA` id directly followed by an upper-case letter or a digit, are stored
