@@ -19,6 +19,37 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-29 · Hook runs, usage windows, compactions, session timeline and cost labels
+
+On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
+`[Unreleased]`.
+
+- **Hook runs.** The System page shows the outcome and duration of the hook runs that Claude
+  Code recorded, per hook (`139472a`, `5871153`, `bcc4b31`), and compares the runs of the
+  dashboard's own hooks with the events it received (`32c5a38`, `03796eb`, `aa63903`).
+- **Limits page.** The usage windows open now, with the source of each figure and no
+  percentage that is not recorded (`c02cae8`, `cd78a4e`, `f4bcfd8`), and the context
+  compactions with the tokens dropped and the time spent (`62d0044`, `fc5c893`, `d01c668`).
+- **Session timeline.** The tool calls of one session on a lane per agent, with compactions
+  and limits marked (`fec7c39`, `a74b1c0`, `0bf2c59`).
+- **Cost.** Every tile and row says what its dollars are, and a "Tokens first" switch puts
+  tokens before dollars (`c855d1e`, `0fe94ea`).
+- **Terminal.** `pnpm run cli limits`, with an exit code for scripts (`5dc10a9`, `330e726`);
+  `GET /api/now`, one small read for hooks and status lines (`52e615d`, `3ca27c9`); and
+  `hooks/statusline.mjs`, a status line script that the operator adds to Claude Code
+  (`62635e6`, `1f4bb50`).
+- **Session records.** Names, linked pull requests, git operations, how each subagent was
+  started and workflow runs are stored; no page shows them yet. Migration 42 and replay
+  revision 13: the first start after an upgrade reads the corpus once more (`aefc55f`,
+  `c5d525b`, `2bb1c6c`, `ed74312`).
+- **Credential mask.** It also covers a credential glued to other text, a password in a URL
+  and a token broken by invisible characters, and it keeps ordinary names that start with
+  `sk-` (`b68866b`, `cf040fc`, `a787722`, `5102c5a`).
+- **Browser smoke.** It also opens the hook runs, the delivery check, the limits, usage
+  windows and compactions, the session timeline, and the cost labels with the switch
+  (`1c83e3a`). Its server no longer reads the Claude Code settings of the machine
+  (`c0d15c5`, `8e39fc6`).
+
 ### 2026-12-29 · Agent details, context per request, DAG filters and the token split
 
 On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`

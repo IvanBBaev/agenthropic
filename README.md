@@ -98,9 +98,13 @@ What v1.0.0 runs:
 On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
 [`CHANGELOG.md`](CHANGELOG.md) has the full list):
 
-- a System page and a status strip on every view: ingest, corpus, backup and hook health;
+- a System page and a status strip on every view: ingest, corpus, backup and hook health,
+  the outcome and duration of the recorded hook runs, and whether the dashboard's own hooks
+  reach it;
 - a Limits page: tokens, requests and working agents per minute over all sessions, how much
-  context the requests of each agent carried, and the usage limits that were reached;
+  context the requests of each agent carried, the usage limits that were reached, the usage
+  windows open now, and the context compactions;
+- a timeline of one session: its tool calls per agent, with compactions and limits marked;
 - search, filters and ordering on Live and Sessions, search and filters on the global DAG,
   and sortable cost tables;
 - the details of one agent, opened from the session tree or the DAG;
@@ -108,9 +112,18 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   of every status;
 - models and hook events per session; the token split, the cache hit ratio, pricing drift
   and delegation leakage on Cost;
+- a label on every Cost figure that says what the dollars are (an API bill, an
+  API-equivalent value, mixed, or not recorded), and a switch that shows tokens first;
 - a warning on System when Claude Code is set to delete transcripts early;
 - terminal commands: [`pnpm run cli doctor`](docs/site/operations/doctor.md), a read-only
-  check of the setup, and [`today`, `sessions` and `top`](docs/site/operations/command-line.md).
+  check of the setup, and
+  [`today`, `sessions`, `top` and `limits`](docs/site/operations/command-line.md);
+- a [status line script](hooks/README.md#status-line-segment) for Claude Code, which you add
+  to your own settings.
+
+The first start after an upgrade from `v1.0.0` re-reads the whole corpus once (schema
+migration 42, replay revision 13). Until it ends, the header says that the server is
+replaying the corpus.
 
 An opt-in Telegram alerting core is in the tree. It is off unless
 `DASHBOARD_ALERTS_CONFIG` is set.

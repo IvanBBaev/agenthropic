@@ -566,6 +566,10 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $DASHBOARD_TO
   http://127.0.0.1:7341/api/health   # 200, not 401
 ```
 
+The **Own delivery check** panel on the System page answers the same question from the other
+side. It compares the runs of the dashboard's own hooks that Claude Code recorded in the
+transcripts with the events the server received. *(Added 2026-12-29.)*
+
 ### The SPA has not been built yet
 
 If `apps/web/dist` does not exist — for instance because the server was started directly
@@ -590,6 +594,15 @@ down. You can confirm the server itself is healthy with a direct probe:
 ```sh
 curl -s -H "Authorization: Bearer $DASHBOARD_TOKEN" http://127.0.0.1:7341/api/health
 ```
+
+### The first start after an upgrade takes longer
+
+A new version can store more facts from the transcripts than the old one did. Its first
+start then re-reads the whole corpus once, and later starts do not. An upgrade from `v1.0.0`
+to the current `main` is such a case (schema migration 42, replay revision 13). The server
+answers during the pass, and the header shows a *replaying the corpus, please wait* chip
+until it ends. [Troubleshooting](../operations/troubleshooting.md) has the details.
+*(Added 2026-12-29.)*
 
 ### The dashboard is up but empty
 
@@ -715,7 +728,7 @@ retention is and is not deleting today.
 - [Security model](../security/model.md) · [Remote access](../security/remote-access.md)
   — the loopback/token/no-spawner posture and the two tunnel recipes.
 - [Doctor](../operations/doctor.md) — `pnpm run cli doctor`, a read-only check of the setup.
-- [Reading usage from the terminal](../operations/command-line.md) — `today`, `sessions` and `top`.
+- [Reading usage from the terminal](../operations/command-line.md) — `today`, `sessions`, `top` and `limits`.
 - [Troubleshooting](../operations/troubleshooting.md) ·
   [Backup & restore](../operations/backup-restore.md).
 - [API reference](../usage/api.md) — the read endpoints behind the views.

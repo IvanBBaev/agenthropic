@@ -35,7 +35,7 @@ this page (full grading rationale: [the moat §3](the-moat.md)).
 > request at all; the opt-in Telegram alert sink, built 2026-10-24, dials only the fixed
 > Bot API origin). Test figures, re-measured 2026-09-18: **131 test files / 2428 tests**, with **100%
 > statements, branches, functions and lines** enforced in **all five** packages
-> *(re-measured again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **336 test files / 6661 tests**, same 100%)* —
+> *(re-measured again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**, same 100%)* —
 > `packages/test-fixtures` is inside the gate, not excluded from it. Three P0 moat
 > proofs run green in CI on every push and pull request — Σ tokens against an
 > independently written reader, a byte-identical double replay, and the DAG rebuilt from
@@ -298,9 +298,9 @@ governs what is copied-with-attribution versus clean-room reimplemented all live
 > SQLite/WAL substrate and eighteen migrations (21 as of 2026-10-08); JSONL ingest with replay-on-startup and
 > tail-follow polling; the persisted subagent DAG; the cost engine; the hook receiver and
 > its installer; the status watchdog; the SSE hub; the read API; and all four dashboard
-> views plus a per-session cost-analysis panel. *(Amended 2026-12-29: `main` now has 41 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag.)*
+> views plus a per-session cost-analysis panel. *(Amended 2026-12-29: `main` now has 42 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag. The first start after an upgrade from that tag re-reads the whole corpus once.)*
 > Re-measured 2026-09-18: **131 test files /
-> 2428 tests** *(and again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **336 test files / 6661 tests**)*, with **100%
+> 2428 tests** *(and again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**)*, with **100%
 > statements, branches, functions and lines** enforced in **all five** packages — `packages/test-fixtures` was folded inside the gate rather than left
 > out of it. Retention runs under a signed policy as of 2026-09-10: `events` rows older
 > than 90 days and backup files older than 30 days (never below the newest 7) are pruned

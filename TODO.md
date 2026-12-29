@@ -57,7 +57,8 @@ default.
 - [ ] **R1 run it** — install the service and the hooks. Both are installed (2026-12-24, with
   the owner's yes): the launchd service runs and the four hooks are in the Claude Code user
   settings. Open: restart Claude Code so its sessions see `DASHBOARD_TOKEN`, confirm that a
-  first hook delivery arrives, and tick the box (the owner's). [PRD-1, OPS-1]
+  first hook delivery arrives (the Own delivery check on the System page shows it), and tick
+  the box (the owner's). [PRD-1, OPS-1]
 - [ ] **Open the friction log and keep it for 14 consecutive days** of real daily use
   ([`docs/measurement/friction-log.md`](docs/measurement/friction-log.md)). Three or more
   entries wanting alerts earn v2.0. Fewer means maintenance mode, which is a success of the

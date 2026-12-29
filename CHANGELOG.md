@@ -288,8 +288,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/usage` answer, and each context compaction (trigger, tokens before and after,
   duration). A session also gets the kind of credential it ran on - subscription login, API
   key or not recorded, never the credential - and a tool call the instant its result was
-  recorded. A hook's command line, output and message are not stored. No page and no API
-  field shows these yet.
+  recorded. A hook's command line, output and message are not stored. The System, Limits,
+  Cost and Sessions pages read them, as described in this section.
 - **Names, pull requests, git operations, spawns and workflow runs are stored
   (migration 42).** Ingest now keeps, from the files Claude Code writes: the title and agent
   name you set on a session, the pull requests linked to it (repository and number), its git

@@ -69,9 +69,9 @@ and the quantified acceptance criteria in
   package. Re-measured 2026-12-26: **315 test files / 6227 tests**, still green —
   `apps/server` 193/3075, `apps/web` 64/2015, `packages/core` 40/768,
   `packages/test-fixtures` 6/167, `packages/shared` 12/202; 100% on all four axes in every
-  package. Re-measured 2026-12-29: **336 test files / 6661 tests**, still green —
-  `apps/server` 200/3246, `apps/web` 73/2185, `packages/core` 43/840,
-  `packages/test-fixtures` 6/168, `packages/shared` 14/222; 100% on all four axes in every
+  package. Re-measured 2026-12-29: **368 test files / 7382 tests**, still green —
+  `apps/server` 211/3592, `apps/web` 89/2518, `packages/core` 43/849,
+  `packages/test-fixtures` 6/168, `packages/shared` 19/255; 100% on all four axes in every
   package.)*
 > - **The coverage gate is no longer ">90%" anywhere in the repo. It is 100.** All five
 >   packages run `vitest run --coverage` and all five pin `lines`/`branches`/`functions`/
