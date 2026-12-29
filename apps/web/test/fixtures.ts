@@ -43,6 +43,8 @@ import type {
   CompactionAgentDto,
   CompactionsDto,
   HookGroupDto,
+  HookDeliveryDto,
+  HookDeliveryRowDto,
   HookHealthDto,
   HookSessionDto,
   HookToolCallDto,
@@ -1290,6 +1292,41 @@ export function hookHealth(overrides: Partial<HookHealthDto> = {}): HookHealthDt
     groups: [hookGroup()],
     sessions: [hookSession()],
     toolCalls: [hookToolCall()],
+    ...overrides,
+  };
+}
+
+export function hookDeliveryRow(overrides: Partial<HookDeliveryRowDto> = {}): HookDeliveryRowDto {
+  return {
+    sessionId: 'session-1',
+    project: 'project-1',
+    event: 'Stop',
+    runs: 12,
+    received: 0,
+    gap: 12,
+    lastAt: '2026-04-02T00:10:00.000Z',
+    ...overrides,
+  };
+}
+
+/** Runs of our hooks can be there, and no event arrived. */
+export function hookDelivery(overrides: Partial<HookDeliveryDto> = {}): HookDeliveryDto {
+  return {
+    sessionId: null,
+    project: null,
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    runs: 12,
+    asyncRuns: 12,
+    curlRuns: 0,
+    unnamedRuns: 0,
+    received: 0,
+    receivedWithoutSession: 0,
+    gap: 12,
+    firstReceivedAt: null,
+    lastReceivedAt: null,
+    rowCount: 1,
+    rows: [hookDeliveryRow()],
     ...overrides,
   };
 }

@@ -374,6 +374,10 @@ describe('SystemView', () => {
     expect(show({ report: fullReport() })).toContain('Loading hook runs…');
   });
 
+  it('mounts the delivery check beside them', () => {
+    expect(show({ report: fullReport() })).toContain('Loading the delivery check…');
+  });
+
   it('lists coverage, skips and drift', () => {
     const text = show({ report: fullReport() });
     const rows = (name: string): (string | null)[][] =>

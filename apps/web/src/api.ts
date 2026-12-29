@@ -49,6 +49,7 @@ import type {
   SessionSort,
   ContextDto,
   CompactionsDto,
+  HookDeliveryDto,
   HookHealthDto,
   LimitHitsDto,
   LimitWindowsDto,
@@ -75,6 +76,7 @@ import {
   isSessionThroughput,
   isContext,
   isCompactions,
+  isHookDelivery,
   isHookHealth,
   isLimitHits,
   isLimitWindows,
@@ -639,6 +641,18 @@ export type HookHealthScope =
   | { readonly kind: 'period'; readonly hours: number; readonly project: string | null }
   | { readonly kind: 'session'; readonly sessionId: string };
 
+function hookScopeQuery(scope: HookHealthScope, limit: number): string {
+  const params = new URLSearchParams();
+  if (scope.kind === 'session') {
+    params.set('session', scope.sessionId);
+  } else {
+    params.set('hours', String(scope.hours));
+    if (scope.project !== null) params.set('project', scope.project);
+  }
+  params.set('limit', String(limit));
+  return params.toString();
+}
+
 /**
  * GET /api/hooks/health (HK-1) - how the hooks of that scope ran, per hook, per
  * session and per tool call; `limit` caps each list. The server bounds both.
@@ -649,18 +663,28 @@ export function fetchHookHealth(
   limit: number,
   signal?: AbortSignal,
 ): Promise<ApiResult<HookHealthDto>> {
-  const params = new URLSearchParams();
-  if (scope.kind === 'session') {
-    params.set('session', scope.sessionId);
-  } else {
-    params.set('hours', String(scope.hours));
-    if (scope.project !== null) params.set('project', scope.project);
-  }
-  params.set('limit', String(limit));
   return getJson<HookHealthDto>(
-    `/api/hooks/health?${params.toString()}`,
+    `/api/hooks/health?${hookScopeQuery(scope, limit)}`,
     token,
     isHookHealth,
+    signal,
+  );
+}
+
+/**
+ * GET /api/hooks/delivery (HK-2) - the runs that can be this dashboard's own
+ * hooks beside the events it received, in the same scopes. `limit` caps the rows.
+ */
+export function fetchHookDelivery(
+  token: string,
+  scope: HookHealthScope,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<HookDeliveryDto>> {
+  return getJson<HookDeliveryDto>(
+    `/api/hooks/delivery?${hookScopeQuery(scope, limit)}`,
+    token,
+    isHookDelivery,
     signal,
   );
 }

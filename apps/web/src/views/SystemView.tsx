@@ -19,6 +19,7 @@ import {
   skipReasonText,
   systemFacts,
 } from './system/system-model';
+import { HookDeliveryPanel } from './system/HookDeliveryPanel';
 import { HookHealthPanel } from './system/HookHealthPanel';
 import type { ViewProps } from './types';
 
@@ -230,6 +231,7 @@ export function SystemView(props: ViewProps) {
     <>
       <SystemStatus />
       <HookHealthPanel {...props} />
+      <HookDeliveryPanel {...props} />
     </>
   );
 }

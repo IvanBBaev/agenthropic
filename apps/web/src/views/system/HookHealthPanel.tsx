@@ -35,7 +35,7 @@ type PanelState =
 
 type SetScope = (scope: HookHealthScope) => void;
 
-function SessionLink({ id }: { readonly id: string }) {
+export function SessionLink({ id }: { readonly id: string }) {
   return (
     <a href={sessionHash(id)} title="Open this session's agent tree">
       <code>{shortId(id)}</code>
@@ -228,11 +228,17 @@ function ToolCallsTable({ read }: { readonly read: HookHealthDto }) {
 }
 
 /** The sessions ingest could not read; silent when there are none. */
-function Coverage({ read }: { readonly read: HookHealthDto }) {
+export function Coverage({
+  read,
+  testId,
+}: {
+  readonly read: Pick<HookHealthDto, 'coverage'>;
+  readonly testId: string;
+}) {
   const excluded = read.coverage?.sessionsExcluded ?? 0;
   if (excluded === 0) return null;
   return (
-    <p className="truncation-banner" data-testid="system-hooks-coverage">
+    <p className="truncation-banner" data-testid={testId}>
       {isImpossibleCount(excluded)
         ? `The count of sessions that could not be ingested is ${impossibleCountText(excluded)}, so hook runs may be missing here.`
         : `${String(excluded)} ${excluded === 1 ? 'session' : 'sessions'} could not be ingested on the latest attempt, so hook runs may be missing here.`}
@@ -241,7 +247,11 @@ function Coverage({ read }: { readonly read: HookHealthDto }) {
 }
 
 /** What was read, in the answer's own words: `session s1`, or the period and its project. */
-function Scope({ read }: { readonly read: HookHealthDto }) {
+export function Scope({
+  read,
+}: {
+  readonly read: Pick<HookHealthDto, 'sessionId' | 'project' | 'from' | 'until'>;
+}) {
   if (read.sessionId !== null) {
     return (
       <>
@@ -382,7 +392,7 @@ export function HookHealthPanel({ token, onAuthRejected, replayEpoch }: ViewProp
           </select>
         </label>
       )}
-      <Coverage read={read} />
+      <Coverage read={read} testId="system-hooks-coverage" />
       <Figures read={read} hours={hours} onScope={setScope} />
     </section>
   );

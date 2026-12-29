@@ -73,6 +73,8 @@ export type {
   CompactionAgentDto,
   CompactionsDto,
   HookGroupDto,
+  HookDeliveryDto,
+  HookDeliveryRowDto,
   HookHealthDto,
   HookSessionDto,
   HookTimeDto,

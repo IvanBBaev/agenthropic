@@ -1272,6 +1272,38 @@ export function isHookHealth(body: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * HK-2. `GET /api/hooks/delivery` - the System page's delivery check. A period,
+ * a session or an instant that does not apply is an explicit null.
+ */
+export function isHookDelivery(body: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(body, [
+      'runs',
+      'asyncRuns',
+      'curlRuns',
+      'unnamedRuns',
+      'received',
+      'gap',
+      'rowCount',
+    ]) &&
+    hasNullableNumbers(body, ['receivedWithoutSession']) &&
+    ['sessionId', 'project', 'from', 'until', 'firstReceivedAt', 'lastReceivedAt'].every((key) =>
+      isStringOrNull(body[key]),
+    ) &&
+    isArrayOfRecords(
+      body['rows'],
+      (row) =>
+        typeof row['sessionId'] === 'string' &&
+        isStringOrNull(row['project']) &&
+        typeof row['event'] === 'string' &&
+        hasNumbers(row, ['runs', 'received', 'gap']) &&
+        typeof row['lastAt'] === 'string',
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',
