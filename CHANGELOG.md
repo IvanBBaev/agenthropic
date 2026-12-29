@@ -285,13 +285,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   key or not recorded, never the credential - and a tool call the instant its result was
   recorded. A hook's command line, output and message are not stored. No page and no API
   field shows these yet.
+- **Names, pull requests, git operations, spawns and workflow runs are stored
+  (migration 42).** Ingest now keeps, from the files Claude Code writes: the title and agent
+  name you set on a session, the pull requests linked to it (repository and number), its git
+  operations (kind, action, branch, instant), how each subagent was started (background,
+  model, effort, isolation, fork, depth, worktree), and each workflow run with its agents,
+  their phase and label. Prompts, commit messages, commands, URLs and results are not
+  stored. No page and no API field shows these yet.
 
 ### Changed
 
-- **Replay checkpoint revision 12.** The first start after the upgrade re-reads the corpus
-  once, so that finished sessions get their recorded endings, hook runs, limits and
-  compactions. Agents that failed in the past
-  become `error` in that pass. An armed alert rule on `error` fires for each such agent last
+- **Replay checkpoint revision 13.** The first start after the upgrade re-reads the corpus
+  once, so that finished sessions get their recorded endings, hook runs, limits,
+  compactions and the facts of migration 42. Agents that failed in the past become `error`
+  in that pass. An armed alert rule on `error` fires for each such agent last
   seen since the rule was armed.
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice
   one per session - set in rows, the most recently active first, and a layer of more than

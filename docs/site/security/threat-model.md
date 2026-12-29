@@ -625,6 +625,23 @@ arguments, the output or the message. The other columns (`event`, `limit_window`
 the same 120-character bound. `sessions.credential_kind` says how a session was paid for in
 one of three fixed words. The credential itself, or any part of it, is never stored.
 
+**Amended 2026-12-29.** Migration 42 stores names that people type, so its limits are
+stricter. A session's own title and agent name, a workflow phase and label, and the action of
+a git operation pass the same rule and bound. A repository, a branch, a worktree path, and
+the model, effort and isolation of a spawn are stored only when the rule changes nothing in
+them, and are `NULL` otherwise: a cut or masked name would name something else.
+
+- **Pull requests** are a repository and a number. The URL is not stored.
+- **Git operations** are a kind, an action, a branch and an instant. The commit message, the
+  commit id and the command are not stored.
+- **Workflow runs** keep whether an agent returned a result, never the result. The file with
+  the run's name and status also holds prompt text, so ingest does not read it.
+- **A worktree path** can show the account name and the directory layout.
+  `sessions.project_slug` already shows both, so this adds the worktree's own name.
+
+What remains: the rule masks the credential shapes it knows. A title or a branch that holds
+any other secret is stored as typed. No API carries these values yet.
+
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
 §6).

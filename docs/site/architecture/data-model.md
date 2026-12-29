@@ -43,7 +43,7 @@ constraint, and invariant named in the tables is sourced.
 |---|---|---|---|---|
 | `events_raw` | Substrate | **Built** (migration 1) | Immutable, idempotency-keyed landing zone — as built, for **hook deliveries only** (JSONL never lands here) | CD-2, CD-4, `WP-D4` |
 | `events` | Normalized | **Built** (migration 3) | As built: the **hook liveness timeline** — identifiers only, FK-linked to `events_raw`, written in the same transaction | CD-4, `WP-D5` |
-| `sessions` | Projection | **Built** (migration 2; columns added by later migrations, last `credential_kind` by 41) | One row per Claude Code session | `WP-D6` |
+| `sessions` | Projection | **Built** (migration 2; columns added by later migrations, last `custom_title` and `agent_name` by 42) | One row per Claude Code session | `WP-D6` |
 | `agents` | Projection | **Built** (migration 4; `outcome_cause` added by 17, `status_source`, `status_at` and `ended_as` by 40) | Self-referential subagent tree — a data fact, not a UI reconstruction; as built the `status` CHECK carries **five** values incl. `'unknown'`, and a nullable six-value `outcome_cause` says *why* an agent ended | DESIGN §4, `WP-D6`, `WP-U13` |
 | `orchestration_edges` | Projection (moat) | **Built** (migration 5; rebuilt by migration 13, indexed by 12) | Persisted, per-instance parent→child edges; the source every tree/DAG view queries; as built derived from JSONL via **five** provenance-tagged join paths | DESIGN §4/§6, CD-4, `WP-D7`, `WP-IN8` |
 | `token_usage` | Projection | **Built** (migration 6; attribution repaired by 8, indexed by 10, `occurred_at` canonicalized and guarded by 15) | Ground-truth token rows — as built one row per `(message_id, bucket)` over five priced buckets; never pruned | DESIGN §4, CD-3/CD-4, `WP-D8` |
@@ -55,6 +55,11 @@ constraint, and invariant named in the tables is sourced.
 | `limit_refusals` | Projection | **Built** (migration 41) | One row per request a usage limit refused: the window, its reset time and the overage state. No API reads it yet | Session records (2026-12-26) |
 | `usage_limit_snapshots` | Projection | **Built** (migration 41) | One row per limit in a recorded `/usage` answer: group, kind, percent, reset time. No API reads it yet | Session records (2026-12-26) |
 | `compactions` | Projection | **Built** (migration 41) | One row per compaction boundary: trigger, tokens before and after, duration. No API reads it yet | Session records (2026-12-26) |
+| `session_pull_requests` | Projection | **Built** (migration 42) | One row per pull request linked to a session: repository, number, first link instant - never the URL. No API reads it yet | Identity and outcomes (2026-12-29) |
+| `git_operations` | Projection | **Built** (migration 42) | One row per git operation a tool result reports: kind, action, branch, instant - never a commit message, a commit id or a command. No API reads it yet | Identity and outcomes (2026-12-29) |
+| `agent_spawns` | Projection | **Built** (migration 42) | How one subagent was started: background, model, effort and isolation asked for, fork, depth, worktree - never the prompt. No API reads it yet | Identity and outcomes (2026-12-29) |
+| `workflow_runs` | Projection | **Built** (migration 42) | One row per workflow run of a session. No API reads it yet | Identity and outcomes (2026-12-29) |
+| `workflow_run_agents` | Projection | **Built** (migration 42) | One row per agent of a run: place, phase, label and whether a result was recorded - never the result. No API reads it yet | Identity and outcomes (2026-12-29) |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -132,6 +137,7 @@ leaves the schema byte-identical.
 | 39 | `ledger-delete-clock` | `ingest_clock.deletes`, moved by one `AFTER DELETE` trigger on each of `sessions`, `agents`, `token_usage` and `orchestration_edges`. A delete stamps no `ingest_seq`, so this counter is what tells the read caches that rows are gone, whichever connection removed them |
 | 40 | `status-evidence` | `status_source` (CHECK: `hook`, `sidecar`, `parent_transcript`, `own_transcript`, `watchdog`) and `status_at` on `agents` and on `sessions`, all nullable: which evidence a status came from and the instant that evidence is about. `ended_as` on `agents` only (CHECK: `completed`, `failed`, `killed`): what ended the run |
 | 41 | `session-records` | Four tables of facts the transcripts already held: `hook_runs`, `limit_refusals`, `usage_limit_snapshots` and `compactions`. `credential_kind` on `sessions` (CHECK: `subscription_login`, `api_key`, `not_recorded`; the default is `not_recorded`) and a nullable `result_at` on `tool_calls` |
+| 42 | `identity-outcomes` | Five tables: `session_pull_requests`, `git_operations`, `agent_spawns`, `workflow_runs` and `workflow_run_agents`. `custom_title` and `agent_name` on `sessions`, under the same rule and bound as `sessions.title` |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -446,6 +452,19 @@ value; a partial pass keeps the stored one. No API carries it yet. The spelling 
 key case is unverified: no session
 on the author's corpus names an API key. There, 66 of 552 sessions say `subscription_login`
 and the rest `not_recorded` (2026-12-26, `PROVISIONAL`).
+
+**Amended 2026-12-29 (migration 42).** Two names a person can set in Claude Code:
+
+```sql
+custom_title TEXT  -- CHECK: NULL or 1 to 120 characters
+agent_name   TEXT  -- CHECK: NULL or 1 to 120 characters
+```
+
+`custom_title` is the last `custom-title` record of the main transcript and `agent_name` the
+last `agent-name` record. `title` stays the generated one, so a reader can tell the two apart.
+Both follow every rule of `title`: the label storage rule, a whole read overwrites, a partial
+pass keeps the stored value. `NULL` means none was set, the row was created by a hook, or it
+has not been re-read since the migration. No API carries them yet.
 
 ## `agents` — the self-referential subagent tree
 
@@ -1162,7 +1181,7 @@ Three column decisions carry the reasoning:
   A different corpus root hashes to a different scope and therefore replays in full, which
   is the correct behavior anyway.
 - **`ingest_revision` is a code-side semantics stamp** (`REPLAY_CHECKPOINT_REVISION`,
-  currently `12`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
+  currently `13`; its history is in `db/replay-checkpoints.ts`). Bumping it invalidates
   every checkpoint at once. That is the intended
   mechanism by which a parser, cost-engine, or schema change forces the corpus to be
   re-read, instead of letting stale projections survive behind a fingerprint that still
@@ -1440,6 +1459,162 @@ On the author's corpus (2026-12-26, one full ingest of 552 sessions, counts only
   than its `called_at`.
 - **Size.** `hook_runs` takes about 128 MB with its indexes, near 375 bytes per run. The other
   three tables take under 5 MB together.
+
+## Identity and outcomes — names, pull requests, spawns and workflow runs
+
+Added 2026-12-29 by migration 42 (`identity-outcomes`): five tables, and `custom_title` and
+`agent_name` on [`sessions`](#sessions). They say what a session was called, what it
+produced and how its subagents were started. All of it was already in the files Claude Code
+writes.
+
+- **Two kinds of text.** An action, a phase and a label pass the label storage rule
+  (`apps/server/src/ingest/label.ts`): masked, one line, at most 120 characters. A
+  repository, a branch, a worktree path, a model, an effort and an isolation are of use only
+  when exact, so they are stored unchanged, or as `NULL` when the rule would change anything
+  in them.
+- **What is never stored:** a prompt, a tool input or output, a command line, a commit
+  message, a commit id, a URL, an agent's answer.
+- **`git_operations` is written like the tables of migration 41**: one row per transcript
+  record, and the same ownership rule for a copied record.
+- **The other four are merged.** Each row is put together from several files, and a pass can
+  fail to read one of them. A `NULL` never takes back a stored value, and an identical
+  replay updates no row.
+- **No foreign keys.** A workflow journal can name an agent that left no transcript.
+- **Not in the `ingest_seq` trigger** (migration 22), for the reason `tool_calls` is not. A
+  pass that changes only these tables or the two session columns may leave `ingest_seq` where
+  it was, so a reader must not key a cache or a change feed on it for these facts.
+- **Nothing here is an input of the ledger or the tree.** No token count, cost or parent is
+  computed from these tables; a test compares all three before and after the migration.
+
+Known limits:
+
+- **Nothing bounds these tables.** Retention has no rule for them, so their rows do not
+  expire.
+- **A merged row is not taken back.** If Claude Code rewrote a file without a value it once
+  held, the stored value stays.
+- **A long path is not stored.** A worktree path over 120 characters is `NULL`, not cut.
+
+### `session_pull_requests`
+
+```sql
+CREATE TABLE session_pull_requests (
+  session_id TEXT    NOT NULL,
+  repository TEXT    NOT NULL,  -- owner/name
+  number     INTEGER NOT NULL,  -- CHECK: > 0
+  linked_at  TEXT,              -- the earliest link; NULL when no link had an instant
+  PRIMARY KEY (session_id, repository, number)
+);
+```
+
+- **The key includes the session**: two sessions can work on one pull request.
+- A link whose repository cannot be stored exactly has no row.
+- The record also carries the URL. It is not read: repository and number identify the pull
+  request.
+
+### `git_operations`
+
+```sql
+CREATE TABLE git_operations (
+  uuid                    TEXT NOT NULL,
+  kind                    TEXT NOT NULL,  -- CHECK: 'branch', 'commit', 'push' or 'pr'
+  session_id              TEXT NOT NULL,
+  agent_id                TEXT NOT NULL,  -- the main agent's id is the session id
+  occurred_at             TEXT NOT NULL,
+  action                  TEXT,           -- as recorded, such as created or merged
+  branch                  TEXT,           -- for kind 'branch', the ref acted on
+  pull_request_number     INTEGER,
+  pull_request_repository TEXT,
+  PRIMARY KEY (uuid, kind)
+);
+```
+
+- **The key has two columns** because one tool result can report a commit and a push.
+- `NULL` means the record did not say, or the value could not be stored exactly.
+- **`pull_request_repository` is taken from the pull request's URL**, which is read for that
+  and not stored.
+- This is what Claude Code recognised in a tool result, not the history of the repository.
+
+### `agent_spawns`
+
+```sql
+CREATE TABLE agent_spawns (
+  agent_id         TEXT    NOT NULL PRIMARY KEY,
+  session_id       TEXT    NOT NULL,
+  asked_background INTEGER,           -- CHECK: NULL, 0 or 1
+  ran_background   INTEGER,           -- CHECK: NULL, 0 or 1
+  asked_model      TEXT,
+  asked_effort     TEXT,
+  asked_isolation  TEXT,
+  is_fork          INTEGER NOT NULL,  -- CHECK: 0 or 1
+  spawn_depth      INTEGER,           -- CHECK: NULL or >= 0
+  worktree_path    TEXT,
+  worktree_branch  TEXT,
+  worktree_removed INTEGER NOT NULL   -- CHECK: 0 or 1
+);
+```
+
+- **`asked_*` is what the spawner's call named.** `NULL` means it named nothing, or the call
+  was not read. The model that ran is in `token_usage.model`.
+- **`ran_background` is what the agent's sidecar says.** It is a separate fact: a call can ask
+  for the background and the agent still run in the foreground.
+- **`spawn_depth` is Claude Code's own figure.** The tree is built from parents and never
+  uses it.
+- **`worktree_removed`** says the directory was cleanly removed. A path stored before that
+  stays.
+- An agent with neither a call nor a sidecar has no row. An agent id that two sessions carry
+  belongs to the session `agents` gives it to.
+
+### `workflow_runs` and `workflow_run_agents`
+
+```sql
+CREATE TABLE workflow_runs (
+  session_id       TEXT    NOT NULL,
+  run_id           TEXT    NOT NULL,  -- wf_...
+  journal_recorded INTEGER NOT NULL,  -- CHECK: 0 or 1
+  PRIMARY KEY (session_id, run_id)
+);
+
+CREATE TABLE workflow_run_agents (
+  session_id      TEXT    NOT NULL,
+  run_id          TEXT    NOT NULL,
+  agent_id        TEXT    NOT NULL,
+  position        INTEGER,  -- place in the journal, from 0
+  phase           TEXT,
+  label           TEXT,
+  result_recorded INTEGER,  -- CHECK: NULL, 0 or 1
+  PRIMARY KEY (session_id, run_id, agent_id)
+);
+```
+
+- **The phases of a run are the distinct phases of its agents.** They have no table.
+- **Membership is the run's directory or its journal.** An agent whose transcript lies in the
+  directory and that no journal names has `NULL` in `position`, `phase`, `label` and
+  `result_recorded`. A run without a journal has `journal_recorded` 0.
+- **The run's own name, status and duration are not stored.** They are in
+  `workflows/wf_<id>.json`, which also holds prompt text, and ingest does not read that file.
+
+### What the corpus holds now
+
+On the author's corpus (2026-12-29, two full ingests of 554 sessions, counts only). These are
+`PROVISIONAL` single-corpus observations.
+
+| Fact | Rows | Notes |
+|---|---|---|
+| `sessions.custom_title` | 3 | sessions that have one |
+| `sessions.agent_name` | 2 | sessions that have one |
+| `session_pull_requests` | 56 | in 5 sessions, each with an instant |
+| `git_operations` | 1,132 | 648 branch, 347 push, 76 commit, 61 pull request |
+| `agent_spawns` | 4,915 | one for every subagent |
+| `workflow_runs` | 8 | all with a journal |
+| `workflow_run_agents` | 126 | 38 with a phase and a label, 76 with a result |
+
+- **Spawns.** 909 calls named a model, 227 an isolation and none an effort. 219 agents have a
+  worktree path and branch, 8 of them removed; 96 are forks. 33 agents asked for the
+  background and ran in the foreground.
+- **The storage rule dropped nothing.** Every value was stored as recorded. The longest
+  worktree path has 85 characters and the longest worktree branch 32.
+- **A second ingest changed nothing** in any session whose files had not changed in between:
+  544 sessions, compared row by row over every table.
 
 ## `ingest_failures` — the retry budget across restarts
 
