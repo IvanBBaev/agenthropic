@@ -121,6 +121,13 @@ pnpm --silent run cli sessions --status error --json
 
 With 1 or 2 these commands print the reason to stderr and nothing to stdout.
 
+## In the Claude Code status line
+
+`hooks/statusline.mjs` prints today's usage, the agents working now and the last limit
+reached as one line. It is not a `cli` command and nothing installs it: you add it to your
+own status line. The setup and the meaning of each part are in
+[`hooks/README.md`](https://github.com/IvanBBaev/agenthropic/blob/main/hooks/README.md#status-line-segment).
+
 ## What they do with the token
 
 The same as `doctor`: it is sent only to `127.0.0.1`, redirects are refused, nothing is asked

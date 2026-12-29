@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the program of each configured hook exists, the file modes of the database, journal and
   backups, and how long Claude Code keeps transcripts. It changes nothing, never prints
   the token or a hook's command line, and exits 1 when a check fails.
+- **Status line segment.** `node hooks/statusline.mjs` prints one line for a Claude Code
+  status line: the tokens and cost of the current UTC day, the agents working now and the
+  last limit reached. It reads the running server on `127.0.0.1` with `DASHBOARD_TOKEN` and
+  always exits 0. The installer does not wire it; see `hooks/README.md`.
 - **`today`, `sessions` and `top` commands.** `pnpm run cli today` prints the usage and cost
   of the current UTC day and the sessions active now, `sessions` the sessions list with the
   filters and sort keys of the API, and `top` the agents with the most tokens or the

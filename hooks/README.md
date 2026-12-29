@@ -3,7 +3,8 @@
 This directory ships the **installer** that wires the user's Claude Code hooks to
 the dashboard's loopback ingest endpoint. There are no long-lived scripts here:
 each hook is a single fail-silent `curl` POST generated into the Claude Code
-settings file by `install.mjs`.
+settings file by `install.mjs`. It also holds `statusline.mjs`, a one-shot
+script that prints a [status line segment](#status-line-segment).
 
 Hook-sourced events are **liveness signals only** (a secondary data source).
 Token counts and the subagent DAG remain ground truth from the
@@ -364,6 +365,63 @@ Whether that should stay this way is an open policy question (a spool, a retry,
 or a delivery counter on `/api/health` are all buildable and all trade something
 away); it is recorded under [Pending decisions](#pending-decisions-defaults-awaiting-sign-off)
 rather than decided here.
+
+## Status line segment
+
+`statusline.mjs` prints one line about this moment, read from `GET /api/now`:
+
+```
+today 12.3M tok $4.56 | 3 agents working | limit five_hour until 18:00
+```
+
+**Nothing installs it.** The installer writes hooks only and never touches your
+`statusLine` setting. To use the segment, call it from your own status line
+script, or make it the whole status line in your Claude Code settings:
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node /path/to/agenthropic/hooks/statusline.mjs"
+  }
+}
+```
+
+It needs Node 22, `DASHBOARD_TOKEN` in the environment Claude Code was started
+from, and `DASHBOARD_PORT` when the server is not on `7341`. Do not write the
+token into the settings file. The script does not read its stdin, so a script
+that calls it keeps the JSON Claude Code pipes in.
+
+| Part | Meaning |
+| --- | --- |
+| `today 12.3M tok` | Tokens of the current **UTC** day, all sessions together. The number is cut, not rounded. |
+| `$4.56` | Their cost at the dated prices. `>=$4.56`: some tokens have no known price. `(no price)`: none of them has one. |
+| `>=` before both figures | At least one session could not be read, so both are a lower bound. |
+| `3 agents working` | Agents with the status `working`, the main agent of each session included. |
+| `limit five_hour until 18:00` | The last limit reached has not reset yet. |
+| `last limit five_hour 14:05` | The last limit reached has reset; the time is when it was last hit. |
+| `last limit 14:05, reset time unknown` | Claude Code recorded the refusal without a reset time. |
+| `no limit reached` | No limit is on record. |
+
+Clock times are local, with the date in front when it is not today. Only the
+**last** limit is shown: a weekly limit that is still in force is hidden once a
+five-hour limit is reached after it. `pnpm run cli limits` shows more.
+
+Without an answer the line is `agenthropic: <reason>`, and the exit code is
+still 0, so it cannot break the script that calls it:
+
+| Reason | What to check |
+| --- | --- |
+| `DASHBOARD_TOKEN is not set` | Claude Code was started without the variable. |
+| `DASHBOARD_PORT is not a port` | The value must be a number from 1 to 65535. |
+| `token refused` | The token differs from the one the server started with. |
+| `not running` | Nothing listens on that port. |
+| `no answer in time` | The server took more than one second. |
+| `not asked, Node is set to use a proxy` | `NODE_USE_ENV_PROXY=1` or `--use-env-proxy` in `NODE_OPTIONS` could send the token through a proxy. |
+| `answered with status <n>`, `unexpected answer`, `no answer` | Another program, or an older server without `/api/now`, may be on that port. |
+
+The token goes to `127.0.0.1` only, redirects are refused, and neither the token
+nor an error's own text is ever printed.
 
 ## Security model
 
