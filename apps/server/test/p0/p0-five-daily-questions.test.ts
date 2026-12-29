@@ -145,6 +145,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/throughput` },
   { method: 'GET' as const, url: '/api/throughput' },
   { method: 'GET' as const, url: '/api/context' },
+  { method: 'GET' as const, url: '/api/limits/hits' },
   { method: 'GET' as const, url: '/api/cost/summary' },
   { method: 'GET' as const, url: '/api/cost/top-agents' },
   { method: 'GET' as const, url: '/api/cost/delegation-leakage' },
@@ -1157,6 +1158,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       // A fixed end: the window would move with the clock otherwise.
       { name: 'throughput', url: '/api/throughput?hours=1&until=2026-04-02T00:29:30Z' },
       { name: 'context', url: '/api/context?hours=1&until=2026-04-02T00:29:30Z' },
+      { name: 'limit-hits', url: '/api/limits/hits' },
       // The session whose spawns came back as errors, so the recording
       // carries answered and flagged calls, not only unanswered ones.
       { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },

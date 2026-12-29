@@ -1,0 +1,31 @@
+{
+  "hitCount": 1,
+  "refusalCount": 2,
+  "withoutReset": {
+    "refusals": 0,
+    "lastAt": null
+  },
+  "hits": [
+    {
+      "window": "five_hour",
+      "resetsAt": "2026-01-22T13:00:00.000Z",
+      "firstAt": "2026-01-22T09:00:07.000Z",
+      "lastAt": "2026-01-22T09:01:05.000Z",
+      "refusals": 2,
+      "sessions": 1,
+      "agents": 2,
+      "first": {
+        "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+        "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+        "type": "main",
+        "subagentType": null,
+        "description": null
+      },
+      "overage": {
+        "status": "rejected",
+        "disabledReason": "org_level_disabled",
+        "using": false
+      }
+    }
+  ]
+}

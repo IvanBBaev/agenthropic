@@ -44,6 +44,7 @@ import {
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   ContextSchema,
+  LimitHitsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -68,8 +69,10 @@ import {
   MAX_THROUGHPUT_WINDOW_HOURS,
   DEFAULT_CONTEXT_ROWS,
   DEFAULT_CONTEXT_WINDOW_HOURS,
+  DEFAULT_LIMIT_HIT_ROWS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
+  MAX_LIMIT_HIT_ROWS,
   UTC_DAY_PATTERN,
 } from '../limits';
 import {
@@ -88,6 +91,7 @@ import {
   getSessionThroughput,
   getThroughput,
   getContext,
+  getLimitHits,
   sessionHasAgent,
   getSessionTools,
   getSessionTree,
@@ -346,6 +350,18 @@ const ContextQuerySchema = Type.Object(
     session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
     agent: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
     limit: Type.Integer({ minimum: 1, maximum: MAX_CONTEXT_ROWS, default: DEFAULT_CONTEXT_ROWS }),
+  },
+  { additionalProperties: false },
+);
+
+/** LIM-3 - `/api/limits/hits` reads every recorded hit; `limit` bounds the list. */
+const LimitHitsQuerySchema = Type.Object(
+  {
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_LIMIT_HIT_ROWS,
+      default: DEFAULT_LIMIT_HIT_ROWS,
+    }),
   },
   { additionalProperties: false },
 );
@@ -657,6 +673,33 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       return {
         ...context,
         settings: { file: autoCompact.file, autoCompact: autoCompact.enabled },
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LIM-3 - the usage limits that refused requests, one entry per limit reached
+  // and not per request (read-models/limit-hits.ts).
+  typed.get(
+    '/api/limits/hits',
+    {
+      schema: {
+        querystring: LimitHitsQuerySchema,
+        response: { 200: LimitHitsSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request) => {
+      const { limit } = request.query;
+      const hits = readSnapshot(db, () => getLimitHits(db, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...hits,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

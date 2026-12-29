@@ -248,6 +248,18 @@ export type {
   ContextDto,
 } from './schemas/context';
 export {
+  LimitOverageSchema,
+  LimitHitAgentSchema,
+  LimitHitSchema,
+  LimitHitsSchema,
+} from './schemas/limit-hits';
+export type {
+  LimitOverageDto,
+  LimitHitAgentDto,
+  LimitHitDto,
+  LimitHitsDto,
+} from './schemas/limit-hits';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

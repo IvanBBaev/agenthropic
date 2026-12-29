@@ -59,6 +59,10 @@ export const MAX_CONTEXT_WINDOW_HOURS = 168;
 export const DEFAULT_CONTEXT_ROWS = 50;
 export const MAX_CONTEXT_ROWS = 200;
 
+/** `/api/limits/hits`: how many limit hits one answer lists. */
+export const DEFAULT_LIMIT_HIT_ROWS = 50;
+export const MAX_LIMIT_HIT_ROWS = 200;
+
 /**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse
