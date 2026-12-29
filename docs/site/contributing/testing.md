@@ -855,17 +855,21 @@ and a misconverted offset timestamp (prefixes 6–14).
 Every other suite stops short of a browser. The web tests render components in jsdom, and
 the server tests speak HTTP to `inject()`. None of them loads the shipped bundle under the
 server's CSP, so a broken build, a blocked script or a dead SSE stream would pass them all.
-`apps/web/e2e/smoke.e2e.ts` is one Playwright test that closes that gap:
+`apps/web/e2e/smoke.e2e.ts` holds two Playwright tests that close that gap:
 
 - `e2e/playwright.config.ts` creates a mkdtemp root (mode 0700) and a random token, then
   starts `e2e/serve-fixtures.ts` under tsx, the executor `pnpm start` uses. That script
   lays the synthetic fixture corpus out under the root, prices the two synthetic models at
-  1 USD/Mtok and calls the server's public `start()` on `127.0.0.1:7391` with the built
-  SPA. It never reads `~/.claude/projects`.
-- Headless Chromium signs in with the token and visits the router's four views plus the
-  session-detail route. It checks a known session (`depth-2-sync`) and its dollar figure
-  on Live and Sessions, the two edges of that session's agent tree, a global DAG with as
-  many drawn edges as its summary announces, and an all-time dollar figure on Cost.
+  1 USD/Mtok, writes a synthetic Claude Code `settings.json` and calls the server's public
+  `start()` on `127.0.0.1` (port 7391, or `E2E_PORT`) with the built SPA.
+  `CLAUDE_PROJECTS_DIR` and `CLAUDE_CONFIG_DIR` point into the root, so the server never
+  reads the real `~/.claude`, and the result does not depend on who runs the test.
+- In the first test, headless Chromium signs in with the token and visits Live, Sessions, a
+  session's detail, the DAG and Cost. It checks a known session (`depth-2-sync`) and its
+  dollar figure on Live and Sessions, the two edges of that session's agent tree, a global
+  DAG with as many drawn edges as its summary announces, and an all-time dollar figure on
+  Cost. It also zooms, pans and folds the DAG, narrows the Cost page to a project and a
+  day, and downloads a CSV and the JSON summary.
 - It then writes a new session into the corpus. An EventSource opened in the page must
   receive that session's `session-ingested` frame, and the Live board must show the new
   card and its dollars with no navigation. The Live board refreshes only on SSE frames.
@@ -873,7 +877,11 @@ server's CSP, so a broken build, a blocked script or a dead SSE stream would pas
   filters and the session order, sorts a cost table, follows a DAG label to its session, and
   reads the source of a status and the Models, Hook events, pricing drift and delegation
   leakage panels. Where the fixtures hold no data it checks the empty state.
-- Any console error or warning fails the test, CSP violations included.
+- The second test also opens an agent's details from the session tree and from the DAG,
+  reads the token split and cache-hit ratio in the cost tables, and opens the Limits page
+  for its throughput and context panels. The transcript retention on System and the
+  auto-compact window on Limits must be the values of the synthetic settings file.
+- Any console error or warning fails either test, CSP violations included.
 
 Run it with `pnpm --filter @agenthropic/web e2e`, which builds the SPA first. It is a local
 pre-tag step in [`RELEASE.md`](../../../RELEASE.md) §6, outside `pnpm test` and outside CI

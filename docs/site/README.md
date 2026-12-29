@@ -27,13 +27,16 @@ What runs today:
   their installer;
 - the SSE live stream;
 - the read API;
-- the dashboard: live status, session tree, global DAG, cost flow, usage per minute and
-  system health;
+- the dashboard: live status with API errors, the session tree and a session's tools,
+  models and throughput, the global DAG with filters, the details of one agent, cost by
+  period, project and branch, limits (usage per minute, context per request, limits
+  reached, compactions) and system health;
 - terminal commands: `pnpm run cli doctor`, a read-only check of the setup, and `today`,
   `sessions` and `top`, which print usage from the running server.
 
-The Limits and System pages, these commands and the other additions of 2026-12-26 are on
-`main` and not in a tagged release yet; the changelog lists them under `[Unreleased]`.
+The Limits and System pages, the agent details, these commands and other additions are on
+`main` and not in a tagged release yet; the changelog lists all of them under
+`[Unreleased]`.
 
 Retention runs under the signed v1.0 policy. Event rows expire after 90 days and backups
 after 30 days, always keeping the newest 7. `token_usage` is never pruned.
