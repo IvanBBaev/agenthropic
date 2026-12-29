@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`limits` command.** `pnpm run cli limits` prints the usage windows open now, the last
   `/usage` answer and the latest limits reached. For scripts, it exits 3 while a recorded
   limit is in force and 0 when none is; 1 and 2 still mean that there is no answer.
+- **Session timeline.** A selected session has a Timeline panel: one row per agent with its
+  tool calls on a shared time axis, errors and unanswered calls told apart, and marks for
+  context compactions, usage limits and open questions. Stretches with no activity for more
+  than 30 minutes are cut and listed. `GET /api/sessions/:id/timeline` serves it, up to about
+  2000 calls a page, without any input, output or question text.
 - **Session titles.** A session is now named by the title Claude Code generated for it
   (the `ai-title` records of the main transcript), in front of its short id, on the Live
   board, the Sessions list, the Cost page and the "Changed since" panel. The session

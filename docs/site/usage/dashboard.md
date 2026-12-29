@@ -566,9 +566,34 @@ button and age line, and does not follow the stream.
 - **After an upgrade** the table fills as the first start re-reads the corpus. Until a
   session has been re-read, the panel says no tool call is recorded for it.
 
+### Timeline: when each agent was busy
+
+*Added 2026-12-29.* Under the Tools panel, the selected session gets a **Timeline** panel -
+the browser side of `GET /api/sessions/:id/timeline`
+([API reference](api.md#response-payloads-field-by-field)). It has one row per agent, the main
+agent first, with the number of calls, the first and last time, and every tool call drawn on
+one shared time axis. Hover over a mark for the tool and its times. The panel is read once
+when a session is selected, has its own **Refresh timeline** button and age line, and does not
+follow the stream.
+
+- **The marks.** A low bar is an answered call, a full-height red bar an error, and a thin
+  hollow mark a call with no result, which is not a failure.
+- **A bar is the wait for a tool's result**, including the time a permission prompt was open.
+  Time the model spent writing is not drawn. An agent started in the background answers its
+  launch at once, so look at that agent's own row for its work.
+- **The letters.** **C** is a context compaction, **L** a usage limit that was reached, and
+  **Q** a question to you with no stored answer. They are also listed under the drawing.
+- **Quiet stretches are cut.** Where nothing happened for more than 30 minutes, the axis shows
+  a dashed band instead, and the list under the drawing says how long it was.
+- **Long sessions come in pages** of about 2000 calls, newest first, with buttons for older and
+  newer calls.
+- **No contents.** No input, output or question text is stored. Notes say when the session was
+  read only in part, when the page is from an earlier read, and how many calls have no
+  readable time and so are not drawn.
+
 ### Hook events: what the hooks reported
 
-*Added 2026-12-26.* Under the Tools panel, the selected session gets a **Hook events**
+*Added 2026-12-26.* Under the Timeline panel, the selected session gets a **Hook events**
 panel - the browser side of `GET /api/sessions/:id/events`
 ([API reference](api.md#response-payloads-field-by-field)). It lists the hook deliveries
 this server stored for the session, oldest first: when each was received, the hook's name,

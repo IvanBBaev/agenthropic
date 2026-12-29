@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-five routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-four `GET`
+> - **Twenty-six routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty-five `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -25,8 +25,8 @@
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
->   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now` and
->   `/api/hooks/health`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
+>   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
+>   `/api/hooks/health` and `/api/sessions/:id/timeline`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -365,8 +365,8 @@ so a new route is gated by construction rather than by remembering.)*
   *(Amended 2026-09-25 (OO).)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
-  per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`
-  and `/cost-analysis`, and `GET /api/context?session=`.
+  per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
+  `/timeline` and `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -824,6 +824,32 @@ session the server does not know, `409` for one ingest refused.
   session was read only in part (then the main agent's calls are missing), the size of the
   unnamed group, and whether the latest ingest failed, so the counts are from an earlier
   read.
+
+**`GET /api/sessions/:id/timeline?before`** → `{ sessionId, window, lanes, marks, coverage }`.
+
+*(Added 2026-12-29.)* The tool calls of one session in time, one lane per agent, with the
+moments that can explain a gap. No input, output, question text or call id is served. The
+refusals are those of the session tree, and a bad `before` is a `400`.
+
+- **`window`** is `{ from, before }`. A page holds the newest calls that began before
+  `before`, up to 2000, or a few more when calls share an instant, because an instant is
+  never split. Without `before` it is the newest page. `from` is the start of the page and
+  the `before` to send for the older one; `null` means nothing older is stored.
+- **`lanes`** is one entry per agent with a call or a mark on the page: `{ agentId, agentType,
+  subagentType, agentDescription, calls }`. The main agent comes first (its id is the session
+  id), then agents by their first call or mark.
+- **A call** is `{ tool, calledAt, resultAt, resultRecorded, isError }`, oldest first. The time
+  from `calledAt` to `resultAt` includes any wait for a permission. For work sent to the
+  background, the result is the answer to the launch, not the end of the work. `resultAt` is
+  `null` when there is no result or it carried no readable time, `isError` is `null` when no
+  flag was recorded, and `resultRecorded: false` is not a failure.
+- **`marks`** is `{ kind, agentId, at }`, oldest first, at most the newest 500 of the page.
+  `compaction`: the agent's context was compacted. `limit`: a usage limit refused a request of
+  the agent. `question`: a working agent asked the user something and no answer is stored.
+- **`coverage`** is `{ partial, sessionCalls, undatedCalls, calls, marks, latestIngestFailed? }`.
+  `sessionCalls` counts every stored call of the session, and `undatedCalls` those with no
+  readable time, which are on no page. `calls` and `marks` count this page, including marks
+  the cap left out. The other two are as on `/tools`.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.
