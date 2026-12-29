@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-seven routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-six `GET`
+> - **Twenty-eight routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-30). Twenty-seven `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -26,8 +26,9 @@
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
->   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`) and one
->   `POST` (`/api/hooks/event`, the hook liveness receiver).
+>   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, and since
+>   2026-12-30 `/api/sessions/:id/workflows`) and one `POST` (`/api/hooks/event`, the hook
+>   liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -367,7 +368,7 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
-  `/timeline` and `/cost-analysis`, and `GET /api/context?session=`.
+  `/timeline`, `/workflows` and `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -898,6 +899,27 @@ refusals are those of the session tree, and a bad `before` is a `400`.
   `sessionCalls` counts every stored call of the session, and `undatedCalls` those with no
   readable time, which are on no page. `calls` and `marks` count this page, including marks
   the cap left out. The other two are as on `/tools`.
+
+**`GET /api/sessions/:id/workflows`** → `{ sessionId, runs, coverage }`.
+
+*(Added 2026-12-30.)* The workflow runs of one session, each with its phases and their agents.
+`runs` is empty for a session that ran no workflow. A run's name, status and duration are not
+stored, so no field carries them, and no result text is stored. The refusals are those of the
+session tree.
+
+- **A run** is `{ runId, journalRecorded, phases }`, in the order of the first activity of its
+  agents. `journalRecorded: false` means that the run's journal was not found: its agents are
+  known from their transcripts, but no phase, label or result is.
+- **A phase** is `{ phase, usage, agents }`, in the order of its first agent. `phase: null`
+  holds the agents with no phase stored and comes last. `usage` is `{ tokens, costUsd,
+  unpricedTokens }`, what those agents used in this session. An agent named by two runs counts
+  in both, so do not add the runs up.
+- **An agent** is `{ agentId, inTree, label, resultRecorded, agentType, subagentType,
+  agentDescription, firstSeenAt, lastSeenAt }`. `inTree: false` is an agent that the journal
+  names and that left no transcript in this session; the fields after `resultRecorded` are then
+  `null`. `resultRecorded: false` is not a failure, and `null` means that the journal does not
+  name the agent.
+- **`coverage`** is `{ latestIngestFailed? }`, as on `/tools`.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

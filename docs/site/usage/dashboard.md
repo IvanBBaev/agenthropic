@@ -612,9 +612,30 @@ follow the stream.
   read only in part, when the page is from an earlier read, and how many calls have no
   readable time and so are not drawn.
 
+### Workflow runs: agents by phase
+
+*Added 2026-12-30.* A session that ran a workflow gets a **Workflow runs** panel under the
+Timeline panel - the browser side of `GET /api/sessions/:id/workflows`
+([API reference](api.md#response-payloads-field-by-field)). A session that ran none has no such
+panel. It is read once when a session is selected, has its own **Refresh workflow runs** button
+and age line, and does not follow the stream.
+
+- **A run** is shown by its id, with the number of its agents and of the recorded results. A
+  run's name, status and duration are not recorded, and the panel says so once.
+- **The agents are grouped by phase**, with the tokens and cost of each phase. They are the
+  agents of the tree above; click one to open its details. One marked **agent not stored** left
+  no transcript, so it has no details to open.
+- **The times** go from the first activity of any of the agents to the last. They are not the
+  length of the run.
+- **Result** says only whether a result was recorded. *not recorded* is not a failure: the agent
+  may still be working, or was stopped. *not known* means that the run's journal does not name
+  the agent. No result text is stored.
+- **A run whose journal was not found** still lists its agents, without phases, labels or
+  results.
+
 ### Hook events: what the hooks reported
 
-*Added 2026-12-26.* Under the Timeline panel, the selected session gets a **Hook events**
+*Added 2026-12-26.* Last in the column, the selected session gets a **Hook events**
 panel - the browser side of `GET /api/sessions/:id/events`
 ([API reference](api.md#response-payloads-field-by-field)). It lists the hook deliveries
 this server stored for the session, oldest first: when each was received, the hook's name,

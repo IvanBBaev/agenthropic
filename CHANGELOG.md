@@ -18,6 +18,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and which model its usage names, the worktree with its path and branch, and the recorded
   spawn depth. A thing that was not recorded is not shown, and never named as a default. The
   agents of `GET /api/sessions/:id/tree` carry it as `spawn`; the DAG and cost routes do not.
+- **Workflow runs.** A session that ran a workflow has a Workflow runs panel: each run with its
+  agents grouped by phase, their labels, whether a result was recorded, and the tokens and
+  cost of each phase. Each agent opens its details. A run's name, status and duration are not
+  recorded, and the panel says so. `GET /api/sessions/:id/workflows` serves it.
 - **`doctor` command.** `pnpm run cli doctor` checks an installation and reports: the
   token, the installed hooks, whether hooks are delivered (from `/api/health`), whether
   the program of each configured hook exists, the file modes of the database, journal and
