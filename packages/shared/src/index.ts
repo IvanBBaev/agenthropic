@@ -259,6 +259,8 @@ export type {
   LimitHitDto,
   LimitHitsDto,
 } from './schemas/limit-hits';
+export { NowActivitySchema, NowTodaySchema, NowSessionSchema, NowSchema } from './schemas/now';
+export type { NowActivityDto, NowTodayDto, NowSessionDto, NowDto } from './schemas/now';
 export {
   CompactionDroppedSchema,
   CompactionDurationSchema,

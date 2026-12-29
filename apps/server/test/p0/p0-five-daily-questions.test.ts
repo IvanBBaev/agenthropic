@@ -148,6 +148,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/limits/hits' },
   { method: 'GET' as const, url: '/api/limits/windows' },
   { method: 'GET' as const, url: '/api/compactions' },
+  { method: 'GET' as const, url: '/api/now' },
   { method: 'GET' as const, url: '/api/cost/summary' },
   { method: 'GET' as const, url: '/api/cost/top-agents' },
   { method: 'GET' as const, url: '/api/cost/delegation-leakage' },

@@ -455,6 +455,33 @@ export function pricingFingerprint(db: SqliteDatabase): string {
   return JSON.stringify(pricing);
 }
 
+export const DAY_USAGE_SQL = `SELECT
+    session_id, model, bucket, rate_effective_from, tokens, long_tokens
+  FROM token_usage_rollup
+  WHERE day = ?
+  ORDER BY session_id, model, bucket, rate_effective_from`;
+
+/**
+ * CLI-3 - the totals of one UTC day, equal to `getCostSummary` over that day.
+ * It is a read of its own because the summary keeps one cached scope: a status
+ * line that asks for today every few seconds would evict the dashboard's.
+ */
+export function getDayUsage(
+  db: SqliteDatabase,
+  day: string,
+): CostBucket & { readonly sessions: number } {
+  const rates = readRateTable(db);
+  const rows = db.prepare(DAY_USAGE_SQL).all(day) as Omit<CostRollupRow, 'day'>[];
+  const totals: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  const sessions = new Set<string>();
+  for (const row of rows) {
+    const rate = row.rate_effective_from === '' ? null : rateFor(rates, row);
+    addCost(totals, priceTokens(row.tokens, row.long_tokens, rate));
+    sessions.add(row.session_id);
+  }
+  return { ...totals, sessions: sessions.size };
+}
+
 export function getCostSummary(
   db: SqliteDatabase,
   topN: number,

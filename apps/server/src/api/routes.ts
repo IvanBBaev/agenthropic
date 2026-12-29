@@ -47,6 +47,7 @@ import {
   LimitHitsSchema,
   CompactionsSchema,
   LimitWindowsSchema,
+  NowSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -100,6 +101,7 @@ import {
   getLimitHits,
   getCompactions,
   getLimitWindows,
+  getNow,
   sessionHasAgent,
   getSessionTools,
   getSessionTree,
@@ -397,6 +399,12 @@ const CompactionsQuerySchema = Type.Object(
       default: DEFAULT_COMPACTION_ROWS,
     }),
   },
+  { additionalProperties: false },
+);
+
+/** CLI-3 - `/api/now` adds the context of `session` when one is named. */
+const NowQuerySchema = Type.Object(
+  { session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })) },
   { additionalProperties: false },
 );
 
@@ -768,6 +776,37 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...windows,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // CLI-3 - this moment in one cheap answer, for hooks and the status line
+  // (read-models/now.ts). A session that is not stored is not an error here.
+  typed.get(
+    '/api/now',
+    {
+      schema: {
+        querystring: NowQuerySchema,
+        response: { 200: NowSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request) => {
+      const { session } = request.query;
+      const now = readSnapshot(db, () =>
+        getNow(db, Date.now(), session ?? null, (model) =>
+          autoCompactWindowFor(autoCompact, model),
+        ),
+      );
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...now,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,
