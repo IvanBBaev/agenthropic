@@ -1181,6 +1181,63 @@ export function isCompactions(body: Record<string, unknown>): boolean {
   );
 }
 
+/** How a set of hook runs ended, and the time of those that recorded one. */
+function hasHookOutcomes(value: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(value, ['runs', 'succeeded', 'errors', 'cancelled', 'timedOut']) &&
+    hasHookTime(value, 'time')
+  );
+}
+
+function hasHookTime(value: Record<string, unknown>, key: string): boolean {
+  const time = recordAt(value, key);
+  return time !== null && hasNumbers(time, ['ms', 'runs']);
+}
+
+const isStringOrNull = (value: unknown): boolean => value === null || typeof value === 'string';
+
+/**
+ * HK-1. `GET /api/hooks/health` - the System page's hook panel. A script, an
+ * exit code or a tool name that was not recorded is an explicit null.
+ */
+export function isHookHealth(body: Record<string, unknown>): boolean {
+  return (
+    hasHookOutcomes(body) &&
+    hasNumbers(body, ['asyncRuns', 'unnamedRuns', 'groupCount', 'sessionCount', 'toolCallCount']) &&
+    hasHookTime(body, 'toolCallTime') &&
+    isStringOrNull(body['sessionId']) &&
+    isStringOrNull(body['project']) &&
+    isArrayOfRecords(
+      body['groups'],
+      (group) =>
+        isStringOrNull(group['label']) &&
+        isStringOrNull(group['event']) &&
+        typeof group['isAsync'] === 'boolean' &&
+        hasNullableNumbers(group, ['exitCode']) &&
+        hasNumbers(group, ['sessions']) &&
+        hasHookOutcomes(group),
+    ) &&
+    isArrayOfRecords(
+      body['sessions'],
+      (session) =>
+        typeof session['sessionId'] === 'string' &&
+        isStringOrNull(session['project']) &&
+        hasHookOutcomes(session),
+    ) &&
+    isArrayOfRecords(
+      body['toolCalls'],
+      (call) =>
+        typeof call['toolUseId'] === 'string' &&
+        typeof call['sessionId'] === 'string' &&
+        typeof call['agentId'] === 'string' &&
+        isStringOrNull(call['toolName']) &&
+        hasNumbers(call, ['runs', 'errors']) &&
+        hasHookTime(call, 'time'),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',

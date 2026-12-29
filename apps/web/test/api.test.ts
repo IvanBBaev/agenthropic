@@ -9,6 +9,7 @@ import {
   fetchSessionThroughput,
   fetchContext,
   fetchCompactions,
+  fetchHookHealth,
   fetchLimitHits,
   fetchLimitWindows,
   fetchThroughput,
@@ -35,6 +36,7 @@ import {
   globalDag,
   context,
   compactions,
+  hookHealth,
   limitHits,
   limitWindows,
   jsonResponse,
@@ -478,6 +480,19 @@ describe('fetchCompactions', () => {
   });
 });
 
+describe('fetchHookHealth', () => {
+  it.each([
+    [{ kind: 'period', hours: 72, project: null }, 'hours=72&limit=50'],
+    [{ kind: 'period', hours: 24, project: '-a&b' }, 'hours=24&project=-a%26b&limit=50'],
+    [{ kind: 'session', sessionId: 'weird/id?x' }, 'session=weird%2Fid%3Fx&limit=50'],
+  ] as const)('asks for %o and accepts a guarded body', async (scope, query) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, hookHealth()));
+    const result = await fetchHookHealth('secret-token', scope, 50);
+    expect(lastRequest().url).toBe(`/api/hooks/health?${query}`);
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -816,6 +831,10 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
     ['fetchCompactions', (token) => fetchCompactions(token, 24, 50)],
+    [
+      'fetchHookHealth',
+      (token) => fetchHookHealth(token, { kind: 'period', hours: 24, project: null }, 50),
+    ],
     ['fetchLimitHits', (token) => fetchLimitHits(token, 50)],
     ['fetchLimitWindows', (token) => fetchLimitWindows(token)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],

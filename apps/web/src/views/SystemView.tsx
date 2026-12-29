@@ -19,6 +19,8 @@ import {
   skipReasonText,
   systemFacts,
 } from './system/system-model';
+import { HookHealthPanel } from './system/HookHealthPanel';
+import type { ViewProps } from './types';
 
 function Coverage({ report }: { readonly report: HealthDto }) {
   const rows = [
@@ -180,7 +182,7 @@ function Drift({ drift }: { readonly drift: FormatDriftDto }) {
   );
 }
 
-export function SystemView() {
+function SystemStatus() {
   const { report, readAtMs, error } = useContext(SystemHealthContext);
   const nowMs = useNowMs();
   if (report === null) {
@@ -219,6 +221,15 @@ export function SystemView() {
       ) : (
         <Drift drift={report.formatDrift} />
       )}
+    </>
+  );
+}
+
+export function SystemView(props: ViewProps) {
+  return (
+    <>
+      <SystemStatus />
+      <HookHealthPanel {...props} />
     </>
   );
 }

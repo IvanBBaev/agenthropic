@@ -41,6 +41,10 @@ import type {
   ContextRequestDto,
   CompactionAgentDto,
   CompactionsDto,
+  HookGroupDto,
+  HookHealthDto,
+  HookSessionDto,
+  HookToolCallDto,
   LimitHitDto,
   LimitHitsDto,
   LimitWindowDto,
@@ -1184,6 +1188,79 @@ export function compactions(overrides: Partial<CompactionsDto> = {}): Compaction
       },
     ],
     agents: [compactionAgent()],
+    ...overrides,
+  };
+}
+
+/** HK-1: a hook that Claude Code could not find, twice; one of the two recorded no duration. */
+export function hookGroup(overrides: Partial<HookGroupDto> = {}): HookGroupDto {
+  return {
+    label: 'notify.sh',
+    event: 'PostToolUse',
+    isAsync: false,
+    exitCode: 127,
+    runs: 2,
+    succeeded: 0,
+    errors: 2,
+    cancelled: 0,
+    timedOut: 0,
+    time: { ms: 30, runs: 1 },
+    sessions: 1,
+    lastAt: '2026-04-02T00:10:00.000Z',
+    ...overrides,
+  };
+}
+
+export function hookSession(overrides: Partial<HookSessionDto> = {}): HookSessionDto {
+  return {
+    sessionId: 'session-1',
+    project: 'project-1',
+    runs: 2,
+    succeeded: 0,
+    errors: 2,
+    cancelled: 0,
+    timedOut: 0,
+    time: { ms: 30, runs: 1 },
+    lastAt: '2026-04-02T00:10:00.000Z',
+    ...overrides,
+  };
+}
+
+export function hookToolCall(overrides: Partial<HookToolCallDto> = {}): HookToolCallDto {
+  return {
+    toolUseId: 'toolu_1',
+    sessionId: 'session-1',
+    agentId: 'agent-1',
+    toolName: 'Bash',
+    runs: 2,
+    errors: 2,
+    time: { ms: 30, runs: 1 },
+    lastAt: '2026-04-02T00:10:00.000Z',
+    ...overrides,
+  };
+}
+
+export function hookHealth(overrides: Partial<HookHealthDto> = {}): HookHealthDto {
+  return {
+    sessionId: null,
+    project: null,
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    runs: 2,
+    succeeded: 0,
+    errors: 2,
+    cancelled: 0,
+    timedOut: 0,
+    time: { ms: 30, runs: 1 },
+    asyncRuns: 0,
+    unnamedRuns: 0,
+    groupCount: 1,
+    sessionCount: 1,
+    toolCallCount: 1,
+    toolCallTime: { ms: 30, runs: 1 },
+    groups: [hookGroup()],
+    sessions: [hookSession()],
+    toolCalls: [hookToolCall()],
     ...overrides,
   };
 }

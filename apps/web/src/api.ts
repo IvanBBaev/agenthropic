@@ -49,6 +49,7 @@ import type {
   SessionSort,
   ContextDto,
   CompactionsDto,
+  HookHealthDto,
   LimitHitsDto,
   LimitWindowsDto,
   SessionThroughputDto,
@@ -73,6 +74,7 @@ import {
   isSessionThroughput,
   isContext,
   isCompactions,
+  isHookHealth,
   isLimitHits,
   isLimitWindows,
   isThroughput,
@@ -626,6 +628,37 @@ export function fetchCompactions(
     `/api/compactions?hours=${String(hours)}&limit=${String(limit)}`,
     token,
     isCompactions,
+    signal,
+  );
+}
+
+/** What `fetchHookHealth` reads (HK-1): a period, all of it or one project's part, or one session whole. */
+export type HookHealthScope =
+  | { readonly kind: 'period'; readonly hours: number; readonly project: string | null }
+  | { readonly kind: 'session'; readonly sessionId: string };
+
+/**
+ * GET /api/hooks/health (HK-1) - how the hooks of that scope ran, per hook, per
+ * session and per tool call; `limit` caps each list. The server bounds both.
+ */
+export function fetchHookHealth(
+  token: string,
+  scope: HookHealthScope,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<HookHealthDto>> {
+  const params = new URLSearchParams();
+  if (scope.kind === 'session') {
+    params.set('session', scope.sessionId);
+  } else {
+    params.set('hours', String(scope.hours));
+    if (scope.project !== null) params.set('project', scope.project);
+  }
+  params.set('limit', String(limit));
+  return getJson<HookHealthDto>(
+    `/api/hooks/health?${params.toString()}`,
+    token,
+    isHookHealth,
     signal,
   );
 }

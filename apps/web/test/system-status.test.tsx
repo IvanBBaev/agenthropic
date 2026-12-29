@@ -19,6 +19,7 @@ import {
   useSystemHealth,
   type SystemHealth,
 } from '../src/system-health';
+import type { SseClient } from '../src/sse';
 import { SystemView } from '../src/views/SystemView';
 import {
   countRows,
@@ -345,12 +346,17 @@ describe('SystemStatusStrip', () => {
 });
 
 describe('SystemView', () => {
+  // The hook panel below the status reads on its own; its tests are in hook-health-panel.test.tsx.
+  beforeEach(() => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
+  });
+
   const show = (health: Partial<SystemHealth>): string => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW);
     const value = { report: null, readAtMs: NOW, error: null, ...health };
     const { container } = render(
       <SystemHealthContext.Provider value={value}>
-        <SystemView />
+        <SystemView token="t" sse={{} as SseClient} onAuthRejected={vi.fn()} />
       </SystemHealthContext.Provider>,
     );
     return container.textContent ?? '';
@@ -360,6 +366,12 @@ describe('SystemView', () => {
     expect(show({})).toContain('Loading the system status');
     cleanup();
     expect(show({ error: 'HTTP 500' })).toContain('Could not load the system status: HTTP 500');
+  });
+
+  it('mounts the hook runs, whether or not the status could be read', () => {
+    expect(show({ error: 'HTTP 500' })).toContain('Loading hook runs…');
+    cleanup();
+    expect(show({ report: fullReport() })).toContain('Loading hook runs…');
   });
 
   it('lists coverage, skips and drift', () => {
