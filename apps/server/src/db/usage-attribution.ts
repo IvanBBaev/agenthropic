@@ -38,6 +38,16 @@ const COLUMNS = [
   'effort',
 ] as const;
 
+/**
+ * Whether the session owns the message. The `+` keeps SQLite off the session
+ * index: with it, the lookup goes through the unique (message_id, bucket) index
+ * and reads at most the few rows of one message. Without it, SQLite picks the
+ * session index and walks all rows of the session for every message, which
+ * makes a session's cost quadratic in its size.
+ */
+const OWNED =
+  'EXISTS (SELECT 1 FROM token_usage WHERE message_id = @id AND +session_id = @sessionId)';
+
 function labelsOf(row: UsageAttributionRow): readonly (string | null)[] {
   return [
     row.skill,
@@ -68,7 +78,7 @@ export function withoutStoredAttribution(
     .prepare(
       `SELECT ${COLUMNS.join(', ')} FROM usage_attribution
         WHERE message_id = @id
-          AND EXISTS (SELECT 1 FROM token_usage WHERE message_id = @id AND session_id = @sessionId)`,
+          AND ${OWNED}`,
     )
     .raw();
   return rows.filter((row) => {
@@ -93,7 +103,7 @@ export function writeUsageAttribution(
   const upsert = db.prepare(
     `INSERT INTO usage_attribution (message_id, ${COLUMNS.join(', ')})
      SELECT @id, ${COLUMNS.map((column) => `@${column}`).join(', ')}
-      WHERE EXISTS (SELECT 1 FROM token_usage WHERE message_id = @id AND session_id = @sessionId)
+      WHERE ${OWNED}
      ON CONFLICT (message_id) DO UPDATE SET
        ${COLUMNS.map((c) => `${c} = COALESCE(excluded.${c}, ${c})`).join(', ')}
      WHERE ${COLUMNS.map((c) => `COALESCE(excluded.${c}, usage_attribution.${c}) IS NOT usage_attribution.${c}`).join(' OR ')}`,

@@ -137,6 +137,38 @@ describe('writeUsageAttribution', () => {
   });
 });
 
+describe('the ownership lookup', () => {
+  it.each([
+    ['the pre-read', withoutStoredAttribution],
+    ['the upsert', writeUsageAttribution],
+  ])('finds a message by its id in %s, not through its session', (_name, run) => {
+    const prepare = vi.spyOn(temp.db, 'prepare');
+    run(temp.db, 's-1', [KNOWN]);
+    const statements = prepare.mock.calls
+      .map(([sql]) => sql)
+      .filter((sql) => sql.includes('token_usage'));
+    prepare.mockRestore();
+    expect(statements).toHaveLength(1);
+    const lookups = temp.db
+      .prepare<[object], { detail: string }>(`EXPLAIN QUERY PLAN ${statements[0]!}`)
+      .all({
+        id: 'm-1',
+        sessionId: 's-1',
+        skill: null,
+        plugin: null,
+        mcp_server: null,
+        mcp_tool: null,
+        agent_type: null,
+        request_source: null,
+        effort: null,
+      })
+      .map(({ detail }) => detail)
+      .filter((detail) => detail.includes('token_usage'));
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0]).toMatch(/^SEARCH token_usage .*\(message_id=\?\)$/);
+  });
+});
+
 describe('normalizeSession', () => {
   const SECRET = `ghp_${'a1B2'.repeat(9)}`;
 
@@ -214,7 +246,7 @@ describe('one ingest', () => {
     'low',
   ];
 
-  it('labels the messages that carry a label, and an unchanged replay writes nothing', () => {
+  it('labels the messages that carry a label, and an unchanged replay writes none', () => {
     ingest(getFixture('session-records'));
     expect(labels()).toEqual([FIRST, OF_CHILD]);
     expect(
@@ -232,7 +264,18 @@ describe('one ingest', () => {
       [CHILD, 'low', 950],
     ]);
     const before = labels();
+    // The replay updates other tables (the session row, for one), so the
+    // writes to this table are counted apart.
+    temp.db.exec(`
+      CREATE TEMP TABLE label_writes (op TEXT);
+      CREATE TEMP TRIGGER label_insert AFTER INSERT ON main.usage_attribution
+        BEGIN INSERT INTO label_writes VALUES ('insert'); END;
+      CREATE TEMP TRIGGER label_update AFTER UPDATE ON main.usage_attribution
+        BEGIN INSERT INTO label_writes VALUES ('update'); END;
+      CREATE TEMP TRIGGER label_delete AFTER DELETE ON main.usage_attribution
+        BEGIN INSERT INTO label_writes VALUES ('delete'); END;`);
     ingest(getFixture('session-records'));
+    expect(temp.db.prepare('SELECT op FROM label_writes').pluck().all()).toEqual([]);
     expect(labels()).toEqual(before);
   });
 
