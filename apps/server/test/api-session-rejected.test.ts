@@ -130,6 +130,7 @@ const ENDPOINTS = [
   // `slice(0, 3)` below still names the three database-only reads it did.
   '/api/sessions/SID/tools',
   '/api/sessions/SID/timeline',
+  '/api/sessions/SID/workflows',
 ] as const;
 
 const notFoundProvider: SubstrateProvider = {

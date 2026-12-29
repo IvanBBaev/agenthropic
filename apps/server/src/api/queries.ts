@@ -31,6 +31,7 @@
  * `hook-health` (2026-12-29) groups the hook runs by hook, session and tool call.
  * `hook-delivery` (2026-12-29) sets the runs of our own hooks beside the events received.
  * `timeline` (2026-12-29) pages one session's tool calls by time.
+ * `workflows` (2026-12-30) groups the agents of one session's workflow runs by phase.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -68,6 +69,7 @@ export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';
 export { getSessionTimeline } from './read-models/timeline';
+export { getSessionWorkflows } from './read-models/workflows';
 export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';
 export {
   type AggregateDelegationSavingsOptions,

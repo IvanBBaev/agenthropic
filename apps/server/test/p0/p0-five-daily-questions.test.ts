@@ -159,6 +159,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/errors' },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/tools` },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/timeline` },
+  { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/workflows` },
   { method: 'POST' as const, url: HOOK_EVENT_PATH },
 ];
 
@@ -1173,6 +1174,11 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       // carries answered and flagged calls, not only unanswered ones.
       { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },
       { name: 'session-timeline', url: `/api/sessions/${ERROR_SESSION}/timeline` },
+      // The `nested-workflow` fixture: the one session here that ran a workflow.
+      {
+        name: 'session-workflows',
+        url: '/api/sessions/22222222-3333-4444-8555-666666666666/workflows',
+      },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

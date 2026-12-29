@@ -42,6 +42,7 @@ import {
   SessionRejectedErrorSchema,
   SessionThroughputSchema,
   SessionTimelineResponseSchema,
+  SessionWorkflowsResponseSchema,
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   ContextSchema,
@@ -113,6 +114,7 @@ import {
   getHookHealth,
   sessionHasAgent,
   getSessionTimeline,
+  getSessionWorkflows,
   getSessionTools,
   getSessionTree,
   isUtcDay,
@@ -1405,6 +1407,44 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             ...timeline,
             coverage: {
               ...timeline.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // DIM-4: the session's workflow runs, their phases and agents. Unknown and
+  // rejected sessions, and `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/workflows',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionWorkflowsResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const workflows = readSnapshot(db, () => getSessionWorkflows(db, id));
+      if (workflows === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? workflows
+        : {
+            ...workflows,
+            coverage: {
+              ...workflows.coverage,
               latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };

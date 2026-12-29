@@ -1,0 +1,54 @@
+{
+  "sessionId": "22222222-3333-4444-8555-666666666666",
+  "runs": [
+    {
+      "runId": "wf_9f8e7d6c5b4a",
+      "journalRecorded": true,
+      "phases": [
+        {
+          "phase": "Review",
+          "usage": {
+            "tokens": 1101,
+            "costUsd": 0.001101,
+            "unpricedTokens": 0
+          },
+          "agents": [
+            {
+              "agentId": "deadbe01",
+              "inTree": true,
+              "label": "review:gadgets",
+              "resultRecorded": true,
+              "agentType": "subagent",
+              "subagentType": "general-purpose",
+              "agentDescription": null,
+              "firstSeenAt": "2026-01-16T09:00:05.001Z",
+              "lastSeenAt": "2026-01-16T09:00:08.000Z"
+            }
+          ]
+        },
+        {
+          "phase": null,
+          "usage": {
+            "tokens": 1101,
+            "costUsd": 0.001101,
+            "unpricedTokens": 0
+          },
+          "agents": [
+            {
+              "agentId": "deadbe02",
+              "inTree": true,
+              "label": null,
+              "resultRecorded": false,
+              "agentType": "subagent",
+              "subagentType": "general-purpose",
+              "agentDescription": null,
+              "firstSeenAt": "2026-01-16T09:00:05.003Z",
+              "lastSeenAt": "2026-01-16T09:00:08.000Z"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "coverage": {}
+}

@@ -122,6 +122,18 @@ export type {
   TimelineLaneDto,
   TimelineMarkDto,
 } from './schemas/timeline';
+export {
+  SessionWorkflowsResponseSchema,
+  WorkflowAgentSchema,
+  WorkflowPhaseSchema,
+  WorkflowRunSchema,
+} from './schemas/workflows';
+export type {
+  SessionWorkflowsDto,
+  WorkflowAgentDto,
+  WorkflowPhaseDto,
+  WorkflowRunDto,
+} from './schemas/workflows';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export {
