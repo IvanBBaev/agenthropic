@@ -121,6 +121,7 @@ import { SessionHeader } from './session/SessionHeader';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
+import { SessionWorkflowsPanel } from './session/SessionWorkflowsPanel';
 import { useSessionTree, type SessionTreeRead } from './session/use-session-tree';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
 
@@ -1252,6 +1253,15 @@ function SessionsPage({
           {selectedId !== null && (
             <SessionTimelinePanel
               key={`timeline-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionWorkflowsPanel
+              key={`workflows-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}

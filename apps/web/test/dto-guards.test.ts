@@ -30,6 +30,7 @@ import {
   isSessionList,
   isSessionTools,
   isSessionTimeline,
+  isSessionWorkflows,
   isSessionTree,
 } from '../src/dto-guards';
 import {
@@ -69,6 +70,10 @@ import {
   sessionTimeline,
   timelineCall,
   timelineLane,
+  sessionWorkflows,
+  workflowAgent,
+  workflowPhase,
+  workflowRun,
   filledLeakage,
   delegationLeakage,
   tokenSplit,
@@ -1459,5 +1464,63 @@ describe('isSessionTimeline', () => {
     }
     const coverage = { ...page.coverage, latestIngestFailed: 'yes' };
     expect(isSessionTimeline(body({ ...page, coverage }))).toBe(false);
+  });
+});
+
+describe('isSessionWorkflows', () => {
+  const answer = sessionWorkflows({ runs: [workflowRun()] });
+  const withAgent = (agent: unknown) => ({
+    ...answer,
+    runs: [{ ...workflowRun(), phases: [{ ...workflowPhase(), agents: [agent] }] }],
+  });
+
+  it('accepts no run, a run, an agent with nothing known, and the ingest note', () => {
+    const bare = workflowAgent({
+      inTree: false,
+      label: null,
+      resultRecorded: null,
+      agentType: null,
+      subagentType: null,
+      firstSeenAt: null,
+      lastSeenAt: null,
+    });
+    for (const accepted of [
+      sessionWorkflows(),
+      answer,
+      withAgent(bare),
+      { ...answer, runs: [workflowRun({ phases: [workflowPhase({ phase: null })] })] },
+      { ...answer, coverage: { latestIngestFailed: true } },
+    ]) {
+      expect(isSessionWorkflows(body(accepted))).toBe(true);
+    }
+  });
+
+  it.each(['sessionId', 'runs', 'coverage'] as const)('refuses a body with no `%s`', (key) => {
+    expect(isSessionWorkflows(omit(answer, key))).toBe(false);
+  });
+
+  it.each(['runId', 'journalRecorded', 'phases'] as const)('refuses a run with no `%s`', (key) => {
+    expect(isSessionWorkflows(body({ ...answer, runs: [omit(workflowRun(), key)] }))).toBe(false);
+  });
+
+  it.each(['phase', 'usage', 'agents'] as const)('refuses a phase with no `%s`', (key) => {
+    const runs = [{ ...workflowRun(), phases: [omit(workflowPhase(), key)] }];
+    expect(isSessionWorkflows(body({ ...answer, runs }))).toBe(false);
+  });
+
+  it.each(['agentId', 'inTree', 'label', 'resultRecorded', 'firstSeenAt', 'lastSeenAt'] as const)(
+    'refuses an agent with no `%s`',
+    (key) => {
+      expect(isSessionWorkflows(body(withAgent(omit(workflowAgent(), key))))).toBe(false);
+    },
+  );
+
+  it('refuses a figure that is no number and a note that is no boolean', () => {
+    const usage = { tokens: '5', costUsd: 0, unpricedTokens: 0 };
+    const runs = [{ ...workflowRun(), phases: [{ ...workflowPhase(), usage }] }];
+    expect(isSessionWorkflows(body({ ...answer, runs }))).toBe(false);
+    expect(isSessionWorkflows(body({ ...answer, coverage: { latestIngestFailed: 'no' } }))).toBe(
+      false,
+    );
   });
 });

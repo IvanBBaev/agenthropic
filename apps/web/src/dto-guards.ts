@@ -1408,6 +1408,52 @@ export function isSessionTimeline(body: Record<string, unknown>): boolean {
   );
 }
 
+function isWorkflowAgent(agent: Record<string, unknown>): boolean {
+  return (
+    typeof agent['agentId'] === 'string' &&
+    typeof agent['inTree'] === 'boolean' &&
+    isStringOrNull(agent['label']) &&
+    (agent['resultRecorded'] === null || typeof agent['resultRecorded'] === 'boolean') &&
+    isStringOrNull(agent['firstSeenAt']) &&
+    isStringOrNull(agent['lastSeenAt'])
+  );
+}
+
+function isWorkflowPhase(group: Record<string, unknown>): boolean {
+  const usage = recordAt(group, 'usage');
+  return (
+    isStringOrNull(group['phase']) &&
+    usage !== null &&
+    hasNumbers(usage, ['tokens', 'costUsd', 'unpricedTokens']) &&
+    isArrayOfRecords(group['agents'], isWorkflowAgent)
+  );
+}
+
+/**
+ * DIM-4. `GET /api/sessions/:id/workflows` - the session's "Workflow runs" panel.
+ *
+ * - `inTree` GATES the link to an agent and `journalRecorded` a sentence, so
+ *   each must be a boolean; a missing result must not pass for "none";
+ * - the instants are strings or null; one that does not parse is left out of
+ *   the span by the panel. Type names are left to the renderer under rule 1.
+ */
+export function isSessionWorkflows(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  return (
+    typeof body['sessionId'] === 'string' &&
+    isArrayOfRecords(
+      body['runs'],
+      (run) =>
+        typeof run['runId'] === 'string' &&
+        typeof run['journalRecorded'] === 'boolean' &&
+        isArrayOfRecords(run['phases'], isWorkflowPhase),
+    ) &&
+    coverage !== null &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

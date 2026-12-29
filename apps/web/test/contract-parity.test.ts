@@ -39,6 +39,7 @@ import {
   ApiErrorReportSchema,
   SessionToolsResponseSchema,
   SessionTimelineResponseSchema,
+  SessionWorkflowsResponseSchema,
   ToolCallCountsSchema,
   BranchBreakdownSchema,
   BranchCostSchema,
@@ -109,6 +110,7 @@ import {
   isThroughput,
   isSessionTools,
   isSessionTimeline,
+  isSessionWorkflows,
   isSessionTree,
 } from '../src/dto-guards';
 import * as fixtures from './fixtures';
@@ -576,6 +578,14 @@ const BUILDERS: ReadonlyArray<{
       }),
     ],
   },
+  {
+    name: 'sessionWorkflows',
+    schema: SessionWorkflowsResponseSchema,
+    samples: () => [
+      fixtures.sessionWorkflows(),
+      fixtures.sessionWorkflows({ runs: [fixtures.workflowRun()] }),
+    ],
+  },
 ];
 
 /** Exports of `fixtures.ts` that are test plumbing, not DTOs. */
@@ -589,6 +599,10 @@ const NOT_A_DTO = new Set([
   // Parts of `sessionTimeline`, checked inside it.
   'timelineCall',
   'timelineLane',
+  // Parts of `sessionWorkflows`, checked inside it.
+  'workflowAgent',
+  'workflowPhase',
+  'workflowRun',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
@@ -647,6 +661,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     recording: 'session-timeline',
     schema: SessionTimelineResponseSchema,
     guard: isSessionTimeline,
+  },
+  {
+    recording: 'session-workflows',
+    schema: SessionWorkflowsResponseSchema,
+    guard: isSessionWorkflows,
   },
 ];
 
@@ -790,6 +809,13 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     body: fixtures.sessionTimeline({
       lanes: [fixtures.timelineLane()],
       marks: [{ kind: 'limit', agentId: 'agent-1', at: '2026-12-26T09:00:01.000Z' }],
+    }),
+  },
+  {
+    label: 'fixture sessionWorkflows',
+    body: fixtures.sessionWorkflows({
+      runs: [fixtures.workflowRun()],
+      coverage: { latestIngestFailed: false },
     }),
   },
 ];

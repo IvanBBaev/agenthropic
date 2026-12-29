@@ -57,6 +57,10 @@ import type {
   TokenBucketsDto,
   SessionToolsDto,
   SessionTimelineDto,
+  SessionWorkflowsDto,
+  WorkflowAgentDto,
+  WorkflowPhaseDto,
+  WorkflowRunDto,
   TimelineCallDto,
   TimelineLaneDto,
   SessionTreeAgentDto,
@@ -1484,9 +1488,57 @@ export function sessionTimeline(overrides: Partial<SessionTimelineDto> = {}): Se
   };
 }
 
+/** DIM-4: one agent of a workflow run; by default finished, with its result recorded. */
+export function workflowAgent(overrides: Partial<WorkflowAgentDto> = {}): WorkflowAgentDto {
+  return {
+    agentId: 'deadbe01',
+    inTree: true,
+    label: 'review:gadgets',
+    resultRecorded: true,
+    agentType: 'subagent',
+    subagentType: 'Explore',
+    agentDescription: null,
+    firstSeenAt: '2026-12-26T09:00:00.000Z',
+    lastSeenAt: '2026-12-26T09:05:00.000Z',
+    ...overrides,
+  };
+}
+
+/** One phase of a run, with one agent. */
+export function workflowPhase(overrides: Partial<WorkflowPhaseDto> = {}): WorkflowPhaseDto {
+  return {
+    phase: 'Review',
+    usage: { tokens: 1200, costUsd: 0.5, unpricedTokens: 0 },
+    agents: [workflowAgent()],
+    ...overrides,
+  };
+}
+
+/** One run, with one phase. */
+export function workflowRun(overrides: Partial<WorkflowRunDto> = {}): WorkflowRunDto {
+  return {
+    runId: 'wf_9f8e7d6c5b4a',
+    journalRecorded: true,
+    phases: [workflowPhase()],
+    ...overrides,
+  };
+}
+
+/** A `/api/sessions/:id/workflows` answer; no run by default, as for most sessions. */
+export function sessionWorkflows(
+  overrides: Partial<SessionWorkflowsDto> = {},
+): SessionWorkflowsDto {
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    runs: [],
+    coverage: {},
+    ...overrides,
+  };
+}
+
 /**
  * A fetch stub for a SessionsView test that is NOT about the Models, the Tools, the
- * Timeline or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * Timeline, the Workflow runs or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -1508,6 +1560,11 @@ export function withQuietSessionPanels(
     if (timeline !== null) {
       const sessionId = decodeURIComponent(timeline[1]!);
       return Promise.resolve(jsonResponse(200, sessionTimeline({ sessionId })));
+    }
+    const workflows = /^\/api\/sessions\/([^/?]+)\/workflows$/.exec(String(input));
+    if (workflows !== null) {
+      const sessionId = decodeURIComponent(workflows[1]!);
+      return Promise.resolve(jsonResponse(200, sessionWorkflows({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

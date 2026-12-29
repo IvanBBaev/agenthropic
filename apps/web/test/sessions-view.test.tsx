@@ -27,6 +27,8 @@ import {
   sessionList,
   sessionSummary,
   sessionTree,
+  sessionWorkflows,
+  workflowRun,
   withQuietSessionPanels,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
@@ -112,7 +114,25 @@ describe('SessionsView', () => {
     expect(screen.getAllByTestId('session-tools')).toHaveLength(1);
     expect(screen.getAllByTestId('session-timeline')).toHaveLength(1);
     expect(screen.getAllByTestId('session-events')).toHaveLength(1);
+    // This session ran no workflow, so that panel is absent.
+    expect(screen.queryByTestId('session-workflows')).toBeNull();
     // Two siblings under one key make React warn and can duplicate a panel.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it('mounts one Workflow runs panel for a session that ran a workflow', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    routeFetch();
+    const quiet = withQuietSessionPanels(fetchMock);
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+      url.endsWith('/workflows')
+        ? Promise.resolve(jsonResponse(200, sessionWorkflows({ runs: [workflowRun()] })))
+        : quiet(url, init),
+    );
+    renderView();
+    fireEvent.click(await screen.findByRole('button', { name: /agenthropic/ }));
+    expect(await screen.findAllByTestId('session-workflows')).toHaveLength(1);
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });

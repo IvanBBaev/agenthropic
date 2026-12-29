@@ -19,6 +19,7 @@ import {
   fetchCostSummary,
   fetchSessionTools,
   fetchSessionTimeline,
+  fetchSessionWorkflows,
   fetchGlobalDag,
   fetchSessionDetail,
   fetchSessionEvents,
@@ -53,6 +54,8 @@ import {
   sessionToolsWith,
   sessionTimeline,
   timelineLane,
+  sessionWorkflows,
+  workflowRun,
   textResponse,
   delegationLeakage,
   topAgents,
@@ -734,6 +737,21 @@ describe('fetchSessionTimeline', () => {
   });
 });
 
+describe('fetchSessionWorkflows', () => {
+  it('URL-encodes the session id and returns the runs unchanged', async () => {
+    const answer = sessionWorkflows({ runs: [workflowRun()] });
+    fetchMock.mockResolvedValue(jsonResponse(200, answer));
+    const result = await fetchSessionWorkflows('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/workflows');
+    expect(result).toEqual({ kind: 'ok', data: answer });
+  });
+
+  it('refuses a body with no runs list', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { sessionId: 'session-1', coverage: {} }));
+    expect((await fetchSessionWorkflows('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -868,6 +886,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchSessionTimeline', (token) => fetchSessionTimeline(token, 'session-1', null)],
+    ['fetchSessionWorkflows', (token) => fetchSessionWorkflows(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],

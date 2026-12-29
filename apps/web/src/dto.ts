@@ -101,6 +101,10 @@ export type {
   TimelineCallDto,
   TimelineLaneDto,
   TimelineMarkDto,
+  SessionWorkflowsDto,
+  WorkflowAgentDto,
+  WorkflowPhaseDto,
+  WorkflowRunDto,
   TokenBucketsDto,
   ToolCallCountsDto,
 } from '../../../packages/shared/src/index';

@@ -57,6 +57,7 @@ import type {
   ThroughputDto,
   SessionToolsDto,
   SessionTimelineDto,
+  SessionWorkflowsDto,
   SessionTreeDto,
 } from './dto';
 import {
@@ -83,6 +84,7 @@ import {
   isThroughput,
   isSessionTools,
   isSessionTimeline,
+  isSessionWorkflows,
   isSessionTree,
 } from './dto-guards';
 import { hasVisibleText } from './format';
@@ -933,6 +935,24 @@ export function fetchSessionTimeline(
     `/api/sessions/${encodeURIComponent(sessionId)}/timeline${query}`,
     token,
     isSessionTimeline,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/workflows (DIM-4) - the session's workflow runs, with
+ * the agents of each phase; no runs for most sessions. A 404 / 409 arrives as
+ * the error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionWorkflows(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionWorkflowsDto>> {
+  return getJson<SessionWorkflowsDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/workflows`,
+    token,
+    isSessionWorkflows,
     signal,
   );
 }
