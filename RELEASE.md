@@ -327,12 +327,13 @@ scan."**
 - [ ] **Real-browser smoke on the release commit (QA-7).** Run
       `pnpm --filter @agenthropic/web e2e`. It builds the SPA and boots the real server
       under tsx on the synthetic fixture corpus, in a throwaway temp directory on
-      `127.0.0.1:7391`. Headless Chromium then signs in and checks five routes: `#/live`,
-      `#/sessions`, `#/sessions/<id>`, `#/dag` and `#/cost`.
-      - The pass: every route shows a known fixture session, a dollar figure or a DAG
-        edge. One new session is written to the corpus mid-test, and its
-        `session-ingested` frame reaches the page over SSE and adds its card without a
-        reload. The console stays free of errors and warnings, including CSP violations.
+      `127.0.0.1:7391`. Headless Chromium then signs in and checks seven routes: `#/live`,
+      `#/sessions`, `#/sessions/<id>`, `#/dag`, `#/cost`, `#/limits` and `#/system`. It also
+      opens the details of an agent from the session tree and from the DAG.
+      - The pass: every route shows figures the fixtures or the server account for: a known
+        session, a dollar figure, a DAG edge, a peak per minute or a health fact.
+        One new session is written to the corpus mid-test, and its `session-ingested` frame
+        reaches the page over SSE and adds its card without a reload. The console stays free of errors and warnings, including CSP violations.
       - It is the only test that runs the shipped bundle under the server's CSP. jsdom
         and the server suites cannot see a broken bundle, a CSP block or a dead stream.
       - It is local-only for now (not in `pnpm test`, not in CI). A first run needs the

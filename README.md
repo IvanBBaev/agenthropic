@@ -99,11 +99,16 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
 [`CHANGELOG.md`](CHANGELOG.md) has the full list):
 
 - a System page and a status strip on every view: ingest, corpus, backup and hook health;
-- a Limits page: tokens, requests and working agents per minute over all sessions;
-- search, filters and ordering on Live and Sessions, and sortable cost tables;
+- a Limits page: tokens, requests and working agents per minute over all sessions, how much
+  context the requests of each agent carried, and the usage limits that were reached;
+- search, filters and ordering on Live and Sessions, search and filters on the global DAG,
+  and sortable cost tables;
+- the details of one agent, opened from the session tree or the DAG;
 - a "Waiting for your answer" band, the open tool call of a working agent, and the source
   of every status;
-- models and hook events per session, pricing drift and delegation leakage on Cost;
+- models and hook events per session; the token split, the cache hit ratio, pricing drift
+  and delegation leakage on Cost;
+- a warning on System when Claude Code is set to delete transcripts early;
 - terminal commands: [`pnpm run cli doctor`](docs/site/operations/doctor.md), a read-only
   check of the setup, and [`today`, `sessions` and `top`](docs/site/operations/command-line.md).
 

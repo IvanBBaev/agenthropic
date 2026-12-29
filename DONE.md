@@ -19,6 +19,32 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-29 · Agent details, context per request, DAG filters and the token split
+
+On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
+`[Unreleased]`.
+
+- **Agent details.** The session tree and the global DAG open a drawer with one agent's status
+  and its source, times, models, tokens and cost, parent, children and tool calls
+  (`f04d2f2`, `3846fc6`).
+- **Global DAG.** Search and filters, and a default range of the 90 days up to the newest
+  activity (`acdb45e`, `693cfa0`).
+- **Limits page.** The context of each agent's latest and largest request, beside the
+  auto-compact window of its model (`8f7fa32`, `d6ddf59`, `52ba17e`), and the usage limits
+  that refused a request, with their reset time and the agent refused first (`3002724`,
+  `9f7dcc5`, `1832e8e`).
+- **Cost.** The tables per model, day and project split the tokens into input, output, cache
+  write and cache read, with the cache hit ratio (`031cff1`, `efd9345`).
+- **System health.** A warning when the Claude Code setting that deletes old transcripts is
+  below the recommended number of days (`52da9d6`, `4781b62`).
+- **Sessions.** The Hook events panel says that stored events are deleted after the retention
+  period (`4aa612f`).
+- **Session records.** Hook runs, limit refusals, usage-limit snapshots, compactions and the
+  kind of credential have tables in the store; the Limits page is the first to read
+  them. Migration 41 and replay revision 12: the first start after an upgrade reads the
+  corpus once more (`f005f7e`, `5c26396`, `d2fe894`, `ae1765b`).
+- **Browser smoke.** It also opens the Limits page, the agent details and the token split.
+
 ### 2026-12-26 · Status evidence, system health, filters and terminal commands
 
 On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
