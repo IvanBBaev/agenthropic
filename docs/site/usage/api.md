@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-three routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-two `GET`
+> - **Twenty-four routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty-three `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -25,7 +25,7 @@
 >   `/api/changes`, since 2026-12-22 `/api/errors`, since 2026-12-24
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
->   `/api/limits/hits`, `/api/compactions` and `/api/limits/windows`) and one
+>   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows` and `/api/now`) and one
 >   `POST` (`/api/hooks/event`, the hook liveness receiver). Note the `/api` prefix — the
 >   design-era table below writes the tree route as `GET /sessions/:id/tree`; the real
 >   path is `/api/sessions/:id/tree`.
@@ -702,6 +702,27 @@ out from recorded reset times and recorded usage, and the last `/usage` answer.
 - **What it cannot tell.** Work on another computer or on claude.ai can open a five-hour window
   that is not seen here, so an estimate can be hours off. The size of a limit is not recorded,
   so nothing says how much is left.
+- `coverage` is as on `/api/throughput`.
+
+**`GET /api/now`** → `{ at, sessions, agents, subagents, today, limits, session, coverage }`.
+
+*(Added 2026-12-29.)* The state of this moment in one answer that is cheap enough to ask for
+every few seconds, for a hook or a status line. It reads no usage row except those of the main
+agent of the session you name.
+
+- **Parameters.** `session` is optional. An empty or too long value is a `400`.
+- **`sessions`, `agents` and `subagents`** are each `{ working, waiting }`, by stored status.
+  `agents` counts the main agent of each session too; `subagents` does not.
+- **`today`** is `{ day, tokens, costUsd, unpricedTokens, sessions }` for the current UTC day,
+  the same figures `/api/cost/summary` gives for that day. When `unpricedTokens` is not `0`,
+  `costUsd` is a lower bound. Usage without a timestamp belongs to no day and is not here.
+- **`limits.lastHit`** is the most recent entry of `/api/limits/hits`, or `null`.
+  `lastWithoutResetAt` is the time of the last refusal that named no reset time, or `null`.
+- **`session`** is `null` when you named none, else `{ sessionId, stored, status, context }`.
+  `context` is the latest request of the session's main agent, in the shape of a request on
+  `/api/context`, or `null` before the first one.
+- **An unknown session is not an error here.** A session that has just started may not be read
+  yet, so the answer is a `200` with `stored: false`, and the other figures still hold.
 - `coverage` is as on `/api/throughput`.
 
 **`GET /api/compactions`** → `{ sessionId, from, until, compactionCount, sessionCount,

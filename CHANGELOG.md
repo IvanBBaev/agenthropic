@@ -160,6 +160,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is labelled an estimate once that time has passed. The percentages of the last `/usage`
   answer are shown as they were, with their time. It is served by the new
   `GET /api/limits/windows`. No migration.
+- **This moment in one answer.** The new `GET /api/now` is made for hooks and status lines that
+  ask often: the sessions and agents working or waiting, the tokens and cost of the current UTC
+  day, the last limit reached and, for a `session` you name, the context of its main agent. It
+  does not walk the usage ledger. No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.
