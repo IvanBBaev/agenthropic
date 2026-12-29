@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **How a subagent was started.** A node of the session tree carries a letter for what
+  changes how it is read: `F` a fork, `W` a worktree, `B` ran in the background; a list under
+  the tree says the same in words. The agent drawer has a new part, **How it was started**:
+  what the call asked for (background, model, effort, isolation) next to where the agent ran
+  and which model its usage names, the worktree with its path and branch, and the recorded
+  spawn depth. A thing that was not recorded is not shown, and never named as a default. The
+  agents of `GET /api/sessions/:id/tree` carry it as `spawn`; the DAG and cost routes do not.
 - **`doctor` command.** `pnpm run cli doctor` checks an installation and reports: the
   token, the installed hooks, whether hooks are delivered (from `/api/health`), whether
   the program of each configured hook exists, the file modes of the database, journal and

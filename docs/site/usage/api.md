@@ -514,7 +514,20 @@ spawn requested — and it is `[]` when no usage is attributed to the node. `sta
 `statusAt` mean the same as on a session summary, and `endedAs` (nullable) is the recorded
 ending: `completed`, `failed` or `killed` *(all three added 2026-12-26)*. A killed agent has
 the status `completed`, so `endedAs` is the only field that tells it from a normal
-completion, and `statusCounts.completed` includes it. Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
+completion, and `statusCounts.completed` includes it.
+
+`spawn` *(added 2026-12-29)* is how the subagent was started, or `null` for a main agent and
+for a subagent with nothing recorded: `{ askedBackground, ranBackground, askedModel,
+askedEffort, askedIsolation, isFork, spawnDepth, worktreePath, worktreeBranch,
+worktreeRemoved }`. All but the booleans `isFork` and `worktreeRemoved` are nullable. An
+`asked…` field is what the call named; `null` there means it named nothing or was not read,
+not that a default applied. `askedBackground` and `ranBackground` are separate facts and can
+differ, and `askedModel` is not the model that ran (`models` is). `spawnDepth` is the depth
+Claude Code recorded; it is not checked against the edges, which alone make the tree. Texts are
+stored masked and at most 120 characters. `worktreePath` names a directory of this machine and
+can hold the account's name; no other route serves it.
+
+Each edge carries `id`, `sessionId`, `parentAgentId`, `childAgentId`,
 `source`, `instance`, `hostId`, `createdAt`. **`unattributed` is always present** —
 `{ totalTokens, costUsd, unpricedTokens }` for usage that resolves to no materialized
 agent row. It is rendered even when it is all zeros, because the alternative is tokens
@@ -1247,7 +1260,7 @@ distinct `sessionId` in `nodes`, in node order. `title` is the same stored title
 Each node carries the same fields as a session-tree node - `id`, `sessionId`, `type`,
 `subagentType`, `description`, `models`, `status`, `outcomeCause`, `parentAgentId`,
 `firstSeenAt`, `lastSeenAt`, `totalTokens`, `costUsd`, `unpricedTokens`, `statusSource`,
-`statusAt`, `endedAs` - and **a node's
+`statusAt`, `endedAs`, but not `spawn` - and **a node's
 usage, and the `models` list read from it, is scoped to the agent's own session**. The query groups `token_usage` by `(agent_id, session_id)` and joins on both
 columns, exactly as the per-session tree does, so the two endpoints report the same figure for
 the same agent. This is worth stating because nothing in the schema forbids the other reading:

@@ -416,6 +416,13 @@ moat itself (the moat is §3, next).
 > - Cyclic nodes are likewise declared rather than laid out as if acyclic, and the
 >   `unattributed` bucket is always rendered — including when it is empty.
 
+**How an agent was started** *(added 2026-12-29)*. A node carries a letter for what changes how
+it is read: `F` a fork, `W` a worktree, `B` ran in the background. `B` follows how the agent
+ran, not what its call asked for. Hovering the node gives the same in words, and so does the
+list under the diagram whose heading explains the letters. A node without a letter has none of
+the three recorded. The nodes of the global DAG carry no letters; the drawer they open has the
+same facts.
+
 **Naming an agent** *(added 2026-12-09)*. Under each node the tree prints the short
 description the spawner gave that subagent, cut to the width of the slot (22 characters),
 and falls back to the agent type when no description was recorded — the main agent and
@@ -507,8 +514,15 @@ the `i` beside a node opens it, because a click on the node itself folds or unfo
 branch. **Details of one agent** is the same thing as a list of buttons, for the keyboard.
 
 - **What it shows:** the status with its source, the open tool call when there is one, the
-  recorded outcome, the times, the models, the tokens and cost, the parent, the children, and
+  recorded outcome, the times, the models, the tokens and cost, how it was started, the parent, the children, and
   the agent's own rows of the Tools panel below. Every figure is printed as served.
+- **How it was started** *(added 2026-12-29)* says what the call asked for and what is recorded
+  of the run, each as its own fact: "The call asked for the background, but it ran in the
+  foreground." When the call named a model, the line also names the models of the agent's usage,
+  which are what ran. A fork, the effort, the isolation, the worktree with its path and branch,
+  and the recorded spawn depth have a line each when they are recorded. What is not recorded is
+  left out; it does not mean a default. The worktree path names a directory of this machine: it
+  is shown here and is in no download and no link of the dashboard.
 - **Parent and children** come from the stored edges and from the agent's own parent field.
   When only the field names a relative, the line says that no edge is stored. In the DAG, a
   relative that the filter or the node limit left out is named as not in the DAG read on
@@ -518,8 +532,8 @@ branch. **Details of one agent** is the same thing as a list of buttons, for the
 - **Closing:** **Close**, or Escape while the focus is in the drawer. The focus goes back to what opened it. A live update
   changes the status in the drawer and neither closes nor scrolls it; tokens and cost stay as
   read until **Refresh agent**.
-- **Not in it:** no prompt, tool input or tool output, and not what the agent was spawned
-  with.
+- **Not in it:** no prompt, tool input or tool output, and not the prompt the agent was
+  started with.
 
 ### Models: what each model used
 
