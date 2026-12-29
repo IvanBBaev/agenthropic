@@ -5,6 +5,7 @@
  */
 import { AllThroughputPanel } from './limits/AllThroughputPanel';
 import { ContextPanel } from './limits/ContextPanel';
+import { LimitHitsPanel } from './limits/LimitHitsPanel';
 import type { ViewProps } from './types';
 
 export function LimitsView(props: ViewProps) {
@@ -16,6 +17,7 @@ export function LimitsView(props: ViewProps) {
       </p>
       <AllThroughputPanel {...props} />
       <ContextPanel {...props} />
+      <LimitHitsPanel {...props} />
     </>
   );
 }

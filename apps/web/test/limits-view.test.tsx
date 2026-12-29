@@ -1,6 +1,6 @@
 /**
- * The Limits view and its throughput panel (LIM-1). fetch is mocked. The context
- * panel's read never answers here; `context-panel.test.tsx` covers that panel.
+ * The Limits view and its throughput panel (LIM-1). fetch is mocked. The other
+ * panels' reads never answer here; each has its own `*-panel.test.tsx`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -15,7 +15,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   onAuthRejected.mockReset();
   vi.stubGlobal('fetch', (url: string, init: RequestInit) =>
-    url.startsWith('/api/context')
+    url.startsWith('/api/context') || url.startsWith('/api/limits/hits')
       ? new Promise<Response>(() => undefined)
       : (fetchMock(url, init) as Promise<Response>),
   );
@@ -60,6 +60,11 @@ describe('LimitsView', () => {
   it('mounts the context panel under the throughput', async () => {
     await show();
     expect(screen.getByText('Loading context sizes…')).toBeDefined();
+  });
+
+  it('mounts the log of limits reached', async () => {
+    await show();
+    expect(screen.getByText('Loading limits reached…')).toBeDefined();
   });
 
   it('reads the last 24 hours with the Bearer header and draws three charts', async () => {

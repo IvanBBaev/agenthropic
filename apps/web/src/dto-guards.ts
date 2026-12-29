@@ -1072,6 +1072,32 @@ export function isContext(body: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * LIM-3. `GET /api/limits/hits` - the Limits page's log of limits reached. A
+ * hit always has a reset time and the agent it refused first; what was not
+ * recorded about extra usage is an explicit null.
+ */
+export function isLimitHits(body: Record<string, unknown>): boolean {
+  const withoutReset = recordAt(body, 'withoutReset');
+  return (
+    hasNumbers(body, ['hitCount', 'refusalCount']) &&
+    withoutReset !== null &&
+    hasNumbers(withoutReset, ['refusals']) &&
+    isArrayOfRecords(body['hits'], (hit) => {
+      const first = recordAt(hit, 'first');
+      const using = recordAt(hit, 'overage')?.['using'];
+      return (
+        hasNumbers(hit, ['refusals', 'sessions', 'agents']) &&
+        typeof hit['resetsAt'] === 'string' &&
+        first !== null &&
+        typeof first['sessionId'] === 'string' &&
+        (using === null || typeof using === 'boolean')
+      );
+    }) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The eight counters of a tool, an agent and the session alike. */
 const TOOL_CALL_NUMBERS = [
   'calls',

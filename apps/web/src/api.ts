@@ -48,6 +48,7 @@ import type {
   SessionListDto,
   SessionSort,
   ContextDto,
+  LimitHitsDto,
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
@@ -69,6 +70,7 @@ import {
   isSessionList,
   isSessionThroughput,
   isContext,
+  isLimitHits,
   isThroughput,
   isSessionTools,
   isSessionTree,
@@ -577,6 +579,23 @@ export function fetchContext(
     `/api/context?hours=${String(hours)}&limit=${String(limit)}`,
     token,
     isContext,
+    signal,
+  );
+}
+
+/**
+ * GET /api/limits/hits (LIM-3) - every usage limit that refused a request, the
+ * most recently reached first; `limit` caps the list and the server bounds it.
+ */
+export function fetchLimitHits(
+  token: string,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<LimitHitsDto>> {
+  return getJson<LimitHitsDto>(
+    `/api/limits/hits?limit=${String(limit)}`,
+    token,
+    isLimitHits,
     signal,
   );
 }

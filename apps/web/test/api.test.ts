@@ -8,6 +8,7 @@ import {
   fetchChanges,
   fetchSessionThroughput,
   fetchContext,
+  fetchLimitHits,
   fetchThroughput,
   fetchCostAnalysis,
   fetchCostReconciliation,
@@ -31,6 +32,7 @@ import {
   costSummary,
   globalDag,
   context,
+  limitHits,
   jsonResponse,
   sessionDetail,
   sessionEvents,
@@ -445,6 +447,15 @@ describe('fetchContext', () => {
   });
 });
 
+describe('fetchLimitHits', () => {
+  it('asks for a row cap and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, limitHits()));
+    const result = await fetchLimitHits('secret-token', 50);
+    expect(lastRequest().url).toBe('/api/limits/hits?limit=50');
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -782,6 +793,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
+    ['fetchLimitHits', (token) => fetchLimitHits(token, 50)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],
   ];

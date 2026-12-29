@@ -39,6 +39,8 @@ import type {
   SessionSummaryDto,
   ContextDto,
   ContextRequestDto,
+  LimitHitDto,
+  LimitHitsDto,
   SessionThroughputDto,
   TokenBucketsDto,
   SessionToolsDto,
@@ -1040,6 +1042,38 @@ export function context(overrides: Partial<ContextDto> = {}): ContextDto {
     requests: [latest, largest],
     settings: { file: 'read', autoCompact: true },
     untimedUsage: false,
+    ...overrides,
+  };
+}
+
+/** One 5-hour limit that refused three requests of two agents in one session. */
+export function limitHit(overrides: Partial<LimitHitDto> = {}): LimitHitDto {
+  return {
+    window: 'five_hour',
+    resetsAt: '2026-04-02T03:00:00.000Z',
+    firstAt: '2026-04-02T00:10:00.000Z',
+    lastAt: '2026-04-02T00:12:00.000Z',
+    refusals: 3,
+    sessions: 1,
+    agents: 2,
+    first: {
+      sessionId: 'session-1',
+      agentId: 'agent-1',
+      type: 'subagent',
+      subagentType: 'Explore',
+      description: 'synthetic search',
+    },
+    overage: { status: 'rejected', disabledReason: 'org_level_disabled', using: false },
+    ...overrides,
+  };
+}
+
+export function limitHits(overrides: Partial<LimitHitsDto> = {}): LimitHitsDto {
+  return {
+    hitCount: 1,
+    refusalCount: 3,
+    withoutReset: { refusals: 0, lastAt: null },
+    hits: [limitHit()],
     ...overrides,
   };
 }
