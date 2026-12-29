@@ -31,6 +31,8 @@ import { MockEventSource } from './mock-event-source';
 const fetchMock = vi.fn();
 let sse: SseClient;
 let corpus: SessionSummaryDto[] = [];
+/** How many rows the mocked server sends for a limit; the limit itself unless a test says less. */
+let rowsFor = (limit: number): number => limit;
 
 function serve(url: string): Response {
   const params = new URL(url, 'http://localhost').searchParams;
@@ -46,7 +48,7 @@ function serve(url: string): Response {
   );
   return jsonResponse(
     200,
-    sessionList(matching.slice(0, limit), { total: matching.length, limit }),
+    sessionList(matching.slice(0, rowsFor(limit)), { total: matching.length, limit }),
   );
 }
 
@@ -55,6 +57,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation((url: string) => Promise.resolve(serve(url)));
   corpus = [];
+  rowsFor = (limit) => limit;
   vi.stubGlobal('fetch', withQuietApiErrors(fetchMock));
   vi.stubGlobal('EventSource', MockEventSource);
   sse = createSseClient('secret-token');
@@ -83,6 +86,22 @@ function sessions(count: number, status: SessionSummaryDto['status'] = 'working'
 /** Selector queries, not roles: role queries take seconds on 200 cards in jsdom. */
 function cards(container: HTMLElement): readonly (string | null)[] {
   return [...container.querySelectorAll('a.card-link')].map((link) => link.getAttribute('href'));
+}
+
+/**
+ * The scope line and the "Show more" button, each read by selector. A text
+ * query walks every element of the board, and a `findByText` that misses also
+ * prints the board into its error; with 50 to 200 cards on the page that was a
+ * third of the paging test's time (FIX-3).
+ */
+async function scopeSays(container: HTMLElement, text: string): Promise<void> {
+  await waitFor(() =>
+    expect(container.querySelector('[data-testid="board-scope"]')?.textContent).toBe(text),
+  );
+}
+
+function showMoreButton(container: HTMLElement): HTMLButtonElement | null {
+  return container.querySelector<HTMLButtonElement>('button.load-older');
 }
 
 function setFilter({ search, status }: { search?: string; status?: string }): void {
@@ -246,25 +265,37 @@ describe('LiveView filters', () => {
 
 describe('LiveView paging', () => {
   it('shows more rows per press up to the cap, then points at the filters', async () => {
+    // Rendering cards is most of this test's time, and every press renders the
+    // board twice. Pages below the cap are a tenth of their size; the page at
+    // the cap is whole. The next test takes a full-size step (FIX-3).
     corpus = sessions(260);
+    rowsFor = (limit) => (limit < BOARD_ROWS_MAX ? limit / 10 : limit);
     const { container } = renderView();
-    for (const rows of [50, 100, 150]) {
-      await screen.findByText(`Showing ${String(rows)} of 260 sessions (most recent first).`);
+    for (const rows of [5, 10, 15]) {
+      await scopeSays(container, `Showing ${String(rows)} of 260 sessions (most recent first).`);
       expect(cards(container)).toHaveLength(rows);
       expect(screen.queryByTestId('board-cap')).toBeNull();
-      fireEvent.click(screen.getByText('Show more sessions'));
+      const more = showMoreButton(container);
+      expect(more?.textContent).toBe('Show more sessions');
+      fireEvent.click(more!);
     }
-    await screen.findByText('Showing 200 of 260 sessions (most recent first).');
-    expect(screen.queryByText('Show more sessions')).toBeNull();
+    await scopeSays(container, 'Showing 200 of 260 sessions (most recent first).');
+    expect(cards(container)).toHaveLength(200);
+    expect(reads()).toEqual(
+      [50, 100, 150, 200].map((limit) => `/api/sessions?limit=${String(limit)}&sort=waiting`),
+    );
+    expect(showMoreButton(container)).toBeNull();
     expect(screen.getByTestId('board-cap').textContent).toContain('at most 200 sessions');
   }, 20_000);
 
   it('offers nothing more when every session is listed, and a new filter starts from the first page', async () => {
     corpus = [...sessions(60), ...sessions(1, 'error')];
-    renderView();
+    const { container } = renderView();
     await screen.findByText('Showing 50 of 61 sessions (most recent first).');
+    expect(cards(container)).toHaveLength(50);
     fireEvent.click(screen.getByText('Show more sessions'));
     await screen.findByText('61 sessions, most recent first.');
+    expect(cards(container)).toHaveLength(61);
     expect(screen.queryByText('Show more sessions')).toBeNull();
 
     setFilter({ status: 'working' });
