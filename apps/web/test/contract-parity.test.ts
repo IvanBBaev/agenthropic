@@ -47,6 +47,7 @@ import {
   CostReconciliationSchema,
   CostScopeSchema,
   CostSummaryResponseSchema,
+  CredentialTokensSchema,
   GlobalDagResponseSchema,
   OpenToolCallSchema,
   OrchestrationEdgeDtoSchema,
@@ -269,6 +270,11 @@ const BUILDERS: ReadonlyArray<{
     name: 'projectCost',
     schema: ProjectCostSchema,
     samples: () => [fixtures.projectCost(), fixtures.projectCost({ projectSlug: null })],
+  },
+  {
+    name: 'credentialTokens',
+    schema: CredentialTokensSchema,
+    samples: () => [fixtures.credentialTokens(), fixtures.credentialTokens({ apiKey: 5 })],
   },
   {
     name: 'tokenSplit',

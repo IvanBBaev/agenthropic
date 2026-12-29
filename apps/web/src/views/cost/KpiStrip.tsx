@@ -11,6 +11,8 @@ import { computeCostWindows, costWindowsClockMs } from '../cost-windows';
 import type { WindowTotals } from '../cost-windows';
 import { DroppedUsageNote, MalformedLinesNote, PartialAggregateNote } from '../session-honesty';
 import { UnpricedModelsBanner } from '../unpriced';
+import { LedFigures, TotalBasisTag, useTokensLead } from './money';
+import { basisOfDays } from './money-basis';
 import { isScoped, scopeNote } from './scope';
 import { COST_HONESTY_ID, plural, REFRESH_LABEL } from './shared';
 
@@ -149,6 +151,14 @@ export function TotalsKpis({
   // is a different fact from "usage exists but none of it is priced", and the
   // copy must not let a $0.00 headline be read as the second.
   const nothingRecorded = summary.totals.tokens === 0 && summary.totals.unpricedTokens === 0;
+  const tokensFirst = useTokensLead();
+  const totalTokens = (
+    <div className="kpi">
+      <span className="kpi-label">Total tokens</span>
+      <span className="kpi-value">{formatTokens(summary.totals.tokens)}</span>
+      <span className="muted kpi-note">{scopeNote(summary.scope)}</span>
+    </div>
+  );
   return (
     <>
       {/* `role="group"`: a plain div exposes neither its label nor its
@@ -159,10 +169,12 @@ export function TotalsKpis({
         aria-label="totals"
         aria-describedby={costHonestyDescribedBy}
       >
+        {tokensFirst && totalTokens}
         <div className="kpi">
           <span className="kpi-label">Total cost</span>
           <span className="kpi-value">{formatUsd(summary.totals.costUsd)}</span>
           <span className="muted kpi-note">{scopeNote(summary.scope)}</span>
+          <TotalBasisTag summary={summary} />
           {/*
             AMENDED 2026-09-08 (CV-4). `> 0` treated an unpriced count that
             arrived unreadable exactly as it treats a measured zero: the note
@@ -182,11 +194,7 @@ export function TotalsKpis({
             <span className="muted kpi-note">priced tokens only</span>
           ) : null}
         </div>
-        <div className="kpi">
-          <span className="kpi-label">Total tokens</span>
-          <span className="kpi-value">{formatTokens(summary.totals.tokens)}</span>
-          <span className="muted kpi-note">{scopeNote(summary.scope)}</span>
-        </div>
+        {!tokensFirst && totalTokens}
         <div className="kpi" data-testid="kpi-unpriced">
           <span className="kpi-label">Unpriced tokens</span>
           <span className={summary.totals.unpricedTokens > 0 ? 'kpi-value unpriced' : 'kpi-value'}>
@@ -321,6 +329,9 @@ export function WindowKpis({
     () => computeCostWindows(summary.perDay, clockMs, observedAtMs),
     [summary.perDay, clockMs, observedAtMs],
   );
+  // CST-4: cut from the same day rows as the totals they label.
+  const todayBasis = basisOfDays(summary.perDay, windows.todayUtc, windows.todayUtc);
+  const last7DaysBasis = basisOfDays(summary.perDay, windows.weekStartUtc, windows.todayUtc);
   // Only meaningful together with `!todayObserved`: an empty bucket the
   // snapshot could not have filled is a structural zero, a non-empty one is a
   // real (if incomplete) figure. Both count, because "0 tokens, $0.00" and
@@ -355,10 +366,7 @@ export function WindowKpis({
           <span className="kpi-label">Today (UTC)</span>
           {windows.todayObserved ? (
             <>
-              <span className="kpi-value">{formatUsd(windows.today.costUsd)}</span>
-              <span className="muted kpi-note">
-                {windows.todayUtc} · {formatTokens(windows.today.tokens)} tokens
-              </span>
+              <LedFigures {...windows.today} period={windows.todayUtc} basis={todayBasis} />
               <WindowCoverageNote totals={windows.today} testId="kpi-today-coverage" />
             </>
           ) : todayEmpty ? (
@@ -382,10 +390,7 @@ export function WindowKpis({
             // is real, so blanking it would destroy information; it just cannot
             // be complete, because nothing recorded since the read is here.
             <>
-              <span className="kpi-value">{formatUsd(windows.today.costUsd)}</span>
-              <span className="muted kpi-note">
-                {windows.todayUtc} · {formatTokens(windows.today.tokens)} tokens
-              </span>
+              <LedFigures {...windows.today} period={windows.todayUtc} basis={todayBasis} />
               <span className="kpi-note unpriced" data-testid="kpi-today-partial">
                 read on {windows.observedUtc} · a lower bound, anything since is unread
               </span>
@@ -416,11 +421,11 @@ export function WindowKpis({
             </>
           ) : (
             <>
-              <span className="kpi-value">{formatUsd(windows.last7Days.costUsd)}</span>
-              <span className="muted kpi-note">
-                {windows.weekStartUtc} → {windows.todayUtc} ·{' '}
-                {formatTokens(windows.last7Days.tokens)} tokens
-              </span>
+              <LedFigures
+                {...windows.last7Days}
+                period={`${windows.weekStartUtc} → ${windows.todayUtc}`}
+                basis={last7DaysBasis}
+              />
               <WindowCoverageNote totals={windows.last7Days} testId="kpi-week-coverage" />
               {/*
                 Weaker than the today tile on purpose. While the read falls

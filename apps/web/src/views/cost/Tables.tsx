@@ -2,7 +2,7 @@
  * The cost view's breakdown tables: per model, per day and top sessions.
  * Split out of CostView.tsx in UX-16 (2026-11-19).
  */
-import type { CostSummaryDto } from '../../dto';
+import type { CostSummaryDto, DailyCostDto } from '../../dto';
 import { sessionHash } from '../../router';
 import {
   formatTokens,
@@ -19,6 +19,8 @@ import { SessionName } from '../SessionName';
 import { UsdCell } from '../UsdCell';
 import { perDayCsv, perModelCsv, topSessionsCsv } from './export';
 import { CsvExportControl } from './ExportControls';
+import { BasisCell, useLedOrder, useTokensLead } from './money';
+import { BASIS_LABEL, basisOfKind } from './money-basis';
 import { isScoped, totalPhrase } from './scope';
 import { COST_ROWS_CAP, COST_TOP_N, plural, UnpricedCell, USD_EPSILON } from './shared';
 import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
@@ -37,11 +39,14 @@ type SessionCostDto = CostSummaryDto['topSessions'][number];
  * to render as an EMPTY cell, pixel-identical to a quiet $0.00 day. That is
  * the failure in a single cell: an impossible figure wearing the costume of an
  * ordinary one. `null` routes the cell to an explicit marker instead.
+ *
+ * CST-4 (2026-12-29): `amount` is the figure that leads the page - the day's
+ * cost, or its tokens in the tokens-first mode.
  */
-function dailyBarWidth(costUsd: number, maxDailyCost: number): string | null {
-  if (!Number.isFinite(costUsd) || costUsd < 0) return null;
-  if (maxDailyCost <= 0) return '0%';
-  return `${String((costUsd / maxDailyCost) * 100)}%`;
+function dailyBarWidth(amount: number, largest: number): string | null {
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  if (largest <= 0) return '0%';
+  return `${String((amount / largest) * 100)}%`;
 }
 
 /**
@@ -176,7 +181,7 @@ export function PerModelTable({
   readonly summary: CostSummaryDto;
   readonly costHonestyDescribedBy: string | undefined;
 }) {
-  const { sorted, sort } = useTableSort(summary.perModel, MODEL_COLUMNS);
+  const { sorted, sort } = useTableSort(summary.perModel, MODEL_COLUMNS, useLedOrder());
   return (
     <>
       <h2>Per model</h2>
@@ -209,6 +214,7 @@ export function PerModelTable({
                   <SortableTh sort={sort} column="unpriced" numeric>
                     Unpriced
                   </SortableTh>
+                  <th scope="col">Basis</th>
                   <SplitHeaders sort={sort} />
                 </tr>
               </thead>
@@ -219,6 +225,7 @@ export function PerModelTable({
                     <td className="num">{formatTokens(model.tokens)}</td>
                     <UsdCell costUsd={model.costUsd} />
                     <UnpricedCell tokens={model.unpricedTokens} />
+                    <BasisCell tokens={model.credentialTokens} />
                     <SplitCells row={model} />
                   </tr>
                 ))}
@@ -260,17 +267,16 @@ export function PerDayTable({
   // AMENDED 2026-09-02 (F-15). The `Math.max(0, ...)` seed stays load-bearing
   // - spreading an empty `perDay` without it yields -Infinity - but the spread
   // now takes finite costs only. A single unreadable day used to poison the
-  // max, which then failed `maxDailyCost > 0` and flattened EVERY bar in the
+  // max, which then failed `largest > 0` and flattened EVERY bar in the
   // table to 0%: one bad row silently erasing the whole column's information.
-  const maxDailyCost = Math.max(
-    0,
-    ...summary.perDay.filter((day) => Number.isFinite(day.costUsd)).map((day) => day.costUsd),
-  );
+  const tokensFirst = useTokensLead();
+  const barAmount = (day: DailyCostDto) => (tokensFirst ? day.tokens : day.costUsd);
+  const largest = Math.max(0, ...summary.perDay.map(barAmount).filter(Number.isFinite));
   // Days whose served cost no bar can express. Silent unless one exists - a
   // $0.00 day is a genuine zero-width bar, not a fault, and warning about it
   // would spend the credibility this notice needs when it does fire.
   const undrawableDays = summary.perDay.filter(
-    (day) => !Number.isFinite(day.costUsd) || day.costUsd < 0,
+    (day) => !Number.isFinite(barAmount(day)) || barAmount(day) < 0,
   );
   return (
     <>
@@ -284,10 +290,14 @@ export function PerDayTable({
               sentence naming nothing. A readable day and 'unknown' are
               unchanged. */}
           {undrawableDays
-            .map((day) => `${dayLabel(day.day)} (${formatUsd(day.costUsd)})`)
+            .map(
+              (day) =>
+                `${dayLabel(day.day)} (${tokensFirst ? formatTokens(day.tokens) : formatUsd(day.costUsd)})`,
+            )
             .join(', ')}
           . The bar column is scaled from the drawable days only, so a missing bar there means the
-          cost could not be expressed - not that the day was quiet.
+          {tokensFirst ? ' token count' : ' cost'} could not be expressed - not that the day was
+          quiet.
         </p>
       )}
       {summary.perDay.length === 0 ? (
@@ -317,13 +327,14 @@ export function PerDayTable({
                 <SortableTh sort={sort} column="unpriced" numeric>
                   Unpriced
                 </SortableTh>
+                <th scope="col">Basis</th>
                 <SplitHeaders sort={sort} />
                 <th aria-hidden="true"></th>
               </tr>
             </thead>
             <tbody>
               {sorted.map((day) => {
-                const barWidth = dailyBarWidth(day.costUsd, maxDailyCost);
+                const barWidth = dailyBarWidth(barAmount(day), largest);
                 return (
                   // `key` stays the served day. Duplicate days would make a
                   // duplicate key, but `perDay` is built server-side by
@@ -340,6 +351,7 @@ export function PerDayTable({
                     <td className="num">{formatTokens(day.tokens)}</td>
                     <UsdCell costUsd={day.costUsd} />
                     <UnpricedCell tokens={day.unpricedTokens} />
+                    <BasisCell tokens={day.credentialTokens} />
                     <SplitCells row={day} />
                     <td className="bar-cell" aria-hidden="true">
                       {barWidth === null ? (
@@ -389,7 +401,7 @@ export function TopSessionsTable({
   readonly onAnalyse: (sessionId: string) => void;
   readonly budget: RowBudget;
 }) {
-  const { sorted, sort } = useTableSort(summary.topSessions, SESSION_COLUMNS);
+  const { sorted, sort } = useTableSort(summary.topSessions, SESSION_COLUMNS, useLedOrder());
   // CV-5: what the top-sessions table covers, in dollars, and what it does
   // not. Both are arithmetic on the served payload - no second endpoint is
   // consulted, so neither figure can be fresher or staler than the rows.
@@ -551,6 +563,7 @@ export function TopSessionsTable({
               <SortableTh sort={sort} column="unpriced" numeric>
                 Unpriced
               </SortableTh>
+              <th scope="col">Basis</th>
             </tr>
           </thead>
           <tbody>
@@ -586,6 +599,7 @@ export function TopSessionsTable({
                 <td className="num">{formatTokens(session.tokens)}</td>
                 <UsdCell costUsd={session.costUsd} />
                 <UnpricedCell tokens={session.unpricedTokens} />
+                <td className="money-basis">{BASIS_LABEL[basisOfKind(session.credentialKind)]}</td>
               </tr>
             ))}
           </tbody>

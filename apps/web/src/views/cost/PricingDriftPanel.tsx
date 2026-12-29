@@ -18,6 +18,7 @@ import type {
   ModelCostReconciliationDto,
   SessionCostReconciliationDto,
 } from '../../dto';
+import { PanelBasis } from './money';
 import { formatUsd, nameOrBlank, shortId } from '../../format';
 import { sessionHash } from '../../router';
 import { CaveatDetails } from '../caveats';
@@ -73,6 +74,7 @@ export function PricingDriftPanel({
         allows for the same tokens. Covers all projects and all time, whatever scope is chosen
         above, and feeds no total on this page.
       </p>
+      <PanelBasis scope={null} />
       {state.kind === 'loading' && <p className="muted">Loading pricing drift…</p>}
       {state.kind === 'error' && (
         <>

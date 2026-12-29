@@ -53,6 +53,55 @@ const TokenSplitFields = {
   cacheHitRatio: nullable(Type.Number({ minimum: 0, maximum: 1 })),
 };
 
+/**
+ * How a session signed in to Claude, as its transcript recorded it - the fact
+ * that decides what its dollars mean (stored as `sessions.credential_kind`).
+ *
+ *  - `subscription_login`: a Claude account login. The tokens are not billed one
+ *    by one, so the dollars are what they WOULD cost at API prices.
+ *  - `api_key`: the tokens are billed at API prices. The only kind whose dollars
+ *    are a bill.
+ *  - `not_recorded`: the transcript names neither. It is not evidence for either
+ *    of the other two, and must never be shown as one of them.
+ *
+ * One value per session: when a transcript names both, the latest one.
+ */
+export const CredentialKindSchema = Type.Union([
+  Type.Literal('subscription_login'),
+  Type.Literal('api_key'),
+  Type.Literal('not_recorded'),
+]);
+
+export type CredentialKindDto = Static<typeof CredentialKindSchema>;
+
+/**
+ * A group's tokens by the credential of the session they belong to. The three
+ * always add up to the group's `tokens`. Usage whose session has no `sessions`
+ * row counts as `notRecorded`.
+ */
+export const CredentialTokensSchema = Type.Object(
+  {
+    subscriptionLogin: Type.Integer({ minimum: 0 }),
+    apiKey: Type.Integer({ minimum: 0 }),
+    notRecorded: Type.Integer({ minimum: 0 }),
+  },
+  { additionalProperties: false },
+);
+
+export type CredentialTokensDto = Static<typeof CredentialTokensSchema>;
+
+/** The totals of a scope by credential - see `perCredential` on the summary. */
+export const CredentialTotalsSchema = Type.Object(
+  {
+    subscriptionLogin: CostTotalsSchema,
+    apiKey: CostTotalsSchema,
+    notRecorded: CostTotalsSchema,
+  },
+  { additionalProperties: false },
+);
+
+export type CredentialTotalsDto = Static<typeof CredentialTotalsSchema>;
+
 export const ModelCostSchema = Type.Object(
   {
     model: Type.String(),
@@ -73,6 +122,7 @@ export const ModelUsageCostSchema = Type.Object(
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
     ...TokenSplitFields,
+    credentialTokens: CredentialTokensSchema,
   },
   { additionalProperties: false },
 );
@@ -91,6 +141,7 @@ export const DailyCostSchema = Type.Object(
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
     ...TokenSplitFields,
+    credentialTokens: CredentialTokensSchema,
   },
   { additionalProperties: false },
 );
@@ -135,6 +186,8 @@ export const SessionCostSchema = Type.Object(
     tokens: Type.Integer({ minimum: 0 }),
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
+    /** `not_recorded` too when the usage has no `sessions` row. */
+    credentialKind: CredentialKindSchema,
     ...SessionHonestyFields,
   },
   { additionalProperties: false },
@@ -229,6 +282,7 @@ export const ProjectCostSchema = Type.Object(
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
     ...TokenSplitFields,
+    credentialTokens: CredentialTokensSchema,
   },
   { additionalProperties: false },
 );
@@ -266,6 +320,7 @@ export const BranchCostSchema = Type.Object(
     tokens: Type.Integer({ minimum: 0 }),
     costUsd: Type.Number({ minimum: 0 }),
     unpricedTokens: Type.Integer({ minimum: 0 }),
+    credentialTokens: CredentialTokensSchema,
   },
   { additionalProperties: false },
 );
@@ -314,11 +369,22 @@ export type BranchBreakdownDto = Static<typeof BranchBreakdownSchema>;
  *
  * Amended 2026-12-26: every row of `perModel`, `perDay` and `perProject` carries
  * the split of its `tokens` and the cache-hit ratio. No earlier field changed.
+ *
+ * Amended 2026-12-29: the payload says which credential the usage ran under -
+ * `perCredential` for the totals, `credentialTokens` on every row of `perModel`,
+ * `perDay`, `perProject` and `branches.top`, `credentialKind` on every top
+ * session. No earlier field changed: these say what the dollars mean, not how
+ * many there are.
  */
 export const CostSummaryResponseSchema = Type.Object(
   {
     scope: CostScopeSchema,
     totals: CostTotalsSchema,
+    /**
+     * `totals` by the credential of the session. The tokens of the three add up
+     * to `totals.tokens`, and `apiKey` holds the only dollars that are a bill.
+     */
+    perCredential: CredentialTotalsSchema,
     perModel: Type.Array(ModelUsageCostSchema),
     perDay: Type.Array(DailyCostSchema),
     /**

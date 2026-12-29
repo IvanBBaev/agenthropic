@@ -63,6 +63,11 @@
  *
  * AMENDED 2026-12-26 (CST-5): under the savings, the delegation leakage. It
  * reads for itself too, but inside the page's scope (cost/LeakagePanel.tsx).
+ *
+ * AMENDED 2026-12-29 (CST-4): every dollar says what it is - an API bill, an
+ * API-equivalent, or a figure whose payment was not recorded - by the rule in
+ * cost/money-basis.ts, and a switch leads the page with tokens instead
+ * (cost/tokens-first.ts). Neither changes a number.
  */
 import { useEffect, useState } from 'react';
 import { fetchAggregateSavings, fetchCostSummary, fetchTopAgents } from '../api';
@@ -89,6 +94,9 @@ import {
   TOP_BURNERS_N,
 } from './cost/shared';
 import { PerDayTable, PerModelTable, TopSessionsTable } from './cost/Tables';
+import { MoneyContext, MoneyNote, SessionBasis } from './cost/money';
+import { basisOfKind } from './cost/money-basis';
+import { useTokensFirst } from './cost/tokens-first';
 import { SessionCostAnalysis } from './SessionCostAnalysis';
 import { snapshotAge } from './snapshot';
 import { LocalWindowsStrip } from './LocalWindows';
@@ -114,6 +122,7 @@ type CostState =
 
 export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
   const [state, setState] = useState<CostState>({ kind: 'loading' });
+  const [tokensFirst, setTokensFirst] = useTokensFirst();
   // Keyed by the choice it answers, like the scoped savings below: a ranking
   // read under one scope is never shown under another.
   const [burners, setBurners] = useState<{
@@ -300,126 +309,138 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
     summary.partialSessions !== 0 || summary.usageRecordsDropped !== 0 || hasMalformedLines;
   const costHonestyDescribedBy = hasCostHonesty ? COST_HONESTY_ID : undefined;
 
+  const analysed = summary.topSessions.find((row) => row.sessionId === analysedSessionId);
+
   return (
     <section aria-label="cost summary">
-      <p
-        className={age.aged ? 'truncation-banner' : 'muted card-provenance'}
-        data-testid="cost-provenance"
-      >
-        Read {age.label}
-        {age.aged
-          ? ' - every figure on this page is as of that read, and usage recorded since is in none of them.'
-          : '.'}{' '}
-        <button type="button" onClick={refresh}>
-          {REFRESH_LABEL}
-        </button>
-      </p>
-      {/* R21 (UX-8): the page leads with today / this week / saved, in the
+      <MoneyContext value={{ tokensFirst, summary }}>
+        <p
+          className={age.aged ? 'truncation-banner' : 'muted card-provenance'}
+          data-testid="cost-provenance"
+        >
+          Read {age.label}
+          {age.aged
+            ? ' - every figure on this page is as of that read, and usage recorded since is in none of them.'
+            : '.'}{' '}
+          <button type="button" onClick={refresh}>
+            {REFRESH_LABEL}
+          </button>
+        </p>
+        {/* CST-4: above the first dollar, because it says what the dollars are and
+          the switch turns every panel below it. */}
+        <MoneyNote summary={summary} tokensFirst={tokensFirst} onTokensFirst={setTokensFirst} />
+        {/* R21 (UX-8): the page leads with today / this week / saved, in the
           reader's own timezone. The UTC tiles below stay as they were. */}
-      <LocalWindowsStrip
-        token={token}
-        onAuthRejected={onAuthRejected}
-        reload={reload}
-        replayEpoch={replayEpoch}
-        nowMs={nowMs}
-        savings={savings}
-        describedBy={costHonestyDescribedBy}
-      />
-      {/* The scope controls sit BELOW the local-time strip: the strip is not
+        <LocalWindowsStrip
+          token={token}
+          onAuthRejected={onAuthRejected}
+          reload={reload}
+          replayEpoch={replayEpoch}
+          nowMs={nowMs}
+          savings={savings}
+          describedBy={costHonestyDescribedBy}
+        />
+        {/* The scope controls sit BELOW the local-time strip: the strip is not
           narrowed by them, and what follows the form is what it scopes - bar
           the two sections that say otherwise under their own headings. */}
-      {scopeForm}
-      <CostScopeNote summary={summary} hasCostHonesty={hasCostHonesty} />
-      <SummaryExportControl summary={summary} />
-      <TotalsKpis
-        summary={summary}
-        hasCostHonesty={hasCostHonesty}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-      />
-      {/* The today / last-7-days tiles are cut client-side from `perDay`.
+        {scopeForm}
+        <CostScopeNote summary={summary} hasCostHonesty={hasCostHonesty} />
+        <SummaryExportControl summary={summary} />
+        <TotalsKpis
+          summary={summary}
+          hasCostHonesty={hasCostHonesty}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+        />
+        {/* The today / last-7-days tiles are cut client-side from `perDay`.
           Inside a day window those rows are the window's own, so a "last 7
           days" tile over a one-day window would print one day's figure under
           a week's label. They are left out rather than relabelled; the scope
           sentence above says so. A project-only scope keeps every day, so
           there the tiles stay and are simply the project's. */}
-      {!isWindowed(summary.scope) && (
-        <WindowKpis
+        {!isWindowed(summary.scope) && (
+          <WindowKpis
+            summary={summary}
+            observedAtMs={state.observedAtMs}
+            nowMs={nowMs}
+            costHonestyDescribedBy={costHonestyDescribedBy}
+          />
+        )}
+        {/* 2026-12-22: the calendar-month tiles judge a day window themselves -
+          a window can cover a whole month - so they are not gated above. */}
+        <MonthKpis
           summary={summary}
           observedAtMs={state.observedAtMs}
           nowMs={nowMs}
           costHonestyDescribedBy={costHonestyDescribedBy}
         />
-      )}
-      {/* 2026-12-22: the calendar-month tiles judge a day window themselves -
-          a window can cover a whole month - so they are not gated above. */}
-      <MonthKpis
-        summary={summary}
-        observedAtMs={state.observedAtMs}
-        nowMs={nowMs}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-      />
-      <SavingsSection savings={sectionSavings} />
-      <LeakagePanel {...{ token, onAuthRejected, replayEpoch, reload, choice }} />
-      <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
-      <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
-      <PerProjectTable
-        summary={summary}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-        onPick={pickProject}
-      />
-      <PerBranchTable
-        summary={summary}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-        onPickProject={pickProject}
-        budget={{ requested: branchN, pending: state.branchN !== branchN, onRequest: setBranchN }}
-      />
-      <PerDayTable
-        summary={summary}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-        onPickDay={(day) =>
-          setChoice((current) => ({
-            ...current,
-            period: 'custom',
-            customFrom: day,
-            customTo: day,
-          }))
-        }
-      />
-      <BurnersSection
-        burners={sectionBurners}
-        budget={{
-          requested: burnersN,
-          pending: burners?.topN !== burnersN,
-          onRequest: setBurnersN,
-        }}
-      />
-      <TopSessionsTable
-        summary={summary}
-        costHonestyDescribedBy={costHonestyDescribedBy}
-        analysedSessionId={analysedSessionId}
-        onAnalyse={setAnalysedSessionId}
-        budget={{ requested: topN, pending: state.topN !== topN, onRequest: setTopN }}
-      />
-
-      <h2>Session analysis</h2>
-      {analysedSessionId === null ? (
-        <p className="empty-state" data-testid="analysis-prompt">
-          Pick a session above to reprice it across its compaction boundaries and estimate what it
-          would have cost without delegation.
-        </p>
-      ) : (
-        <SessionCostAnalysis
-          token={token}
-          sessionId={analysedSessionId}
-          onAuthRejected={onAuthRejected}
+        <SavingsSection savings={sectionSavings} />
+        <LeakagePanel {...{ token, onAuthRejected, replayEpoch, reload, choice }} />
+        <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
+        <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
+        <PerProjectTable
+          summary={summary}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+          onPick={pickProject}
         />
-      )}
-      <PricingDriftPanel
-        token={token}
-        onAuthRejected={onAuthRejected}
-        replayEpoch={replayEpoch}
-        reload={reload}
-      />
+        <PerBranchTable
+          summary={summary}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+          onPickProject={pickProject}
+          budget={{ requested: branchN, pending: state.branchN !== branchN, onRequest: setBranchN }}
+        />
+        <PerDayTable
+          summary={summary}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+          onPickDay={(day) =>
+            setChoice((current) => ({
+              ...current,
+              period: 'custom',
+              customFrom: day,
+              customTo: day,
+            }))
+          }
+        />
+        <BurnersSection
+          burners={sectionBurners}
+          budget={{
+            requested: burnersN,
+            pending: burners?.topN !== burnersN,
+            onRequest: setBurnersN,
+          }}
+        />
+        <TopSessionsTable
+          summary={summary}
+          costHonestyDescribedBy={costHonestyDescribedBy}
+          analysedSessionId={analysedSessionId}
+          onAnalyse={setAnalysedSessionId}
+          budget={{ requested: topN, pending: state.topN !== topN, onRequest: setTopN }}
+        />
+
+        <h2>Session analysis</h2>
+        {analysedSessionId === null ? (
+          <p className="empty-state" data-testid="analysis-prompt">
+            Pick a session above to reprice it across its compaction boundaries and estimate what it
+            would have cost without delegation.
+          </p>
+        ) : (
+          <>
+            {analysed !== undefined && (
+              <SessionBasis basis={basisOfKind(analysed.credentialKind)} />
+            )}
+            <SessionCostAnalysis
+              token={token}
+              sessionId={analysedSessionId}
+              onAuthRejected={onAuthRejected}
+            />
+          </>
+        )}
+        <PricingDriftPanel
+          token={token}
+          onAuthRejected={onAuthRejected}
+          replayEpoch={replayEpoch}
+          reload={reload}
+        />
+      </MoneyContext>
     </section>
   );
 }

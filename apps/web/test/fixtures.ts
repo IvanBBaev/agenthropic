@@ -23,6 +23,7 @@ import type {
   CostReconciliationDto,
   CostScopeDto,
   CostSummaryDto,
+  CredentialTokensDto,
   GlobalDagDto,
   OpenToolCallDto,
   OrchestrationEdgeDto,
@@ -289,18 +290,33 @@ export function tokenSplit(overrides: Partial<TokenBucketsDto> = {}): TokenBucke
   return { input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, ...overrides };
 }
 
-type SplitFields = 'tokenSplit' | 'cacheHitRatio';
+/** The tokens of a cost row by how their sessions were paid, all zero by default. */
+export function credentialTokens(
+  overrides: Partial<CredentialTokensDto> = {},
+): CredentialTokensDto {
+  return { subscriptionLogin: 0, apiKey: 0, notRecorded: 0, ...overrides };
+}
+
+type SplitFields = 'tokenSplit' | 'cacheHitRatio' | 'credentialTokens';
 type WithoutSplit<Row> = Omit<Row, SplitFields> & Partial<Pick<Row & AnySplit, SplitFields>>;
 type AnySplit = Pick<ProjectCostDto, SplitFields>;
 
-type CostSummaryOverrides = Partial<Omit<CostSummaryDto, 'perModel' | 'perDay'>> & {
+/** A session row that says nothing of its credential did not record one. */
+function sessionCostKind(row: Partial<SessionCostDto>): SessionCostDto {
+  return { credentialKind: 'not_recorded', ...row } as SessionCostDto;
+}
+
+type CostSummaryOverrides = Partial<Omit<CostSummaryDto, 'perModel' | 'perDay' | 'topSessions'>> & {
+  readonly topSessions?: readonly (Omit<SessionCostDto, 'credentialKind'> &
+    Partial<Pick<SessionCostDto, 'credentialKind'>>)[];
   readonly perModel?: readonly WithoutSplit<CostSummaryDto['perModel'][number]>[];
   readonly perDay?: readonly WithoutSplit<CostSummaryDto['perDay'][number]>[];
 };
 
 /**
  * Rows with the split a test left out filled in: every token an input token,
- * so the split adds up and nothing came from the cache. A test that wants a
+ * so the split adds up and nothing came from the cache, and every token from a
+ * session that did not record how it was paid. A test that wants a
  * value the contract refuses passes it whole and gets it back as passed.
  */
 function withSplits<Row extends { readonly tokens: number } & Partial<AnySplit>>(
@@ -311,6 +327,7 @@ function withSplits<Row extends { readonly tokens: number } & Partial<AnySplit>>
   return rows.map((row: Row) => ({
     tokenSplit: tokenSplit({ input: row.tokens }),
     cacheHitRatio: 0,
+    credentialTokens: credentialTokens({ notRecorded: row.tokens }),
     ...row,
   }));
 }
@@ -336,13 +353,19 @@ export function costSummary({
   perDay = [],
   ...overrides
 }: CostSummaryOverrides = {}): CostSummaryDto {
-  const topSessions = overrides.topSessions ?? [];
+  const given = overrides.topSessions ?? [];
+  const topSessions = Array.isArray(given)
+    ? given.map((row: Partial<SessionCostDto>) => sessionCostKind(row))
+    : (given as SessionCostDto[]);
   const sessionCount = overrides.sessionCount ?? topSessions.length;
+  const nothing = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  const totals = overrides.totals ?? nothing;
   return {
     // The whole corpus by default: a fixture that defaulted to a window would
     // caption every total in every test with a scope nobody asked for.
     scope: costScope(),
-    totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    totals,
+    perCredential: { subscriptionLogin: nothing, apiKey: nothing, notRecorded: totals },
     perModel: withSplits(perModel),
     perDay: withSplits(perDay),
     perProject: [],
@@ -398,6 +421,7 @@ export function branchCost(overrides: Partial<BranchCostDto> = {}): BranchCostDt
     tokens: 1000,
     costUsd: 1,
     unpricedTokens: 0,
+    credentialTokens: credentialTokens({ notRecorded: overrides.tokens ?? 1000 }),
     ...overrides,
   };
 }
@@ -412,6 +436,7 @@ export function projectCost(overrides: Partial<ProjectCostDto> = {}): ProjectCos
     unpricedTokens: 0,
     tokenSplit: tokenSplit({ input: overrides.tokens ?? 1000 }),
     cacheHitRatio: 0,
+    credentialTokens: credentialTokens({ notRecorded: overrides.tokens ?? 1000 }),
     ...overrides,
   };
 }
@@ -428,6 +453,7 @@ export function sessionCost(overrides: Partial<SessionCostDto> = {}): SessionCos
     tokens: 1000,
     costUsd: 1,
     unpricedTokens: 0,
+    credentialKind: 'not_recorded',
     partial: null,
     usageRecordsDropped: 0,
     ...overrides,

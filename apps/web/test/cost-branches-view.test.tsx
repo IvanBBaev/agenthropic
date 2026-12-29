@@ -82,8 +82,8 @@ describe('per branch: a whole table', () => {
 
     expect(screen.getByRole('heading', { name: 'Per branch' })).toBeTruthy();
     expect(cells()).toEqual([
-      ['agenthropic', 'feat/cost-by-branch', '3', '40.0k', '$1.00', '0'],
-      ['agenthropic', 'main', '2', '9,000', '$0.25', '0'],
+      ['agenthropic', 'feat/cost-by-branch', '3', '40.0k', '$1.00', '0', 'payment not recorded'],
+      ['agenthropic', 'main', '2', '9,000', '$0.25', '0', 'payment not recorded'],
     ]);
     expect(table().getAttribute('aria-describedby')).toBe('cost-honesty');
     expect(scopeText()).toContain('2 branches with usage, all time, costliest first.');
@@ -135,6 +135,7 @@ describe('per branch: a whole table', () => {
       '800',
       '$0.00',
       '~ 800',
+      'payment not recorded',
     ]);
     expect(scopeText()).toContain(
       '"no branch recorded" is usage whose line names none - 800 tokens ($0.00) in this scope',

@@ -36,7 +36,11 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { PricingEntry } from '@agenthropic/core';
 import { getFixture, type Fixture } from '@agenthropic/test-fixtures';
-import { DEFAULT_COST_TOP_BRANCHES, type CostSummaryDto } from '@agenthropic/shared';
+import {
+  DEFAULT_COST_TOP_BRANCHES,
+  type CostSummaryDto,
+  type CredentialKindDto,
+} from '@agenthropic/shared';
 import { getCostSummary, type CostSummaryFilter, type CostSummaryProbe } from '../src/api/queries';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import { runCorpusIngest } from '../src/corpus/ingest-corpus';
@@ -207,6 +211,28 @@ function oracleSplit(groups: readonly OracleGroup[]): {
       cacheWrite1h: tokensOf('cache_write_1h'),
     },
     cacheHitRatio: prompt > 0 && ratio >= 0 && ratio <= 1 ? ratio : null,
+  };
+}
+
+/** Reads one session's stored credential; a session with no row has none recorded. */
+type KindOf = (sessionId: string) => string;
+
+function oracleKindOf(db: SqliteDatabase): KindOf {
+  const read = db.prepare('SELECT credential_kind FROM sessions WHERE id = ?').pluck();
+  return (sessionId) => (read.get(sessionId) as string | undefined) ?? 'not_recorded';
+}
+
+/** The three credential figures of a set of groups, one filter per kind. */
+function oracleCredentials(
+  kindOf: KindOf,
+  groups: readonly { readonly sessionId: string; readonly tokens: number }[],
+): CostSummaryDto['perModel'][number]['credentialTokens'] {
+  const tokensOf = (kind: string): number =>
+    groups.reduce((sum, group) => (kindOf(group.sessionId) === kind ? sum + group.tokens : sum), 0);
+  return {
+    subscriptionLogin: tokensOf('subscription_login'),
+    apiKey: tokensOf('api_key'),
+    notRecorded: tokensOf('not_recorded'),
   };
 }
 
@@ -407,7 +433,9 @@ function ledgerOracle(
     readonly projectSlug: string | null;
     readonly gitBranch: string | null;
     readonly ids: Set<string>;
+    readonly groups: OracleBranchGroup[];
   }
+  const kindOf = oracleKindOf(db);
   const byBranch = new Map<string, OracleBranch>();
   const withoutBranch: OracleTotals = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
   for (const group of branchGroups) {
@@ -431,6 +459,7 @@ function ledgerOracle(
     const branch = byBranch.get(key) ?? {
       projectSlug: slug,
       gitBranch,
+      groups: [],
       tokens: 0,
       costUsd: 0,
       unpricedTokens: 0,
@@ -440,6 +469,7 @@ function ledgerOracle(
     branch.costUsd += costUsd;
     branch.unpricedTokens += unpricedTokens;
     branch.ids.add(group.sessionId);
+    branch.groups.push(group);
     byBranch.set(key, branch);
     if (gitBranch === null) {
       withoutBranch.tokens += group.tokens;
@@ -460,14 +490,30 @@ function ledgerOracle(
     tokens: branch.tokens,
     costUsd: branch.costUsd,
     unpricedTokens: branch.unpricedTokens,
+    credentialTokens: oracleCredentials(kindOf, branch.groups),
   }));
 
+  const credentialTotals = (kind: string): OracleTotals =>
+    inScopeGroups
+      .filter((group) => kindOf(group.sessionId) === kind)
+      .reduce<OracleTotals>(
+        (sum, { tokens, rate }) => ({
+          tokens: sum.tokens + tokens,
+          costUsd: sum.costUsd + (rate === null ? 0 : (tokens * rate) / 1_000_000),
+          unpricedTokens: sum.unpricedTokens + (rate === null ? tokens : 0),
+        }),
+        { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      );
   const perModel = [...byModel]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
     .map(([model, bucket]) => ({
       model,
       ...bucket,
       ...oracleSplit(inScopeGroups.filter((group) => group.model === model)),
+      credentialTokens: oracleCredentials(
+        kindOf,
+        inScopeGroups.filter((group) => group.model === model),
+      ),
     }));
   const perDay = [...byDay]
     .sort(
@@ -478,6 +524,10 @@ function ledgerOracle(
       day,
       ...bucket,
       ...oracleSplit(inScopeGroups.filter((group) => group.day === day)),
+      credentialTokens: oracleCredentials(
+        kindOf,
+        inScopeGroups.filter((group) => group.day === day),
+      ),
     }));
   // Costliest first; on equal cost the named projects before the "no project"
   // group, and two named ones by slug.
@@ -495,6 +545,10 @@ function ledgerOracle(
       costUsd: bucket.costUsd,
       unpricedTokens: bucket.unpricedTokens,
       ...oracleSplit(inWindowGroups.filter((group) => slugOf(group.sessionId) === projectSlug)),
+      credentialTokens: oracleCredentials(
+        kindOf,
+        inWindowGroups.filter((group) => slugOf(group.sessionId) === projectSlug),
+      ),
     }));
   const top = [...bySession]
     .sort(([aKey, a], [bKey, b]) => b.costUsd - a.costUsd || byText(aKey, bKey))
@@ -539,6 +593,11 @@ function ledgerOracle(
       undatedExcluded,
     },
     totals,
+    perCredential: {
+      subscriptionLogin: credentialTotals('subscription_login'),
+      apiKey: credentialTotals('api_key'),
+      notRecorded: credentialTotals('not_recorded'),
+    },
     perModel,
     perDay,
     perProject,
@@ -559,6 +618,7 @@ function ledgerOracle(
         title: row?.title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
+        credentialKind: kindOf(sessionId) as CredentialKindDto,
         partial:
           row?.partial_reason == null
             ? null
@@ -913,6 +973,17 @@ describe('cost summary equals an uncached scan (M-19)', () => {
     expect(counts.rollup).toBeLessThan(counts.ledger);
   });
 
+  it('equals the re-derivation when the sessions were paid for in different ways', () => {
+    const { temp } = seedRichDatabase();
+    temp.db.exec(`
+      UPDATE sessions SET credential_kind = CASE rowid % 3
+        WHEN 0 THEN 'subscription_login' WHEN 1 THEN 'api_key' ELSE 'not_recorded' END
+    `);
+    const oracle = ledgerOracle(temp.db);
+    expect(getCostSummary(temp.db, TOP_N)).toEqual(oracle);
+    expect(Object.values(oracle.perCredential).every((part) => part.tokens > 0)).toBe(true);
+  });
+
   it('still equals the ledger after every mutation the rollup triggers must catch', () => {
     // The equality above is a snapshot. This drives the rollup through each
     // trigger arm and re-proves it from the ledger every time. The pricing
@@ -1106,6 +1177,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: 0,
       tokenSplit: { input: 1234, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 1234 },
     });
     expect(summary.perModel).toContainEqual({
       model: 'model-nobody-priced',
@@ -1114,6 +1186,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: 700,
       tokenSplit: { input: 700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 700 },
     });
     expect(summary).toEqual(ledgerOracle(temp.db));
   });
@@ -1137,6 +1210,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: undated,
       tokenSplit: { input: undated, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: undated },
     });
     expect(summary.perDay.slice(0, -1).map((entry) => entry.day)).not.toContain('unknown');
     // The real days ahead of it are most-recent first.
@@ -1162,6 +1236,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       tokens: 4_000_000,
       costUsd: 12,
       unpricedTokens: 0,
+      credentialKind: 'not_recorded',
       // No sessions row, so no honesty facts: whole, nothing dropped.
       partial: null,
       usageRecordsDropped: 0,
@@ -1206,6 +1281,11 @@ describe('cost summary equals an uncached scan (M-19)', () => {
         undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
       },
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perCredential: {
+        subscriptionLogin: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        apiKey: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        notRecorded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      },
       perModel: [],
       perDay: [],
       perProject: [],
@@ -1585,6 +1665,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: 700,
       tokenSplit: { input: 5700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 5700 },
     });
     // The pre-epoch row is alone on its day, so the distinction is visible
     // there too rather than only in an aggregate that mixes it with others.
@@ -1595,6 +1676,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: 700,
       tokenSplit: { input: 700, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 700 },
     });
     // ...and the rollup stores the two rows under different rate pointers: the
     // seeded epoch, and the empty string that means "no rate was in force".
@@ -1628,6 +1710,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
         // 1M input at $4/Mtok on day one + 0.5M output at $4/Mtok on day two.
         costUsd: 6,
         unpricedTokens: 0,
+        credentialKind: 'not_recorded',
         partial: null,
         usageRecordsDropped: 0,
       },
@@ -1641,6 +1724,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
       unpricedTokens: 0,
       tokenSplit: { input: 0, output: 500_000, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: null,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 500_000 },
     });
     expect(summary).toEqual(ledgerOracle(temp.db));
     expect(await servedSummary(temp.db)).toEqual(summary);
@@ -2372,6 +2456,7 @@ describe('cost summary equals an uncached scan (M-19)', () => {
             cacheWrite1h: 0,
           },
           cacheHitRatio: 0,
+          credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 3_500_000 },
         },
       ]);
       expect(summary.totals).toEqual({ tokens: 3_500_000, costUsd: 19, unpricedTokens: 0 });

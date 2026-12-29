@@ -162,7 +162,14 @@ describe('the shell survives a view that cannot read the server', () => {
     // `partial` / `usageRecordsDropped` (owner decisions 1 and 2) are held by
     // the guard like the figures, so they ride along; `sessionId` stays absent.
     topSessions: [
-      { tokens: 10, costUsd: 1, unpricedTokens: 0, partial: null, usageRecordsDropped: 0 },
+      {
+        tokens: 10,
+        costUsd: 1,
+        unpricedTokens: 0,
+        partial: null,
+        usageRecordsDropped: 0,
+        credentialKind: 'not_recorded',
+      },
     ],
   };
 

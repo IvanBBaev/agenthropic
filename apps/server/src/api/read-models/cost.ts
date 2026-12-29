@@ -8,6 +8,9 @@
 import {
   DEFAULT_COST_TOP_BRANCHES,
   type CostSummaryDto,
+  type CredentialKindDto,
+  type CredentialTokensDto,
+  type CredentialTotalsDto,
   type ProjectCostDto,
   type TokenBucket,
   type TokenBucketsDto,
@@ -50,9 +53,21 @@ function accumulate(into: Map<string, CostBucket>, key: string, add: CostBucket)
   into.set(key, bucket);
 }
 
-/** A group whose tokens are also kept apart by bucket. */
+/** A group whose tokens are also kept apart by bucket and by credential. */
 interface SplitCostBucket extends CostBucket {
   readonly split: TokenBucketsDto;
+  readonly credentials: CredentialTokensDto;
+}
+
+/** The response field each stored `sessions.credential_kind` counts under. */
+const CREDENTIAL_FIELD: Record<CredentialKindDto, keyof CredentialTokensDto> = {
+  subscription_login: 'subscriptionLogin',
+  api_key: 'apiKey',
+  not_recorded: 'notRecorded',
+};
+
+function emptyCredentials(): CredentialTokensDto {
+  return { subscriptionLogin: 0, apiKey: 0, notRecorded: 0 };
 }
 
 function addCost(into: CostBucket, add: CostBucket): void {
@@ -61,32 +76,36 @@ function addCost(into: CostBucket, add: CostBucket): void {
   into.unpricedTokens += add.unpricedTokens;
 }
 
-/** `accumulate` for a group that serves its token split. */
+/** `accumulate` for a group that serves its token split and its credentials. */
 function accumulateSplit(
   into: Map<string, SplitCostBucket>,
   key: string,
   add: CostBucket,
   tokenBucket: TokenBucket,
+  credential: keyof CredentialTokensDto,
 ): void {
   const bucket = into.get(key) ?? {
     tokens: 0,
     costUsd: 0,
     unpricedTokens: 0,
     split: emptySplit(),
+    credentials: emptyCredentials(),
   };
   addCost(bucket, add);
   addToSplit(bucket.split, tokenBucket, add.tokens);
+  bucket.credentials[credential] += add.tokens;
   into.set(key, bucket);
 }
 
 /** The figures of a group as a summary row serves them. */
-function splitFigures({ tokens, costUsd, unpricedTokens, split }: SplitCostBucket) {
+function splitFigures({ tokens, costUsd, unpricedTokens, split, credentials }: SplitCostBucket) {
   return {
     tokens,
     costUsd,
     unpricedTokens,
     tokenSplit: split,
     cacheHitRatio: cacheHitRatio(split),
+    credentialTokens: credentials,
   };
 }
 
@@ -374,7 +393,7 @@ export interface CostSummaryProbe {
 /**
  * Cheap self-validating state key for the cost-summary cache, recomputed on
  * every request. Since M-19 the cached dollars are computed from
- * `token_usage_rollup`, `sessions` (slug lookup) and `model_pricing` — and the
+ * `token_usage_rollup`, `sessions` (slug, credential) and `model_pricing` — and the
  * rollup is a trigger-maintained projection of `token_usage`, so a change to
  * the ledger is still a change to the answer. The key must therefore move
  * whenever any of those can have changed:
@@ -607,18 +626,27 @@ export function getCostSummary(
   // Each session's project, for the whole table: the per-project rollup below
   // needs it for every session in the window, not only for the top slice. A
   // session_id with usage and no `sessions` row has no entry and reads as
-  // "no project", exactly as its slug does in `topSessions`.
-  const slugBySession = new Map(
-    (
-      db.prepare('SELECT id, project_slug FROM sessions').all() as Array<{
-        id: string;
-        project_slug: string | null;
-      }>
-    ).map((row) => [row.id, row.project_slug]),
-  );
+  // "no project", exactly as its slug does in `topSessions`; its credential is
+  // then "not recorded", which is what is known about it.
+  const sessionFacts = db
+    .prepare('SELECT id, project_slug, credential_kind FROM sessions')
+    .all() as Array<{
+    id: string;
+    project_slug: string | null;
+    credential_kind: CredentialKindDto;
+  }>;
+  const slugBySession = new Map(sessionFacts.map((row) => [row.id, row.project_slug]));
+  const kindBySession = new Map(sessionFacts.map((row) => [row.id, row.credential_kind]));
+  const kindOf = (sessionId: string): CredentialKindDto =>
+    kindBySession.get(sessionId) ?? 'not_recorded';
   const windowed = filter.from !== undefined || filter.to !== undefined;
 
   const totals: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
+  const perCredential: CredentialTotalsDto = {
+    subscriptionLogin: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    apiKey: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    notRecorded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+  };
   const undatedExcluded: CostBucket = { tokens: 0, costUsd: 0, unpricedTokens: 0 };
   const byModel = new Map<string, SplitCostBucket>();
   const byDay = new Map<string, SplitCostBucket>();
@@ -632,6 +660,7 @@ export function getCostSummary(
     const add: CostBucket = priceTokens(row.tokens, row.long_tokens, rate);
     const slug = slugBySession.get(row.session_id) ?? null;
     const inProject = filter.project === undefined || slug === filter.project;
+    const credential = CREDENTIAL_FIELD[kindOf(row.session_id)];
     if (windowed) {
       // Usage with no timestamp belongs to no day. A window cannot include it,
       // and must not lose it either: inside the project scope it is summed
@@ -658,10 +687,13 @@ export function getCostSummary(
     if (project === undefined) {
       const split = emptySplit();
       addToSplit(split, row.bucket, add.tokens);
-      byProject.set(slug, { ...add, split, sessionIds: new Set([row.session_id]) });
+      const credentials = emptyCredentials();
+      credentials[credential] += add.tokens;
+      byProject.set(slug, { ...add, split, credentials, sessionIds: new Set([row.session_id]) });
     } else {
       addCost(project, add);
       addToSplit(project.split, row.bucket, add.tokens);
+      project.credentials[credential] += add.tokens;
       project.sessionIds.add(row.session_id);
     }
     if (!inProject) {
@@ -670,8 +702,9 @@ export function getCostSummary(
     totals.tokens += add.tokens;
     totals.costUsd += add.costUsd;
     totals.unpricedTokens += add.unpricedTokens;
-    accumulateSplit(byModel, row.model, add, row.bucket);
-    accumulateSplit(byDay, row.day, add, row.bucket);
+    addCost(perCredential[credential], add);
+    accumulateSplit(byModel, row.model, add, row.bucket, credential);
+    accumulateSplit(byDay, row.day, add, row.bucket, credential);
     accumulate(bySession, row.session_id, add);
   }
 
@@ -688,6 +721,7 @@ export function getCostSummary(
     rollup,
     rateOf: (row) => (row.rate_effective_from === '' ? null : rateFor(rates, row)),
     projectOf: (sessionId) => slugBySession.get(sessionId) ?? null,
+    credentialOf: (sessionId) => CREDENTIAL_FIELD[kindOf(sessionId)],
     inScope: (sessionId, day) => {
       if (filter.project !== undefined && slugBySession.get(sessionId) !== filter.project) {
         return false;
@@ -787,6 +821,7 @@ export function getCostSummary(
       undatedExcluded,
     },
     totals,
+    perCredential,
     perModel,
     perDay,
     perProject,
@@ -800,6 +835,7 @@ export function getCostSummary(
         title: row?.title ?? null,
         projectSlug: row?.project_slug ?? null,
         ...bucket,
+        credentialKind: kindOf(sessionId),
         ...(row === undefined
           ? { partial: null, usageRecordsDropped: 0 }
           : toHonesty(row.partial_reason, row.partial_skipped_bytes, row.usage_records_dropped)),

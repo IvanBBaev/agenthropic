@@ -16,6 +16,8 @@ import { formatTokens, formatUsd, projectLabel } from '../../format';
 import { computeMonthRunRate } from '../cost-month';
 import type { MonthRunRate, OutsideEveryMonth } from '../cost-month';
 import { costWindowsClockMs } from '../cost-windows';
+import { BasisTag, LedFigures } from './money';
+import { basisOfDays, type MoneyBasis } from './money-basis';
 import { WindowCoverageNote } from './KpiStrip';
 import { windowText } from './scope';
 import { plural, REFRESH_LABEL } from './shared';
@@ -28,10 +30,12 @@ function projectSuffix(project: string | null): string {
 function MonthToDateTile({
   run,
   project,
+  basis,
   windowLabel,
 }: {
   readonly run: MonthRunRate;
   readonly project: string | null;
+  readonly basis: MoneyBasis;
   readonly windowLabel: string;
 }) {
   const mtd = run.monthToDate;
@@ -63,11 +67,12 @@ function MonthToDateTile({
         </>
       ) : (
         <>
-          <span className="kpi-value">{formatUsd(mtd.totals.costUsd)}</span>
-          <span className="muted kpi-note">
-            {run.monthStartUtc} → {run.todayUtc} · {formatTokens(mtd.totals.tokens)} tokens
-            {projectSuffix(project)}
-          </span>
+          <LedFigures
+            {...mtd.totals}
+            period={`${run.monthStartUtc} → ${run.todayUtc}`}
+            suffix={projectSuffix(project)}
+            basis={basis}
+          />
           <WindowCoverageNote totals={mtd.totals} testId="kpi-month-coverage" />
           {!mtd.readThroughToday && (
             <span className="kpi-note unpriced" data-testid="kpi-month-partial">
@@ -83,9 +88,11 @@ function MonthToDateTile({
 function ProjectionTile({
   run,
   project,
+  basis,
 }: {
   readonly run: MonthRunRate;
   readonly project: string | null;
+  readonly basis: MoneyBasis;
 }) {
   const projection = run.projection;
   return (
@@ -130,6 +137,7 @@ function ProjectionTile({
             {run.observedUtc < run.todayUtc ? `, as read on ${run.observedUtc}` : ''} - a straight
             line, not a forecast
           </span>
+          <BasisTag basis={basis} />
           {projection.lowerBound && (
             <span className="muted kpi-note" data-testid="kpi-projection-lower">
               built on a month to date that is a lower bound, so this is one too
@@ -149,10 +157,12 @@ function ProjectionTile({
 function LastMonthTile({
   run,
   project,
+  basis,
   windowLabel,
 }: {
   readonly run: MonthRunRate;
   readonly project: string | null;
+  readonly basis: MoneyBasis;
   readonly windowLabel: string;
 }) {
   const last = run.lastMonth;
@@ -198,11 +208,12 @@ function LastMonthTile({
         </>
       ) : (
         <>
-          <span className="kpi-value">{formatUsd(last.totals.costUsd)}</span>
-          <span className="muted kpi-note">
-            {run.lastMonthStartUtc} → {run.lastMonthEndUtc} · {formatTokens(last.totals.tokens)}{' '}
-            tokens{projectSuffix(project)}
-          </span>
+          <LedFigures
+            {...last.totals}
+            period={`${run.lastMonthStartUtc} → ${run.lastMonthEndUtc}`}
+            suffix={projectSuffix(project)}
+            basis={basis}
+          />
           <WindowCoverageNote totals={last.totals} testId="kpi-last-month-coverage" />
           {!last.readThroughEnd && (
             <span className="kpi-note unpriced" data-testid="kpi-last-month-partial">
@@ -253,6 +264,9 @@ export function MonthKpis({
     [summary.perDay, from, to, clockMs, observedAtMs],
   );
   const windowLabel = windowText(summary.scope);
+  // CST-4: the projection stretches the month to date, so it carries its label.
+  const monthBasis = basisOfDays(summary.perDay, run.monthStartUtc, run.todayUtc);
+  const lastMonthBasis = basisOfDays(summary.perDay, run.lastMonthStartUtc, run.lastMonthEndUtc);
   if (run.monthToDate.kind === 'outside-window' && run.lastMonth.kind === 'outside-window') {
     return (
       <p className="muted windows-note" data-testid="month-outside">
@@ -270,9 +284,14 @@ export function MonthKpis({
         aria-label="calendar month"
         aria-describedby={costHonestyDescribedBy}
       >
-        <MonthToDateTile run={run} project={project} windowLabel={windowLabel} />
-        <ProjectionTile run={run} project={project} />
-        <LastMonthTile run={run} project={project} windowLabel={windowLabel} />
+        <MonthToDateTile run={run} project={project} basis={monthBasis} windowLabel={windowLabel} />
+        <ProjectionTile run={run} project={project} basis={monthBasis} />
+        <LastMonthTile
+          run={run}
+          project={project}
+          basis={lastMonthBasis}
+          windowLabel={windowLabel}
+        />
       </div>
       <p className="muted windows-note" data-testid="month-basis">
         Months are UTC calendar months over the recorded usage timestamps

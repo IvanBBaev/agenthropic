@@ -1074,6 +1074,21 @@ g[data-fold] {
   font-size: 0.72rem;
 }
 
+/* What the dollars are, and the tokens-first switch (CST-4). */
+.money-note {
+  margin-bottom: 1.1rem;
+  font-size: 0.85rem;
+}
+
+.money-note p {
+  margin: 0.35rem 0;
+}
+
+td.money-basis {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 /* The UTC-basis disclosure under the recent-window KPIs (M-9). */
 .windows-note {
   margin: -0.5rem 0 1.1rem;

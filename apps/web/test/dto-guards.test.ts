@@ -48,6 +48,7 @@ import {
   driftSession,
   costScope,
   costSummary,
+  credentialTokens,
   globalDag,
   openToolCall,
   projectCost,
@@ -428,6 +429,7 @@ describe('isCostSummary', () => {
       unpricedTokens: 0,
       tokenSplit: tokenSplit({ input: 1 }),
       cacheHitRatio: 0,
+      credentialTokens: credentialTokens({ notRecorded: 1 }),
     };
     const check = (changed: unknown) => isCostSummary(body({ ...costSummary(), [key]: [changed] }));
     expect(check(row)).toBe(true);
@@ -439,6 +441,42 @@ describe('isCostSummary', () => {
     for (const bucket of Object.keys(row.tokenSplit) as (keyof typeof row.tokenSplit)[]) {
       expect(check({ ...row, tokenSplit: omit(row.tokenSplit, bucket) }), bucket).toBe(false);
     }
+    // CST-4: without the kinds the page could not say what the dollars are.
+    expect(check(omit(row, 'credentialTokens'))).toBe(false);
+    for (const kind of ['subscriptionLogin', 'apiKey', 'notRecorded'] as const) {
+      const short = omit(row.credentialTokens, kind);
+      expect(check({ ...row, credentialTokens: short }), kind).toBe(false);
+    }
+  });
+
+  it('refuses totals per credential kind that are absent, short or not figures', () => {
+    const summary = costSummary();
+    const check = (perCredential: unknown) => isCostSummary(body({ ...summary, perCredential }));
+    expect(check(summary.perCredential)).toBe(true);
+    expect(isCostSummary(omit(summary, 'perCredential'))).toBe(false);
+    for (const kind of ['subscriptionLogin', 'apiKey', 'notRecorded'] as const) {
+      expect(check(omit(summary.perCredential, kind)), kind).toBe(false);
+      expect(check({ ...summary.perCredential, [kind]: { tokens: 1 } }), kind).toBe(false);
+    }
+  });
+
+  it('refuses a top session whose credential kind is absent or unknown', () => {
+    const row = {
+      sessionId: 's',
+      projectSlug: null,
+      tokens: 1,
+      costUsd: 1,
+      unpricedTokens: 0,
+      partial: null,
+      usageRecordsDropped: 0,
+    };
+    const check = (changed: unknown) =>
+      isCostSummary(body({ ...costSummary(), topSessions: [changed] }));
+    for (const kind of ['subscription_login', 'api_key', 'not_recorded']) {
+      expect(check({ ...row, credentialKind: kind }), kind).toBe(true);
+    }
+    expect(check({ ...row, credentialKind: 'oauth' })).toBe(false);
+    expect(check(row)).toBe(false);
   });
 
   it.each(['perModel', 'perDay', 'topSessions'] as const)('refuses a missing `%s` array', (key) => {

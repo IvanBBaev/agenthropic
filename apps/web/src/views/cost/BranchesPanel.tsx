@@ -19,6 +19,7 @@ import { branchLabel, formatTokens, formatUsd, projectLabel } from '../../format
 import { UsdCell } from '../UsdCell';
 import { branchesCsv } from './export';
 import { CsvExportControl } from './ExportControls';
+import { BasisCell, useLedOrder } from './money';
 import { isScoped, scopeNote, totalPhrase } from './scope';
 import { COST_ROWS_CAP, TOP_BRANCHES_N, UnpricedCell, USD_EPSILON } from './shared';
 import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
@@ -87,7 +88,11 @@ export function PerBranchTable({
   readonly budget: RowBudget;
 }) {
   const { scope, branches, totals } = summary;
-  const { sorted, sort } = useTableSort(branches?.top ?? NO_BRANCH_ROWS, BRANCH_COLUMNS);
+  const { sorted, sort } = useTableSort(
+    branches?.top ?? NO_BRANCH_ROWS,
+    BRANCH_COLUMNS,
+    useLedOrder(),
+  );
   if (branches === null) {
     return (
       <>
@@ -161,6 +166,7 @@ export function PerBranchTable({
                 <SortableTh sort={sort} column="unpriced" numeric>
                   Unpriced
                 </SortableTh>
+                <th scope="col">Basis</th>
               </tr>
             </thead>
             <tbody>
@@ -181,6 +187,7 @@ export function PerBranchTable({
                   <td className="num">{formatTokens(row.tokens)}</td>
                   <UsdCell costUsd={row.costUsd} />
                   <UnpricedCell tokens={row.unpricedTokens} />
+                  <BasisCell tokens={row.credentialTokens} />
                 </tr>
               ))}
             </tbody>

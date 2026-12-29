@@ -12,6 +12,7 @@
  */
 import { useEffect, useState } from 'react';
 import { fetchDelegationLeakage } from '../../api';
+import { PanelBasis } from './money';
 import { readNowMs } from '../../clock';
 import type { DelegationLeakageDto } from '../../dto';
 import { agentTypeLabel, formatTokens, formatUsd, formatUsdDense, nameOrBlank } from '../../format';
@@ -119,6 +120,7 @@ function LeakageReport({ report }: { readonly report: DelegationLeakageDto }) {
   const unlistedTypes = report.agentTypeCount - report.byAgentType.length;
   return (
     <>
+      <PanelBasis scope={scope} />
       <p className="muted" data-testid="leakage-scope">
         {isScoped(scope) ? `Scope: ${scopeNote(scope)}.` : 'Every project, all time.'}
         {isWindowed(scope) &&

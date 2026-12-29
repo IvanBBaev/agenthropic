@@ -30,6 +30,7 @@
 import { useEffect, useState } from 'react';
 import { fetchChanges } from '../api';
 import type { AggregateDelegationSavingsDto, ChangesDto } from '../dto';
+import { LedFigures, PanelBasis } from './cost/money';
 import {
   formatLocalClock,
   formatTokens,
@@ -106,10 +107,11 @@ function WindowTile({
         </>
       ) : (
         <>
-          <span className="kpi-value">{formatUsd(read.changes.totals.costAddedUsd)}</span>
-          <span className="muted kpi-note">
-            {sinceText} · {formatTokens(read.changes.totals.tokensAdded)} tokens
-          </span>
+          <LedFigures
+            costUsd={read.changes.totals.costAddedUsd}
+            tokens={read.changes.totals.tokensAdded}
+            period={sinceText}
+          />
           {read.changes.totals.unpricedTokensAdded > 0 && (
             <span className="kpi-note unpriced" data-testid={`${testId}-unpriced`}>
               {formatTokens(read.changes.totals.unpricedTokensAdded)} tokens unpriced - not counted
@@ -198,6 +200,7 @@ export function LocalWindowsStrip({
         {undatedRows > 0 &&
           ` ${String(undatedRows)} usage ${undatedRows === 1 ? 'row carries' : 'rows carry'} no timestamp and ${undatedRows === 1 ? 'is' : 'are'} in no window.`}
       </p>
+      <PanelBasis scope={null} />
     </>
   );
 }

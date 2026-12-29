@@ -61,14 +61,23 @@ export function sortRows<Row>(
   });
 }
 
-/** The rows in the reader's order, and the handle the header cells turn. */
+/**
+ * The rows in the reader's order, and the handle the header cells turn.
+ *
+ * `fallback` is the order of a table the reader has not sorted; null keeps the
+ * served order. It is reported in `sort.state` like a chosen one, so the header
+ * shows it and no caption claims the served order (CST-4: tokens first).
+ */
 export function useTableSort<Row, Column extends string>(
   rows: readonly Row[],
   columns: Readonly<Record<Column, (row: Row) => SortValue>>,
+  fallback: SortState<NoInfer<Column>> | null = null,
 ): { readonly sorted: readonly Row[]; readonly sort: TableSort<Column> } {
-  const [state, setState] = useState<SortState<Column> | null>(null);
+  const [chosen, setChosen] = useState<SortState<Column> | null>(null);
+  const state = chosen ?? fallback;
   const step = (column: Column, first: SortDirection) =>
-    setState((current) => {
+    setChosen((previous) => {
+      const current = previous ?? fallback;
       if (current?.column !== column) return { column, direction: first };
       if (current.direction !== first) return null;
       return { column, direction: first === 'ascending' ? 'descending' : 'ascending' };

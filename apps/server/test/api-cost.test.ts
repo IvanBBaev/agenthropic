@@ -81,6 +81,7 @@ describe('/api/cost/summary (WP-U4)', () => {
       unpricedTokens: 400,
       tokenSplit: { input: 400, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 400 },
     });
   });
 
@@ -104,6 +105,7 @@ describe('/api/cost/summary (WP-U4)', () => {
       unpricedTokens: 300,
       tokenSplit: { input: 300, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
       cacheHitRatio: 0,
+      credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 300 },
     });
   });
 
@@ -229,6 +231,11 @@ describe('/api/cost/summary (WP-U4)', () => {
           undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
         },
         totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        perCredential: {
+          subscriptionLogin: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+          apiKey: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+          notRecorded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+        },
         perModel: [],
         perDay: [],
         perProject: [],

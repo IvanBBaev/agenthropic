@@ -12,6 +12,7 @@ import {
   shortId,
 } from '../../format';
 import { UsdCell } from '../UsdCell';
+import { PanelBasis } from './money';
 import { isScoped, isWindowed, scopeNote } from './scope';
 import { BURNERS_ROWS_CAP, TOP_BURNERS_N, UnpricedCell } from './shared';
 import { ShowMore, SortableTh, useTableSort, type RowBudget } from './table-controls';
@@ -87,6 +88,7 @@ function BurnersPanel({
   return (
     <>
       {scopeLine}
+      <PanelBasis scope={scope} />
       <p className="muted" data-testid="burners-scope">
         {entries.length < rankedCount
           ? `Top ${String(entries.length)} of ${String(rankedCount)} agents with recorded usage${within}.`

@@ -514,6 +514,7 @@ describe('cost summary by git branch', () => {
             tokens: 1_600_000,
             costUsd: 20,
             unpricedTokens: 0,
+            credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 1_600_000 },
           },
         ],
         count: 3,

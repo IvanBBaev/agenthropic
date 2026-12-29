@@ -1494,10 +1494,12 @@ describe('migration runner (WP-D3)', () => {
         // The cost reader is today's, so stand in the later schema it reads on
         // this schema-19 database, and the re-pricing below is observed through
         // the real reader: the session columns of 21, 26 and 31, the per-branch
-        // table of 33 and the long-prompt columns of 38 (which rewrites a
-        // trigger of 22 and extends the audit table of 27). None of them
+        // table of 33, the long-prompt columns of 38 (which rewrites a trigger
+        // of 22 and extends the audit table of 27) and the credential kind of
+        // 41 (which also extends the tool call table of 35). None of them
         // changes a claude-sonnet-5 rate or a rollup key.
-        for (const id of [21, 22, 26, 27, 31, 33, 38]) migrations.find((m) => m.id === id)!.up(db);
+        for (const id of [21, 22, 26, 27, 31, 33, 35, 38, 41])
+          migrations.find((m) => m.id === id)!.up(db);
         // 1M input @ $3 + 100k output @ $15 = 3 + 1.5.
         expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(4.5, 9);
 

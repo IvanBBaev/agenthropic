@@ -109,6 +109,7 @@ describe('per-session DTOs require both honesty fields', () => {
       tokens: 1,
       costUsd: 0,
       unpricedTokens: 1,
+      credentialKind: 'not_recorded',
       partial: null,
       usageRecordsDropped: 0,
     };
@@ -116,6 +117,10 @@ describe('per-session DTOs require both honesty fields', () => {
     expect(Value.Check(SessionCostSchema, { ...row, partial: PARTIAL })).toBe(true);
     expect(Value.Check(SessionCostSchema, without(row, 'partial'))).toBe(false);
     expect(Value.Check(SessionCostSchema, without(row, 'usageRecordsDropped'))).toBe(false);
+    // The stored kinds and nothing else: a fourth word would have no label.
+    expect(Value.Check(SessionCostSchema, { ...row, credentialKind: 'api_key' })).toBe(true);
+    expect(Value.Check(SessionCostSchema, { ...row, credentialKind: 'unknown' })).toBe(false);
+    expect(Value.Check(SessionCostSchema, without(row, 'credentialKind'))).toBe(false);
   });
 });
 
@@ -128,6 +133,11 @@ describe('the cost summary requires the corpus-wide aggregates', () => {
       undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
     },
     totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    perCredential: {
+      subscriptionLogin: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      apiKey: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      notRecorded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
     perModel: [],
     perDay: [],
     perProject: [],

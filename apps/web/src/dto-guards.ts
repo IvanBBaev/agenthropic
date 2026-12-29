@@ -479,9 +479,40 @@ const COST_SUMMARY_NUMBERS = [
   'malformedLinesSkipped',
 ] as const;
 
-/** A top-sessions row prints a session total, so it carries the honesty pair. */
+const CREDENTIAL_KINDS: readonly unknown[] = ['subscription_login', 'api_key', 'not_recorded'];
+
+const CREDENTIAL_FIELDS = ['subscriptionLogin', 'apiKey', 'notRecorded'] as const;
+
+/**
+ * A top-sessions row prints a session total, so it carries the honesty pair,
+ * and the kind that decides what its dollars are called (2026-12-29).
+ */
 function isTopSession(row: Record<string, unknown>): boolean {
-  return hasCostRowNumbers(row) && hasHonesty(row);
+  return (
+    hasCostRowNumbers(row) && hasHonesty(row) && CREDENTIAL_KINDS.includes(row['credentialKind'])
+  );
+}
+
+/**
+ * The tokens of a row by how their sessions were paid (2026-12-29). They decide
+ * whether an amount is called a bill, so a row without them is refused: every
+ * default would be a claim about money nobody made.
+ */
+function hasCredentialTokens(row: Record<string, unknown>): boolean {
+  const tokens = recordAt(row, 'credentialTokens');
+  return tokens !== null && hasNumbers(tokens, CREDENTIAL_FIELDS);
+}
+
+/** `perCredential` - the totals once more, one part per credential kind. */
+function hasCredentialTotals(body: Record<string, unknown>): boolean {
+  const parts = recordAt(body, 'perCredential');
+  return (
+    parts !== null &&
+    CREDENTIAL_FIELDS.every((field) => {
+      const part = recordAt(parts, field);
+      return part !== null && hasCostRowNumbers(part);
+    })
+  );
 }
 
 const TOKEN_SPLIT_NUMBERS = [
@@ -503,7 +534,8 @@ function isSplitCostRow(row: Record<string, unknown>): boolean {
     hasCostRowNumbers(row) &&
     split !== null &&
     hasNumbers(split, TOKEN_SPLIT_NUMBERS) &&
-    isNumberOrNull(row['cacheHitRatio'])
+    isNumberOrNull(row['cacheHitRatio']) &&
+    hasCredentialTokens(row)
   );
 }
 
@@ -521,6 +553,7 @@ function isBranchCost(row: Record<string, unknown>): boolean {
   return (
     hasCostRowNumbers(row) &&
     hasNumbers(row, ['sessions']) &&
+    hasCredentialTokens(row) &&
     ['projectSlug', 'gitBranch'].every((key) => row[key] === null || typeof row[key] === 'string')
   );
 }
@@ -584,6 +617,7 @@ export function isCostSummary(body: Record<string, unknown>): boolean {
   return (
     totals !== null &&
     hasCostRowNumbers(totals) &&
+    hasCredentialTotals(body) &&
     isArrayOfRecords(body['perModel'], isSplitCostRow) &&
     isArrayOfRecords(body['perDay'], isSplitCostRow) &&
     // 2026-12-19: the scope the figures were computed in, and the per-project

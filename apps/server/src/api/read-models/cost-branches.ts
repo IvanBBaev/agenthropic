@@ -59,7 +59,7 @@
  * ratio as the result: the cold read roughly doubles, and it stays bounded by
  * rollup cardinality rather than by ledger size.
  */
-import type { BranchBreakdownDto, CostTotalsDto } from '@agenthropic/shared';
+import type { BranchBreakdownDto, CostTotalsDto, CredentialTokensDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { type TierRates, priceTokens } from './shared';
 
@@ -99,6 +99,8 @@ export interface BranchCostsInput {
   ) => TierRates | null;
   /** A session's project slug; null when it has none or has no session row. */
   readonly projectOf: (sessionId: string) => string | null;
+  /** The `credentialTokens` field a session's usage counts under. */
+  readonly credentialOf: (sessionId: string) => keyof CredentialTokensDto;
   /** Is usage of this session on this day inside the scope being summarized? */
   readonly inScope: (sessionId: string, day: string) => boolean;
   /** How many rows of the ranking to return. */
@@ -120,6 +122,7 @@ interface BranchBucket {
   tokens: number;
   costUsd: number;
   unpricedTokens: number;
+  readonly credentialTokens: CredentialTokensDto;
   readonly sessionIds: Set<string>;
 }
 
@@ -290,6 +293,7 @@ export function readBranchCosts(
         tokens: 0,
         costUsd: 0,
         unpricedTokens: 0,
+        credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 0 },
         sessionIds: new Set(),
       };
       branches.set(term.gitBranch, bucket);
@@ -301,6 +305,7 @@ export function readBranchCosts(
     bucket.tokens += term.tokens;
     bucket.costUsd += costUsd;
     bucket.unpricedTokens += unpricedTokens;
+    bucket.credentialTokens[input.credentialOf(sessionId)] += term.tokens;
     bucket.sessionIds.add(sessionId);
     if (bucket.gitBranch === null) {
       withoutBranch.tokens += term.tokens;
@@ -385,6 +390,7 @@ export function readBranchCosts(
       tokens: bucket.tokens,
       costUsd: bucket.costUsd,
       unpricedTokens: bucket.unpricedTokens,
+      credentialTokens: bucket.credentialTokens,
     })),
     count,
     hasMore: count > top.length,

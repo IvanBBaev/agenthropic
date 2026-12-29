@@ -11,6 +11,7 @@ import { formatTokens, projectLabel } from '../../format';
 import { UsdCell } from '../UsdCell';
 import { perProjectCsv } from './export';
 import { CsvExportControl } from './ExportControls';
+import { BasisCell, useLedOrder } from './money';
 import { isWindowed, windowText } from './scope';
 import { UnpricedCell, plural } from './shared';
 import { SortableTh, useTableSort } from './table-controls';
@@ -37,7 +38,7 @@ export function PerProjectTable({
 }) {
   const { scope, perProject } = summary;
   const window = windowText(scope);
-  const { sorted, sort } = useTableSort(perProject, PROJECT_COLUMNS);
+  const { sorted, sort } = useTableSort(perProject, PROJECT_COLUMNS, useLedOrder());
   return (
     <>
       <h2>Per project</h2>
@@ -79,6 +80,7 @@ export function PerProjectTable({
                   <SortableTh sort={sort} column="unpriced" numeric>
                     Unpriced
                   </SortableTh>
+                  <th scope="col">Basis</th>
                   <SplitHeaders sort={sort} />
                   <th>Scope</th>
                 </tr>
@@ -96,6 +98,7 @@ export function PerProjectTable({
                       <td className="num">{formatTokens(row.tokens)}</td>
                       <UsdCell costUsd={row.costUsd} />
                       <UnpricedCell tokens={row.unpricedTokens} />
+                      <BasisCell tokens={row.credentialTokens} />
                       <SplitCells row={row} />
                       <td>
                         {row.projectSlug === null ? (

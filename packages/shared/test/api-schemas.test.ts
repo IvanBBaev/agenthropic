@@ -430,13 +430,27 @@ const NO_BRANCHES = {
 const allInput = (tokens: number) => ({
   tokenSplit: { input: tokens, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 },
   cacheHitRatio: 0,
+  ...unrecorded(tokens),
 });
+
+/** The credential split of a row whose sessions did not record one. */
+function unrecorded(tokens: number) {
+  return { credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: tokens } };
+}
+
+/** The credential split of the totals of an empty scope. */
+const NO_CREDENTIALS = {
+  subscriptionLogin: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+  apiKey: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+  notRecorded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+};
 
 describe('cost and DAG schemas', () => {
   it('accepts a full cost summary', () => {
     const summary = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 5000, costUsd: 0.07, unpricedTokens: 100 },
+      perCredential: NO_CREDENTIALS,
       perModel: [
         {
           model: 'claude-fable-5',
@@ -468,6 +482,7 @@ describe('cost and DAG schemas', () => {
           tokens: 5000,
           costUsd: 0.07,
           unpricedTokens: 100,
+          credentialKind: 'not_recorded',
           partial: null,
           usageRecordsDropped: 0,
         },
@@ -488,6 +503,7 @@ describe('cost and DAG schemas', () => {
     const base = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perCredential: NO_CREDENTIALS,
       perModel: [],
       perDay: [],
       perProject: [],
@@ -525,6 +541,7 @@ describe('cost and DAG schemas', () => {
     const whole = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perCredential: NO_CREDENTIALS,
       perModel: [],
       perDay: [],
       perProject: [],
@@ -574,6 +591,7 @@ describe('cost and DAG schemas', () => {
     const whole = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+      perCredential: NO_CREDENTIALS,
       perModel: [],
       perDay: [],
       perProject: [],
@@ -661,6 +679,21 @@ describe('cost and DAG schemas', () => {
     }
   });
 
+  it.each([
+    ['per-model', ModelUsageCostSchema, { model: 'claude-fable-5', ...allInput(9) }],
+    ['per-day', DailyCostSchema, { day: '2026-07-11', ...allInput(9) }],
+    ['per-project', ProjectCostSchema, { projectSlug: null, sessions: 1, ...allInput(9) }],
+    ['per-branch', BranchCostSchema, { projectSlug: null, gitBranch: null, sessions: 1 }],
+  ])('requires the tokens of a %s row by credential (2026-12-29)', (_name, schema, identity) => {
+    const row = { ...identity, tokens: 9, costUsd: 0, unpricedTokens: 9, ...unrecorded(9) };
+    expect(Value.Check(schema, row)).toBe(true);
+    expect(Value.Check(schema, { ...row, credentialTokens: undefined })).toBe(false);
+    for (const kind of Object.keys(row.credentialTokens)) {
+      const credentialTokens = { ...row.credentialTokens, [kind]: undefined };
+      expect(Value.Check(schema, { ...row, credentialTokens }), kind).toBe(false);
+    }
+  });
+
   it('accepts a per-branch row with either half of its identity null', () => {
     const row = {
       projectSlug: 'proj-a',
@@ -669,6 +702,7 @@ describe('cost and DAG schemas', () => {
       tokens: 1500,
       costUsd: 3,
       unpricedTokens: 0,
+      ...unrecorded(1500),
     };
     expect(Value.Check(BranchCostSchema, row)).toBe(true);
     // No branch recorded, and usage whose session has no project.
@@ -691,6 +725,7 @@ describe('cost and DAG schemas', () => {
     const summary = {
       scope: WHOLE_CORPUS_SCOPE,
       totals: { tokens: 1500, costUsd: 3, unpricedTokens: 0 },
+      perCredential: NO_CREDENTIALS,
       perModel: [],
       perDay: [],
       perProject: [],
@@ -706,6 +741,7 @@ describe('cost and DAG schemas', () => {
             tokens: 1000,
             costUsd: 2,
             unpricedTokens: 0,
+            ...unrecorded(1000),
           },
         ],
         count: 2,

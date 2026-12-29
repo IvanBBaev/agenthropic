@@ -50,6 +50,7 @@ const SCOPE = { from: null, to: null, project: null, undatedExcluded: NO_USAGE }
 const EMPTY_SUMMARY = {
   scope: SCOPE,
   totals: NO_USAGE,
+  perCredential: { subscriptionLogin: NO_USAGE, apiKey: NO_USAGE, notRecorded: NO_USAGE },
   perModel: [],
   perDay: [],
   perProject: [],
@@ -441,7 +442,14 @@ describe('text', () => {
   });
 
   it('marks the top sessions the same way', async () => {
-    const row = { projectSlug: null, tokens: 5, costUsd: 1, unpricedTokens: 0, partial: null };
+    const row = {
+      projectSlug: null,
+      tokens: 5,
+      costUsd: 1,
+      unpricedTokens: 0,
+      credentialKind: 'not_recorded',
+      partial: null,
+    };
     const { fetchImpl } = answering({
       '/api/cost/summary': {
         ...EMPTY_SUMMARY,

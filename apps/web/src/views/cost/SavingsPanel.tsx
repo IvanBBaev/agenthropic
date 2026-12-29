@@ -5,6 +5,7 @@
 import type { AggregateDelegationSavingsDto, AggregateSavingsSkipDto } from '../../dto';
 import { formatTokens, formatUsd, quoteRawValue, shortId } from '../../format';
 import { NO_FIGURE_META } from '../status';
+import { PanelBasis } from './money';
 import { isScoped, isWindowed, scopeNote } from './scope';
 import { plural, USD_EPSILON } from './shared';
 
@@ -248,7 +249,12 @@ export function SavingsSection({ savings }: { readonly savings: SavingsState }) 
           {savings.message}
         </p>
       )}
-      {savings.kind === 'ready' && <AggregateSavingsPanel aggregate={savings.aggregate} />}
+      {savings.kind === 'ready' && (
+        <>
+          <PanelBasis scope={savings.aggregate.scope} />
+          <AggregateSavingsPanel aggregate={savings.aggregate} />
+        </>
+      )}
     </>
   );
 }

@@ -136,6 +136,9 @@ export type {
 export {
   CostTotalsSchema,
   ModelCostSchema,
+  CredentialKindSchema,
+  CredentialTokensSchema,
+  CredentialTotalsSchema,
   ModelUsageCostSchema,
   DailyCostSchema,
   SessionCostSchema,
@@ -175,6 +178,9 @@ export {
 export type {
   CostTotalsDto,
   ModelCostDto,
+  CredentialKindDto,
+  CredentialTokensDto,
+  CredentialTotalsDto,
   ModelUsageCostDto,
   DailyCostDto,
   SessionCostDto,
