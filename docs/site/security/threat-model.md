@@ -639,8 +639,25 @@ them, and are `NULL` otherwise: a cut or masked name would name something else.
 - **A worktree path** can show the account name and the directory layout.
   `sessions.project_slug` already shows both, so this adds the worktree's own name.
 
-What remains: the rule masks the credential shapes it knows. A title or a branch that holds
-any other secret is stored as typed. No API carries these values yet.
+The rule masks a fixed list of shapes (`apps/server/src/hooks/redact.ts`), and hook payloads
+pass the same list:
+
+- `sk-` keys (Anthropic, OpenAI, OpenRouter), GitHub `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`
+  and `github_pat_` tokens, GitLab `glpat-` tokens, `npm_` tokens, Google `AIza` keys, Slack
+  `xox` tokens, AWS `AKIA` and `ASIA` key ids, and JWTs;
+- the password in `scheme://user:password@host`, the text after `Bearer`, and PEM private-key
+  blocks;
+- the value of `NAME=value` when the name says it is a secret.
+
+A prefix counts at the start of the text and after anything but an ASCII letter or digit, so
+`fix_ghp_…` is masked. Directly after a letter or digit, `sk-`, GitHub, Slack and JWT shapes
+count only in their full, typical form, because ordinary words contain the prefixes
+(`task-…`, `highs_…`).
+
+**What is not masked is stored as typed.** A password, a customer name or a token of any other
+kind in a title or a branch is stored as it stands. So is a token used as the user name of a
+URL (`https://<token>@host`) when it has none of the shapes above, and a known token that was
+cut short or broken by another character. No API carries the values of migration 42 yet.
 
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)

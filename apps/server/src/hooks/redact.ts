@@ -12,8 +12,9 @@
  *     token-COUNT fields (`input_tokens`, `output_tokens`, ...) intact:
  *     token counts are observability data, not credentials.
  *  2. Value-based: string values are scanned for obvious credential shapes
- *     (sk-/ghp_/xox/AKIA-style API keys, JWTs, `Bearer <...>` fragments, PEM
- *     private-key blocks) and each match is masked in place.
+ *     (sk-/ghp_/glpat-/npm_/AIza/xox/AKIA-style API keys, JWTs, the password
+ *     of a URL, `Bearer <...>` fragments, PEM private-key blocks) and each
+ *     match is masked in place.
  *  3. Assignment-based (HK-1, 2026-10-10): inside string values, a shell / env /
  *     config assignment `NAME=value` whose NAME rule 1 would call secret-bearing
  *     keeps its name and loses its value (`export DASHBOARD_TOKEN=[REDACTED]`).
@@ -74,7 +75,7 @@ const TOKEN_COUNT_ALLOWLIST: ReadonlySet<string> = new Set([
 /**
  * Obvious credential shapes masked inside string values, each with its
  * replacement (`$1` re-emits a context prefix the match had to consume - see
- * the JWT shape).
+ * the JWT shapes).
  *
  * AMENDED 2026-10-31 (R3 / SEC-1): every pattern here and {@link ENV_ASSIGNMENT}
  * must run in time LINEAR in the input. This is the ingest boundary: the route
@@ -91,31 +92,68 @@ const TOKEN_COUNT_ALLOWLIST: ReadonlySet<string> = new Set([
  * fallback) is deliberately NOT applied: once every pattern is linear it buys
  * nothing, and cutting a string would break the idempotency the dedupe key
  * relies on and drop evidence from the stored payload.
+ *
+ * AMENDED 2026-12-29 (DP-3): the prefixes used to open with `\b`, and `_` is a
+ * word character, so `fix_ghp_...` was stored in the clear. A prefix now counts
+ * after anything but an ASCII letter or digit. After a letter or digit it counts
+ * only in a stricter form that an ordinary identifier does not take.
  */
 const CREDENTIAL_SHAPES: readonly (readonly [RegExp, string])[] = [
   // Anthropic / OpenAI style secret keys (sk-ant-..., sk-proj-..., sk-...).
-  [/\bsk-[A-Za-z0-9_-]{8,}/g, REDACTED],
-  // GitHub tokens (classic and fine-grained).
-  [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}/g, REDACTED],
-  [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, REDACTED],
-  // Slack tokens.
-  [/\bxox[a-z]-[A-Za-z0-9-]{8,}/g, REDACTED],
-  // AWS access key ids.
-  [/\bAKIA[0-9A-Z]{16}\b/g, REDACTED],
+  [/(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}/g, REDACTED],
+  // The same keys glued to a letter or digit, where `task-` and `disk-` live:
+  // Anthropic's typed prefix, OpenRouter's 64 hex digits, and OpenAI's project
+  // and legacy keys, whose body mixes upper case, lower case and digits.
+  [/sk-ant-[a-z]{3,8}[0-9]{2}-[A-Za-z0-9_-]{8,}/g, REDACTED],
+  [/sk-or-v1-[0-9a-f]{64}/g, REDACTED],
+  [
+    /sk-(?:proj|svcacct|admin)-(?=[A-Za-z0-9]{0,19}[A-Z])(?=[A-Za-z0-9]{0,19}[a-z])(?=[A-Za-z0-9]{0,19}[0-9])[A-Za-z0-9]{20}[A-Za-z0-9_-]*/g,
+    REDACTED,
+  ],
+  [
+    /sk-(?=[A-Za-z0-9]{0,47}[A-Z])(?=[A-Za-z0-9]{0,47}[a-z])(?=[A-Za-z0-9]{0,47}[0-9])[A-Za-z0-9]{48}[A-Za-z0-9_-]*/g,
+    REDACTED,
+  ],
+  // GitHub tokens (classic and fine-grained). Glued to a letter or digit they
+  // need their full length: `highs_averageTemperature` contains `ghs_`.
+  [/(?<![A-Za-z0-9])gh[opsur]_[A-Za-z0-9]{16,}/g, REDACTED],
+  [/gh[opsur]_[A-Za-z0-9]{36,}/g, REDACTED],
+  [/(?<![A-Za-z0-9])github_pat_[A-Za-z0-9_]{20,}/g, REDACTED],
+  [/github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9_]*/g, REDACTED],
+  // GitLab personal access tokens, with the dotted tail of the routable form.
+  [/glpat-[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]+)*/g, REDACTED],
+  // npm access tokens.
+  [/npm_[A-Za-z0-9]{36,}/g, REDACTED],
+  // Google API keys: 39 characters exactly, so a longer run is not one.
+  [/AIza[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])/g, REDACTED],
+  // Slack tokens; glued to a letter or digit, only with the numeric team id.
+  [/(?<![A-Za-z0-9])xox[a-z]-[A-Za-z0-9-]{8,}/g, REDACTED],
+  [/xox[a-z]-[0-9]{10,}-[A-Za-z0-9-]{8,}/g, REDACTED],
+  // AWS access key ids, long-lived and temporary: 20 characters exactly.
+  [/A(?:KIA|SIA)[0-9A-Z]{16}(?![0-9A-Z])/g, REDACTED],
   // JWTs (three base64url segments, first decoding to a {"alg"... header).
-  // Semantically `\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`, made
-  // linear (SEC-1): the lookbehind admits only the START of a `[A-Za-z0-9_-]`
-  // run; a lazy lookahead captures the run's prefix up to its leftmost
-  // `\beyJ` (the start the original pattern would pick - every later start in
-  // the same run shares its first segment's end, so it fails or succeeds
+  // Semantically `(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`,
+  // made linear (SEC-1): the first lookbehind admits only the START of a
+  // `[A-Za-z0-9_-]` run; a lazy lookahead captures the run's prefix up to its
+  // leftmost start (the one the plain pattern would pick - every later start
+  // in the same run shares its first segment's end, so it fails or succeeds
   // alike); `(?=(...))\2` then takes the whole run atomically. The prefix is
   // put back by the `$1` replacement.
   [
-    /(?<![A-Za-z0-9_-])(?=([A-Za-z0-9_-]*?)\beyJ[A-Za-z0-9_-])(?=([A-Za-z0-9_-]+))\2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+    /(?<![A-Za-z0-9_-])(?=([A-Za-z0-9_-]*?)(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-])(?=([A-Za-z0-9_-]+))\2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
     `$1${REDACTED}`,
   ],
+  // A JWT glued to a letter or digit: its second segment must open with `eyJ`
+  // too, which `keyJson.data.items` does not. Linear in the same way.
+  [
+    /(?<![A-Za-z0-9_-])(?=([A-Za-z0-9_-]*?)eyJ[A-Za-z0-9_-])(?=([A-Za-z0-9_-]+))\2\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+    `$1${REDACTED}`,
+  ],
+  // The password of a URL, `scheme://user:password@host`; the user stays. The
+  // class stops at `/`, so each `://` scans its own authority once.
+  [/:\/\/([^\s/?#@:"'`<>\\]*):[^\s/?#"'`<>\\]+@/g, `://$1:${REDACTED}@`],
   // Inline bearer credentials inside header-ish strings.
-  [/\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, REDACTED],
+  [/(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi, REDACTED],
   // SEC-5 (2026-10-10): PEM private-key blocks (RSA, EC, OPENSSH, PKCS#8 ...),
   // body included. The armour lines are the signature - the base64 body
   // matches no prefix shape above. A block whose END line is missing (a

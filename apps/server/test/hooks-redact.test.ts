@@ -153,6 +153,100 @@ describe('maskCredentialShapes (WP-IN14)', () => {
     }
   });
 
+  // Synthetic tokens, assembled so that no source line holds a whole one.
+  const mixed = (length: number): string => 'aB3'.repeat(length).slice(0, length);
+  const TOKENS: Readonly<Record<string, string>> = {
+    anthropic: ['sk', 'ant', 'api03', mixed(36)].join('-'),
+    openaiProject: ['sk', 'proj', mixed(36)].join('-'),
+    openaiLegacy: ['sk', mixed(48)].join('-'),
+    openRouter: ['sk', 'or', 'v1', 'a1'.repeat(32)].join('-'),
+    githubClassic: ['ghp', mixed(36)].join('_'),
+    githubServer: ['ghs', mixed(36)].join('_'),
+    githubFineGrained: ['github', 'pat', mixed(22), mixed(59)].join('_'),
+    gitlab: ['glpat', mixed(20)].join('-'),
+    gitlabRoutable: ['glpat', `${mixed(27)}.01.${mixed(9)}`].join('-'),
+    npm: ['npm', mixed(36)].join('_'),
+    google: ['AI', 'za', mixed(35)].join(''),
+    slack: ['xoxb', '1'.repeat(12), mixed(24)].join('-'),
+    aws: ['AK', 'IA', 'A1'.repeat(8)].join(''),
+    awsTemporary: ['AS', 'IA', 'A1'.repeat(8)].join(''),
+    jwt: ['eyJhbGci', 'eyJzdWIi', mixed(12)].join('.'),
+  };
+
+  it('masks a token whatever character it is glued to (DP-3)', () => {
+    // `_` is a word character, so a leading `\b` let `fix_ghp_...` through.
+    for (const [name, token] of Object.entries(TOKENS)) {
+      for (const before of ['', ' ', '/', '-', '.', '_', 'fix_', 'x', 'X', '9', 'é']) {
+        const masked = maskCredentialShapes(`${before}${token}`);
+        expect(masked, `${name} after ${JSON.stringify(before)}`).toBe(`${before}${REDACTED}`);
+        expect(maskCredentialShapes(masked)).toBe(masked);
+      }
+    }
+    // An AWS id also ends at `_` or a lower-case letter.
+    expect(maskCredentialShapes(`${TOKENS['aws']}_old`)).toBe(`${REDACTED}_old`);
+    expect(maskCredentialShapes('log_Bearer abc123.def')).toBe(`log_${REDACTED}`);
+  });
+
+  it('masks the password of a URL and keeps the rest (DP-3)', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['https://u:hunter2@h/a', `https://u:${REDACTED}@h/a`],
+      [
+        'clone https://u:p%40s@h.example/a.git now',
+        `clone https://u:${REDACTED}@h.example/a.git now`,
+      ],
+      ['postgres://:pw@localhost:5432/db', `postgres://:${REDACTED}@localhost:5432/db`],
+      ['redis://a:p@ss@h', `redis://a:${REDACTED}@h`],
+      [`https://u:${TOKENS['githubClassic']}@h/a`, `https://u:${REDACTED}@h/a`],
+      ['x://a:b@c x://d:e@f', `x://a:${REDACTED}@c x://d:${REDACTED}@f`],
+    ];
+    for (const [input, expected] of cases) {
+      expect(maskCredentialShapes(input)).toBe(expected);
+      expect(maskCredentialShapes(expected)).toBe(expected);
+    }
+    for (const text of [
+      'https://github.com/a/b',
+      'ssh://git@github.com/a/b',
+      'git@github.com:a/b.git',
+      'http://127.0.0.1:4317/x@y',
+      'http://localhost:3000?email=a@b.example',
+      '["http://localhost:80","a@b.example"]',
+      'http://localhost:80 mail a@b.example',
+    ]) {
+      expect(maskCredentialShapes(text)).toBe(text);
+    }
+  });
+
+  it('leaves identifiers that only contain a token prefix untouched (DP-3)', () => {
+    for (const text of [
+      'task-runner-integration-tests',
+      'feature/disk-usage-report-2026',
+      'risk-assessment_v2-final-draft',
+      'desk-booking-service-Q4-2026-rollout',
+      'task-ant-colony-simulation',
+      'task-proj-overview-Phase2-2026',
+      'disk-admin-console-redesign',
+      `task-${mixed(21)}`,
+      `task-${'0a1b2c3d'.repeat(8)}`,
+      'highs_averageTemperatureByRegion',
+      'weighs_internationalization',
+      'my_npm_config_registry_override_for_ci',
+      'npm_package_dependencies_typescript',
+      'keyJson.data.items',
+      'surveyJs.model.pages',
+      'heyJude.tar.gz',
+      'foxox-trading-cards',
+      'SLOVAKIA',
+      'CZECHOSLOVAKIA_REGIONAL_SETTINGS',
+      'AUSTRALASIA_REGIONAL_SETTINGS',
+      `${TOKENS['aws']}B2C3`,
+      `${TOKENS['google']}xyz`,
+      'forbearer something',
+      'mcp__task-server__list_open_items',
+    ]) {
+      expect(maskCredentialShapes(text)).toBe(text);
+    }
+  });
+
   it('leaves ordinary strings untouched', () => {
     for (const text of [
       'plain prose about tasks',
@@ -166,32 +260,30 @@ describe('maskCredentialShapes (WP-IN14)', () => {
 });
 
 describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
-  // The pre-SEC-1 implementation, verbatim: the oracle the linear rewrite must
-  // reproduce byte for byte. Its JWT and assignment patterns are quadratic, so
-  // it is only ever fed short strings here.
-  const ORIGINAL_SHAPES: readonly RegExp[] = [
-    /\bsk-[A-Za-z0-9_-]{8,}/g,
-    /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}/g,
-    /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
-    /\bxox[a-z]-[A-Za-z0-9-]{8,}/g,
-    /\bAKIA[0-9A-Z]{16}\b/g,
-    /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
-    /\bBearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
+  // The plain form of every pattern the random inputs below can reach: the
+  // oracle the linear rewrite must reproduce byte for byte. Its JWT and
+  // assignment patterns are quadratic, so it is only ever fed short strings
+  // here. (DP-3 changed the leading boundary, in both.)
+  const PLAIN_SHAPES: readonly RegExp[] = [
+    /(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{8,}/g,
+    /(?<![A-Za-z0-9])eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+    /eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
+    /(?<![A-Za-z0-9])Bearer\s+[A-Za-z0-9._~+/=-]{6,}/gi,
     /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
   ];
-  const ORIGINAL_ENV_ASSIGNMENT =
+  const PLAIN_ENV_ASSIGNMENT =
     /\b([A-Za-z_][A-Za-z0-9_.-]*)\s*=(?!=)\s*("[^"]*"|'[^']*'|[^\s&;]+)/g;
-  function originalMask(text: string): string {
+  function plainMask(text: string): string {
     let masked = text;
-    for (const shape of ORIGINAL_SHAPES) {
+    for (const shape of PLAIN_SHAPES) {
       masked = masked.replace(shape, REDACTED);
     }
-    return masked.replace(ORIGINAL_ENV_ASSIGNMENT, (match: string, name: string) =>
+    return masked.replace(PLAIN_ENV_ASSIGNMENT, (match: string, name: string) =>
       isSecretKeyName(name) ? `${name}=${REDACTED}` : match,
     );
   }
 
-  it('matches the original patterns on the run-boundary cases the rewrite reasons about', () => {
+  it('matches the plain patterns on the run-boundary cases the rewrite reasons about', () => {
     for (const text of [
       '--api-key=hunter2',
       '-token=abc',
@@ -205,17 +297,21 @@ describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
       'x-eyJhbGci.eyJzdWIi.sig',
       '.eyJhbGci.eyJzdWIi.sig tail',
       'xeyJhbGci.eyJzdWIi.sig',
+      'x_eyJhbGci.eyJzdWIi.sig',
+      'xeyJhbGci.zdWIi.sig',
+      'xeyJa-eyJb.eyJc.d',
+      'xeyJa.eyJb.eyJc.d',
       '9-eyJa.b.c',
       'eyJ.eyJa.b.c',
       'eyJa-eyJb.c',
       'eyJa.b',
       'auth=eyJa.b.c&next=1',
     ]) {
-      expect(maskCredentialShapes(text)).toBe(originalMask(text));
+      expect(maskCredentialShapes(text)).toBe(plainMask(text));
     }
   });
 
-  it('is byte-identical to the original patterns on random inputs (differential)', () => {
+  it('is byte-identical to the plain patterns on random inputs (differential)', () => {
     const pieces = [
       'a',
       'Z',
@@ -253,7 +349,7 @@ describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
       for (let index = 0; index < length; index += 1) {
         text += pieces[next(pieces.length)];
       }
-      expect(maskCredentialShapes(text), JSON.stringify(text)).toBe(originalMask(text));
+      expect(maskCredentialShapes(text), JSON.stringify(text)).toBe(plainMask(text));
     }
   });
 
@@ -263,7 +359,7 @@ describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
     // assignment pattern needed 35 s for `'a.'` at just 40k chars - at this
     // size, tens of minutes; a linear scan takes milliseconds. The budget is
     // generous for a slow, busy CI box yet far below any quadratic regression,
-    // and the test's own timeout is raised so 26 scans never trip the default.
+    // and the test's own timeout is raised so the scans never trip the default.
     const budgetMs = 1_500;
     for (const unit of [
       'a.',
@@ -286,7 +382,23 @@ describe('maskCredentialShapes runs in linear time (R3 / SEC-1)', () => {
       'ghp_',
       'github_pat_',
       'xoxa-',
+      'xoxa-1',
+      'xoxa-1234567890-',
       'AKIA',
+      'xeyJa.eyJb-',
+      'task-aB3',
+      'xsk-proj-aB',
+      'xsk-ant-api03-',
+      'xghp_aB3',
+      'glpat-',
+      'glpat-.',
+      `glpat-${'a'.repeat(20)}.`,
+      'npm_',
+      'AIza',
+      '://',
+      '://a:',
+      '://a:b@',
+      ':a@',
       'Bearer ',
       'bearer  ',
       '-----BEGIN ',

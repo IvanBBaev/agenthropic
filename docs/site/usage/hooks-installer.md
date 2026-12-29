@@ -379,8 +379,8 @@ receiver, **accept-any-event**. Never-seen `event_type` → 202 + a row lands
 >    fields (`token`, `authorization`, `api_key`, `secret`, `password`, `bearer`,
 >    `credential`, `private_key`, `access_key`, `passphrase`, `cookie`…) become
 >    `[REDACTED]`, and string values are scanned for credential shapes
->    (`sk-`/`ghp_`/`xox`/`AKIA`, JWTs, `Bearer …`, PEM `PRIVATE KEY` blocks) and masked
->    in place; since 2026-10-10 a secret-named assignment inside a string value
+>    (`sk-`/`ghp_`/`glpat-`/`npm_`/`AIza`/`xox`/`AKIA`, JWTs, the password of a URL,
+>    `Bearer …`, PEM `PRIVATE KEY` blocks) and masked in place; since 2026-10-10 a secret-named assignment inside a string value
 >    (`export DASHBOARD_TOKEN=…`, `password=…`, `?token=…`) keeps its name and loses its
 >    value too. An explicit allowlist keeps token-**count**
 >    fields (`input_tokens`, `output_tokens`, …) intact — counts are observability

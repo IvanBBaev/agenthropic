@@ -32,6 +32,12 @@ describe('storedLabel', () => {
     );
   });
 
+  it('masks a token typed after an underscore and the password of a URL (DP-3)', () => {
+    const token = ['ghp', 'A1b2'.repeat(9)].join('_');
+    expect(storedLabel(`x_${token}`)).toBe(`x_${REDACTED}`);
+    expect(storedLabel('https://u:hunter2@h/a')).toBe(`https://u:${REDACTED}@h/a`);
+  });
+
   it('masks BEFORE cutting, so a credential straddling the cap is never stored in part', () => {
     // The key starts inside the cap and ends beyond it. Cutting first would
     // leave `sk-ant-` plus a few characters - a prefix the mask needs eight
