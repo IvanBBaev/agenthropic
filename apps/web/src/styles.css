@@ -1125,6 +1125,76 @@ td.money-basis {
   display: block;
 }
 
+/* Session timeline (SES-5): one line per agent. An outcome is a shape as well as
+   a colour, and a mark carries its letter. */
+.timeline-scroll {
+  max-height: 32rem;
+  overflow-y: auto;
+}
+
+.timeline-table {
+  width: 100%;
+}
+
+.timeline-table .timeline-column {
+  width: 60%;
+  min-width: 26rem;
+}
+
+.timeline-lane,
+.timeline-axis {
+  display: block;
+  width: 100%;
+  height: 24px;
+}
+
+.timeline-axis {
+  height: 28px;
+}
+
+.timeline-axis text {
+  fill: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.timeline-grid {
+  stroke: var(--border);
+}
+
+.timeline-cut {
+  fill: var(--bg-hover);
+  stroke: var(--border);
+  stroke-dasharray: 2 3;
+}
+
+.timeline-answered {
+  fill: var(--accent);
+}
+
+.timeline-error {
+  fill: var(--error);
+}
+
+.timeline-open {
+  fill: none;
+  stroke: var(--text-muted);
+}
+
+.timeline-mark line {
+  stroke: var(--warn);
+}
+
+.timeline-mark text {
+  fill: var(--text);
+  font-size: 0.65rem;
+}
+
+.timeline-swatch {
+  width: 12px;
+  height: 24px;
+  vertical-align: middle;
+}
+
 .chart-legend {
   list-style: none;
   margin: 0.4rem 0 1rem;

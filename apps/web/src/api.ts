@@ -55,6 +55,7 @@ import type {
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
+  SessionTimelineDto,
   SessionTreeDto,
 } from './dto';
 import {
@@ -79,6 +80,7 @@ import {
   isLimitWindows,
   isThroughput,
   isSessionTools,
+  isSessionTimeline,
   isSessionTree,
 } from './dto-guards';
 import { hasVisibleText } from './format';
@@ -887,6 +889,26 @@ export function fetchSessionTools(
     `/api/sessions/${encodeURIComponent(sessionId)}/tools`,
     token,
     isSessionTools,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/timeline (SES-5) - one page of the session's tool calls
+ * by time: the newest ones, or the newest before `before`. A 404 / 409 arrives
+ * as the error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionTimeline(
+  token: string,
+  sessionId: string,
+  before: string | null,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionTimelineDto>> {
+  const query = before === null ? '' : `?before=${encodeURIComponent(before)}`;
+  return getJson<SessionTimelineDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/timeline${query}`,
+    token,
+    isSessionTimeline,
     signal,
   );
 }

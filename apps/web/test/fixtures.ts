@@ -53,6 +53,9 @@ import type {
   SessionThroughputDto,
   TokenBucketsDto,
   SessionToolsDto,
+  SessionTimelineDto,
+  TimelineCallDto,
+  TimelineLaneDto,
   SessionTreeDto,
   ThroughputAgentDto,
   ThroughputDto,
@@ -1362,9 +1365,56 @@ export function sessionToolsWith(): SessionToolsDto {
   return sessionTools({ totals: toolCallCounts(), toolCount: 1, agents: [agentTools()] });
 }
 
+/** SES-5: one call of the timeline; by default answered after three seconds. */
+export function timelineCall(overrides: Partial<TimelineCallDto> = {}): TimelineCallDto {
+  return {
+    tool: 'Bash',
+    calledAt: '2026-12-26T09:00:00.000Z',
+    resultAt: '2026-12-26T09:00:03.000Z',
+    resultRecorded: true,
+    isError: false,
+    ...overrides,
+  };
+}
+
+/** One agent's line; by default the main agent of the default session with one call. */
+export function timelineLane(overrides: Partial<TimelineLaneDto> = {}): TimelineLaneDto {
+  return {
+    agentId: 'sess-1111-2222-3333-444444444444',
+    agentType: 'main',
+    subagentType: null,
+    agentDescription: null,
+    calls: [timelineCall()],
+    ...overrides,
+  };
+}
+
 /**
- * A fetch stub for a SessionsView test that is NOT about the Models, the Tools or
- * the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * A `/api/sessions/:id/timeline` answer: one page that holds the whole session.
+ * The counts follow the lanes and marks given; by default there are none.
+ */
+export function sessionTimeline(overrides: Partial<SessionTimelineDto> = {}): SessionTimelineDto {
+  const { lanes = [], marks = [] } = overrides;
+  const calls = lanes.reduce((sum, lane) => sum + lane.calls.length, 0);
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    window: { from: null, before: null },
+    lanes,
+    marks,
+    coverage: {
+      partial: null,
+      sessionCalls: calls,
+      undatedCalls: 0,
+      calls,
+      marks: marks.length,
+    },
+    ...overrides,
+  };
+}
+
+/**
+ * A fetch stub for a SessionsView test that is NOT about the Models, the Tools, the
+ * Timeline or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -1381,6 +1431,11 @@ export function withQuietSessionPanels(
     if (events !== null) {
       const sessionId = decodeURIComponent(events[1]!);
       return Promise.resolve(jsonResponse(200, sessionEvents({ sessionId, events: [] })));
+    }
+    const timeline = /^\/api\/sessions\/([^/?]+)\/timeline$/.exec(String(input));
+    if (timeline !== null) {
+      const sessionId = decodeURIComponent(timeline[1]!);
+      return Promise.resolve(jsonResponse(200, sessionTimeline({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

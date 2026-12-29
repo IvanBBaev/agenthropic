@@ -117,6 +117,7 @@ import { DroppedUsageNote, PartialBadge } from './session-honesty';
 import { SessionName } from './SessionName';
 import { SessionEventsPanel } from './session/SessionEventsPanel';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
+import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
 import { useSessionTree, type SessionTreeRead } from './session/use-session-tree';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
@@ -1185,6 +1186,15 @@ function SessionsPage({
           {selectedId !== null && (
             <SessionToolsPanel
               key={selectedId}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionTimelinePanel
+              key={`timeline-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}

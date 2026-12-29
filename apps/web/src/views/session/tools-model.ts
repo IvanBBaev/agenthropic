@@ -75,7 +75,10 @@ export function toolLabel(tool: string | null): string {
 }
 
 /** The heading of one agent's table: the main agent, or the subagent's type, name and id. */
-export function agentHeading(agent: AgentToolsDto, sessionId: string): string {
+export function agentHeading(
+  agent: Omit<AgentToolsDto, 'totals' | 'tools'>,
+  sessionId: string,
+): string {
   if (agent.agentId === sessionId) return 'Main agent';
   const name = agentDescription(agent.agentDescription);
   const type =

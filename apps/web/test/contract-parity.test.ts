@@ -37,6 +37,7 @@ import {
   ApiErrorKindSchema,
   ApiErrorReportSchema,
   SessionToolsResponseSchema,
+  SessionTimelineResponseSchema,
   ToolCallCountsSchema,
   BranchBreakdownSchema,
   BranchCostSchema,
@@ -103,6 +104,7 @@ import {
   isSessionThroughput,
   isThroughput,
   isSessionTools,
+  isSessionTimeline,
   isSessionTree,
 } from '../src/dto-guards';
 import * as fixtures from './fixtures';
@@ -533,6 +535,23 @@ const BUILDERS: ReadonlyArray<{
     schema: SessionToolsResponseSchema,
     samples: () => [fixtures.sessionToolsWith()],
   },
+  {
+    name: 'sessionTimeline',
+    schema: SessionTimelineResponseSchema,
+    samples: () => [
+      fixtures.sessionTimeline(),
+      fixtures.sessionTimeline({
+        lanes: [fixtures.timelineLane()],
+        marks: [
+          {
+            kind: 'compaction',
+            agentId: fixtures.timelineLane().agentId,
+            at: '2026-12-26T09:00:01.000Z',
+          },
+        ],
+      }),
+    ],
+  },
 ];
 
 /** Exports of `fixtures.ts` that are test plumbing, not DTOs. */
@@ -543,6 +562,9 @@ const NOT_A_DTO = new Set([
   'withQuietApiErrors',
   'withQuietSessionPanels',
   'rowBudget',
+  // Parts of `sessionTimeline`, checked inside it.
+  'timelineCall',
+  'timelineLane',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
@@ -596,6 +618,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
   { recording: 'limit-hits', schema: LimitHitsSchema, guard: isLimitHits },
   { recording: 'limit-windows', schema: LimitWindowsSchema, guard: isLimitWindows },
   { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
+  {
+    recording: 'session-timeline',
+    schema: SessionTimelineResponseSchema,
+    guard: isSessionTimeline,
+  },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -731,6 +758,13 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
         latestIngestFailed: false,
       },
     },
+  },
+  {
+    label: 'fixture sessionTimeline',
+    body: fixtures.sessionTimeline({
+      lanes: [fixtures.timelineLane()],
+      marks: [{ kind: 'limit', agentId: 'agent-1', at: '2026-12-26T09:00:01.000Z' }],
+    }),
   },
 ];
 

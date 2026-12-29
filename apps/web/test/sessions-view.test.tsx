@@ -88,7 +88,7 @@ describe('SessionsView', () => {
     expect(screen.getByText('Select a session to see its persisted agent tree.')).toBeDefined();
   });
 
-  it('mounts one Models, one Tools and one Hook events panel for the selected session, under distinct keys', async () => {
+  it('mounts one Models, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     routeFetch();
     renderView();
@@ -96,6 +96,7 @@ describe('SessionsView', () => {
     await screen.findByTestId('session-models-summary');
     expect(screen.getAllByTestId('session-models')).toHaveLength(1);
     expect(screen.getAllByTestId('session-tools')).toHaveLength(1);
+    expect(screen.getAllByTestId('session-timeline')).toHaveLength(1);
     expect(screen.getAllByTestId('session-events')).toHaveLength(1);
     // Two siblings under one key make React warn and can duplicate a panel.
     expect(consoleError).not.toHaveBeenCalled();

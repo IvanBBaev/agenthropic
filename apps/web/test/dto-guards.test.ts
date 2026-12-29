@@ -29,6 +29,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionTools,
+  isSessionTimeline,
   isSessionTree,
 } from '../src/dto-guards';
 import {
@@ -64,6 +65,9 @@ import {
   agentTools,
   sessionTools,
   sessionToolsWith,
+  sessionTimeline,
+  timelineCall,
+  timelineLane,
   filledLeakage,
   delegationLeakage,
   tokenSplit,
@@ -1387,5 +1391,64 @@ describe('isSessionTools', () => {
     ]) {
       expect(isSessionTools(body({ ...profile, coverage })), JSON.stringify(coverage)).toBe(false);
     }
+  });
+});
+
+describe('isSessionTimeline', () => {
+  const mark = { kind: 'compaction', agentId: 'a', at: '2026-12-26T09:00:00.000Z' } as const;
+  const page = sessionTimeline({ lanes: [timelineLane()], marks: [mark] });
+
+  it('accepts an empty and a populated page, a call with no result, and an older page', () => {
+    expect(isSessionTimeline(body(sessionTimeline()))).toBe(true);
+    expect(isSessionTimeline(body(page))).toBe(true);
+    const open = timelineCall({ tool: null, resultAt: null, resultRecorded: false, isError: null });
+    for (const accepted of [
+      { ...page, lanes: [timelineLane({ calls: [open] })] },
+      { ...page, window: { from: mark.at, before: mark.at } },
+      { ...page, coverage: { ...page.coverage, latestIngestFailed: true } },
+    ]) {
+      expect(isSessionTimeline(body(accepted))).toBe(true);
+    }
+  });
+
+  it.each(['window', 'lanes', 'marks', 'coverage'] as const)(
+    'refuses a body with no `%s`',
+    (key) => {
+      expect(isSessionTimeline(omit(page, key))).toBe(false);
+    },
+  );
+
+  it.each(['from', 'before'] as const)('refuses a window with no `%s`', (key) => {
+    expect(isSessionTimeline(body({ ...page, window: omit(page.window, key) }))).toBe(false);
+  });
+
+  it.each(['tool', 'calledAt', 'resultAt', 'resultRecorded'] as const)(
+    'refuses a call with no `%s`',
+    (key) => {
+      const lanes = [{ ...timelineLane(), calls: [omit(timelineCall(), key)] }];
+      expect(isSessionTimeline(body({ ...page, lanes }))).toBe(false);
+    },
+  );
+
+  it('refuses a position it could not draw, and a mark it could not name', () => {
+    for (const refused of [
+      { ...page, lanes: ['lane'] },
+      { ...page, lanes: [omit(timelineLane(), 'agentId')] },
+      { ...page, lanes: [omit(timelineLane(), 'calls')] },
+      { ...page, marks: [{ ...mark, at: 5 }] },
+      { ...page, marks: [{ ...mark, kind: 'something-new' }] },
+    ]) {
+      expect(isSessionTimeline(body(refused))).toBe(false);
+    }
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    for (const key of ['partial', 'sessionCalls', 'undatedCalls', 'calls', 'marks'] as const) {
+      expect(isSessionTimeline(body({ ...page, coverage: omit(page.coverage, key) })), key).toBe(
+        false,
+      );
+    }
+    const coverage = { ...page.coverage, latestIngestFailed: 'yes' };
+    expect(isSessionTimeline(body({ ...page, coverage }))).toBe(false);
   });
 });

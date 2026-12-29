@@ -17,6 +17,7 @@ import {
   fetchCostReconciliation,
   fetchCostSummary,
   fetchSessionTools,
+  fetchSessionTimeline,
   fetchGlobalDag,
   fetchSessionDetail,
   fetchSessionEvents,
@@ -48,6 +49,8 @@ import {
   throughput,
   sessionTree,
   sessionToolsWith,
+  sessionTimeline,
+  timelineLane,
   textResponse,
   delegationLeakage,
   topAgents,
@@ -693,6 +696,29 @@ describe('fetchSessionTools', () => {
   });
 });
 
+describe('fetchSessionTimeline', () => {
+  it('URL-encodes the session id and returns the page unchanged', async () => {
+    const page = sessionTimeline({ lanes: [timelineLane()] });
+    fetchMock.mockResolvedValue(jsonResponse(200, page));
+    const result = await fetchSessionTimeline('secret-token', 'weird/id?x', null);
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/timeline');
+    expect(result).toEqual({ kind: 'ok', data: page });
+  });
+
+  it('asks for an older page by its instant, encoded', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, sessionTimeline()));
+    await fetchSessionTimeline('secret-token', 'session-1', '2026-12-26T09:00:00.000+02:00');
+    expect(lastRequest().url).toBe(
+      '/api/sessions/session-1/timeline?before=2026-12-26T09%3A00%3A00.000%2B02%3A00',
+    );
+  });
+
+  it('refuses a body whose counts are missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionTimeline(), coverage: {} }));
+    expect((await fetchSessionTimeline('secret-token', 'session-1', null)).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -826,6 +852,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostReconciliation', (token) => fetchCostReconciliation(token)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
+    ['fetchSessionTimeline', (token) => fetchSessionTimeline(token, 'session-1', null)],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],

@@ -1325,6 +1325,51 @@ export function isSessionTools(body: Record<string, unknown>): boolean {
   );
 }
 
+function isTimelineCall(call: Record<string, unknown>): boolean {
+  return (
+    isStringOrNull(call['tool']) &&
+    typeof call['calledAt'] === 'string' &&
+    isStringOrNull(call['resultAt']) &&
+    typeof call['resultRecorded'] === 'boolean'
+  );
+}
+
+const TIMELINE_MARKS: readonly unknown[] = ['compaction', 'limit', 'question'];
+
+/**
+ * SES-5. `GET /api/sessions/:id/timeline` - the session's "Timeline" panel.
+ *
+ * - every call's start and every mark's instant must be a string; one that does
+ *   not parse is left out and counted by the panel, not refused here;
+ * - a mark's kind is a closed list here, because each kind is a letter and a
+ *   label this build has to know; a new kind asks for a reload, not a blank;
+ * - the page bounds steer the paging, and the coverage notes each GATE a
+ *   sentence. Names and labels are left to the renderer under rule 1.
+ */
+export function isSessionTimeline(body: Record<string, unknown>): boolean {
+  const window = recordAt(body, 'window');
+  const coverage = recordAt(body, 'coverage');
+  return (
+    window !== null &&
+    isStringOrNull(window['from']) &&
+    isStringOrNull(window['before']) &&
+    isArrayOfRecords(
+      body['lanes'],
+      (lane) =>
+        typeof lane['agentId'] === 'string' && isArrayOfRecords(lane['calls'], isTimelineCall),
+    ) &&
+    isArrayOfRecords(
+      body['marks'],
+      (mark) => TIMELINE_MARKS.includes(mark['kind']) && typeof mark['at'] === 'string',
+    ) &&
+    coverage !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    hasNumbers(coverage, ['sessionCalls', 'undatedCalls', 'calls', 'marks']) &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

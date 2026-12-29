@@ -93,6 +93,10 @@ export type {
   ThroughputPeakDto,
   ThroughputTokensDto,
   SessionToolsDto,
+  SessionTimelineDto,
+  TimelineCallDto,
+  TimelineLaneDto,
+  TimelineMarkDto,
   TokenBucketsDto,
   ToolCallCountsDto,
 } from '../../../packages/shared/src/index';
