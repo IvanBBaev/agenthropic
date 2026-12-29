@@ -22,7 +22,8 @@
       "lastSeenAt": "2026-04-02T00:00:01.000Z",
       "totalTokens": 890,
       "costUsd": 0.0008900000000000001,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "spawn": null
     },
     {
       "id": "d1d1a001",
@@ -43,7 +44,19 @@
       "lastSeenAt": "2026-04-02T00:00:03.000Z",
       "totalTokens": 760,
       "costUsd": 0.00076,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "spawn": {
+        "askedBackground": null,
+        "ranBackground": null,
+        "askedModel": null,
+        "askedEffort": null,
+        "askedIsolation": null,
+        "isFork": false,
+        "spawnDepth": 1,
+        "worktreePath": null,
+        "worktreeBranch": null,
+        "worktreeRemoved": false
+      }
     },
     {
       "id": "d2d2b002",
@@ -64,7 +77,19 @@
       "lastSeenAt": "2026-04-02T00:00:05.000Z",
       "totalTokens": 25,
       "costUsd": 0.000025,
-      "unpricedTokens": 0
+      "unpricedTokens": 0,
+      "spawn": {
+        "askedBackground": null,
+        "ranBackground": null,
+        "askedModel": null,
+        "askedEffort": null,
+        "askedIsolation": null,
+        "isFork": false,
+        "spawnDepth": 2,
+        "worktreePath": null,
+        "worktreeBranch": null,
+        "worktreeRemoved": false
+      }
     }
   ],
   "edges": [

@@ -5,7 +5,7 @@
  */
 import { Type, type Static } from '@sinclair/typebox';
 import { nullable, StatusSourceSchema } from './common';
-import { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './graph';
+import { OrchestrationEdgeDtoSchema, SessionTreeAgentSchema } from './graph';
 import { ModelCostSchema, SessionHonestyFields } from './cost';
 import { OpenToolCallSchema } from './open-calls';
 
@@ -133,7 +133,7 @@ export const SessionTreeResponseSchema = Type.Object(
     /** The session's own first and last recorded instants, as on the summary. */
     startedAt: nullable(Type.String()),
     lastActivityAt: nullable(Type.String()),
-    agents: Type.Array(AgentNodeSchema),
+    agents: Type.Array(SessionTreeAgentSchema),
     edges: Type.Array(OrchestrationEdgeDtoSchema),
     agentCount: Type.Integer({ minimum: 0 }),
     edgeCount: Type.Integer({ minimum: 0 }),

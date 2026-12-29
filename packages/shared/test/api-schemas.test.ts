@@ -345,7 +345,7 @@ describe('session schemas', () => {
       startedAt: '2026-07-11T10:00:00Z',
       lastActivityAt: null,
       openCalls: [],
-      agents: [agentNode],
+      agents: [{ ...agentNode, spawn: null }],
       edges: [edge],
       agentCount: 1,
       edgeCount: 1,
@@ -355,6 +355,9 @@ describe('session schemas', () => {
     };
     expect(Value.Check(SessionTreeResponseSchema, tree)).toBe(true);
     expect(Value.Check(SessionTreeResponseSchema, { ...tree, unattributed: {} })).toBe(false);
+    // `spawn` is the tree's own field: required there, unknown to a plain node.
+    expect(Value.Check(SessionTreeResponseSchema, { ...tree, agents: [agentNode] })).toBe(false);
+    expect(Value.Check(AgentNodeSchema, { ...agentNode, spawn: null })).toBe(false);
   });
 });
 

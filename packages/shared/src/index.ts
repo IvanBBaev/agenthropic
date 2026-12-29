@@ -124,8 +124,18 @@ export type {
 } from './schemas/timeline';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
-export { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './schemas/graph';
-export type { AgentNodeDto, OrchestrationEdgeDto } from './schemas/graph';
+export {
+  AgentNodeSchema,
+  AgentSpawnSchema,
+  OrchestrationEdgeDtoSchema,
+  SessionTreeAgentSchema,
+} from './schemas/graph';
+export type {
+  AgentNodeDto,
+  AgentSpawnDto,
+  OrchestrationEdgeDto,
+  SessionTreeAgentDto,
+} from './schemas/graph';
 export {
   SessionStatusCountsSchema,
   SessionOutcomeCauseCountsSchema,

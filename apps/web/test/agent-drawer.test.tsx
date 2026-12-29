@@ -7,12 +7,13 @@
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { SessionToolsDto, SessionTreeDto } from '../src/dto';
+import type { AgentNodeDto, AgentSpawnDto, SessionToolsDto, SessionTreeDto } from '../src/dto';
 import { createSseClient, type SseClient } from '../src/sse';
 import { DagView } from '../src/views/DagView';
 import { SessionsView } from '../src/views/SessionsView';
 import {
   agentNode,
+  agentSpawn,
   agentTools,
   globalDag,
   jsonResponse,
@@ -24,6 +25,7 @@ import {
   sessionTree,
   toolCallCounts,
   withQuietSessionPanels,
+  type SessionTreeOverrides,
 } from './fixtures';
 import { MockEventSource } from './mock-event-source';
 
@@ -32,7 +34,7 @@ const onAuthRejected = vi.fn();
 let sse: SseClient;
 let tree: () => Response | Promise<Response>;
 let tools: () => Response | Promise<Response>;
-let dagNodes: SessionTreeDto['agents'];
+let dagNodes: AgentNodeDto[];
 let treeReads: number;
 
 const main = agentNode({ id: ID, models: ['claude-opus-4-8'] });
@@ -52,7 +54,7 @@ const field = agentNode({
   firstSeenAt: null,
 });
 
-function family(overrides: Partial<SessionTreeDto> = {}): SessionTreeDto {
+function family(overrides: SessionTreeOverrides = {}): SessionTreeDto {
   return sessionTree({
     sessionId: ID,
     agents: [main, kid, field],
@@ -409,5 +411,106 @@ describe('AgentDrawer over the global DAG', () => {
       await screen.findByText('The tree of this session holds no agent with this id.'),
     ).toBeTruthy();
     expect(screen.queryByTestId('tree-agent-open')).toBeNull();
+  });
+});
+
+describe('AgentDrawer - how the agent was started (DIM-3)', () => {
+  const spawned = (spawn: Partial<AgentSpawnDto> | null, models: string[] = []) => {
+    const agent = { ...kid, models, spawn: spawn === null ? null : agentSpawn(spawn) };
+    tree = () => jsonResponse(200, family({ agents: [main, agent, field] }));
+  };
+  const facts = async () =>
+    within(await inDrawer().findByRole('list', { name: 'how this agent was started' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it.each(['sessions', 'dag'] as const)(
+    'says every recorded fact, opened from %s',
+    async (view) => {
+      spawned(
+        {
+          askedBackground: true,
+          ranBackground: false,
+          askedModel: 'opus',
+          askedEffort: 'high',
+          askedIsolation: 'worktree',
+          isFork: true,
+          spawnDepth: 2,
+          worktreePath: '/synthetic/worktrees/agent-kid',
+          worktreeBranch: 'worktree-agent-kid',
+          worktreeRemoved: true,
+        },
+        ['claude-opus-4-8', 'claude-haiku-5-5'],
+      );
+      show(view, view === 'dag' ? `#/dag?agent=kid&session=${ID}` : `#/sessions/${ID}?agent=kid`);
+      await screen.findByRole('dialog');
+      expect(await facts()).toEqual([
+        'A fork: it started from the conversation of the agent that started it.',
+        'The call asked for the background, but it ran in the foreground.',
+        'The call asked for the model opus. Its usage names claude-opus-4-8, claude-haiku-5-5: that is what ran.',
+        'The call asked for the effort high.',
+        'The call asked for the isolation worktree.',
+        'Worktree /synthetic/worktrees/agent-kid, on branch worktree-agent-kid. It was removed.',
+        'Claude Code recorded spawn depth 2. The tree is drawn from the edges, not from this figure.',
+      ]);
+      // The path is in the drawer and nowhere else: no link, no attribute, no node.
+      expect(document.body.innerHTML.split('/synthetic/worktrees/agent-kid')).toHaveLength(2);
+      expect(window.location.hash).not.toContain('synthetic');
+    },
+  );
+
+  it.each([
+    [true, true, 'The call asked for the background, and it ran in the background.'],
+    [true, null, 'The call asked for the background. Where it ran is not recorded.'],
+    [false, true, 'The call asked for the foreground, but it ran in the background.'],
+    [false, false, 'The call asked for the foreground, and it ran in the foreground.'],
+    [null, true, 'Ran in the background.'],
+    [null, false, 'Ran in the foreground.'],
+  ])('keeps asked (%s) and ran (%s) apart', async (askedBackground, ranBackground, text) => {
+    spawned({ askedBackground, ranBackground });
+    show('sessions', `#/sessions/${ID}?agent=kid`);
+    await screen.findByRole('dialog');
+    expect(await facts()).toEqual([text]);
+  });
+
+  it.each([
+    [['claude-opus-4-8'], 'The call asked for the model claude-opus-4-8.'],
+    [[], 'The call asked for the model claude-opus-4-8.'],
+    [
+      ['claude-haiku-5-5'],
+      'The call asked for the model claude-opus-4-8. Its usage names claude-haiku-5-5: that is what ran.',
+    ],
+  ])('names what ran (%j) only where it adds to what was asked', async (models, text) => {
+    spawned({ askedModel: 'claude-opus-4-8' }, models);
+    show('sessions', `#/sessions/${ID}?agent=kid`);
+    await screen.findByRole('dialog');
+    expect(await facts()).toEqual([text]);
+  });
+
+  it.each([
+    [{ worktreeRemoved: true }, 'Worktree, its path is not recorded. It was removed.'],
+    [{ worktreeBranch: 'wt' }, 'Worktree, its path is not recorded, on branch wt.'],
+    [{ worktreePath: '/synthetic/wt' }, 'Worktree /synthetic/wt.'],
+  ])('says a worktree recorded in part (%j)', async (spawn, text) => {
+    spawned(spawn);
+    show('sessions', `#/sessions/${ID}?agent=kid`);
+    await screen.findByRole('dialog');
+    expect(await facts()).toEqual([text]);
+  });
+
+  it.each([null, {}])(
+    'says so when nothing is recorded (%j), and never a default',
+    async (spawn) => {
+      spawned(spawn);
+      show('sessions', `#/sessions/${ID}?agent=kid`);
+      expect(await screen.findByText('Nothing is recorded about how it was started.')).toBeTruthy();
+      expect(inDrawer().queryByRole('list', { name: 'how this agent was started' })).toBeNull();
+    },
+  );
+
+  it('has no such section for the main agent, which no call started', async () => {
+    show('sessions', `#/sessions/${ID}?agent=${ID}`);
+    expect(await screen.findByRole('heading', { name: 'Usage' })).toBeTruthy();
+    expect(inDrawer().queryByRole('heading', { name: 'How it was started' })).toBeNull();
   });
 });

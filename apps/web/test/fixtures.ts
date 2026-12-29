@@ -8,6 +8,7 @@ import type {
   AggregateDelegationSavingsDto,
   AgentDelegationSavingsDto,
   AgentNodeDto,
+  AgentSpawnDto,
   AgentToolDto,
   AgentToolsDto,
   ApiErrorEventDto,
@@ -58,6 +59,7 @@ import type {
   SessionTimelineDto,
   TimelineCallDto,
   TimelineLaneDto,
+  SessionTreeAgentDto,
   SessionTreeDto,
   ThroughputAgentDto,
   ThroughputDto,
@@ -223,16 +225,40 @@ export function orchestrationEdge(
   };
 }
 
-export function sessionTree(overrides: Partial<SessionTreeDto> = {}): SessionTreeDto {
-  const agents = overrides.agents ?? [
-    agentNode(),
-    agentNode({
-      id: 'agent-child',
-      type: 'subagent',
-      subagentType: 'Explore',
-      status: 'completed',
-    }),
-  ];
+/** One recorded spawn that says nothing beyond "this row exists". */
+export function agentSpawn(overrides: Partial<AgentSpawnDto> = {}): AgentSpawnDto {
+  return {
+    askedBackground: null,
+    ranBackground: null,
+    askedModel: null,
+    askedEffort: null,
+    askedIsolation: null,
+    isFork: false,
+    spawnDepth: null,
+    worktreePath: null,
+    worktreeBranch: null,
+    worktreeRemoved: false,
+    ...overrides,
+  };
+}
+
+/** A plain node is taken as one with no recorded spawn. */
+export type SessionTreeOverrides = Omit<Partial<SessionTreeDto>, 'agents'> & {
+  readonly agents?: readonly (AgentNodeDto & Partial<Pick<SessionTreeAgentDto, 'spawn'>>)[];
+};
+
+export function sessionTree(overrides: SessionTreeOverrides = {}): SessionTreeDto {
+  const agents = (
+    overrides.agents ?? [
+      agentNode(),
+      agentNode({
+        id: 'agent-child',
+        type: 'subagent',
+        subagentType: 'Explore',
+        status: 'completed',
+      }),
+    ]
+  ).map((agent) => ({ spawn: null, ...agent }));
   const edges = overrides.edges ?? [orchestrationEdge()];
   return {
     sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',

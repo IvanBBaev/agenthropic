@@ -13,7 +13,7 @@
  */
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 import { useNowMs } from '../../clock';
-import type { AgentNodeDto, SessionTreeDto } from '../../dto';
+import type { SessionTreeAgentDto, SessionTreeDto } from '../../dto';
 import {
   agentModels,
   formatTokens,
@@ -33,6 +33,7 @@ import { snapshotAge } from '../snapshot';
 import { StatusChip } from '../StatusSource';
 import { UnpricedNote } from '../unpriced';
 import { agentName, childrenOf, parentsOf, type Relative } from './agent-model';
+import { AgentSpawn } from './AgentSpawn';
 import { agentNodeId } from './open-agent';
 
 function RelativeList({
@@ -154,7 +155,7 @@ function AgentFacts({
 }: {
   readonly view: AgentHostView;
   readonly tree: SessionTreeDto;
-  readonly agent: AgentNodeDto;
+  readonly agent: SessionTreeAgentDto;
   readonly pageAgentIds: ReadonlySet<string> | null;
   readonly nowMs: number;
 }) {
@@ -209,6 +210,7 @@ function AgentFacts({
           />
         </p>
       )}
+      <AgentSpawn agent={agent} />
       <h3>Parent</h3>
       <RelativeList
         {...relation}

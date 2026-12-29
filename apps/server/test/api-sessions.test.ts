@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildServer } from '../src/server';
 import type { SqliteDatabase } from '../src/db/connection';
+import { AGENT_SPAWNS, mergeFacts } from '../src/db/identity-records';
 import { MAX_ID_LENGTH } from '../src/limits';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
 
@@ -460,6 +461,61 @@ describe('session endpoints (WP-U3)', () => {
     expect(sub2).toMatchObject({ description: null, models: ['claude-fable-5'] });
     // The model list is a second read of the same rows and moves no total.
     expect(sub1.totalTokens).toBe(1_001_250);
+  });
+
+  it('serves how each subagent was started on the tree, and only there (DIM-3)', async () => {
+    const get = async (url: string) =>
+      (await app.inject({ method: 'GET', url, headers: AUTH })).json();
+    const before = await get('/api/sessions/session-a/tree');
+    expect(before.agents.map((agent: { spawn: unknown }) => agent.spawn)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    const full = {
+      askedBackground: true,
+      ranBackground: false,
+      askedModel: 'opus',
+      askedEffort: 'high',
+      askedIsolation: 'worktree',
+      isFork: true,
+      // Deeper than the edges put it: served as recorded, moves nothing.
+      spawnDepth: 7,
+      worktreePath: '/synthetic/wt',
+      worktreeBranch: 'wt',
+      worktreeRemoved: true,
+    };
+    const bare = {
+      askedBackground: null,
+      ranBackground: null,
+      askedModel: null,
+      askedEffort: null,
+      askedIsolation: null,
+      isFork: false,
+      spawnDepth: null,
+      worktreePath: null,
+      worktreeBranch: null,
+      worktreeRemoved: false,
+    };
+    mergeFacts(temp.db, AGENT_SPAWNS, 'session-a', [
+      { agentId: 'a-sub1', ...full },
+      { agentId: 'a-sub2', ...bare },
+    ]);
+    const after = await get('/api/sessions/session-a/tree');
+    expect(after.agents.map((agent: { spawn: unknown }) => agent.spawn)).toEqual([
+      null,
+      full,
+      bare,
+    ]);
+    // Everything but `spawn` is what it was: no node, edge, token or dollar moved.
+    const plain = (tree: { agents: object[] }) => ({
+      ...tree,
+      agents: tree.agents.map((agent) => ({ ...agent, spawn: undefined })),
+    });
+    expect(plain(after)).toEqual(plain(before));
+    for (const url of ['/api/dag/global', '/api/cost/top-agents', '/api/sessions/session-a']) {
+      expect(JSON.stringify(await get(url))).not.toContain('synthetic/wt');
+    }
   });
 
   it('returns the honest empty shape on a virgin database', async () => {

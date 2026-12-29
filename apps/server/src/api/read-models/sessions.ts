@@ -7,6 +7,7 @@
  */
 import {
   type AgentNodeDto,
+  type AgentSpawnDto,
   type ModelCostDto,
   type OrchestrationEdgeDto,
   type SessionDetailDto,
@@ -486,6 +487,54 @@ interface SessionSpanRow {
   readonly last_activity_at: string | null;
 }
 
+interface AgentSpawnRow {
+  readonly agent_id: string;
+  readonly asked_background: number | null;
+  readonly ran_background: number | null;
+  readonly asked_model: string | null;
+  readonly asked_effort: string | null;
+  readonly asked_isolation: string | null;
+  readonly is_fork: number;
+  readonly spawn_depth: number | null;
+  readonly worktree_path: string | null;
+  readonly worktree_branch: string | null;
+  readonly worktree_removed: number;
+}
+
+const toFlag = (stored: number | null): boolean | null => (stored === null ? null : stored === 1);
+
+/**
+ * How each subagent of one session was started, as stored (DIM-3). It says
+ * nothing about where a node belongs: the tree is read without it.
+ */
+function readAgentSpawns(db: SqliteDatabase, sessionId: string): Map<string, AgentSpawnDto> {
+  const rows = db
+    .prepare(
+      `SELECT agent_id, asked_background, ran_background, asked_model, asked_effort,
+              asked_isolation, is_fork, spawn_depth, worktree_path, worktree_branch,
+              worktree_removed
+         FROM agent_spawns WHERE session_id = ?`,
+    )
+    .all(sessionId) as AgentSpawnRow[];
+  return new Map(
+    rows.map((row) => [
+      row.agent_id,
+      {
+        askedBackground: toFlag(row.asked_background),
+        ranBackground: toFlag(row.ran_background),
+        askedModel: row.asked_model,
+        askedEffort: row.asked_effort,
+        askedIsolation: row.asked_isolation,
+        isFork: row.is_fork === 1,
+        spawnDepth: row.spawn_depth,
+        worktreePath: row.worktree_path,
+        worktreeBranch: row.worktree_branch,
+        worktreeRemoved: row.worktree_removed === 1,
+      },
+    ]),
+  );
+}
+
 /**
  * The session's persisted subagent tree: every agent row (with its usage
  * rollup), every orchestration edge as stored, plus the `unattributed` usage
@@ -534,6 +583,7 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
     )
     .all(sessionId, sessionId) as AgentNodeRow[];
   const models = agentModelsReader(db)(sessionId);
+  const spawns = readAgentSpawns(db, sessionId);
   const edgeRows = db
     .prepare(`SELECT ${EDGE_COLUMNS} FROM orchestration_edges WHERE session_id = ? ORDER BY id ASC`)
     .all(sessionId) as EdgeRow[];
@@ -557,7 +607,10 @@ export function getSessionTree(db: SqliteDatabase, sessionId: string): SessionTr
     sessionId,
     startedAt: session.started_at,
     lastActivityAt: session.last_activity_at,
-    agents: agentRows.map((row) => toAgentNode(row, models.get(row.id))),
+    agents: agentRows.map((row) => ({
+      ...toAgentNode(row, models.get(row.id)),
+      spawn: spawns.get(row.id) ?? null,
+    })),
     edges: edgeRows.map(toEdge),
     agentCount: agentRows.length,
     edgeCount: edgeRows.length,

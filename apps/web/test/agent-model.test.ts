@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { agentName, childrenOf, parentsOf } from '../src/views/agent/agent-model';
 import { agentNode, orchestrationEdge, sessionTree } from './fixtures';
 
-const root = agentNode({ id: 'root' });
-const kid = agentNode({ id: 'kid', type: 'subagent', parentAgentId: 'root' });
-const field = agentNode({ id: 'field', type: 'subagent', parentAgentId: 'root' });
+const root = { ...agentNode({ id: 'root' }), spawn: null };
+const kid = {
+  ...agentNode({ id: 'kid', type: 'subagent', parentAgentId: 'root' }),
+  spawn: null,
+};
+const field = {
+  ...agentNode({ id: 'field', type: 'subagent', parentAgentId: 'root' }),
+  spawn: null,
+};
 
 describe('the relations of one agent', () => {
   it('joins the edges and the parent field, one row per relative', () => {

@@ -29,6 +29,7 @@ import { Value } from '@sinclair/typebox/value';
 import {
   AgentDelegationSavingsSchema,
   AgentNodeSchema,
+  AgentSpawnSchema,
   AgentToolSchema,
   AgentToolsSchema,
   AggregateDelegationSavingsSchema,
@@ -189,6 +190,7 @@ const BUILDERS: ReadonlyArray<{
     ],
   },
   { name: 'agentNode', schema: AgentNodeSchema, samples: () => [fixtures.agentNode()] },
+  { name: 'agentSpawn', schema: AgentSpawnSchema, samples: () => [fixtures.agentSpawn()] },
   {
     name: 'orchestrationEdge',
     schema: OrchestrationEdgeDtoSchema,
@@ -203,6 +205,15 @@ const BUILDERS: ReadonlyArray<{
         startedAt: null,
         lastActivityAt: null,
         openCalls: [fixtures.openToolCall()],
+      }),
+      fixtures.sessionTree({
+        agents: [
+          { ...fixtures.agentNode(), spawn: fixtures.agentSpawn() },
+          {
+            ...fixtures.agentNode(),
+            spawn: fixtures.agentSpawn({ askedBackground: true, isFork: true, spawnDepth: 1 }),
+          },
+        ],
       }),
     ],
   },

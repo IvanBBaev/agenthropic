@@ -392,6 +392,12 @@ export function isSessionEvents(body: Record<string, unknown>): boolean {
 
 const SESSION_TREE_NUMBERS = ['agentCount', 'edgeCount'] as const;
 
+/** `spawn` is read into on every node, so a tree served without it is refused. */
+function isTreeAgent(row: Record<string, unknown>): boolean {
+  const { spawn } = row;
+  return hasAgentNumbers(row) && (spawn === null || isRecord(spawn));
+}
+
 /** `GET /api/sessions/:id/tree` - the persisted subagent tree for one session. */
 export function isSessionTree(body: Record<string, unknown>): boolean {
   const unattributed = recordAt(body, 'unattributed');
@@ -400,7 +406,7 @@ export function isSessionTree(body: Record<string, unknown>): boolean {
     hasAgentNumbers(unattributed) &&
     hasNumbers(body, SESSION_TREE_NUMBERS) &&
     hasHonesty(body) &&
-    isArrayOfRecords(body['agents'], hasAgentNumbers) &&
+    isArrayOfRecords(body['agents'], isTreeAgent) &&
     isArrayOfRecords(body['openCalls'], isOpenToolCall) &&
     // Edges carry no figure - only ids, which are checked nowhere by design -
     // but the array itself is mapped and counted, so it must exist.

@@ -101,6 +101,7 @@ import { agentHash, sessionHash, useRoute } from '../router';
 import { AgentDrawer } from './agent/AgentDrawer';
 import { AgentOpenList } from './agent/AgentOpenList';
 import { agentNodeId, openAgent } from './agent/open-agent';
+import { SPAWN_MARK_LEGEND, spawnMarks } from './agent/spawn-marks';
 import { describeAgentGraph } from './chart-summary';
 import { computeLayeredLayout, fallbackLayerNotice } from './layout/layered';
 import { memoizeOnPayload } from './layout/memo';
@@ -539,6 +540,14 @@ function TreePanel({
     const when = sessionWhenText(agent.firstSeenAt, agent.lastSeenAt, nowMs);
     return when === null ? [] : [{ agent, when }];
   });
+  // DIM-3: a letter in the picture is hidden from the same readers, so the marks
+  // are also said in words, under a line that explains the letters.
+  const marked = tree.agents.flatMap((agent) => {
+    const marks = spawnMarks(agent.spawn);
+    return marks.length === 0 ? [] : [{ agent, marks }];
+  });
+  const marksOf = new Map(marked.map(({ agent, marks }) => [agent.id, marks]));
+  const marksId = `tree-agent-spawns-${tree.sessionId}`;
   const sourced = agentsWithSource(tree.agents);
   const sourcesId = `tree-status-sources-${tree.sessionId}`;
   const whenOf = new Map(timed.map(({ agent, when }) => [agent.id, when]));
@@ -555,6 +564,7 @@ function TreePanel({
     ...(inside.length > 0 ? [insideId] : []),
     ...(sourced.length > 0 ? [sourcesId] : []),
     ...(named.length > 0 ? [namesId] : []),
+    ...(marked.length > 0 ? [marksId] : []),
     ...(timed.length > 0 ? [timesId] : []),
     ...(outcomes.length > 0 ? [outcomesId] : []),
     ...(hasHonesty ? [honestyId] : []),
@@ -663,6 +673,7 @@ function TreePanel({
             const cause = outcomeCauseText(agent.outcomeCause);
             const call = insideOf.get(agent.id);
             const when = whenOf.get(agent.id);
+            const marks = marksOf.get(agent.id);
             return (
               <g
                 key={agent.id}
@@ -678,12 +689,22 @@ function TreePanel({
                 }
               >
                 <title>
-                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
+                  {`${agentLabel(agent)} ${shortId(agent.id)}${agentDescriptionTitlePart(agent.description)} - ${statusText}${call === undefined ? '' : `${call.waitingOnUser ? ', ' : ' '}${openCallText(call, nowMs)}`} - ${formatTokens(agent.totalTokens)} tokens, ${formatUsd(agent.costUsd)}${unpricedTitleSuffix(agent.unpricedTokens)}${agentModelsTitlePart(agent.models)}${marks === undefined ? '' : ` - ${marks.map(({ words }) => words).join(', ')}`}${when === undefined ? '' : ` - ${when}`}${cause === null ? '' : ` - outcome ${cause}`}${asOf}`}
                 </title>
                 <circle cx={placed.x} cy={placed.y} r={8} fill="currentColor" />
                 <text className="node-symbol" x={placed.x} y={placed.y + 4} textAnchor="middle">
                   {meta.symbol}
                 </text>
+                {marks !== undefined && (
+                  <text
+                    className="node-fold"
+                    x={placed.x + 12}
+                    y={placed.y + 4}
+                    data-testid={`node-spawn-${agent.id}`}
+                  >
+                    {marks.map(({ letter }) => letter).join(' ')}
+                  </text>
+                )}
                 <text className="node-label" x={placed.x} y={placed.y + 24} textAnchor="middle">
                   {nodeLabel(agent)}
                 </text>
@@ -749,6 +770,27 @@ function TreePanel({
                   {agentLabel(agent)} {shortId(agent.id)}
                   {description === null ? '' : ` - ${description}`}
                   {models === null ? '' : ` - ran on ${models}`}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
+      {marked.length > 0 && (
+        <details className="caveat-details" data-testid="tree-agent-spawns">
+          <summary>
+            {SPAWN_MARK_LEGEND}: {marked.length} agent{marked.length === 1 ? '' : 's'}
+          </summary>
+          <div className="caveat-body" id={marksId}>
+            <p className="muted">
+              The letters beside a node: what is recorded about how the agent was started and where
+              it ran. Its details say what the call asked for.
+            </p>
+            <ul className="muted" aria-label="how agents were started">
+              {marked.map(({ agent, marks }) => (
+                <li key={agent.id}>
+                  {agentLabel(agent)} {shortId(agent.id)} -{' '}
+                  {marks.map(({ words }) => words).join(', ')}
                 </li>
               ))}
             </ul>

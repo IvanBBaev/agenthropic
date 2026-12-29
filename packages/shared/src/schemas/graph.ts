@@ -80,6 +80,52 @@ export const AgentNodeSchema = Type.Object(
 
 export type AgentNodeDto = Static<typeof AgentNodeSchema>;
 
+/**
+ * What is recorded about how one subagent was started (DIM-3), as stored:
+ * masked, on one line, at most 120 characters a text. `asked*` is what the
+ * call named and NULL there means it named nothing or was not read - never
+ * "the default". Nothing here places a node: the tree comes from the edges.
+ */
+export const AgentSpawnSchema = Type.Object(
+  {
+    /** Whether the call asked for a background run. */
+    askedBackground: nullable(Type.Boolean()),
+    /** Whether it ran in the background - a separate fact from the one above. */
+    ranBackground: nullable(Type.Boolean()),
+    /** The model the call asked for; the models that ran are `models`. */
+    askedModel: nullable(Type.String()),
+    askedEffort: nullable(Type.String()),
+    askedIsolation: nullable(Type.String()),
+    /** Whether it started from the conversation of the agent that started it. */
+    isFork: Type.Boolean(),
+    /** The depth Claude Code recorded; it is not checked against the tree. */
+    spawnDepth: nullable(Type.Integer({ minimum: 0 })),
+    /** Names a directory of this machine, so it may hold the account's name. */
+    worktreePath: nullable(Type.String()),
+    worktreeBranch: nullable(Type.String()),
+    worktreeRemoved: Type.Boolean(),
+  },
+  { additionalProperties: false },
+);
+
+export type AgentSpawnDto = Static<typeof AgentSpawnSchema>;
+
+/**
+ * An agent as its session's tree serves it: a node plus how it was started.
+ * Only the tree carries `spawn`. The global DAG and the cost reads serve the
+ * plain node, so a worktree path is in no other answer.
+ */
+export const SessionTreeAgentSchema = Type.Object(
+  {
+    ...AgentNodeSchema.properties,
+    /** NULL for a main agent, and for a subagent with nothing recorded. */
+    spawn: nullable(AgentSpawnSchema),
+  },
+  { additionalProperties: false },
+);
+
+export type SessionTreeAgentDto = Static<typeof SessionTreeAgentSchema>;
+
 /** One persisted orchestration edge, served exactly as stored. */
 export const OrchestrationEdgeDtoSchema = Type.Object(
   {

@@ -35,6 +35,7 @@ import {
 import {
   aggregateSavings,
   agentNode,
+  agentSpawn,
   apiErrorEvent,
   apiErrorHour,
   apiErrorKind,
@@ -277,6 +278,12 @@ describe('isSessionTree', () => {
     expect(
       isSessionTree(body({ ...tree, openCalls: [omit(openToolCall(), 'waitingOnUser') as never] })),
     ).toBe(false);
+  });
+
+  it('refuses an agent served without `spawn`, which the tree reads on every node', () => {
+    const tree = sessionTree({ agents: [{ ...agentNode(), spawn: agentSpawn() }] });
+    expect(isSessionTree(body(tree))).toBe(true);
+    expect(isSessionTree(body({ ...tree, agents: [agentNode() as never] }))).toBe(false);
   });
 
   it('accepts a populated tree', () => {
