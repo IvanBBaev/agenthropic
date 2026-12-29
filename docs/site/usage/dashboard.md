@@ -961,8 +961,15 @@ kind. If the kinds differ, it is **mixed, not a bill**.
   label, and the per-model, per-project, per-branch and per-day tables have a *Basis*
   column. The projection carries the label of the month it is projected from. A session
   opened from the top-sessions table is labelled by its own kind.
+- **Outside the Cost page.** *(Added 2026-12-30.)* The same labels stand beside the dollars
+  of a session card on the Live page, a row and the detail of the Sessions page (tree,
+  models, workflow phases), the agent drawer and the "What changed since" panel. Each takes the kind of
+  its own session; the total of "What changed since" follows the rule for a sum. On a node of
+  the tree or of the DAG, the label is in the hover title. The CSV files, the
+  [commands](../operations/command-line.md), the status line and the
+  [cost alert](telegram.md) carry it too.
 - **Panels that are not split by kind** (the local-time strip, delegation savings and
-  leakage, the agent burners, pricing drift) take the label of the page when the page is of one
+  leakage, pricing drift) take the label of the page when the page is of one
   kind and covers the same scope. Otherwise they say that their dollars are API prices and
   not a bill.
 - **"payment not recorded" is not a guess at a subscription.** Sessions from versions of
@@ -1211,13 +1218,14 @@ already on screen. Nothing else is read, so a file holds exactly what the page s
   `unpriced_tokens` sits beside every `cost_usd`: the dollars do not include those tokens.
   A figure the page calls impossible is written as served (a negative stays negative), and
   one that is not a number at all is the word `unreadable`, never `0` or an empty cell.
-- **The per-model, per-day and per-project files end with the token split**:
+- **The per-model, per-day and per-project files have the token split**, before the last column:
   `input_tokens`, `output_tokens`, `cache_write_5m_tokens`, `cache_write_1h_tokens`,
   `cache_read_tokens` and `cache_hit_ratio`. The two cache writes are separate here. The
   ratio is a fraction (`0.9`, not `90%`), and it is empty when the page says *not
   available*.
-- **The *Basis* labels are not in the CSV files.** The columns are the same as before. The
-  JSON file has the tokens of each payment kind on every row, and `perCredential` for the
+- **The last column is `cost_basis`** *(added 2026-12-30)*: the *Basis* label of the row's
+  dollars, or an empty cell for a row without tokens. The columns before it are the same as
+  before. The JSON file has the tokens of each payment kind on every row, and `perCredential` for the
   whole scope.
 - **An empty cell is a null.** Where the page names one, the file has a column that says
   so: `project_recorded` (*project unknown*), `branch_recorded` (*no branch recorded*),

@@ -371,7 +371,7 @@ rather than decided here.
 `statusline.mjs` prints one line about this moment, read from `GET /api/now`:
 
 ```
-today 12.3M tok $4.56 | 3 agents working | limit five_hour until 18:00
+today 12.3M tok $4.56 (API-equivalent) | 3 agents working | limit five_hour until 18:00
 ```
 
 **Nothing installs it.** The installer writes hooks only and never touches your
@@ -396,6 +396,7 @@ that calls it keeps the JSON Claude Code pipes in.
 | --- | --- |
 | `today 12.3M tok` | Tokens of the current **UTC** day, all sessions together. The number is cut, not rounded. |
 | `$4.56` | Their cost at the dated prices. `>=$4.56`: some tokens have no known price. `(no price)`: none of them has one. |
+| `(API-equivalent)` | What the dollars are: `API bill`, `API-equivalent`, `payment not recorded` or `mixed, not a bill`. Not shown when there is no usage today, or by a server older than this label. |
 | `>=` before both figures | At least one session could not be read, so both are a lower bound. |
 | `3 agents working` | Agents with the status `working`, the main agent of each session included. |
 | `limit five_hour until 18:00` | The last limit reached has not reset yet. |

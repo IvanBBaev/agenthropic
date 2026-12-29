@@ -80,7 +80,8 @@
 - **Messages** are plain text (no Markdown/HTML parse mode, link previews off) with
   ids and figures only — no prompt or tool content. Control characters, bidi
   overrides/isolates and zero-width characters in an id become spaces, so an id cannot
-  forge a line or reorder what the reader sees.
+  forge a line or reorder what the reader sees. A cost alert has a `Dollars:` line that says
+  what the amount is: `API bill`, `API-equivalent` or `payment not recorded`.
 
 ### Security, as built
 

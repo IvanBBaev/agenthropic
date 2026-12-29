@@ -15,15 +15,15 @@ file, start no program and change nothing on the server.
 ```
 Today, 2026-07-11 (UTC)
 
-MODEL               TOKENS      COST
-claude-fable-5     200,000    $10.00
-claude-sonnet-5  1,000,000    $10.00
-all models       1,200,000    $20.00
+MODEL               TOKENS      COST  BASIS
+claude-fable-5     200,000    $10.00  API-equivalent
+claude-sonnet-5  1,000,000    $10.00  API-equivalent
+all models       1,200,000    $20.00  API-equivalent
 Sessions with usage today: 2.
 
 Active now: 1 working, 0 waiting.
-SESSION  STATUS   LAST ACTIVITY         AGENTS     TOKENS    COST  PROJECT  TITLE
-a1       working  2026-07-11T02:00:00Z       2  2,000,000  $20.00  proj-a   Fix the build
+SESSION  STATUS   LAST ACTIVITY         AGENTS     TOKENS    COST  BASIS           PROJECT  TITLE
+a1       working  2026-07-11T02:00:00Z       2  2,000,000  $20.00  API-equivalent  proj-a   Fix the build
 Tokens and cost are of the whole session, not of today.
 ```
 
@@ -93,6 +93,10 @@ Tokens and dollars are printed as the API serves them.
 | `no price` | no price is known for the tokens, so there is no cost to print |
 | `-` | the API has no value for this field |
 
+- `BASIS` says what the dollars of the row are: `API bill`, `API-equivalent`, `payment not
+  recorded`, or `mixed, not a bill` for a sum of more than one kind. These are the
+  [labels of the Cost page](../usage/dashboard.md#what-the-dollars-are-and-leading-with-tokens).
+  The cell is empty when the row has no tokens.
 - The API does not say per agent whether usage is missing, so the token figures of
   `top agents` never carry a `>=`.
 - Usage whose transcript line has no time belongs to no day. When you ask for days it is

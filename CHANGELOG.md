@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   each with its branch or pull request and its agent. The two lists can name the same pull
   request, so they are never added up. No commit id, message or command is stored.
   `GET /api/sessions/:id/git` serves it.
+- **What the dollars are, everywhere they are shown.** The labels of the Cost page ("API
+  bill", "API-equivalent", "payment not recorded", "mixed, not a bill") now also stand beside
+  the dollars on the Live and Sessions pages, in the agent drawer, "What changed since", the
+  workflow runs and the DAG's hover titles. `today`, `sessions` and `top` have a `BASIS`
+  column, the status line and the cost alert name the label, and each CSV file has a new last
+  column, `cost_basis`. The API answers that carry dollars gain `credentialKind`, `/api/changes`
+  gains `credentialTokens` in its totals and `/api/now` gains `today.costBasis`. No amount or
+  token count changes. No migration.
 - **`doctor` command.** `pnpm run cli doctor` checks an installation and reports: the
   token, the installed hooks, whether hooks are delivered (from `/api/health`), whether
   the program of each configured hook exists, the file modes of the database, journal and

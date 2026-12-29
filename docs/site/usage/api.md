@@ -462,6 +462,12 @@ answers that name a session carry `customTitle` too: `topSessions` of `/api/cost
 the rows of `/api/changes`, `sessions` of `/api/dag/global`, and `recent` of `/api/errors`
 as `sessionCustomTitle`.
 
+*(Added 2026-12-30.)* `credentialKind` says how the session was paid for, and so what its
+dollars are: `"subscription_login"`, `"api_key"` or `"not_recorded"`. It is on each session
+summary, on `/api/sessions/:id` and its `/tree`, `/workflows` and `/cost-analysis`, on the rows
+of `/api/changes`, on `sessions` of `/api/dag/global` and on `entries` of `/api/cost/top-agents`.
+Only the dollars of `"api_key"` are a bill; see the cost summary below for the rule.
+
 Two optional query parameters narrow the list *(Amended 2026-11-19, UX-12)*: `status`
 (an exact match on the stored session status) and `q` (a case-insensitive substring of
 the session id, the project slug, `title`, `customTitle` **or** `agentName`, matched literally, so `%` and `_` are
@@ -505,7 +511,7 @@ not tell it apart from a tool that is still running.
 **`GET /api/sessions/:id`** → the same summary shape plus `edgeCount` and `models`, a
 per-model array of `{ model, tokens, costUsd, unpricedTokens }`.
 
-**`GET /api/sessions/:id/tree`** → `{ sessionId, startedAt, lastActivityAt, agents, edges,
+**`GET /api/sessions/:id/tree`** → `{ sessionId, credentialKind, startedAt, lastActivityAt, agents, edges,
 agentCount, edgeCount, openCalls, unattributed, partial, usageRecordsDropped }`. `startedAt`
 and `lastActivityAt` (nullable) are the session's own, and `openCalls` holds the same rows as
 on the session list, for this session *(all three added 2026-12-26)*. Each agent node carries `id`, `sessionId`, `type`, `subagentType`,
@@ -735,8 +741,10 @@ agent of the session you name.
 - **Parameters.** `session` is optional. An empty or too long value is a `400`.
 - **`sessions`, `agents` and `subagents`** are each `{ working, waiting }`, by stored status.
   `agents` counts the main agent of each session too; `subagents` does not.
-- **`today`** is `{ day, tokens, costUsd, unpricedTokens, sessions }` for the current UTC day,
-  the same figures `/api/cost/summary` gives for that day. When `unpricedTokens` is not `0`,
+- **`today`** is `{ day, tokens, costUsd, costBasis, unpricedTokens, sessions }` for the current
+  UTC day, the same figures `/api/cost/summary` gives for that day. `costBasis` *(added
+  2026-12-30)* is the label of the dollars as text: `API bill`, `API-equivalent`, `payment not
+  recorded` or `mixed, not a bill`, and empty when there is no usage today. When `unpricedTokens` is not `0`,
   `costUsd` is a lower bound. Usage without a timestamp belongs to no day and is not here.
 - **`limits.lastHit`** is the most recent entry of `/api/limits/hits`, or `null`.
   `lastWithoutResetAt` is the time of the last refusal that named no reset time, or `null`.
@@ -900,7 +908,7 @@ refusals are those of the session tree, and a bad `before` is a `400`.
   readable time, which are on no page. `calls` and `marks` count this page, including marks
   the cap left out. The other two are as on `/tools`.
 
-**`GET /api/sessions/:id/workflows`** → `{ sessionId, runs, coverage }`.
+**`GET /api/sessions/:id/workflows`** → `{ sessionId, credentialKind, runs, coverage }`.
 
 *(Added 2026-12-30.)* The workflow runs of one session, each with its phases and their agents.
 `runs` is empty for a session that ran no workflow. A run's name, status and duration are not
@@ -1189,13 +1197,14 @@ in this window, including undated ones, as `{ after, total, sessionIds, next }`.
 is oldest stamp first and capped at `limit`. When it is cut, `next` is the stamp to resume
 from; otherwise `next` is the cursor itself, including when `after` is ahead of it, as after
 a backup restore. Without `after`, `lateIngested` is `null`. Delivery is at-least-once, so
-a client dedupes by session id. Each session row carries `id`, `title`, `customTitle`, `projectSlug`,
+a client dedupes by session id. Each session row carries `id`, `title`, `customTitle`, `credentialKind`, `projectSlug`,
 `status`, `startedAt`, `lastActivityAt`, `changedAt`, `change` (`new` / `updated` /
 `unknown` — `unknown` is a first-class answer for a session whose start is unparseable,
 not a synonym for `updated`), `agentsAppeared`, `tokensAdded`, `costAddedUsd`,
 `unpricedTokensAdded`; `totals` spans the whole window rather than the returned page and
 includes `tokensAddedOutsideChangedSessions`, the residue that explains why the
-per-session rows may not sum to `tokensAdded`; `coverage` counts the rows no window can
+per-session rows may not sum to `tokensAdded`, and `credentialTokens`, which splits `tokensAdded`
+by how its sessions were paid for *(added 2026-12-30)*; `coverage` counts the rows no window can
 ever contain (`undatedSessions`, `undatedAgents`, `undatedUsageRows`). `limit`/`offset`
 reuse the house caps (default 50 / max 200; offset max 1000000).
 
@@ -1238,7 +1247,7 @@ non-2xx answers is unrelated.
   A record without an id or a readable time is not stored, and this endpoint does not count
   those.
 
-**`GET /api/sessions/:id/cost-analysis`** → `{ compaction, delegationSavings, partial,
+**`GET /api/sessions/:id/cost-analysis`** → `{ credentialKind, compaction, delegationSavings, partial,
 usageRecordsDropped }` (the last two are the session's honesty fields, as on the summary).
 `compaction` is `{ naiveUsd, repricedUsd, deltaUsd, compactionCount, segments }`; a
 materially nonzero `deltaUsd` is a mispricing signal and is served as-is rather than
@@ -1254,7 +1263,7 @@ because a guess would be worse than a gap.
 **`GET /api/cost/top-agents?topN&from&to&project`** → `{ entries, rankedCount,
 zeroUsageCount, scope }` — the agents that burned the most tokens inside the summary's
 scope, ranked over every persisted agent. `topN` is `1`-`100`, default `10`. Each entry
-has the fields of a global DAG node (below), but `totalTokens`, `costUsd`,
+has the fields of a global DAG node (below) and its session's `credentialKind`, but `totalTokens`, `costUsd`,
 `unpricedTokens` and `models` count only the usage inside the scope. The order is tokens,
 then cost, then agent id. `rankedCount` is how many agents have usage in the scope, so a
 cut list can name its denominator; `zeroUsageCount` is how many agents of the project (or
@@ -1305,7 +1314,8 @@ is not in `nodes`. The parent is not added, and the agent is not attached to a g
 that is in the scope, because no such edge is recorded. `edgesAcrossScope` counts the
 edges left out this way, on either end; they are not in `totalEdges`.
 
-`sessions` names the sessions the returned nodes belong to: one `{ id, title, customTitle }` for each
+`sessions` names the sessions the returned nodes belong to: one
+`{ id, title, customTitle, credentialKind }` for each
 distinct `sessionId` in `nodes`, in node order. `title` is the same stored title that
 `/api/sessions` serves, and is `null` when none is recorded.
 
