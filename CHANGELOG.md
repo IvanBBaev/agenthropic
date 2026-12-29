@@ -326,8 +326,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Credential masks.** A token written after `_`, as in `fix_ghp_...`, was stored as typed.
   The masks for hook payloads and stored labels now find it, and also when it follows a
   letter or a digit. They also cover the password of a URL (`https://user:password@host`),
-  GitLab `glpat-`, `npm_` and Google `AIza` tokens, and temporary AWS key ids (`ASIA`). Hook
-  payloads that are already stored are not changed.
+  GitLab `glpat-`, `npm_` and Google `AIza` tokens, and temporary AWS key ids (`ASIA`). A
+  stored label also masks a token split by an invisible character. Hook payloads that are
+  already stored are not changed.
 - **Session titles.** A title made only of invisible characters no longer replaces an earlier
   title that a reader can see.
 - **Ingest no longer blocks the server.** Reading and parsing a long session held the API,

@@ -9,7 +9,11 @@
  *  1. MASKED FIRST. `maskCredentialShapes` (the hook redactor's string pass)
  *     runs over the WHOLE raw value before anything is cut. Cutting first
  *     could shorten a credential into a shape the masks no longer recognise
- *     and store the surviving half.
+ *     and store the surviving half. It runs AGAIN after rule 2, because an
+ *     invisible character inside a token hides it from the first pass and
+ *     removing that character puts the token back together. The second pass
+ *     does not replace the first: the removal can also glue a letter to the
+ *     front of a prefix, where the masks no longer count it.
  *  2. ONE LINE. Control characters and line/paragraph separators become a
  *     space; invisible format characters (bidi overrides, zero-width marks)
  *     are removed; whitespace runs collapse to one space. A label is rendered
@@ -28,16 +32,35 @@ import { maskCredentialShapes } from '../hooks/redact';
 /** The longest label stored, in code points. The corpus maximum is 53. */
 export const MAX_LABEL_LENGTH = 120;
 
+/**
+ * Invisible characters that are not in `Cf`, such as variation selectors and
+ * the Hangul fillers. An ordinary label needs them (an emoji carries one), so
+ * they are stored; {@link maskAroundInvisible} looks past them.
+ */
+const INVISIBLE = /\p{Default_Ignorable_Code_Point}+/gu;
+
+/** Rule 2. */
+function onOneLine(text: string): string {
+  return text
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/\p{Cf}+/gu, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
+/** `text` as it is, unless it spells a credential once {@link INVISIBLE} is removed. */
+function maskAroundInvisible(text: string): string {
+  const bare = onOneLine(text.replace(INVISIBLE, ''));
+  const masked = maskCredentialShapes(bare);
+  return masked === bare ? text : masked;
+}
+
 /** `raw` as it may be stored, or null when it holds nothing a reader could see. */
 export function storedLabel(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) {
     return null;
   }
-  const oneLine = maskCredentialShapes(raw)
-    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/\p{Cf}+/gu, '')
-    .replace(/\s+/gu, ' ')
-    .trim();
+  const oneLine = maskAroundInvisible(maskCredentialShapes(onOneLine(maskCredentialShapes(raw))));
   if (oneLine === '') {
     return null;
   }

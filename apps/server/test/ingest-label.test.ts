@@ -38,6 +38,36 @@ describe('storedLabel', () => {
     expect(storedLabel('https://u:hunter2@h/a')).toBe(`https://u:${REDACTED}@h/a`);
   });
 
+  it.each([
+    ['a zero-width space', '\u200b'],
+    ['a soft hyphen', '\u00ad'],
+    ['a variation selector', '\ufe0f'],
+    ['a Hangul filler', '\u3164'],
+  ])('masks a token split by %s (DP-3)', (_name, invisible) => {
+    const body = 'A1b2'.repeat(9);
+    expect(storedLabel(`use gh${invisible}p_${body} now`)).toBe(`use ${REDACTED} now`);
+    expect(storedLabel(`use ghp_A1b2${invisible}${body} now`)).toBe(`use ${REDACTED} now`);
+  });
+
+  it('masks a token that removing an invisible character glues to a letter (DP-3)', () => {
+    // Joined, `xsk-...` reads as an ordinary word: only the pass over the raw
+    // value sees where the token starts.
+    const key = ['sk', 'abcd'.repeat(3)].join('-');
+    expect(storedLabel(`x\u200b${key}`)).toBe(`x${REDACTED}`);
+    expect(storedLabel(`x\ufe0f${key.replace('k', 'k\u200b')}`)).toBe(`x\ufe0f${REDACTED}`);
+  });
+
+  it('keeps the combining marks and selectors of an ordinary label (DP-3)', () => {
+    for (const raw of [
+      'cafe\u0301 menu',
+      'И\u0306од и ж',
+      'ship it \u2764\ufe0f',
+      '\u1112\u1161\u11ab',
+    ]) {
+      expect(storedLabel(raw)).toBe(raw);
+    }
+  });
+
   it('masks BEFORE cutting, so a credential straddling the cap is never stored in part', () => {
     // The key starts inside the cap and ends beyond it. Cutting first would
     // leave `sk-ant-` plus a few characters - a prefix the mask needs eight

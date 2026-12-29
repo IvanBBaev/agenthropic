@@ -204,6 +204,86 @@ describe('normalizeSession', () => {
     expect(result.agentSpawns).toEqual([spawn]);
   });
 
+  /** The secret with an invisible character inside its prefix. */
+  const SPLIT = SECRET.replace('gh', 'gh\u200b');
+
+  it('masks a token split by an invisible character in a title, a name and a workflow label', () => {
+    const { session, workflowRunAgents } = normalized({
+      customTitle: `use ${SPLIT}`,
+      agentName: SPLIT,
+      workflowRuns: [
+        {
+          runId: 'wf_1',
+          journalRead: true,
+          agents: [
+            {
+              agentId: 'a-1',
+              position: 0,
+              phase: SPLIT,
+              label: `l ${SPLIT}`,
+              resultRecorded: null,
+            },
+          ],
+        },
+      ],
+    });
+    expect(session).toMatchObject({ customTitle: 'use [REDACTED]', agentName: '[REDACTED]' });
+    expect(workflowRunAgents).toMatchObject([{ phase: '[REDACTED]', label: 'l [REDACTED]' }]);
+  });
+
+  it.each([
+    ['a split token', SPLIT, false],
+    ['a token split by a variation selector', SECRET.replace('gh', 'gh\ufe0f'), false],
+    ['an invisible character alone', 'feat/a\u200bb', false],
+    ['a token after an underscore', `fix_${SECRET}`, false],
+    ['a token after a letter', `x${SECRET}`, false],
+    ['a GitLab token', ['glpat', 'a1B2'.repeat(5)].join('-'), false],
+    ['an npm token', ['npm', 'a1B2'.repeat(9)].join('_'), false],
+    ['a Google key', `AIza${'a1B2'.repeat(8)}a1B`, false],
+    ['a temporary AWS key id', `ASIA${'A1B2'.repeat(4)}`, false],
+    ['the password of a URL', 'https://u:hunter2@h/a', false],
+    ['Cyrillic', 'feature/ж-кирилица', true],
+    ['a combining mark', 'feature/cafe\u0301', true],
+  ])('decides %s the same way in every column that is exact or NULL', (_name, value, kept) => {
+    const result = normalized({
+      pullRequests: [{ repository: value, number: 1, linkedAt: AT }],
+      gitOperations: [
+        {
+          uuid: 'u-1',
+          kind: 'push',
+          agentId: null,
+          occurredAt: AT,
+          action: null,
+          branch: value,
+          pullRequestNumber: null,
+          pullRequestRepository: value,
+        },
+      ],
+      agentSpawns: [
+        {
+          ...spawn,
+          askedModel: value,
+          askedEffort: value,
+          askedIsolation: value,
+          worktreePath: value,
+          worktreeBranch: value,
+        },
+      ],
+    });
+    const stored = kept ? value : null;
+    expect(result.pullRequests).toHaveLength(kept ? 1 : 0);
+    expect(result.gitOperations).toMatchObject([{ branch: stored, pullRequestRepository: stored }]);
+    expect(result.agentSpawns).toMatchObject([
+      {
+        askedModel: stored,
+        askedEffort: stored,
+        askedIsolation: stored,
+        worktreePath: stored,
+        worktreeBranch: stored,
+      },
+    ]);
+  });
+
   it.each([
     [0, 0],
     [3, 3],

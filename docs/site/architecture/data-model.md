@@ -425,7 +425,8 @@ is also the **first free text from a transcript this database stores** (every ot
 is an id, an instant, a counter or a model id), so it passes the label storage rule
 (`apps/server/src/ingest/label.ts`) before it is written: credential shapes are masked
 with the hook redactor's string pass *before* anything is cut, control and separator
-characters become a space, invisible format characters are removed, and the result is
+characters become a space, invisible format characters are removed, the masks run once
+more over the result (a token may have been split by such a character), and it is
 capped at 120 code points. The `CHECK` holds the same bound at the storage layer.
 
 The title lives in the main transcript only, so it follows the `cost_state` rule: a whole

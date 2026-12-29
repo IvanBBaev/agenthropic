@@ -268,10 +268,13 @@ rules apply. Field names that normalize to a secret-bearing fragment (`token`, `
 `privatekey`, `accesskey`, `sessionkey`, `cookie`) are replaced wholesale, with an explicit
 allowlist so token *count* fields such as `input_tokens` survive as the observability data
 they are. String values are then scanned for credential shapes - `sk-` keys, GitHub
-`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` and `github_pat_` tokens, `xox`-prefixed Slack tokens,
-`AKIA` access key ids, JWTs, inline `Bearer` fragments, and PEM `PRIVATE KEY` blocks
-(body included; a block cut off before its END line is masked to the end of the string) -
-and each match is masked in place. Last (since 2026-10-10), a shell / env / config
+`ghp_`/`gho_`/`ghu_`/`ghs_`/`ghr_` and `github_pat_` tokens, GitLab `glpat-` tokens,
+`npm_` tokens, Google `AIza` keys, `xox`-prefixed Slack tokens, `AKIA` and `ASIA` access
+key ids, JWTs, the password in `scheme://user:password@host`, inline `Bearer` fragments,
+and PEM `PRIVATE KEY` blocks (body included; a block cut off before its END line is masked
+to the end of the string) - and each match is masked in place. A secret of any other shape
+is not recognised by this rule and is stored as typed, unless one of the other two rules
+covers it. Last (since 2026-10-10), a shell / env / config
 assignment `NAME=value` inside a string value whose NAME the first rule calls
 secret-bearing keeps its name and loses its value (`export DASHBOARD_TOKEN=[REDACTED]`,
 `?token=[REDACTED]&page=2`): the value of such an assignment is a random string no shape

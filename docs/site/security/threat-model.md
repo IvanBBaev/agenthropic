@@ -657,7 +657,8 @@ count only in their full, typical form, because ordinary words contain the prefi
 **What is not masked is stored as typed.** A password, a customer name or a token of any other
 kind in a title or a branch is stored as it stands. So is a token used as the user name of a
 URL (`https://<token>@host`) when it has none of the shapes above, and a known token that was
-cut short or broken by another character. No API carries the values of migration 42 yet.
+cut short or broken by a character a reader can see, a space included. In a stored label, a
+token split only by invisible characters is masked. No API carries the values of migration 42 yet.
 
 **Open.** The redacted field list is built as the recommended resolution of OPEN-3 and is
 still pending the owner's sign-off ([backup & restore](../operations/backup-restore.md)
