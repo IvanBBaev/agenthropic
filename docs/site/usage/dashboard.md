@@ -1296,7 +1296,8 @@ some are left out. A failed read of this report leaves the rest of the page in p
 ## (e) System status: can the figures be trusted right now?
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
-itself works. Everything on it except the [hook runs](#hook-runs) comes from
+itself works. Everything on it except the [hook runs](#hook-runs) and the
+[delivery check](#own-delivery-check) comes from
 [`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
@@ -1334,7 +1335,7 @@ screen with its age, and nothing in the strip is shown as good until a new one a
 
 ### Hook runs
 
-*Added 2026-12-29.* The last panel of the System page shows how the hooks of Claude Code
+*Added 2026-12-29.* This panel of the System page shows how the hooks of Claude Code
 itself ran, whoever wrote them. It is not the **hooks** line above, which counts the deliveries
 this server received. It comes from [`GET /api/hooks/health`](api.md), over the last 6 hours to
 7 days, and is read when the page opens, when you change the scope and when you press
@@ -1350,6 +1351,27 @@ this server received. It comes from [`GET /api/hooks/health`](api.md), over the 
   duration. Hooks of parallel agents overlap, so the sum can be more than the time you waited.
 - **`session` and `project`** beside a session narrow the whole panel to it. **Show all hook
   runs** widens it again.
+
+### Own delivery check
+
+*Added 2026-12-29.* Do this dashboard's own hooks reach the dashboard? The panel compares the
+events the receiver stored with the hook runs in the transcripts, for the four hook events the
+installer subscribes to. It comes from [`GET /api/hooks/delivery`](api.md), with the same
+periods and narrowing as the hook runs, and is read when the page opens, when you change the
+scope and when you press **Refresh delivery check**.
+
+- **The first sentence is the answer**: no event arrived, almost nothing arrives (fewer than one
+  event for ten runs), the size of the gap, or no gap.
+- **Events received** is exact. It is counted in the receiver's log, which is never pruned, so an
+  old session shows no gap because of its age.
+- **Runs, at most** is an upper bound. A transcript does not say whose hook ran, and an
+  asynchronous run names no script, so hooks of other tools can be among the counted runs.
+- **Gap** is the counted runs of one session and event for which no event is stored. The table
+  puts the largest first.
+- **A large gap** means that the hooks do not reach the dashboard, or that they are not
+  installed and the runs belong to other tools. The page cannot tell which: it does not read
+  the settings file of Claude Code. The **hooks** line above shows what arrived since the
+  server started.
 
 ## (f) Limits: how much was used per minute?
 

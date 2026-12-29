@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-six routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-29). Twenty-five `GET`
+> - **Twenty-seven routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-29). Twenty-six `GET`
 >   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
 >   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
@@ -26,7 +26,8 @@
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
->   `/api/hooks/health` and `/api/sessions/:id/timeline`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
+>   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`) and one
+>   `POST` (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -786,6 +787,33 @@ its script. No command line, output or message is stored, so none can be served.
   most hook time first. Only calls with a recorded hook duration are listed. `toolCallCount`
   and `toolCallTime` cover all of those.
 - `coverage` is as on `/api/throughput`.
+
+**`GET /api/hooks/delivery`** → `{ sessionId, project, from, until, runs, asyncRuns, curlRuns,
+unnamedRuns, received, receivedWithoutSession, gap, firstReceivedAt, lastReceivedAt, rowCount,
+rows, coverage }`.
+
+*(Added 2026-12-29.)* Whether this dashboard's own hooks reach it: the runs in the transcripts
+beside the events the receiver stored, for the four hook events the installer subscribes to
+(`UserPromptSubmit`, `Stop`, `SubagentStop`, `PreCompact`).
+
+- **Parameters and refusals** are those of `/api/hooks/health`. `limit` caps `rows`.
+- **`received` is exact.** It counts the receiver's log, from which nothing is deleted, and not
+  the event list of a session, whose old rows expire. So age never makes a gap.
+- **`runs` is an upper bound.** A transcript does not say whose hook ran. Counted are all runs
+  that can be ours: `asyncRuns` (asynchronous, no script recorded), `curlRuns` (named `curl`,
+  the program our hooks run) and `unnamedRuns` (synchronous, without a name). Hooks of other
+  tools can be among them.
+- **`gap`** is the sum over all rows of `runs` less `received`, never below zero in a row. So
+  many of the counted runs left no event; it is not known that they were ours. A gap of zero
+  does not prove that every event arrived, because a run can be missing from a transcript.
+- **A row** is one session and event: `{ sessionId, project, event, runs, received, gap,
+  lastAt }`, largest gap first. `rowCount` counts all rows, listed or not.
+- `receivedWithoutSession` is the part of `received` that named no session and is in no row. It
+  is `null` for one session or project. `firstReceivedAt` and `lastReceivedAt` are the ends of
+  the whole log, whatever the scope, and `null` when it holds no such event.
+- Both sides use the same period. A run at its edge can have its event just outside it.
+- `coverage` is as on `/api/throughput`.
+- The log is scanned whole on each read. Do not poll this route.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

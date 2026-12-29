@@ -182,6 +182,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call. It can be narrowed to one project or one session. A hook is shown by the base name of
   its script, never by its command line. It is served by the new `GET /api/hooks/health`. No
   migration.
+- **Own delivery check.** The System page says whether the dashboard's own hooks reach the
+  dashboard. It compares the events the receiver stored with the runs in the transcripts, per
+  session and hook event, and lists each gap with its size. A transcript does not say whose hook
+  ran, so the runs are given as "at most". It is served by the new `GET /api/hooks/delivery`. No
+  migration.
 - **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
   by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
   or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
