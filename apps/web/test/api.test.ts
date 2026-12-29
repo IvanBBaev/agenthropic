@@ -10,6 +10,7 @@ import {
   fetchContext,
   fetchCompactions,
   fetchLimitHits,
+  fetchLimitWindows,
   fetchThroughput,
   fetchCostAnalysis,
   fetchCostReconciliation,
@@ -35,6 +36,7 @@ import {
   context,
   compactions,
   limitHits,
+  limitWindows,
   jsonResponse,
   sessionDetail,
   sessionEvents,
@@ -449,6 +451,15 @@ describe('fetchContext', () => {
   });
 });
 
+describe('fetchLimitWindows', () => {
+  it('asks for the windows open now and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, limitWindows()));
+    const result = await fetchLimitWindows('secret-token');
+    expect(lastRequest().url).toBe('/api/limits/windows');
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchLimitHits', () => {
   it('asks for a row cap and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, limitHits()));
@@ -806,6 +817,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
     ['fetchCompactions', (token) => fetchCompactions(token, 24, 50)],
     ['fetchLimitHits', (token) => fetchLimitHits(token, 50)],
+    ['fetchLimitWindows', (token) => fetchLimitWindows(token)],
     ['fetchSessionThroughput', (token) => fetchSessionThroughput(token, 'session-1')],
     ['checkHealth', (token) => checkHealth(token)],
   ];

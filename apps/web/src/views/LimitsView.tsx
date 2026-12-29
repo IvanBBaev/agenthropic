@@ -7,6 +7,7 @@ import { AllThroughputPanel } from './limits/AllThroughputPanel';
 import { CompactionsPanel } from './limits/CompactionsPanel';
 import { ContextPanel } from './limits/ContextPanel';
 import { LimitHitsPanel } from './limits/LimitHitsPanel';
+import { LimitWindowsPanel } from './limits/LimitWindowsPanel';
 import type { ViewProps } from './types';
 
 export function LimitsView(props: ViewProps) {
@@ -16,6 +17,7 @@ export function LimitsView(props: ViewProps) {
         This page shows what was used. It does not know the limits of your plan, so it cannot say
         how much is left.
       </p>
+      <LimitWindowsPanel {...props} />
       <AllThroughputPanel {...props} />
       <ContextPanel {...props} />
       <CompactionsPanel {...props} />

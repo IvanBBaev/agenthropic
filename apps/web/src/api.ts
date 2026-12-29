@@ -50,6 +50,7 @@ import type {
   ContextDto,
   CompactionsDto,
   LimitHitsDto,
+  LimitWindowsDto,
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
@@ -73,6 +74,7 @@ import {
   isContext,
   isCompactions,
   isLimitHits,
+  isLimitWindows,
   isThroughput,
   isSessionTools,
   isSessionTree,
@@ -600,6 +602,14 @@ export function fetchLimitHits(
     isLimitHits,
     signal,
   );
+}
+
+/** GET /api/limits/windows (LIM-4) - the usage windows open now, and the last `/usage` answer. */
+export function fetchLimitWindows(
+  token: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<LimitWindowsDto>> {
+  return getJson<LimitWindowsDto>('/api/limits/windows', token, isLimitWindows, signal);
 }
 
 /**

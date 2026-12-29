@@ -68,6 +68,8 @@ import {
   CompactionAgentSchema,
   CompactionsSchema,
   LimitHitsSchema,
+  LimitWindowSchema,
+  LimitWindowsSchema,
   SessionThroughputSchema,
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
@@ -91,6 +93,7 @@ import {
   isContext,
   isCompactions,
   isLimitHits,
+  isLimitWindows,
   isSessionThroughput,
   isThroughput,
   isSessionTools,
@@ -453,6 +456,16 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.limitHits()],
   },
   {
+    name: 'limitWindow',
+    schema: LimitWindowSchema,
+    samples: () => [fixtures.limitWindow()],
+  },
+  {
+    name: 'limitWindows',
+    schema: LimitWindowsSchema,
+    samples: () => [fixtures.limitWindows()],
+  },
+  {
     name: 'toolCallCounts',
     schema: ToolCallCountsSchema,
     samples: () => [fixtures.toolCallCounts()],
@@ -549,6 +562,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
   { recording: 'context', schema: ContextSchema, guard: isContext },
   { recording: 'compactions', schema: CompactionsSchema, guard: isCompactions },
   { recording: 'limit-hits', schema: LimitHitsSchema, guard: isLimitHits },
+  { recording: 'limit-windows', schema: LimitWindowsSchema, guard: isLimitWindows },
   { recording: 'session-tools', schema: SessionToolsResponseSchema, guard: isSessionTools },
 ];
 
@@ -673,6 +687,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   { label: 'fixture context', body: fixtures.context() },
   { label: 'fixture compactions', body: fixtures.compactions() },
   { label: 'fixture limitHits', body: fixtures.limitHits() },
+  { label: 'fixture limitWindows', body: fixtures.limitWindows() },
   {
     label: 'fixture sessionTools',
     body: {

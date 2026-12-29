@@ -43,6 +43,8 @@ import type {
   CompactionsDto,
   LimitHitDto,
   LimitHitsDto,
+  LimitWindowDto,
+  LimitWindowsDto,
   SessionThroughputDto,
   TokenBucketsDto,
   SessionToolsDto,
@@ -1066,6 +1068,60 @@ export function limitHit(overrides: Partial<LimitHitDto> = {}): LimitHitDto {
       description: 'synthetic search',
     },
     overage: { status: 'rejected', disabledReason: 'org_level_disabled', using: false },
+    ...overrides,
+  };
+}
+
+/** A five-hour window open since midnight, worked out from a reset seen the day before. */
+export function limitWindow(overrides: Partial<LimitWindowDto> = {}): LimitWindowDto {
+  return {
+    window: 'five_hour',
+    state: 'estimated',
+    startsAt: '2026-04-02T00:00:00.000Z',
+    resetsAt: '2026-04-02T05:00:00.000Z',
+    anchor: {
+      resetsAt: '2026-04-01T20:00:00.000Z',
+      seenAt: '2026-04-01T17:30:00.000Z',
+      source: 'refusal',
+    },
+    usage: {
+      tokens: { input: 1_200, cacheWrite: 34_000, output: 5_600, cacheRead: 780_000 },
+      requests: 42,
+    },
+    ...overrides,
+  };
+}
+
+export function limitWindows(overrides: Partial<LimitWindowsDto> = {}): LimitWindowsDto {
+  return {
+    at: '2026-04-02T01:00:00.000Z',
+    windows: [
+      limitWindow(),
+      limitWindow({
+        window: 'seven_day',
+        state: 'observed',
+        startsAt: '2026-03-30T04:00:00.000Z',
+        resetsAt: '2026-04-06T04:00:00.000Z',
+        anchor: {
+          resetsAt: '2026-04-06T04:00:00.000Z',
+          seenAt: '2026-04-01T12:00:00.000Z',
+          source: 'usage_command',
+        },
+      }),
+    ],
+    snapshot: {
+      at: '2026-04-01T12:00:00.000Z',
+      limits: [
+        {
+          kind: 'weekly_all',
+          group: 'weekly',
+          scopeModel: null,
+          percent: 41.5,
+          resetsAt: '2026-04-06T04:00:00.000Z',
+        },
+      ],
+    },
+    untimedUsage: false,
     ...overrides,
   };
 }

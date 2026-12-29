@@ -1098,6 +1098,43 @@ export function isLimitHits(body: Record<string, unknown>): boolean {
   );
 }
 
+/** A window that is not open has explicit nulls for its times and its usage. */
+function isLimitWindow(window: Record<string, unknown>): boolean {
+  const anchor = recordAt(window, 'anchor');
+  const usage = recordAt(window, 'usage');
+  const tokens = usage === null ? null : recordAt(usage, 'tokens');
+  return (
+    typeof window['window'] === 'string' &&
+    typeof window['state'] === 'string' &&
+    (window['startsAt'] === null || typeof window['startsAt'] === 'string') &&
+    (window['resetsAt'] === null || typeof window['resetsAt'] === 'string') &&
+    (window['anchor'] === null || typeof anchor?.['seenAt'] === 'string') &&
+    (window['usage'] === null ||
+      (usage !== null &&
+        hasNumbers(usage, ['requests']) &&
+        tokens !== null &&
+        hasNumbers(tokens, ['input', 'cacheWrite', 'output', 'cacheRead'])))
+  );
+}
+
+/** LIM-4. `GET /api/limits/windows` - the Limits page's windows open now. */
+export function isLimitWindows(body: Record<string, unknown>): boolean {
+  const snapshot = recordAt(body, 'snapshot');
+  return (
+    typeof body['at'] === 'string' &&
+    typeof body['untimedUsage'] === 'boolean' &&
+    isArrayOfRecords(body['windows'], isLimitWindow) &&
+    (body['snapshot'] === null ||
+      (snapshot !== null &&
+        typeof snapshot['at'] === 'string' &&
+        isArrayOfRecords(
+          snapshot['limits'],
+          (limit) => typeof limit['kind'] === 'string' && hasNumbers(limit, ['percent']),
+        ))) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /** The two sums of a compaction row, each beside the number of compactions behind it. */
 function hasCompactionSums(value: Record<string, unknown>): boolean {
   const dropped = recordAt(value, 'dropped');
