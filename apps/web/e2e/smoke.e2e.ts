@@ -401,9 +401,11 @@ test('five routes render fixture facts and one SSE update reaches the page', asy
   const csvText = await readFile(await csvDownload.path(), 'utf8');
   const csvLines = csvText.split('\r\n');
   expect(csvLines[0]).toBe(
-    'project_slug,project_recorded,git_branch,branch_recorded,sessions,tokens,cost_usd,unpriced_tokens',
+    'project_slug,project_recorded,git_branch,branch_recorded,sessions,tokens,cost_usd,unpriced_tokens,cost_basis',
   );
-  expect(csvLines[1]).toMatch(new RegExp(`^'${E2E_SLUG},true,,false,\\d+,\\d+,[0-9.]+,\\d+$`));
+  expect(csvLines[1]).toMatch(
+    new RegExp(`^'${E2E_SLUG},true,,false,\\d+,\\d+,[0-9.]+,\\d+,"mixed, not a bill"$`),
+  );
   expect(csvLines.slice(2)).toEqual(['']);
   const [jsonDownload] = await Promise.all([
     page.waitForEvent('download'),
