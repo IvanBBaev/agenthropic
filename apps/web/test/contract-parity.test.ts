@@ -38,6 +38,7 @@ import {
   ApiErrorKindSchema,
   ApiErrorReportSchema,
   SessionToolsResponseSchema,
+  SessionGitResponseSchema,
   SessionTimelineResponseSchema,
   SessionWorkflowsResponseSchema,
   ToolCallCountsSchema,
@@ -109,6 +110,7 @@ import {
   isSessionThroughput,
   isThroughput,
   isSessionTools,
+  isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -562,6 +564,25 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.sessionToolsWith()],
   },
   {
+    name: 'sessionGit',
+    schema: SessionGitResponseSchema,
+    samples: () => [
+      fixtures.sessionGit(),
+      fixtures.sessionGit({
+        pullRequests: [{ repository: 'example-org/gadgets', number: 7, linkedAt: null }],
+        operations: [
+          fixtures.gitOperation(),
+          fixtures.gitOperation({
+            kind: 'pr',
+            action: 'created',
+            branch: null,
+            pullRequest: { number: 7, repository: null },
+          }),
+        ],
+      }),
+    ],
+  },
+  {
     name: 'sessionTimeline',
     schema: SessionTimelineResponseSchema,
     samples: () => [
@@ -603,6 +624,8 @@ const NOT_A_DTO = new Set([
   'workflowAgent',
   'workflowPhase',
   'workflowRun',
+  // A part of `sessionGit`, checked inside it.
+  'gitOperation',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
@@ -667,6 +690,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: SessionWorkflowsResponseSchema,
     guard: isSessionWorkflows,
   },
+  { recording: 'session-git', schema: SessionGitResponseSchema, guard: isSessionGit },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -816,6 +840,21 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
     body: fixtures.sessionWorkflows({
       runs: [fixtures.workflowRun()],
       coverage: { latestIngestFailed: false },
+    }),
+  },
+  {
+    label: 'fixture sessionGit',
+    body: fixtures.sessionGit({
+      pullRequests: [{ repository: 'example-org/gadgets', number: 7, linkedAt: null }],
+      operations: [
+        fixtures.gitOperation(),
+        fixtures.gitOperation({
+          kind: 'pr',
+          action: 'created',
+          branch: null,
+          pullRequest: { number: 7, repository: null },
+        }),
+      ],
     }),
   },
 ];

@@ -29,6 +29,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionTools,
+  isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -67,6 +68,8 @@ import {
   agentTools,
   sessionTools,
   sessionToolsWith,
+  gitOperation,
+  sessionGit,
   sessionTimeline,
   timelineCall,
   timelineLane,
@@ -1522,5 +1525,71 @@ describe('isSessionWorkflows', () => {
     expect(isSessionWorkflows(body({ ...answer, coverage: { latestIngestFailed: 'no' } }))).toBe(
       false,
     );
+  });
+});
+
+describe('isSessionGit', () => {
+  const pull = { repository: 'example-org/gadgets', number: 7, linkedAt: null };
+  const onPull = gitOperation({
+    kind: 'pr',
+    action: 'created',
+    branch: null,
+    pullRequest: { number: 7, repository: null },
+  });
+  const git = sessionGit({ pullRequests: [pull], operations: [gitOperation(), onPull] });
+
+  it('accepts an empty and a populated answer, and an action this build does not know', () => {
+    for (const accepted of [
+      sessionGit(),
+      git,
+      { ...git, operations: [gitOperation({ action: 'something-new' })] },
+      { ...git, coverage: { ...git.coverage, latestIngestFailed: true } },
+    ]) {
+      expect(isSessionGit(body(accepted))).toBe(true);
+    }
+  });
+
+  it.each(['sessionId', 'pullRequests', 'operations', 'coverage'] as const)(
+    'refuses a body with no `%s`',
+    (key) => {
+      expect(isSessionGit(omit(git, key))).toBe(false);
+    },
+  );
+
+  it.each(['repository', 'number', 'linkedAt'] as const)(
+    'refuses a linked pull request with no `%s`',
+    (key) => {
+      expect(isSessionGit(body({ ...git, pullRequests: [omit(pull, key)] }))).toBe(false);
+    },
+  );
+
+  it.each(['kind', 'action', 'occurredAt', 'branch', 'pullRequest', 'agentId'] as const)(
+    'refuses an operation with no `%s`',
+    (key) => {
+      expect(isSessionGit(body({ ...git, operations: [omit(gitOperation(), key)] }))).toBe(false);
+    },
+  );
+
+  it('refuses a kind it could not name and a pull request it could not', () => {
+    for (const operation of [
+      { ...onPull, kind: 'tag' },
+      { ...onPull, pullRequest: { repository: null } },
+      { ...onPull, pullRequest: { number: 7 } },
+    ]) {
+      expect(isSessionGit(body({ ...git, operations: [operation] }))).toBe(false);
+    }
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    for (const key of ['partial', 'pullRequests', 'operations'] as const) {
+      expect(isSessionGit(body({ ...git, coverage: omit(git.coverage, key) })), key).toBe(false);
+    }
+    for (const key of ['branch', 'commit', 'push', 'pr'] as const) {
+      const operations = omit(git.coverage.operations, key);
+      const coverage = { ...git.coverage, operations };
+      expect(isSessionGit(body({ ...git, coverage })), key).toBe(false);
+    }
+    const coverage = { ...git.coverage, latestIngestFailed: 'yes' };
+    expect(isSessionGit(body({ ...git, coverage }))).toBe(false);
   });
 });

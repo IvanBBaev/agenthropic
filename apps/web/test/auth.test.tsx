@@ -1002,6 +1002,8 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
         fetchMock.mock.calls.filter(([url]) => String(url).includes('/timeline')).length;
       const workflowReads = (): number =>
         fetchMock.mock.calls.filter(([url]) => String(url).includes('/workflows')).length;
+      const gitReads = (): number =>
+        fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/git')).length;
       const modelReads = (): number =>
         fetchMock.mock.calls.filter(([url]) => /^\/api\/sessions\/[^/?]+$/.test(String(url)))
           .length;
@@ -1025,19 +1027,21 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
             modelReads() -
             eventReads() -
             timelineReads() -
-            workflowReads(),
+            workflowReads() -
+            gitReads(),
         ).toBe(2),
       );
       await settle(30);
       expect(treeReads()).toBe(1);
-      // The throughput, models, tools, events, timeline and workflow panels beside the tree are
-      // read once per selection too.
+      // The throughput, models, tools, events, timeline, workflow and git panels beside the tree
+      // are read once per selection too.
       expect(throughputReads()).toBe(1);
       expect(modelReads()).toBe(1);
       expect(toolReads()).toBe(1);
       expect(eventReads()).toBe(1);
       expect(timelineReads()).toBe(1);
       expect(workflowReads()).toBe(1);
+      expect(gitReads()).toBe(1);
       expect(screen.getByTestId('tree-provenance')).toBeDefined();
     });
 

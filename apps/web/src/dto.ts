@@ -105,6 +105,9 @@ export type {
   WorkflowAgentDto,
   WorkflowPhaseDto,
   WorkflowRunDto,
+  GitOperationDto,
+  SessionGitDto,
+  SessionPullRequestDto,
   TokenBucketsDto,
   ToolCallCountsDto,
 } from '../../../packages/shared/src/index';

@@ -56,6 +56,7 @@ import type {
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
+  SessionGitDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   SessionTreeDto,
@@ -83,6 +84,7 @@ import {
   isLimitWindows,
   isThroughput,
   isSessionTools,
+  isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -953,6 +955,24 @@ export function fetchSessionWorkflows(
     `/api/sessions/${encodeURIComponent(sessionId)}/workflows`,
     token,
     isSessionWorkflows,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/git (DIM-2) - the pull requests linked to the session
+ * and the git operations recorded in it. A 404 / 409 arrives as the error arm
+ * with `reason` set, like the tree's.
+ */
+export function fetchSessionGit(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionGitDto>> {
+  return getJson<SessionGitDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/git`,
+    token,
+    isSessionGit,
     signal,
   );
 }

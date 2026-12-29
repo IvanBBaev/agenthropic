@@ -1454,6 +1454,53 @@ export function isSessionWorkflows(body: Record<string, unknown>): boolean {
   );
 }
 
+const GIT_OPERATION_KINDS: readonly unknown[] = ['branch', 'commit', 'push', 'pr'];
+
+function isGitOperation(operation: Record<string, unknown>): boolean {
+  const pull = recordAt(operation, 'pullRequest');
+  return (
+    GIT_OPERATION_KINDS.includes(operation['kind']) &&
+    isStringOrNull(operation['action']) &&
+    typeof operation['occurredAt'] === 'string' &&
+    isStringOrNull(operation['branch']) &&
+    typeof operation['agentId'] === 'string' &&
+    (operation['pullRequest'] === null ||
+      (pull !== null && hasNumbers(pull, ['number']) && isStringOrNull(pull['repository'])))
+  );
+}
+
+/**
+ * DIM-2. `GET /api/sessions/:id/git` - the session's "Git and pull requests"
+ * panel.
+ *
+ * - an operation's kind is a closed list, because each one is a noun this build
+ *   has to know; its action is a word the panel prints as it came;
+ * - the counts decide whether the panel is there at all and whether a list says
+ *   that it was cut, so each must be a number.
+ */
+export function isSessionGit(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  const counts = coverage === null ? null : recordAt(coverage, 'operations');
+  return (
+    typeof body['sessionId'] === 'string' &&
+    isArrayOfRecords(
+      body['pullRequests'],
+      (pull) =>
+        typeof pull['repository'] === 'string' &&
+        hasNumbers(pull, ['number']) &&
+        isStringOrNull(pull['linkedAt']),
+    ) &&
+    isArrayOfRecords(body['operations'], isGitOperation) &&
+    coverage !== null &&
+    counts !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    hasNumbers(coverage, ['pullRequests']) &&
+    hasNumbers(counts, ['branch', 'commit', 'push', 'pr']) &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

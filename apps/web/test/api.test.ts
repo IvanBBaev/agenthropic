@@ -18,6 +18,7 @@ import {
   fetchCostReconciliation,
   fetchCostSummary,
   fetchSessionTools,
+  fetchSessionGit,
   fetchSessionTimeline,
   fetchSessionWorkflows,
   fetchGlobalDag,
@@ -52,6 +53,8 @@ import {
   throughput,
   sessionTree,
   sessionToolsWith,
+  gitOperation,
+  sessionGit,
   sessionTimeline,
   timelineLane,
   sessionWorkflows,
@@ -752,6 +755,21 @@ describe('fetchSessionWorkflows', () => {
   });
 });
 
+describe('fetchSessionGit', () => {
+  it('URL-encodes the session id and returns the lists unchanged', async () => {
+    const git = sessionGit({ operations: [gitOperation()] });
+    fetchMock.mockResolvedValue(jsonResponse(200, git));
+    const result = await fetchSessionGit('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/git');
+    expect(result).toEqual({ kind: 'ok', data: git });
+  });
+
+  it('refuses a body whose counts are missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionGit(), coverage: {} }));
+    expect((await fetchSessionGit('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -887,6 +905,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchSessionTimeline', (token) => fetchSessionTimeline(token, 'session-1', null)],
     ['fetchSessionWorkflows', (token) => fetchSessionWorkflows(token, 'session-1')],
+    ['fetchSessionGit', (token) => fetchSessionGit(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],

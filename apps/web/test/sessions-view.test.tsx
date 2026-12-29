@@ -107,6 +107,8 @@ describe('SessionsView', () => {
   it('mounts one Models, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     routeFetch();
+    const requests = vi.fn(withQuietSessionPanels(fetchMock));
+    vi.stubGlobal('fetch', requests);
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: /agenthropic/ }));
     await screen.findByTestId('session-models-summary');
@@ -116,6 +118,9 @@ describe('SessionsView', () => {
     expect(screen.getAllByTestId('session-events')).toHaveLength(1);
     // This session ran no workflow, so that panel is absent.
     expect(screen.queryByTestId('session-workflows')).toBeNull();
+    // The session has no pull request and no git operation: asked for, not shown.
+    expect(requests.mock.calls.filter(([url]) => String(url).endsWith('/git'))).toHaveLength(1);
+    expect(screen.queryByTestId('session-git')).toBeNull();
     // Two siblings under one key make React warn and can duplicate a panel.
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();

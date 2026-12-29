@@ -56,6 +56,8 @@ import type {
   SessionThroughputDto,
   TokenBucketsDto,
   SessionToolsDto,
+  GitOperationDto,
+  SessionGitDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   WorkflowAgentDto,
@@ -1536,9 +1538,51 @@ export function sessionWorkflows(
   };
 }
 
+/** DIM-2: one git operation; by default the main agent's commit. */
+export function gitOperation(overrides: Partial<GitOperationDto> = {}): GitOperationDto {
+  return {
+    kind: 'commit',
+    action: 'committed',
+    occurredAt: '2026-12-26T09:00:00.000Z',
+    branch: 'feat/gadgets',
+    pullRequest: null,
+    agentId: 'sess-1111-2222-3333-444444444444',
+    agentType: 'main',
+    subagentType: null,
+    agentDescription: null,
+    ...overrides,
+  };
+}
+
+/**
+ * A `/api/sessions/:id/git` answer that lists everything it counts: the counts
+ * follow the lists given, and by default there is nothing.
+ */
+export function sessionGit(overrides: Partial<SessionGitDto> = {}): SessionGitDto {
+  const { pullRequests = [], operations = [] } = overrides;
+  const count = (kind: GitOperationDto['kind']): number =>
+    operations.filter((operation) => operation.kind === kind).length;
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    pullRequests,
+    operations,
+    coverage: {
+      partial: null,
+      pullRequests: pullRequests.length,
+      operations: {
+        branch: count('branch'),
+        commit: count('commit'),
+        push: count('push'),
+        pr: count('pr'),
+      },
+    },
+    ...overrides,
+  };
+}
+
 /**
  * A fetch stub for a SessionsView test that is NOT about the Models, the Tools, the
- * Timeline, the Workflow runs or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * Timeline, the Workflow runs, the Git or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -1565,6 +1609,11 @@ export function withQuietSessionPanels(
     if (workflows !== null) {
       const sessionId = decodeURIComponent(workflows[1]!);
       return Promise.resolve(jsonResponse(200, sessionWorkflows({ sessionId })));
+    }
+    const git = /^\/api\/sessions\/([^/?]+)\/git$/.exec(String(input));
+    if (git !== null) {
+      const sessionId = decodeURIComponent(git[1]!);
+      return Promise.resolve(jsonResponse(200, sessionGit({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null
