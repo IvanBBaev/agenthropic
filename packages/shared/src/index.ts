@@ -288,6 +288,20 @@ export type {
   LimitWindowsDto,
 } from './schemas/limit-windows';
 export {
+  HookTimeSchema,
+  HookGroupSchema,
+  HookSessionSchema,
+  HookToolCallSchema,
+  HookHealthSchema,
+} from './schemas/hook-health';
+export type {
+  HookTimeDto,
+  HookGroupDto,
+  HookSessionDto,
+  HookToolCallDto,
+  HookHealthDto,
+} from './schemas/hook-health';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

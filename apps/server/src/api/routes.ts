@@ -48,6 +48,7 @@ import {
   CompactionsSchema,
   LimitWindowsSchema,
   NowSchema,
+  HookHealthSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -77,6 +78,10 @@ import {
   DEFAULT_COMPACTION_WINDOW_HOURS,
   MAX_COMPACTION_ROWS,
   MAX_COMPACTION_WINDOW_HOURS,
+  DEFAULT_HOOK_HEALTH_ROWS,
+  DEFAULT_HOOK_HEALTH_WINDOW_HOURS,
+  MAX_HOOK_HEALTH_ROWS,
+  MAX_HOOK_HEALTH_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -102,6 +107,7 @@ import {
   getCompactions,
   getLimitWindows,
   getNow,
+  getHookHealth,
   sessionHasAgent,
   getSessionTools,
   getSessionTree,
@@ -112,6 +118,7 @@ import {
   sessionExists,
   type CompactionScope,
   type ContextScope,
+  type HookScope,
 } from './queries';
 import {
   type AutoCompactSettings,
@@ -405,6 +412,26 @@ const CompactionsQuerySchema = Type.Object(
 /** CLI-3 - `/api/now` adds the context of `session` when one is named. */
 const NowQuerySchema = Type.Object(
   { session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })) },
+  { additionalProperties: false },
+);
+
+/**
+ * HK-1 - the scope of `/api/hooks/health`: a period (`hours`, `until`) of every
+ * session or of one `project` (`sessions.project_slug`, exact), or one session
+ * read whole. `hours` has no default here so that the handler can tell it was sent.
+ */
+const HookHealthQuerySchema = Type.Object(
+  {
+    hours: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_HOOK_HEALTH_WINDOW_HOURS })),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_HOOK_HEALTH_ROWS,
+      default: DEFAULT_HOOK_HEALTH_ROWS,
+    }),
+  },
   { additionalProperties: false },
 );
 
@@ -867,6 +894,72 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...compactions,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // HK-1 - how the hooks ran in a period, in one project's part of it, or in one
+  // session (read-models/hook-health.ts). A hook is its script's base name: no
+  // command line, output or message is stored, so none can be served.
+  typed.get(
+    '/api/hooks/health',
+    {
+      schema: {
+        querystring: HookHealthQuerySchema,
+        response: {
+          200: HookHealthSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, project, session, limit } = request.query;
+      if (
+        session !== undefined &&
+        (hours !== undefined || until !== undefined || project !== undefined)
+      ) {
+        return reply.code(400).send({
+          error:
+            'A `session` is read whole: send either `session` or `hours`, `until` and `project`.',
+        });
+      }
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      if (session !== undefined && !sessionExists(db, session)) {
+        const rejected = rejectedSession(session, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      const scope: HookScope =
+        session === undefined
+          ? {
+              kind: 'period',
+              untilMs: Date.parse(end),
+              hours: hours ?? DEFAULT_HOOK_HEALTH_WINDOW_HOURS,
+              project,
+            }
+          : { kind: 'session', sessionId: session };
+      const health = readSnapshot(db, () => getHookHealth(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...health,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

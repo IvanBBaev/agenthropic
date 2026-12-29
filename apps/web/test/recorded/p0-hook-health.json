@@ -1,0 +1,108 @@
+{
+  "sessionId": null,
+  "project": null,
+  "from": "2026-01-22T09:00:00.000Z",
+  "until": "2026-01-22T10:00:00.000Z",
+  "runs": 3,
+  "succeeded": 2,
+  "errors": 0,
+  "cancelled": 1,
+  "timedOut": 1,
+  "time": {
+    "ms": 60041,
+    "runs": 2
+  },
+  "asyncRuns": 1,
+  "unnamedRuns": 0,
+  "groupCount": 3,
+  "sessionCount": 1,
+  "toolCallCount": 1,
+  "toolCallTime": {
+    "ms": 41,
+    "runs": 1
+  },
+  "groups": [
+    {
+      "label": "guard.mjs",
+      "event": "PreToolUse",
+      "isAsync": false,
+      "exitCode": 0,
+      "runs": 1,
+      "succeeded": 1,
+      "errors": 0,
+      "cancelled": 0,
+      "timedOut": 0,
+      "time": {
+        "ms": 41,
+        "runs": 1
+      },
+      "sessions": 1,
+      "lastAt": "2026-01-22T09:00:03.000Z"
+    },
+    {
+      "label": "slow-check.sh",
+      "event": "Stop",
+      "isAsync": false,
+      "exitCode": null,
+      "runs": 1,
+      "succeeded": 0,
+      "errors": 0,
+      "cancelled": 1,
+      "timedOut": 1,
+      "time": {
+        "ms": 60000,
+        "runs": 1
+      },
+      "sessions": 1,
+      "lastAt": "2026-01-22T09:01:03.000Z"
+    },
+    {
+      "label": null,
+      "event": "PostToolUse",
+      "isAsync": true,
+      "exitCode": 0,
+      "runs": 1,
+      "succeeded": 1,
+      "errors": 0,
+      "cancelled": 0,
+      "timedOut": 0,
+      "time": {
+        "ms": 0,
+        "runs": 0
+      },
+      "sessions": 1,
+      "lastAt": "2026-01-22T09:00:05.000Z"
+    }
+  ],
+  "sessions": [
+    {
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "project": "-Users-synthetic-p0-project",
+      "runs": 3,
+      "succeeded": 2,
+      "errors": 0,
+      "cancelled": 1,
+      "timedOut": 1,
+      "time": {
+        "ms": 60041,
+        "runs": 2
+      },
+      "lastAt": "2026-01-22T09:01:03.000Z"
+    }
+  ],
+  "toolCalls": [
+    {
+      "toolUseId": "toolu_01SynthRecordsBash0002",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "toolName": "Bash",
+      "runs": 2,
+      "errors": 0,
+      "time": {
+        "ms": 41,
+        "runs": 1
+      },
+      "lastAt": "2026-01-22T09:00:05.000Z"
+    }
+  ]
+}

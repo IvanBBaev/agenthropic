@@ -69,6 +69,12 @@ export const MAX_COMPACTION_WINDOW_HOURS = 168;
 export const DEFAULT_COMPACTION_ROWS = 50;
 export const MAX_COMPACTION_ROWS = 200;
 
+/** `/api/hooks/health`: the period it reads, and how many groups, sessions and calls it lists. */
+export const DEFAULT_HOOK_HEALTH_WINDOW_HOURS = 24;
+export const MAX_HOOK_HEALTH_WINDOW_HOURS = 168;
+export const DEFAULT_HOOK_HEALTH_ROWS = 50;
+export const MAX_HOOK_HEALTH_ROWS = 200;
+
 /**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse
