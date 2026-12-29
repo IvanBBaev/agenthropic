@@ -177,6 +177,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   call. It can be narrowed to one project or one session. A hook is shown by the base name of
   its script, never by its command line. It is served by the new `GET /api/hooks/health`. No
   migration.
+- **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
+  by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
+  or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
+  first** switch leads the page with tokens and keeps the dollars beside them; the choice
+  stays in the browser. No amount or token count changes. `GET /api/cost/summary` gains
+  `perCredential`, `credentialTokens` on its rows and `credentialKind` on its top sessions.
+  No migration.
 - **Session models.** The session detail has a Models panel: each model the session ran on,
   with its tokens, cost and unpriced tokens, and the session's totals. It reads the
   existing `GET /api/sessions/:id`, so there is no API change and no migration.

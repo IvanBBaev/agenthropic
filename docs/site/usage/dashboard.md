@@ -850,6 +850,45 @@ contradiction and both served figures instead of denying the usage the KPIs abov
 rendering. That is the same disagreement the remainder sentence handles at the other end of
 the table, and it gets the same treatment: state it, name both figures, attribute nothing.
 
+### What the dollars are, and leading with tokens
+
+*(Added 2026-12-29.)* Every dollar on the page is recorded tokens at the dated price
+table. Whether that amount was also paid depends on how the session was paid for, so each
+figure carries a label. Claude Code records a credential for some sessions and not for
+others, which makes three states and not two:
+
+| Label | When | What the dollars are |
+|---|---|---|
+| **API bill** | the sessions used an API key | what the API bills at the dated price table |
+| **API-equivalent** | the sessions used a subscription login | what the tokens would cost at API prices, not what was paid |
+| **payment not recorded** | the sessions did not record how they were paid for | API prices, which may or may not have been paid |
+
+**The rule for a sum** (a day, a model, a project, a branch, a tile, the total): A figure
+that sums several sessions is called an API bill only when every token in it came from
+sessions that used an API key. If all of them share one kind, it carries the label of that
+kind. If the kinds differ, it is **mixed, not a bill**.
+
+- **Where the labels are.** The line at the top of the page describes the whole scope, and
+  for a mixed scope it lists the dollars and tokens of each kind. Each tile has its own
+  label, and the per-model, per-project, per-branch and per-day tables have a *Basis*
+  column. The projection carries the label of the month it is projected from. A session
+  opened from the top-sessions table is labelled by its own kind.
+- **Panels that are not split by kind** (the local-time strip, delegation savings and
+  leakage, the agent burners, pricing drift) take the label of the page when the page is of one
+  kind and covers the same scope. Otherwise they say that their dollars are API prices and
+  not a bill.
+- **"payment not recorded" is not a guess at a subscription.** Sessions from versions of
+  Claude Code that do not record a credential stay in this state.
+
+**Tokens first** is a switch in the same line. With it on, each tile leads with its tokens
+and keeps the dollars as the second figure, the model, project, branch and session tables
+order their rows by tokens, and the bars of the per-day table are drawn from tokens (its
+days keep their order). No number changes. Two things stay in
+dollars: the projection, which is an estimate of cost, and the choice of which rows a
+"costliest first" table holds, so the switch only reorders the rows that are listed. The
+choice is kept in this browser only. Without browser storage the page starts with dollars
+first.
+
 ### The two recent-window KPIs, and the timezone they mean
 
 Q4 asks what *today* and *this week* cost, and the view answers with two tiles above the
@@ -1089,6 +1128,9 @@ already on screen. Nothing else is read, so a file holds exactly what the page s
   `cache_read_tokens` and `cache_hit_ratio`. The two cache writes are separate here. The
   ratio is a fraction (`0.9`, not `90%`), and it is empty when the page says *not
   available*.
+- **The *Basis* labels are not in the CSV files.** The columns are the same as before. The
+  JSON file has the tokens of each payment kind on every row, and `perCredential` for the
+  whole scope.
 - **An empty cell is a null.** Where the page names one, the file has a column that says
   so: `project_recorded` (*project unknown*), `branch_recorded` (*no branch recorded*),
   `day_kind` (`utc-day`, `undated` for usage with no timestamp, or `unreadable` for a day

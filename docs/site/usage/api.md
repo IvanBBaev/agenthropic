@@ -834,7 +834,7 @@ every row instead of letting a reader assume it is when the thing happened. If a
 event time is ever wired, the union widens and old rows stay honestly labelled.
 
 **`GET /api/cost/summary?topN&branchN&from&to&project`** → `{ scope, totals, perModel,
-perDay, perProject, topSessions, sessionCount, hasMore, branches, partialSessions,
+perDay, perProject, topSessions, sessionCount, hasMore, branches, perCredential, partialSessions,
 usageRecordsDropped, sessionsWithMalformedLines, malformedLinesSkipped, coverage? }`.
 
 *(Added 2026-12-19.)* The summary can be asked for a **scope**: a window of days and one
@@ -859,7 +859,7 @@ What the scope narrows, and what it does not:
 |---|---|---|
 | `totals`, `perModel`, `perDay`, `topSessions`, `sessionCount`, `hasMore` | narrowed | narrowed |
 | `perProject` | narrowed | **not narrowed** |
-| `branches` | narrowed | narrowed |
+| `branches`, `perCredential` | narrowed | narrowed |
 | `partialSessions`, `usageRecordsDropped`, `sessionsWithMalformedLines`, `malformedLinesSkipped` | **not narrowed** | narrowed |
 | `coverage` | **not narrowed** | **not narrowed** |
 
@@ -931,6 +931,19 @@ carries the tokens by bucket and the cache-hit ratio:
   are then served as they are.
 - To combine rows, add their `tokenSplit` buckets and divide again. An average of the
   ratios is wrong, because the rows differ in size.
+
+*(Added 2026-12-29.)* The summary says how the sessions behind each figure were paid for,
+because the same dollars are a bill for one session and an equivalent for another:
+
+- `perCredential` is `{ subscriptionLogin, apiKey, notRecorded }`, each
+  `{ tokens, costUsd, unpricedTokens }`. The three add up to `totals`.
+- `credentialTokens` on each row of `perModel`, `perDay`, `perProject` and `branches.top`
+  is `{ subscriptionLogin, apiKey, notRecorded }` in tokens. The three add up to the row's
+  `tokens`, unpriced tokens included.
+- `credentialKind` on each row of `topSessions` is `"subscription_login"`, `"api_key"` or
+  `"not_recorded"`.
+- Only `apiKey` dollars are a bill. `notRecorded` means that the transcript names no
+  credential. A client must not show it as paid, nor as a subscription.
 
 `perDay` uses `YYYY-MM-DD` keys, with the literal string `"unknown"` for usage
 rows that carry no timestamp — again a named bucket rather than a silent omission.
