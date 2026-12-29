@@ -41,6 +41,7 @@ import {
   SessionListResponseSchema,
   SessionRejectedErrorSchema,
   SessionThroughputSchema,
+  SessionTimelineResponseSchema,
   SessionToolsResponseSchema,
   SessionTreeResponseSchema,
   ContextSchema,
@@ -109,6 +110,7 @@ import {
   getNow,
   getHookHealth,
   sessionHasAgent,
+  getSessionTimeline,
   getSessionTools,
   getSessionTree,
   isUtcDay,
@@ -387,6 +389,12 @@ const LimitHitsQuerySchema = Type.Object(
 /** LIM-4 - `until` is the instant `/api/limits/windows` answers for, default now. */
 const LimitWindowsQuerySchema = Type.Object(
   { until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })) },
+  { additionalProperties: false },
+);
+
+/** SES-5 - `before` is the exclusive end of the page `/api/sessions/:id/timeline` serves. */
+const TimelineQuerySchema = Type.Object(
+  { before: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })) },
   { additionalProperties: false },
 );
 
@@ -1295,6 +1303,53 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             coverage: {
               ...tools.coverage,
               latestIngestFailed: options.ingestRejection(request.params.id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // SES-5: one page of the session's tool calls on a time axis, one lane per
+  // agent. Unknown and rejected sessions, and `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/timeline',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        querystring: TimelineQuerySchema,
+        response: {
+          200: SessionTimelineResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const { before } = request.query;
+      const end = before === undefined ? undefined : normalizeSinceInstant(before);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `before` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const timeline = readSnapshot(db, () => getSessionTimeline(db, id, end));
+      if (timeline === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? timeline
+        : {
+            ...timeline,
+            coverage: {
+              ...timeline.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };
     },

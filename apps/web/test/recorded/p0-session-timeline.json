@@ -1,0 +1,39 @@
+{
+  "sessionId": "a9c0de00-1111-4222-8333-444444444444",
+  "window": {
+    "from": null,
+    "before": null
+  },
+  "lanes": [
+    {
+      "agentId": "a9c0de00-1111-4222-8333-444444444444",
+      "agentType": "main",
+      "subagentType": null,
+      "agentDescription": null,
+      "calls": [
+        {
+          "tool": "Agent",
+          "calledAt": "2026-01-20T10:00:05.000Z",
+          "resultAt": "2026-01-20T10:00:08.000Z",
+          "resultRecorded": true,
+          "isError": true
+        },
+        {
+          "tool": "Agent",
+          "calledAt": "2026-01-20T10:00:05.000Z",
+          "resultAt": "2026-01-20T10:00:08.000Z",
+          "resultRecorded": true,
+          "isError": true
+        }
+      ]
+    }
+  ],
+  "marks": [],
+  "coverage": {
+    "partial": null,
+    "sessionCalls": 2,
+    "undatedCalls": 0,
+    "calls": 2,
+    "marks": 0
+  }
+}

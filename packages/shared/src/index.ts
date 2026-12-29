@@ -110,6 +110,18 @@ export type {
   SessionToolsDto,
   ToolCallCountsDto,
 } from './schemas/session-tools';
+export {
+  SessionTimelineResponseSchema,
+  TimelineCallSchema,
+  TimelineLaneSchema,
+  TimelineMarkSchema,
+} from './schemas/timeline';
+export type {
+  SessionTimelineDto,
+  TimelineCallDto,
+  TimelineLaneDto,
+  TimelineMarkDto,
+} from './schemas/timeline';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export { AgentNodeSchema, OrchestrationEdgeDtoSchema } from './schemas/graph';

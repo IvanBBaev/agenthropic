@@ -27,7 +27,7 @@ interface OpenCallRow {
 }
 
 /** The tool that asks the user a question; its call stays open until they answer. */
-const QUESTION_CALL = `tc.tool_name IS 'AskUserQuestion'`;
+export const QUESTION_CALL = `tc.tool_name IS 'AskUserQuestion'`;
 
 /**
  * True for a session `s` that has a flagged agent, by the same rule as

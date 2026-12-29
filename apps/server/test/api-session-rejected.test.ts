@@ -129,6 +129,7 @@ const ENDPOINTS = [
   // Appended 2026-12-23 (migration 35): after cost-analysis, so the
   // `slice(0, 3)` below still names the three database-only reads it did.
   '/api/sessions/SID/tools',
+  '/api/sessions/SID/timeline',
 ] as const;
 
 const notFoundProvider: SubstrateProvider = {
