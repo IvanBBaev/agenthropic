@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the cost summary's top sessions and the changed-session rows. It is stored by migration
   31 after the label storage rule: credential shapes masked, one line, at most 120
   characters. The first start after the upgrade re-reads the whole corpus once.
+- **Your own session titles and agent names.** A session you gave a title in Claude Code is
+  now named by it everywhere: the Live board, the Sessions list, the Cost page and its CSV,
+  the "Changed since" and API errors panels, the global DAG, and the `today`, `sessions` and
+  `top` commands. The generated title stays in the hover text. The Live board and the
+  Sessions list also show the agent name of a session that has one. The session search
+  matches all three. The API gains `customTitle` next to each session `title`
+  (`sessionCustomTitle` in `/api/errors`) and `agentName` on `/api/sessions`. The top
+  sessions CSV has a new `custom_title` column after `title`.
 - **Global DAG: links to the sessions.** The label under an agent is now the title of its
   session, or the short session id when no title is recorded, and it opens that session in
   the Sessions view. The hover text has the id and the whole title. The same links are a

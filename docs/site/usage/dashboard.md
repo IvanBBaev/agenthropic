@@ -276,7 +276,7 @@ watchdog marks a long-silent agent `unknown`, the session leaves this band for *
 attention**.
 
 **Finding a session on the board** *(added 2026-12-26)*. The form above the cards filters by
-search text (session id, title or project), by session status and by exact project; nothing is
+search text (session id, either title, agent name or project), by session status and by exact project; nothing is
 read until you press **Filter**. The board starts with 50 sessions, and **Show more sessions**
 adds 50 at a time up to 200, the most one read of `/api/sessions` returns. Past that the board
 says so, and a filter is the way to older sessions. "Show more" re-reads the whole list with
@@ -455,8 +455,15 @@ title Claude Code generated for it, in front of its short id. The id is always p
 because a title can repeat across sessions. A session with no recorded title shows the id
 alone, exactly as before.
 
+**Your own title comes first** *(added 2026-12-29)*. If you gave the session a title in
+Claude Code, every place above shows that title instead of the generated one, and so do the
+API errors panel, the global DAG and the cost flow. The generated title is then the hover
+text of the name. The Live board and the Sessions list also print the agent name of a session
+that has one, after the id. A selected session with either of the two has a line above its
+agent tree with all of them. A session with neither looks as before.
+
 **Finding a session** *(Amended 2026-11-19, UX-12; 2026-12-09)*. Above the list are a search box
-(title, session id or project slug, case-insensitive substring) and a status filter; both are
+(either title, agent name, session id or project slug, case-insensitive substring) and a status filter; both are
 applied on the server, so the "Showing N of M" line counts the *matching* sessions. An
 empty filtered read says that nothing matched — it never uses the "no sessions ingested
 yet" wording, which is a claim about the whole corpus. **Load older sessions** asks the
@@ -775,9 +782,10 @@ controls above it:
   draws the whole read again. The same toggles are listed as buttons under *Fold or unfold
   one agent*, because the picture is an image to assistive technology and a click on it
   cannot be the only way.
-- **Open a session** — the label under an agent is the title of its session, cut to 20
+- **Open a session** — the label under an agent is the name of its session, cut to 20
   characters, or the short session id when no title is recorded. Click it to open that
-  session in the Sessions view; the hover text has the id and the whole title. *Open a
+  session in the Sessions view; the hover text has the id, the whole name and, when your own
+  title is shown, the generated one. *Open a
   session of this read* lists the same links outside the picture, including the sessions
   of agents that are folded away.
 

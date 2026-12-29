@@ -47,7 +47,7 @@ each status are listed; the counts are complete.
 | Option | Meaning |
 |---|---|
 | `--status <status>` | `working`, `waiting`, `completed`, `error` or `unknown` |
-| `--search <text>` | part of a session id, a title or a project |
+| `--search <text>` | part of a session id, a title, an agent name or a project |
 | `--project <slug>` | one project, by its exact slug |
 | `--from <day>`, `--to <day>` | last active on these UTC days (`YYYY-MM-DD`), both included |
 | `--sort <key>` | a sort key of the API; `pnpm run cli sessions --help` lists them. The default is `recent` |
@@ -133,6 +133,9 @@ own status line. The setup and the meaning of each part are in
 The same as `doctor`: it is sent only to `127.0.0.1`, redirects are refused, nothing is asked
 when Node is told to use a proxy, and it is never printed. A value that was not understood is
 not repeated in the message either, in case it was a pasted secret.
+
+The `TITLE` of a session is the title you gave it in Claude Code, or the generated one when
+you gave none.
 
 Titles and project names are printed without terminal control characters, so a stored name
 cannot move the cursor or change the colors. In `--json` they are escaped instead.

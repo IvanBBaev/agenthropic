@@ -428,8 +428,8 @@ sets `additionalProperties: false`, so a field not listed here cannot appear.
 lists.)*
 
 **`GET /api/sessions`** → `{ sessions, total, limit, offset, openCalls }`. Each session summary is
-`id`, `title`, `projectSlug`, `status`, `startedAt`, `lastActivityAt` (the last five
-nullable; `title` is the session title Claude Code generated, added 2026-12-09, and is a
+`id`, `title`, `customTitle`, `agentName`, `projectSlug`, `status`, `startedAt`,
+`lastActivityAt` (all but `id` nullable; `title` is the session title Claude Code generated, added 2026-12-09, and is a
 name rather than an identity — two sessions can share one),
 `agentCount`, `totalTokens`, `totalCostUsd`, `unpricedTokens`, and `statusCounts` — an
 object carrying **all five** buckets (`working`, `waiting`, `completed`, `error`,
@@ -454,9 +454,16 @@ row has not been written since the upgrade that added the columns, so nothing is
 where its status came from. A source with a `null` time is possible. The SSE
 `agent-status-changed` frame does not carry these fields.
 
+*(Added 2026-12-29.)* `customTitle` is the last title a person gave the session in Claude
+Code, and `agentName` the last agent name recorded for it. Both are `null` when there is
+none. A client that prints one name uses `customTitle`, then `title`, then the id. The other
+answers that name a session carry `customTitle` too: `topSessions` of `/api/cost/summary`,
+the rows of `/api/changes`, `sessions` of `/api/dag/global`, and `recent` of `/api/errors`
+as `sessionCustomTitle`.
+
 Two optional query parameters narrow the list *(Amended 2026-11-19, UX-12)*: `status`
 (an exact match on the stored session status) and `q` (a case-insensitive substring of
-the session id, the project slug **or** the title, matched literally, so `%` and `_` are
+the session id, the project slug, `title`, `customTitle` **or** `agentName`, matched literally, so `%` and `_` are
 not wildcards; case is folded for ASCII only). Both are 1–256 characters and combine with AND. `total` then counts the
 matching sessions, and `limit`/`offset` page through those.
 
@@ -1018,7 +1025,7 @@ rows that carry no timestamp — again a named bucket rather than a silent omiss
 sessions with any usage that the slice was cut from, and `hasMore` is `true` when the
 slice is shorter than that count — so a client can print "5 of 51" instead of hedging
 that five might be the whole corpus (added 2026-09-09, closing-plan L1). Each
-`topSessions` row also carries `title` (nullable) and `partial` and
+`topSessions` row also carries `title` and `customTitle` (nullable) and `partial` and
 `usageRecordsDropped`, as the session summary does. The top-level `partialSessions` and `usageRecordsDropped` are
 counts over every session and not only the slice (every session of the project, when one
 is asked for); a non-zero value means `totals` is a lower bound. `malformedLinesSkipped` is the corpus-wide count of transcript lines
@@ -1137,7 +1144,7 @@ in this window, including undated ones, as `{ after, total, sessionIds, next }`.
 is oldest stamp first and capped at `limit`. When it is cut, `next` is the stamp to resume
 from; otherwise `next` is the cursor itself, including when `after` is ahead of it, as after
 a backup restore. Without `after`, `lateIngested` is `null`. Delivery is at-least-once, so
-a client dedupes by session id. Each session row carries `id`, `title`, `projectSlug`,
+a client dedupes by session id. Each session row carries `id`, `title`, `customTitle`, `projectSlug`,
 `status`, `startedAt`, `lastActivityAt`, `changedAt`, `change` (`new` / `updated` /
 `unknown` — `unknown` is a first-class answer for a session whose start is unparseable,
 not a synonym for `updated`), `agentsAppeared`, `tokensAdded`, `costAddedUsd`,
@@ -1176,7 +1183,7 @@ non-2xx answers is unrelated.
 - `perHour` lists the UTC hours that have an attempt, oldest first, with the same class
   split. An hour with none is not listed. At most 2,232 hours are served, the newest ones,
   and `perHourTruncated` says when older ones were cut.
-- `recent` rows carry the session (`sessionId`, `sessionTitle`, `projectSlug`), the agent
+- `recent` rows carry the session (`sessionId`, `sessionTitle`, `sessionCustomTitle`, `projectSlug`), the agent
   (`agentId`, `agentType`, `subagentType`, `agentDescription`), the recorded `status`,
   `connectionCode`, `networkDown` and `source`, and the retry counters `retryAttempt`,
   `maxRetries` and `retryInMs`. A field the record did not carry is `null`. The message of
@@ -1253,7 +1260,7 @@ is not in `nodes`. The parent is not added, and the agent is not attached to a g
 that is in the scope, because no such edge is recorded. `edgesAcrossScope` counts the
 edges left out this way, on either end; they are not in `totalEdges`.
 
-`sessions` names the sessions the returned nodes belong to: one `{ id, title }` for each
+`sessions` names the sessions the returned nodes belong to: one `{ id, title, customTitle }` for each
 distinct `sessionId` in `nodes`, in node order. `title` is the same stored title that
 `/api/sessions` serves, and is `null` when none is recorded.
 

@@ -465,7 +465,8 @@ agent_name   TEXT  -- CHECK: NULL or 1 to 120 characters
 last `agent-name` record. `title` stays the generated one, so a reader can tell the two apart.
 Both follow every rule of `title`: the label storage rule, a whole read overwrites, a partial
 pass keeps the stored value. `NULL` means none was set, the row was created by a hook, or it
-has not been re-read since the migration. No API carries them yet.
+has not been re-read since the migration. `/api/sessions` serves both, and the other answers
+that name a session serve `custom_title`.
 
 ## `agents` — the self-referential subagent tree
 
