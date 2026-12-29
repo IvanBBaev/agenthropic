@@ -274,6 +274,18 @@ export type {
   CompactionsDto,
 } from './schemas/compactions';
 export {
+  LimitAnchorSchema,
+  LimitWindowSchema,
+  LimitSnapshotRowSchema,
+  LimitWindowsSchema,
+} from './schemas/limit-windows';
+export type {
+  LimitAnchorDto,
+  LimitWindowDto,
+  LimitSnapshotRowDto,
+  LimitWindowsDto,
+} from './schemas/limit-windows';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

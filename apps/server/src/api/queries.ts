@@ -25,7 +25,8 @@
  * `all-throughput` (2026-12-26) reads one time window of every session;
  * `context` (2026-12-26) reads such a window, or one session, per request;
  * `limit-hits` (2026-12-29) groups the refused requests by the limit they hit;
- * `compactions` (2026-12-29) groups the compactions by session and by agent.
+ * `compactions` (2026-12-29) groups the compactions by session and by agent;
+ * `limit-windows` (2026-12-29) works out the usage windows open at one instant.
  * Importers keep importing from here; the export list below is the exact set
  * this module exported before the split.
  */
@@ -55,6 +56,7 @@ export { getThroughput } from './read-models/all-throughput';
 export { type ContextScope, getContext, sessionHasAgent } from './read-models/context';
 export { getLimitHits } from './read-models/limit-hits';
 export { type CompactionScope, getCompactions } from './read-models/compactions';
+export { getLimitWindows } from './read-models/limit-windows';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';
 export { getSessionTools } from './read-models/session-tools';

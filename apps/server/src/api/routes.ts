@@ -46,6 +46,7 @@ import {
   ContextSchema,
   LimitHitsSchema,
   CompactionsSchema,
+  LimitWindowsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -98,6 +99,7 @@ import {
   getContext,
   getLimitHits,
   getCompactions,
+  getLimitWindows,
   sessionHasAgent,
   getSessionTools,
   getSessionTree,
@@ -370,6 +372,12 @@ const LimitHitsQuerySchema = Type.Object(
       default: DEFAULT_LIMIT_HIT_ROWS,
     }),
   },
+  { additionalProperties: false },
+);
+
+/** LIM-4 - `until` is the instant `/api/limits/windows` answers for, default now. */
+const LimitWindowsQuerySchema = Type.Object(
+  { until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })) },
   { additionalProperties: false },
 );
 
@@ -726,6 +734,40 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...hits,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LIM-4 - the five-hour and the seven-day window open now, observed or
+  // estimated, and the last `/usage` answer (read-models/limit-windows.ts).
+  typed.get(
+    '/api/limits/windows',
+    {
+      schema: {
+        querystring: LimitWindowsQuerySchema,
+        response: { 200: LimitWindowsSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const { until } = request.query;
+      const at = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (at === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const windows = readSnapshot(db, () => getLimitWindows(db, Date.parse(at)));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...windows,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,
