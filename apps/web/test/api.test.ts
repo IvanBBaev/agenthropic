@@ -27,6 +27,7 @@ import {
   fetchSessions,
   fetchSessionTree,
   fetchDelegationLeakage,
+  fetchUsageByDimension,
   fetchTopAgents,
 } from '../src/api';
 import {
@@ -61,6 +62,7 @@ import {
   workflowRun,
   textResponse,
   delegationLeakage,
+  usageByDimension,
   topAgents,
 } from './fixtures';
 
@@ -657,6 +659,25 @@ describe('fetchDelegationLeakage', () => {
   });
 });
 
+describe('fetchUsageByDimension', () => {
+  it('names the dimension and sends only the parts of the scope that were given', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, usageByDimension()));
+    expect(await fetchUsageByDimension('secret-token', 'skill')).toEqual({
+      kind: 'ok',
+      data: usageByDimension(),
+    });
+    expect(lastRequest().url).toBe('/api/cost/by-dimension?dimension=skill');
+
+    await fetchUsageByDimension('secret-token', 'skill', undefined, {
+      from: '2026-12-13',
+      project: 'a&to=1 #x/y',
+    });
+    const url = new URL(lastRequest().url, 'http://localhost');
+    expect([...url.searchParams.keys()]).toEqual(['dimension', 'from', 'project']);
+    expect(url.searchParams.get('project')).toBe('a&to=1 #x/y');
+  });
+});
+
 describe('fetchTopAgents', () => {
   it('always sends the list length, and only the parts of the scope that were given', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, topAgents()));
@@ -899,6 +920,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchCostSummary', (token) => fetchCostSummary(token, 5)],
     ['fetchAggregateSavings', (token) => fetchAggregateSavings(token)],
     ['fetchDelegationLeakage', (token) => fetchDelegationLeakage(token)],
+    ['fetchUsageByDimension', (token) => fetchUsageByDimension(token, 'skill')],
     ['fetchTopAgents', (token) => fetchTopAgents(token, 10)],
     ['fetchCostReconciliation', (token) => fetchCostReconciliation(token)],
     ['fetchCostAnalysis', (token) => fetchCostAnalysis(token, 'session-1')],

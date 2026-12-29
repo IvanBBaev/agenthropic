@@ -714,6 +714,43 @@ export function isDelegationLeakage(body: Record<string, unknown>): boolean {
   );
 }
 
+const DIMENSION_NUMBERS = [
+  'tokens',
+  'costUsd',
+  'unpricedTokens',
+  'messages',
+  'sessions',
+  'agents',
+] as const;
+
+function hasDimensionFigures(row: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(row, DIMENSION_NUMBERS) &&
+    hasCredentialTokens(row) &&
+    (row['lastAt'] === null || typeof row['lastAt'] === 'string')
+  );
+}
+
+/**
+ * The usage by one label (DIM-5). `total` and `notRecorded` are printed beside
+ * the rows and are what makes them add up, and the caption is written from the
+ * echoed scope: an absent one would hide which days were read.
+ */
+export function isUsageByDimension(body: Record<string, unknown>): boolean {
+  return (
+    typeof body['dimension'] === 'string' &&
+    [recordAt(body, 'total'), recordAt(body, 'notRecorded')].every(
+      (row) => row !== null && hasDimensionFigures(row),
+    ) &&
+    isArrayOfRecords(
+      body['values'],
+      (row) => typeof row['value'] === 'string' && hasDimensionFigures(row),
+    ) &&
+    hasNumbers(body, ['valueCount']) &&
+    hasCostScope(body)
+  );
+}
+
 /**
  * The top-agents ranking (UX-7). Both counts are printed as denominators, every
  * row's figures reach a formatter, and the caption is written from the echoed

@@ -16,6 +16,9 @@ import {
   DEFAULT_TOP_AGENTS,
   MAX_TOP_AGENTS,
   DelegationLeakageSchema,
+  UsageByDimensionSchema,
+  USAGE_DIMENSIONS,
+  type UsageDimension,
   TopAgentsSchema,
   ApiErrorReportSchema,
   ApiErrorSchema,
@@ -100,6 +103,7 @@ import {
   getChanges,
   getCostSummary,
   getDelegationLeakage,
+  getUsageByDimension,
   getTopAgents,
   getGlobalDag,
   getSessionCredentialKind,
@@ -482,6 +486,17 @@ const DelegationSavingsQuerySchema = Type.Object(
 /** The cost summary's scope and nothing else (CST-5). */
 const DelegationLeakageQuerySchema = Type.Object(
   {
+    from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+  },
+  { additionalProperties: false },
+);
+
+/** The label to group by, which has no default, inside the cost summary's scope. */
+const UsageByDimensionQuerySchema = Type.Object(
+  {
+    dimension: Type.Unsafe<UsageDimension>({ type: 'string', enum: [...USAGE_DIMENSIONS] }),
     from: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     to: Type.Optional(Type.String({ pattern: UTC_DAY_PATTERN })),
     project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
@@ -1554,6 +1569,27 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
         return reply.code(400).send({ error: scope.error });
       }
       return readSnapshot(db, () => getDelegationLeakage(db, loadPricing(db), scope));
+    },
+  );
+
+  // DIM-5 - the usage of a day window by what its messages were spent under.
+  // Uncached: a change that touches only labels moves no `ingest_seq`, so a
+  // cache keyed on it would serve the old labels.
+  typed.get(
+    '/api/cost/by-dimension',
+    {
+      schema: {
+        querystring: UsageByDimensionQuerySchema,
+        response: { 200: UsageByDimensionSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const scope = costFilterOf(request.query);
+      if ('error' in scope) {
+        return reply.code(400).send({ error: scope.error });
+      }
+      const { dimension } = request.query;
+      return readSnapshot(db, () => getUsageByDimension(db, dimension, scope, Date.now()));
     },
   );
 

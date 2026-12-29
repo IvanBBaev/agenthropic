@@ -35,6 +35,8 @@
 import type {
   AggregateDelegationSavingsDto,
   DelegationLeakageDto,
+  UsageByDimensionDto,
+  UsageDimension,
   TopAgentsDto,
   ApiErrorReportDto,
   ChangesDto,
@@ -64,6 +66,7 @@ import type {
 import {
   isAggregateSavings,
   isDelegationLeakage,
+  isUsageByDimension,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -796,6 +799,26 @@ export function fetchDelegationLeakage(
     `/api/cost/delegation-leakage${query}`,
     token,
     isDelegationLeakage,
+    signal,
+  );
+}
+
+/**
+ * GET /api/cost/by-dimension (DIM-5) - the usage of a period split by one
+ * recorded label. With no day in `scope` the server reads its default period
+ * and echoes it.
+ */
+export function fetchUsageByDimension(
+  token: string,
+  dimension: UsageDimension,
+  signal?: AbortSignal,
+  scope: { readonly from?: string; readonly to?: string; readonly project?: string } = {},
+): Promise<ApiResult<UsageByDimensionDto>> {
+  const params = new URLSearchParams({ dimension, ...scope });
+  return getJson<UsageByDimensionDto>(
+    `/api/cost/by-dimension?${params.toString()}`,
+    token,
+    isUsageByDimension,
     signal,
   );
 }

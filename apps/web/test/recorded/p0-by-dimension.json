@@ -1,0 +1,59 @@
+{
+  "dimension": "skill",
+  "total": {
+    "tokens": 201690,
+    "costUsd": 0.20169000000000006,
+    "unpricedTokens": 0,
+    "credentialTokens": {
+      "subscriptionLogin": 2850,
+      "apiKey": 0,
+      "notRecorded": 198840
+    },
+    "messages": 31,
+    "sessions": 12,
+    "agents": 24,
+    "lastAt": "2026-04-02T00:00:05.000Z"
+  },
+  "notRecorded": {
+    "tokens": 200740,
+    "costUsd": 0.20074000000000006,
+    "unpricedTokens": 0,
+    "credentialTokens": {
+      "subscriptionLogin": 1900,
+      "apiKey": 0,
+      "notRecorded": 198840
+    },
+    "messages": 30,
+    "sessions": 12,
+    "agents": 24,
+    "lastAt": "2026-04-02T00:00:05.000Z"
+  },
+  "values": [
+    {
+      "value": "gadget-kit:sort",
+      "tokens": 950,
+      "costUsd": 0.00095,
+      "unpricedTokens": 0,
+      "credentialTokens": {
+        "subscriptionLogin": 950,
+        "apiKey": 0,
+        "notRecorded": 0
+      },
+      "messages": 1,
+      "sessions": 1,
+      "agents": 1,
+      "lastAt": "2026-01-22T09:00:02.000Z"
+    }
+  ],
+  "valueCount": 1,
+  "scope": {
+    "from": "2026-01-01",
+    "to": null,
+    "project": null,
+    "undatedExcluded": {
+      "tokens": 0,
+      "costUsd": 0,
+      "unpricedTokens": 0
+    }
+  }
+}

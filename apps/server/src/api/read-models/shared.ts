@@ -24,6 +24,7 @@ export function pricedCte(where = ''): string {
     SELECT
       tu.session_id AS session_id,
       tu.agent_id AS agent_id,
+      tu.message_id AS message_id,
       tu.model AS model,
       tu.tokens AS tokens,
       tu.occurred_at AS occurred_at,

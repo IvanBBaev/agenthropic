@@ -85,12 +85,15 @@ import {
   SessionTreeResponseSchema,
   ThroughputAgentSchema,
   DelegationLeakageSchema,
+  UsageByDimensionSchema,
+  UsageDimensionFiguresSchema,
   ThroughputSchema,
   TopAgentsSchema,
 } from '../../../packages/shared/src/index';
 import {
   isAggregateSavings,
   isDelegationLeakage,
+  isUsageByDimension,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -338,6 +341,21 @@ const BUILDERS: ReadonlyArray<{
     name: 'filledLeakage',
     schema: DelegationLeakageSchema,
     samples: () => [fixtures.filledLeakage()],
+  },
+  {
+    name: 'dimensionFigures',
+    schema: UsageDimensionFiguresSchema,
+    samples: () => [fixtures.dimensionFigures()],
+  },
+  {
+    name: 'usageByDimension',
+    schema: UsageByDimensionSchema,
+    samples: () => [fixtures.usageByDimension()],
+  },
+  {
+    name: 'filledUsageByDimension',
+    schema: UsageByDimensionSchema,
+    samples: () => [fixtures.filledUsageByDimension()],
   },
   {
     name: 'topAgents',
@@ -663,6 +681,7 @@ const GUARDED_ROUTES: ReadonlyArray<{
     schema: DelegationLeakageSchema,
     guard: isDelegationLeakage,
   },
+  { recording: 'by-dimension', schema: UsageByDimensionSchema, guard: isUsageByDimension },
   { recording: 'top-agents', schema: TopAgentsSchema, guard: isTopAgents },
   { recording: 'dag-global', schema: GlobalDagResponseSchema, guard: isGlobalDag },
   { recording: 'changes', schema: ChangesResponseSchema, guard: isChanges },
@@ -790,6 +809,7 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   },
   { label: 'fixture aggregateSavings', body: fixtures.aggregateSavings() },
   { label: 'fixture delegationLeakage', body: fixtures.filledLeakage() },
+  { label: 'fixture usageByDimension', body: fixtures.filledUsageByDimension() },
   {
     label: 'fixture topAgents',
     body: fixtures.topAgents({ entries: [fixtures.agentNode()] }),

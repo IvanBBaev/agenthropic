@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isAggregateSavings,
   isDelegationLeakage,
+  isUsageByDimension,
   isTopAgents,
   isApiErrorReport,
   isChanges,
@@ -78,6 +79,8 @@ import {
   workflowPhase,
   workflowRun,
   filledLeakage,
+  filledUsageByDimension,
+  usageByDimension,
   delegationLeakage,
   tokenSplit,
   topAgents,
@@ -764,6 +767,34 @@ describe('isAggregateSavings', () => {
         body(aggregateSavings({ scope: { ...scope, from: '2026-12-13', project: 'kiko' } })),
       ),
     ).toBe(true);
+  });
+});
+
+describe('isUsageByDimension', () => {
+  const { total, values, scope } = filledUsageByDimension();
+  const [skill] = values;
+
+  it('accepts a filled answer and an empty week', () => {
+    expect(isUsageByDimension(body(filledUsageByDimension()))).toBe(true);
+    expect(isUsageByDimension(body(usageByDimension()))).toBe(true);
+  });
+
+  it.each(['dimension', 'total', 'notRecorded', 'values', 'valueCount', 'scope'] as const)(
+    'refuses an answer with no `%s`',
+    (key) => {
+      expect(isUsageByDimension(omit(filledUsageByDimension(), key))).toBe(false);
+    },
+  );
+
+  it.each([
+    ['a total with no message count', { total: { ...total, messages: undefined } }],
+    ['a total with no credential split', { total: { ...total, credentialTokens: undefined } }],
+    ['a row with no name', { values: [{ ...skill, value: null }] }],
+    ['a row with no cost', { values: [{ ...skill, costUsd: undefined }] }],
+    ['a row with a numeric instant', { values: [{ ...skill, lastAt: 7 }] }],
+    ['a scope that hides its first day', { scope: { ...scope, from: undefined } }],
+  ])('refuses %s', (_name, overrides) => {
+    expect(isUsageByDimension(body(filledUsageByDimension(overrides as never)))).toBe(false);
   });
 });
 

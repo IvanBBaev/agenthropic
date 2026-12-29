@@ -72,6 +72,8 @@ import type {
   ThroughputDto,
   ToolCallCountsDto,
   DelegationLeakageDto,
+  UsageByDimensionDto,
+  UsageDimensionFiguresDto,
   TopAgentsDto,
 } from '../src/dto';
 import type { RowBudget } from '../src/views/cost/table-controls';
@@ -589,6 +591,85 @@ export function filledLeakage(overrides: Partial<DelegationLeakageDto> = {}): De
     byModel: [{ model: 'claude-fable-5', ...figures }],
     byAgentType: [{ agentType: 'Explore', ...figures }],
     agentTypeCount: 1,
+    ...overrides,
+  });
+}
+
+/** One line of `GET /api/cost/by-dimension` (DIM-5). Defaults to no usage. */
+export function dimensionFigures(
+  overrides: Partial<UsageDimensionFiguresDto> = {},
+): UsageDimensionFiguresDto {
+  return {
+    tokens: 0,
+    costUsd: 0,
+    unpricedTokens: 0,
+    credentialTokens: { subscriptionLogin: 0, apiKey: 0, notRecorded: 0 },
+    messages: 0,
+    sessions: 0,
+    agents: 0,
+    lastAt: null,
+    ...overrides,
+  };
+}
+
+/** `GET /api/cost/by-dimension` (DIM-5). Defaults to a week with no usage. */
+export function usageByDimension(
+  overrides: Partial<UsageByDimensionDto> = {},
+): UsageByDimensionDto {
+  return {
+    dimension: 'skill',
+    total: dimensionFigures(),
+    notRecorded: dimensionFigures(),
+    values: [],
+    valueCount: 0,
+    scope: {
+      from: '2026-12-24',
+      to: null,
+      project: null,
+      undatedExcluded: { tokens: 0, costUsd: 0, unpricedTokens: 0 },
+    },
+    ...overrides,
+  };
+}
+
+/** A usage answer with one skill, and the rest of the week without one. */
+export function filledUsageByDimension(
+  overrides: Partial<UsageByDimensionDto> = {},
+): UsageByDimensionDto {
+  return usageByDimension({
+    total: dimensionFigures({
+      tokens: 4000,
+      costUsd: 2,
+      credentialTokens: { subscriptionLogin: 3000, apiKey: 1000, notRecorded: 0 },
+      messages: 9,
+      sessions: 2,
+      agents: 3,
+      lastAt: '2026-12-29T10:00:00.000Z',
+    }),
+    notRecorded: dimensionFigures({
+      tokens: 3000,
+      costUsd: 1.5,
+      credentialTokens: { subscriptionLogin: 3000, apiKey: 0, notRecorded: 0 },
+      messages: 7,
+      sessions: 2,
+      agents: 3,
+      lastAt: '2026-12-29T10:00:00.000Z',
+    }),
+    values: [
+      {
+        value: 'gadget-kit:sort',
+        ...dimensionFigures({
+          tokens: 1000,
+          costUsd: 0.5,
+          credentialTokens: { subscriptionLogin: 0, apiKey: 1000, notRecorded: 0 },
+          messages: 2,
+          sessions: 1,
+          agents: 1,
+          lastAt: '2026-12-28T10:00:00.000Z',
+        }),
+      },
+    ],
+    valueCount: 1,
     ...overrides,
   });
 }

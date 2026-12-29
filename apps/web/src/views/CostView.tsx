@@ -64,6 +64,9 @@
  * AMENDED 2026-12-26 (CST-5): under the savings, the delegation leakage. It
  * reads for itself too, but inside the page's scope (cost/LeakagePanel.tsx).
  *
+ * AMENDED 2026-12-30 (DIM-5): then the usage by skill, on the same terms
+ * (cost/UsageByDimensionPanel.tsx).
+ *
  * AMENDED 2026-12-29 (CST-4): every dollar says what it is - an API bill, an
  * API-equivalent, or a figure whose payment was not recorded - by the rule in
  * cost/money-basis.ts, and a switch leads the page with tokens instead
@@ -78,6 +81,7 @@ import { BurnersSection, type BurnersState } from './cost/BurnersPanel';
 import { FlowPanel } from './cost/FlowPanel';
 import { TotalsKpis, WindowKpis } from './cost/KpiStrip';
 import { LeakagePanel } from './cost/LeakagePanel';
+import { UsageByDimensionPanel } from './cost/UsageByDimensionPanel';
 import { MonthKpis } from './cost/MonthKpis';
 import { PricingDriftPanel } from './cost/PricingDriftPanel';
 import { PerProjectTable } from './cost/ProjectsPanel';
@@ -372,6 +376,7 @@ export function CostView({ token, onAuthRejected, replayEpoch }: ViewProps) {
         />
         <SavingsSection savings={sectionSavings} />
         <LeakagePanel {...{ token, onAuthRejected, replayEpoch, reload, choice }} />
+        <UsageByDimensionPanel {...{ token, onAuthRejected, replayEpoch, reload, choice }} />
         <FlowPanel summary={summary} hasCostHonesty={hasCostHonesty} />
         <PerModelTable summary={summary} costHonestyDescribedBy={costHonestyDescribedBy} />
         <PerProjectTable

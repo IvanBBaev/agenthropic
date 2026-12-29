@@ -22,6 +22,7 @@
  * over the pricing fragments in `read-models/shared`. `open-calls`
  * (2026-12-26) reads the tool calls still running and prices nothing;
  * `leakage` (2026-12-26) shares `delegating-sessions` with `savings`;
+ * `usage-dimensions` (2026-12-30) splits a window's usage by a stored label;
  * `all-throughput` (2026-12-26) reads one time window of every session;
  * `context` (2026-12-26) reads such a window, or one session, per request;
  * `limit-hits` (2026-12-29) groups the refused requests by the limit they hit;
@@ -73,6 +74,7 @@ export { getSessionTimeline } from './read-models/timeline';
 export { getSessionWorkflows } from './read-models/workflows';
 export { getSessionGit } from './read-models/session-git';
 export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';
+export { getUsageByDimension } from './read-models/usage-dimensions';
 export {
   type AggregateDelegationSavingsOptions,
   type DelegationSavingsProbe,

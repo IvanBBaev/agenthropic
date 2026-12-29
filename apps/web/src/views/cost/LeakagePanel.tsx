@@ -51,7 +51,10 @@ export function shareText(tokens: number, all: number): string {
 }
 
 /** The cost, or a word for it when no price covers any of the tokens. */
-function costText({ tokens, unpricedTokens, costUsd }: LeakageFigures, dense: boolean): string {
+export function costText(
+  { tokens, unpricedTokens, costUsd }: Omit<LeakageFigures, 'agents'>,
+  dense: boolean,
+): string {
   if (tokens > 0 && unpricedTokens === tokens) return 'unpriced';
   return dense ? formatUsdDense(costUsd) : formatUsd(costUsd);
 }

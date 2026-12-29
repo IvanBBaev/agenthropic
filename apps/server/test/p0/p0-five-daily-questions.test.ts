@@ -158,6 +158,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: '/api/cost/summary' },
   { method: 'GET' as const, url: '/api/cost/top-agents' },
   { method: 'GET' as const, url: '/api/cost/delegation-leakage' },
+  { method: 'GET' as const, url: '/api/cost/by-dimension?dimension=skill' },
   { method: 'GET' as const, url: '/api/dag/global' },
   { method: 'GET' as const, url: '/api/changes?since=2026-01-01' },
   { method: 'GET' as const, url: '/api/errors' },
@@ -1163,6 +1164,8 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'delegation-savings', url: '/api/cost/delegation-savings' },
       { name: 'top-agents', url: '/api/cost/top-agents' },
       { name: 'delegation-leakage', url: '/api/cost/delegation-leakage' },
+      // Fixed days: the default ones would move with the clock.
+      { name: 'by-dimension', url: '/api/cost/by-dimension?dimension=skill&from=2026-01-01' },
       { name: 'dag-global', url: '/api/dag/global?range=all' },
       { name: 'changes', url: '/api/changes?since=2026-01-01' },
       { name: 'api-errors', url: '/api/errors' },

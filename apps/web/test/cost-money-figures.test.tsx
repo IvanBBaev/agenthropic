@@ -12,7 +12,8 @@ import { MockEventSource } from './mock-event-source';
  * is what the page printed from the recorded P0 corpus on the commit before it:
  * every tile and every table row, with the hover title that carries the
  * unrounded amount. One line changed since: DIM-1 names a session by the title
- * the person set, and the corpus has one.
+ * the person set, and the corpus has one. The usage by skill came later, with
+ * its own lines.
  */
 const BEFORE: readonly string[] = [
   'Today (local time) | $0.20 | since 00:00 · 201.7k tokens',
@@ -32,11 +33,15 @@ const BEFORE: readonly string[] = [
   "Tokens on the parent's model | 2,364 | by 5 subagents",
   'What they cost | $0.0024 | at the price of their date',
   'Share of subagent tokens | 1.3% | of 187.0k subagent tokens',
+  'All usage in this scope | $0.20 | from 2026-01-01 UTC · 201.7k tokens',
+  'Tokens with a skill recorded | 950 | 0.5% of all tokens, 1 skill',
   'delegation leakage by model: synthetic-model-a | 5 | 2,364 | 1.3% | <$0.01 | 0',
   'delegation leakage by agent type: general-purpose | 2 | 1,287 | 0.7% | <$0.01 | 0',
   'delegation leakage by agent type: depth1-agent | 1 | 760 | 0.4% | <$0.01 | 0',
   'delegation leakage by agent type: Explore | 1 | 292 | 0.2% | <$0.01 | 0',
   'delegation leakage by agent type: grandchild-agent | 1 | 25 | under 0.1% | <$0.01 | 0',
+  'usage by skill: gadget-kit:sort | 950 | 0.5% | <$0.01 | 0 | 1 | 1 | 1 | 2026-01-22',
+  'usage by skill: not recorded | 200.7k | 99.5% | $0.20 | 0 | 30 | 12 | 24 | 2026-04-02',
   'cost per model: synthetic-model-a | 120.7k | $0.12 | 0 | 507 | 1,209 | 750 | 118.2k | 98.9%',
   'cost per model: synthetic-model-b | 81.0k | $0.08 | 0 | 761 | 523 | 16.7k | 63.1k | 78.3%',
   'cost per project: -Users-synthetic-p0-project | 12 | 201.7k | $0.20 | 0 | 1,268 | 1,732 | 17.4k | 181.3k | 90.6% | Show only this',
@@ -78,6 +83,7 @@ const ROUTES: readonly (readonly [string, string])[] = [
   ['/api/cost/summary', 'p0-cost-summary'],
   ['/api/cost/delegation-savings', 'p0-delegation-savings'],
   ['/api/cost/delegation-leakage', 'p0-delegation-leakage'],
+  ['/api/cost/by-dimension', 'p0-by-dimension'],
   ['/api/cost/top-agents', 'p0-top-agents'],
   ['/api/changes', 'p0-changes'],
 ];

@@ -924,6 +924,84 @@ export const DelegationLeakageSchema = Type.Object(
 
 export type DelegationLeakageDto = Static<typeof DelegationLeakageSchema>;
 
+/** What `/api/cost/by-dimension` can group the usage by, as its parameter spells it. */
+export const USAGE_DIMENSIONS = ['skill'] as const;
+
+export type UsageDimension = (typeof USAGE_DIMENSIONS)[number];
+
+/** UTC days, today included, that answer reads when no day was asked for. */
+export const DEFAULT_DIMENSION_DAYS = 7;
+
+/** Most names one `/api/cost/by-dimension` answer lists. */
+export const MAX_DIMENSION_VALUES = 50;
+
+/** What one name, or a whole scope, spent. */
+export const UsageDimensionFiguresSchema = Type.Object(
+  {
+    tokens: Type.Integer({ minimum: 0 }),
+    costUsd: Type.Number({ minimum: 0 }),
+    unpricedTokens: Type.Integer({ minimum: 0 }),
+    /** `tokens` by the credential of the sessions behind them. */
+    credentialTokens: CredentialTokensSchema,
+    /** Model replies in the ledger, one per message id. */
+    messages: Type.Integer({ minimum: 0 }),
+    /** Distinct sessions and agents those messages belong to. */
+    sessions: Type.Integer({ minimum: 0 }),
+    agents: Type.Integer({ minimum: 0 }),
+    /** The newest of those messages; null when there is none. */
+    lastAt: nullable(Type.String()),
+  },
+  { additionalProperties: false },
+);
+
+export type UsageDimensionFiguresDto = Static<typeof UsageDimensionFiguresSchema>;
+
+/**
+ * `/api/cost/by-dimension`: the ledger's dated usage in a scope, split by one
+ * label Claude Code wrote on the messages. The tokens of all names, listed or
+ * not, and of `notRecorded` add up to `total`, which is the ledger's own sum.
+ *
+ * There is no count or duration of runs: a label says what a message was spent
+ * under, and nothing stored says where one run ends and the next begins.
+ */
+export const UsageByDimensionSchema = Type.Object(
+  {
+    /** As asked: one literal per entry of USAGE_DIMENSIONS. */
+    dimension: Type.Union([Type.Literal('skill')]),
+    total: UsageDimensionFiguresSchema,
+    /** Messages with no name in this dimension. Not the same as "none was used". */
+    notRecorded: UsageDimensionFiguresSchema,
+    /** Most tokens first, equal ones by name; at most MAX_DIMENSION_VALUES. */
+    values: Type.Array(
+      Type.Object(
+        { value: Type.String(), ...UsageDimensionFiguresSchema.properties },
+        { additionalProperties: false },
+      ),
+    ),
+    /** How many names there are, listed or not. */
+    valueCount: Type.Integer({ minimum: 0 }),
+    scope: Type.Object(
+      {
+        /**
+         * The UTC days that were read, both ends included; null is no bound.
+         * When neither was asked for, `from` is the first of the last
+         * DEFAULT_DIMENSION_DAYS days.
+         */
+        from: nullable(Type.String()),
+        to: nullable(Type.String()),
+        /** The exact project slug; null is every project. */
+        project: nullable(Type.String()),
+        /** Usage with no timestamp: on no day, so in none of the figures above. */
+        undatedExcluded: CostTotalsSchema,
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+export type UsageByDimensionDto = Static<typeof UsageByDimensionSchema>;
+
 /** Most agents one `/api/cost/top-agents` answer lists. */
 export const MAX_TOP_AGENTS = 100;
 
