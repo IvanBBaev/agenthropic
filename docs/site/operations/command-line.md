@@ -1,12 +1,13 @@
 # Reading usage from the terminal
 
-Three commands print what the dashboard's API serves, for a terminal or for a script:
+Four commands print what the dashboard's API serves, for a terminal or for a script:
 
 | Command | Shows | Reads |
 |---|---|---|
 | `pnpm run cli today` | today's tokens and cost per model, and the sessions active now | `/api/cost/summary`, `/api/sessions` |
 | `pnpm run cli sessions` | the sessions, filtered and sorted | `/api/sessions` |
 | `pnpm run cli top` | the agents with the most tokens, or the sessions with the highest cost | `/api/cost/top-agents`, `/api/cost/summary` |
+| `pnpm run cli limits` | the usage windows open now and the limits that were reached | `/api/limits/windows`, `/api/limits/hits` |
 
 Run them from the repository root while the server is running. They only read: they write no
 file, start no program and change nothing on the server.
@@ -59,6 +60,29 @@ each status are listed; the counts are complete.
 it. Both take `--from`, `--to` and `--project`, which here select the usage that is counted,
 and `--limit` (10 by default, at most 100 agents or 50 sessions).
 
+## `limits`
+
+`pnpm run cli limits` prints the five-hour and the seven-day usage window with what this
+machine used in each, the last `/usage` answer on record, and the five latest limits that
+were reached. It takes no option but `--json`.
+
+Its exit code tells a script whether a limit is in force:
+
+```bash
+pnpm --silent run cli limits > /dev/null
+case $? in
+  0) echo "no recorded limit is in force" ;;
+  3) echo "a limit is in force" ;;
+  *) echo "no answer" ;;
+esac
+```
+
+A limit is in force when its reset time is still ahead and either a request was refused, or
+the last `/usage` answer said 100% or more. A limit of one model counts too. An exit code of
+0 is **not** a promise that there is room left: Claude Code records neither the size of a
+limit nor what is left of it, and a refusal recorded without a reset time cannot be judged.
+The text names such refusals.
+
 ## Reading the figures
 
 Tokens and dollars are printed as the API serves them.
@@ -79,8 +103,9 @@ Tokens and dollars are printed as the API serves them.
 ## In a script
 
 `--json` prints the served payload instead of the table: the whole answer for `sessions` and
-`top agents`, the relevant part of the cost summary for `top sessions`, and both parts, as
-`usage` and `active`, for `today`. Use `--silent`, because `pnpm run` prints a banner to the
+`top agents`, the relevant part of the cost summary for `top sessions`, both parts, as
+`usage` and `active`, for `today`, and both answers, as `windows` and `hits`, for `limits`,
+with the limits in force as `inForce`. Use `--silent`, because `pnpm run` prints a banner to the
 same stream:
 
 ```bash
@@ -92,6 +117,7 @@ pnpm --silent run cli sessions --status error --json
 | 0 | the answer was printed |
 | 1 | there is no answer: the server is not running, refused the token or failed |
 | 2 | the command line was not understood |
+| 3 | only from `limits`: the answer was printed, and a recorded limit is in force |
 
 With 1 or 2 these commands print the reason to stderr and nothing to stdout.
 

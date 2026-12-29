@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   filters and sort keys of the API, and `top` the agents with the most tokens or the
   sessions with the highest cost. They read the running server on `127.0.0.1` with
   `DASHBOARD_TOKEN`, change nothing, and print the served payload with `--json`.
+- **`limits` command.** `pnpm run cli limits` prints the usage windows open now, the last
+  `/usage` answer and the latest limits reached. For scripts, it exits 3 while a recorded
+  limit is in force and 0 when none is; 1 and 2 still mean that there is no answer.
 - **Session titles.** A session is now named by the title Claude Code generated for it
   (the `ai-title` records of the main transcript), in front of its short id, on the Live
   board, the Sessions list, the Cost page and the "Changed since" panel. The session
