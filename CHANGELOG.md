@@ -375,8 +375,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message to whom, between agents and between sessions; the sessions a session says it derives
   from; MCP servers that were pending or failed, with the error code; and tool calls that were
   refused, with who or what refused them. The text of a prompt or a message, a reason and an error
-  message are not stored. No token count, cost or edge changes. The System page shows the MCP
-  problems, as described above. No page or API field shows the other facts yet.
+  message are not stored. No token count, cost or edge changes. The recorded
+  durations of a session and the MCP problems are shown, as described above. No page or API field
+  shows the other facts yet.
 
 ### Changed
 
