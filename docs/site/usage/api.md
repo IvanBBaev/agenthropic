@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-two routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-one `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-three routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-two `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -28,7 +28,7 @@
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, since
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
->   `/api/sessions/:id/durations`) and one `POST`
+>   `/api/sessions/:id/durations` and `/api/mcp/problems`) and one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -883,6 +883,29 @@ of them. Names and times only: no input or output of a tool is stored.
   longest first. `agentId` equals `sessionId` for the main agent.
 - `coverage` is as on `/api/throughput`.
 - Without `project` all stored calls are scanned on each read. Do not poll this route.
+
+**`GET /api/mcp/problems`** → `{ from, until, sessionCount, times, serverCount, servers,
+coverage }`.
+
+*(Added 2026-12-31.)* The MCP servers that sessions recorded as pending or failed in one period.
+Names, states and error codes only: the text of an error is not stored.
+
+- **Parameters.** `hours` is a whole number from 1 to 168, default 24, and `until` is the end of
+  the period, default now. `limit` is a whole number from 1 to 200, default 50, and caps
+  `servers`. A bad value is a `400`. The three counts always cover the whole period.
+- **Only problems are recorded.** A server that is not in the answer has no recorded problem in
+  the period. That does not say it was healthy, or used. A server waiting for a login is
+  not counted as failed.
+- **A server** is `{ server, sessions, pendingSessions, failedSessions, pendingTimes, failedTimes,
+  lastErrorCode, lastAt, lastSessionId }`, most sessions first. `server` is `null` when the record
+  gave no name; all of those are one row. `serverCount` counts all rows, listed or not.
+- **Compare servers by `sessions`.** A session can be both pending and failed, so the two session
+  counts can add up to more. The times count records, not connection attempts: Claude
+  Code names a server that stays down again and again. `times` is the sum over all servers.
+- **`lastErrorCode`** is the code of the last failure. It is `null` when that failure had no code,
+  and when the server was only pending. `lastAt` and `lastSessionId` are of the last record of
+  either state.
+- `coverage` is as on `/api/throughput`.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

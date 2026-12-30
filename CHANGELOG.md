@@ -248,6 +248,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with a link to their session and agent. The time includes the wait for a permission, and a
   tool started in the background is timed to its launch only. Calls without a result are
   counted, not timed. It is served by the new `GET /api/tools/latency`. No migration.
+- **MCP server problems.** The System page lists the MCP servers that a session recorded as
+  pending or failed in the last 6 hours to 7 days: in how many sessions, how many times, the
+  last error code, and the last session with a link. Only problems are recorded, so a server
+  that is not listed is not called healthy. It is served by the new `GET /api/mcp/problems`.
+  No migration.
 - **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
   by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
   or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
@@ -370,8 +375,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message to whom, between agents and between sessions; the sessions a session says it derives
   from; MCP servers that were pending or failed, with the error code; and tool calls that were
   refused, with who or what refused them. The text of a prompt or a message, a reason and an error
-  message are not stored. No token count, cost or edge changes. No page or API field shows these
-  facts yet.
+  message are not stored. No token count, cost or edge changes. The System page shows the MCP
+  problems, as described above. No page or API field shows the other facts yet.
 
 ### Changed
 

@@ -1461,8 +1461,9 @@ some are left out. A failed read of this report leaves the rest of the page in p
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
 itself works. Everything on it except the [hook runs](#hook-runs), the
-[delivery check](#own-delivery-check) and the [tool latency](#tool-latency) comes from
-[`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more when a corpus replay ends.
+[delivery check](#own-delivery-check), the [tool latency](#tool-latency) and the
+[MCP server problems](#mcp-server-problems) comes from [`GET /api/health`](api.md), read when the
+page opens, again every 30 seconds, and once more when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
 
@@ -1556,6 +1557,23 @@ or the project and when you press **Refresh tool latency**.
 - **Slowest calls** lists the longest calls of all tools, with a link to the session and the agent.
 - **Tool calls of project** takes the exact name of a project. The field suggests those of the
   slowest calls. Empty it to see every project again.
+
+### MCP server problems
+
+*Added 2026-12-31.* Which MCP servers did not come up? The panel lists the servers that a session
+recorded as pending or failed in the last 6 hours to 7 days. It comes from
+[`GET /api/mcp/problems`](api.md), and is read when the page opens, when you change the period and
+when you press **Refresh MCP server problems**.
+
+- **Sessions** is the figure to compare: the sessions in which the server was pending or failed.
+  One session can be both, so the two columns after it can add up to more.
+- **Times** count records, not connection attempts. Claude Code names a server that stays down
+  again each time it records the state of its tools, so one long session can give many.
+- **Last error code** is that of the last failure. **did not fail** means the server was
+  only pending, and **not recorded** means the failure had no code. The error text is not stored.
+- **server not named** collects the records that gave no name.
+- **A server that is not listed is not proven healthy.** Only problems are recorded, so the server
+  may have worked or may not have been used. A server waiting for a login is not counted as failed.
 
 ## (f) Limits: how much was used per minute?
 
