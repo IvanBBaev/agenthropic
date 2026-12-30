@@ -98,7 +98,9 @@ export const PROMPTS: FactTable<PromptRow> = {
   table: 'prompts',
   key: ['prompt_id'],
   columns: ['prompt_id', 'submitted_at', 'origin'],
-  merge: { submitted_at: 'least', origin: 'latest' },
+  // A pass without the main transcript sees a later record of the prompt, which
+  // must not overwrite what the first one says.
+  merge: { submitted_at: 'least', origin: { follows: 'submitted_at' } },
   cells: (row) => [row.promptId, row.submittedAt, row.origin],
 };
 
@@ -107,10 +109,10 @@ export const SESSION_DURATIONS: FactTable<SessionDurationsRow> = {
   key: ['session_id'],
   columns: ['wall_ms', 'api_ms', 'api_without_retries_ms', 'tool_ms'],
   merge: {
-    wall_ms: 'latest',
-    api_ms: 'latest',
-    api_without_retries_ms: 'latest',
-    tool_ms: 'latest',
+    wall_ms: 'together',
+    api_ms: 'together',
+    api_without_retries_ms: 'together',
+    tool_ms: 'together',
   },
   cells: (row) => [row.wallMs, row.apiMs, row.apiWithoutRetriesMs, row.toolMs],
 };

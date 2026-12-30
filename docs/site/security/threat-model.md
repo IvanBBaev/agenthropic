@@ -653,12 +653,13 @@ message go. A change that tightens the rule must therefore clear the stored labe
 migration and force a re-read, which stores again the ones that pass.
 
 Migration 44, of the same day, adds two kinds of names. The name an agent or a session is
-addressed by in a message passes the rule and is stored masked and cut like a label. The name of
-an MCP server that was pending or failed is stored only when the rule changes nothing in it. The
-rest is ids, instants, numbers and words from fixed lists, and the error code of a failed server,
-which is stored only when it has the shape of one. Ingest does not store the text of a message or
+addressed by in a message passes the rule and is stored masked and cut like a label. A value with
+the shape of an address is not taken for a name. The name of an MCP server that was pending or
+failed, and the error code of a failed one, are stored only when the rule changes nothing in them;
+the code must also have the shape of one. The rest is ids, instants, numbers and words from fixed
+lists. Ingest does not store the text of a message or
 a prompt, the reason a call was refused, an error message, or the address a message was sent to,
-which is a path of the machine.
+which is a place on the machine or the network.
 
 The new tables say more about how a person works than the old ones did: when each prompt was
 submitted, which agents and sessions wrote to each other, and which calls were refused. They are

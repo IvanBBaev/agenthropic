@@ -98,8 +98,14 @@ type Cell = string | number | null;
  *  - `latest`: the incoming value;
  *  - `least`: the smaller one, for the instant something was first seen;
  *  - `greatest`: the larger one, for a flag that once true stays true.
+ *
+ * Two rules decide for a row, not for a value, so a NULL can win under them:
+ *  - `together`: figures of one record. All such columns come from the incoming
+ *    row when it has any of them, and from the stored row when it has none;
+ *  - `follows`: the value beside the smaller of the two instants in the NOT NULL
+ *    column named. At the same instant a NULL gives way.
  */
-type MergeRule = 'latest' | 'least' | 'greatest';
+type MergeRule = 'latest' | 'least' | 'greatest' | 'together' | { readonly follows: string };
 
 /** The layout of one merged table; `session_id` is the writer's own and not listed. */
 export interface FactTable<Row> {
@@ -193,9 +199,22 @@ export const WORKFLOW_RUN_AGENTS: FactTable<WorkflowRunAgentRow> = {
 };
 
 /** The merged value of one column, as SQL over the stored and the incoming row. */
-function mergedSql(table: string, column: string, rule: MergeRule): string {
+function mergedSql(table: string, column: string, merge: FactTable<never>['merge']): string {
+  const rule = merge[column]!;
   const stored = `${table}.${column}`;
   const incoming = `excluded.${column}`;
+  if (rule === 'together') {
+    const absent = Object.keys(merge)
+      .filter((other) => merge[other] === 'together')
+      .map((other) => `excluded.${other} IS NULL`);
+    return `CASE WHEN ${absent.join(' AND ')} THEN ${stored} ELSE ${incoming} END`;
+  }
+  if (typeof rule === 'object') {
+    const [storedAt, incomingAt] = [`${table}.${rule.follows}`, `excluded.${rule.follows}`];
+    return `CASE WHEN ${incomingAt} < ${storedAt} THEN ${incoming}
+                 WHEN ${storedAt} < ${incomingAt} THEN ${stored}
+                 ELSE COALESCE(${incoming}, ${stored}) END`;
+  }
   if (rule === 'latest') {
     return `COALESCE(${incoming}, ${stored})`;
   }
@@ -209,6 +228,7 @@ function mergedSql(table: string, column: string, rule: MergeRule): string {
  * before. A row another session already holds is left alone. `session_id` is in
  * every key but two: `agent_spawns`, where it follows the owner of the agent,
  * which `agents` never changes either, and `prompts`, whose id names one session.
+ * Should two sessions ever carry one prompt, the first one ingested keeps it.
  */
 export function mergeFacts<Row>(
   db: SqliteDatabase,
@@ -219,8 +239,8 @@ export function mergeFacts<Row>(
   if (rows.length === 0) {
     return 0;
   }
-  const merged = Object.entries(merge).map(
-    ([column, rule]) => [column, mergedSql(table, column, rule)] as const,
+  const merged = Object.keys(merge).map(
+    (column) => [column, mergedSql(table, column, merge)] as const,
   );
   const names = ['session_id', ...columns];
   const upsert = db.prepare(

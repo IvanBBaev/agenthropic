@@ -28,8 +28,12 @@
  *
  * THE RECIPIENT. `recipient_kind` says what `to` is; on more than half of the
  * calls it is absent and the shape of `to` decides: `main`, an agent id, an
- * address, else a name. An ADDRESS (`uds:`, `bridge:`, a path) holds a path of
- * the machine, so it is read for its kind and dropped. A send to a name whose
+ * address, else a name. An ADDRESS (a path, a socket, `scheme:rest`,
+ * `host:port`) names a place on the machine or the network, so it is read for
+ * its kind and dropped; so is whatever a `to` recorded as a `session` holds. A
+ * slash or a colon alone makes no address: session titles have both (`Fix: the
+ * a/b view`), and a sender can go by its agent type (`plugin:agent`, 5
+ * arrivals; no `to` had that shape, so there it is refused). A send to a name whose
  * answer says which agent was woken (`resumedAgentId`, `revivedAgentId`) keeps
  * that agent's id beside the name.
  *
@@ -85,23 +89,48 @@ const SEND = 'SendMessage';
 const HANDBACK = 'SubagentHandback';
 const AGENT_ID = /^a[0-9a-f]{16}$/;
 const CALL_ID = /^[\x21-\x7e]{1,128}$/;
-/** An address or a path: names a place on the machine, not a correspondent. */
-const ADDRESS = /^(?:uds:|bridge:|[/~\\])/;
+/** Characters that draw nothing: the label storage rule drops them, so they must not hide an address. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu;
+/** A path, a socket file or `host:port`. */
+const PLACE = /^(?:[/~\\]|\.{1,2}(?:[/\\]|$)|[^\s/\\]*\\)|\.sock$|^\S+:\d+$/i;
+/** `scheme:rest`, a drive letter included. A title has a space after its colon. */
+const SCHEME = /^[a-z][a-z0-9+.-]*:\S/i;
+/** The one form with a scheme's shape that names a correspondent: the agent type of a plugin. */
+const PLUGIN_AGENT = /^[a-z][\w-]+:[a-z][\w-]*$/i;
+const TRANSPORT =
+  /^(?:uds|unix|bridge|tcp|udp|tls|ssl|ssh|pipe|npipe|vsock|file|fd|https?|wss?|localhost):/i;
 const RECIPIENT_KINDS = ['agent', 'name', 'session', 'main'] as const;
 
 function agentIdOf(value: unknown): string | null {
   return typeof value === 'string' && AGENT_ID.test(value) ? value : null;
 }
 
-function nameOf(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() !== '' && !ADDRESS.test(value) ? value : null;
+function seen(value: string): string {
+  return value.replace(UNSEEN, '').trim();
+}
+
+function isAddress(value: string): boolean {
+  const text = seen(value);
+  return PLACE.test(text) || SCHEME.test(text);
+}
+
+/** A name to be written to. */
+function recipientName(to: unknown): string | null {
+  return typeof to === 'string' && seen(to) !== '' && !isAddress(to) ? to : null;
+}
+
+/** The name a sender gave itself, which can be its agent type. */
+function senderName(name: unknown): string | null {
+  if (typeof name !== 'string') return null;
+  const text = seen(name);
+  return PLUGIN_AGENT.test(text) && !TRANSPORT.test(text) ? name : recipientName(name);
 }
 
 function kindByShape(to: unknown): MessagePeerKind | null {
-  if (typeof to !== 'string' || to.trim() === '') return null;
+  if (typeof to !== 'string' || seen(to) === '') return null;
   if (to === 'main') return 'main';
   if (agentIdOf(to) !== null) return 'agent';
-  return ADDRESS.test(to) ? 'session' : 'name';
+  return isAddress(to) ? 'session' : 'name';
 }
 
 function blocksOf(record: JsonRecord): readonly JsonRecord[] {
@@ -153,7 +182,10 @@ function recipientOf(input: JsonRecord | undefined, answer: JsonRecord | undefin
     peerKind,
     peerAgentId:
       addressed ?? agentIdOf(answer?.['resumedAgentId']) ?? agentIdOf(answer?.['revivedAgentId']),
-    peerName: addressed === null && peerKind !== 'main' ? nameOf(to) : null,
+    peerName:
+      addressed === null && peerKind !== 'main' && peerKind !== 'session'
+        ? recipientName(to)
+        : null,
     matchKey: recordUuid(answer?.['msg_id']),
     delivered: typeof success === 'boolean' ? success : null,
   };
@@ -186,7 +218,7 @@ function arrivalOf(record: JsonRecord): (Peer & Pick<ParsedAgentMessage, 'kind'>
     kind: origin['handback'] === true ? 'handback' : 'message',
     peerKind: sender === null ? kindByShape(from) : 'agent',
     peerAgentId: sender,
-    peerName: nameOf(origin['name']),
+    peerName: senderName(origin['name']),
     matchKey:
       recordUuid(origin['msg_id']) ??
       (typeof call === 'string' && CALL_ID.test(call) ? call : null),

@@ -50,9 +50,9 @@ export type PromptOrigin = (typeof ORIGINS)[number] | 'other';
 
 export interface ParsedPrompt {
   readonly promptId: string;
-  /** The instant of its first record, main transcript first. */
+  /** The instant of its earliest record. */
   readonly submittedAt: string;
-  /** Null when the record does not say. */
+  /** What that record says; null when it does not. */
   readonly origin: PromptOrigin | null;
 }
 
@@ -129,13 +129,24 @@ export function extractPromptFacts(
       if (record === undefined) continue;
       const promptId = promptIdOf(record);
       const uuid = record['uuid'];
-      if (typeof uuid === 'string' && !links.has(uuid)) {
-        links.set(uuid, { parent: record['parentUuid'] ?? record['logicalParentUuid'], promptId });
+      if (typeof uuid === 'string') {
+        // A fork's copy can come first and lack what the original says.
+        const known = links.get(uuid);
+        links.set(uuid, {
+          parent: known?.parent ?? record['parentUuid'] ?? record['logicalParentUuid'],
+          promptId: known?.promptId ?? promptId,
+        });
       }
       const submittedAt = instantOf(record['timestamp']);
-      if (promptId === null || submittedAt === null || prompts.has(promptId)) continue;
+      if (promptId === null || submittedAt === null) continue;
+      const known = prompts.get(promptId);
+      if (known !== undefined && known.submittedAt < submittedAt) continue;
       const origin = originOf(asRecord(record['origin'])?.['kind']);
-      prompts.set(promptId, { promptId, submittedAt, origin });
+      prompts.set(promptId, {
+        promptId,
+        submittedAt,
+        origin: known?.submittedAt === submittedAt ? (known.origin ?? origin) : origin,
+      });
     }
   }
 

@@ -96,14 +96,63 @@ describe('extractAgentMessages - sent', () => {
     expect(sent({ to })).toMatchObject({ peerKind, peerAgentId, peerName });
   });
 
-  it('trusts the recorded kind before the shape', () => {
+  it('trusts the recorded kind before the shape, and takes no name from a session', () => {
     expect(sent({ to: 'gadget-buyer', recipient_kind: 'session' })).toMatchObject({
       peerKind: 'session',
-      peerName: 'gadget-buyer',
+      peerName: null,
     });
     expect(sent({ to: 'gadget-buyer', recipient_kind: 'private' })).toMatchObject({
       peerKind: 'name',
     });
+  });
+
+  const ADDRESSES = [
+    './run/private.sock',
+    '../private',
+    '..',
+    '~/private',
+    'private/run/a.sock',
+    'C:\\private\\a',
+    'C:/private/a',
+    'c:private',
+    '\\\\private\\pipe',
+    'private\\a',
+    'unix:/tmp/private',
+    ' uds:/private/a.sock',
+    '\u200buds:/private/a.sock',
+    'u\u200bds:/private/a.sock',
+    '\u0000/private/a',
+    'file:///private/a',
+    'FILE:///private/a',
+    'tcp:private:99',
+    'tcp:private',
+    'localhost:private',
+    '127.0.0.1:99',
+    '[::1]:99',
+    'custom+x:/private',
+  ];
+
+  it.each(ADDRESSES)('stores no name for the address %j, whatever the kind says', (address) => {
+    for (const kind of ['session', 'name', 'agent', undefined]) {
+      expect(sent({ to: address, recipient_kind: kind })?.peerName).toBeNull();
+    }
+    expect(sent({ to: address })?.peerKind).toBe('session');
+    expect(received({ from: 'bridge:private', name: address })?.peerName).toBeNull();
+  });
+
+  it.each(['Fix: the a/b view', 'Преглед: нов', 'review a/b', 'v1.2', 'gadget buyer'])(
+    'keeps the ordinary name %j on both ends',
+    (name) => {
+      expect(sent({ to: name })).toMatchObject({ peerKind: 'name', peerName: name });
+      expect(received({ name })?.peerName).toBe(name);
+    },
+  );
+
+  it('keeps the agent type a sender goes by, and refuses its shape in a recipient', () => {
+    expect(received({ from: OTHER, name: 'gadget-kit:sorter' })?.peerName).toBe(
+      'gadget-kit:sorter',
+    );
+    expect(sent({ to: 'gadget-kit:sorter', recipient_kind: 'name' })?.peerName).toBeNull();
   });
 
   it.each(['resumedAgentId', 'revivedAgentId'])('keeps the agent that %s says was woken', (key) => {

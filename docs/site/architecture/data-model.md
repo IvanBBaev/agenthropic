@@ -1729,7 +1729,8 @@ refused.
   `uuid` or `timestamp` leaves the record out, and a copied record follows the same ownership
   rules.
 - **`session_durations`, `prompts` and `session_lineage` are merged like those of migration
-  42**: a `NULL` never takes back a stored value.
+  42**: a pass that finds nothing never takes back a stored value. The four durations are replaced
+  together, because they come from one record.
 - **Nothing here is an input of the ledger or the tree.** No token count, cost or parent is
   computed from these tables. A message between agents is not an edge: it never creates or moves
   an agent and is never written to `orchestration_edges`.
@@ -1754,7 +1755,8 @@ CREATE TABLE session_durations (
 
 - **Claude Code's own clock.** The four figures come from one record of the main transcript,
   `cost-state`, and are totals up to that record. The last readable one counts. A session that
-  went on after it has run longer than `wall_ms` says.
+  went on after it has run longer than `wall_ms` says. In 5 of 551 transcripts the totals went down
+  from one record to a later one, so there they can cover only part of the session.
 - **`wall_ms` includes the time the session waited for the user.**
 - **`api_ms - api_without_retries_ms` is the time lost to retries**: failed attempts and the
   pauses between them.
@@ -1792,7 +1794,10 @@ CREATE TABLE prompts (
 - **A subagent's messages count to the prompt the session was working on**, so the sum over a
   session's prompts and the messages without one is the session's total.
 - **`thinking_ms` is part of the wait for the model**, not beside it.
-- **`submitted_at` is the instant of the prompt's first record**, the main transcript first.
+- **`submitted_at` is the instant of the prompt's earliest record**, and `origin` is what that
+  record says.
+- **A prompt belongs to the first session ingested with it.** No prompt was found in two sessions.
+  If one ever is, its `session_id` depends on the order of ingest, unlike the owner of a ledger row.
 - **`origin` says what submitted the prompt**: `human`, `peer`, `task-notification`,
   `coordinator`, `auto-continuation` or `unclassified`, `other` for a word ingest does not know,
   `NULL` when the record does not say. A prompt is not always a person's.
@@ -1824,8 +1829,9 @@ CREATE TABLE agent_messages (
   the parent is `agents.parent_agent_id`.
 - **The peer is the other end, as far as the record names it.** `main` is the main agent, whose id
   is the session id. An agent id or a name can be missing or unknown to the database. A name
-  passes the label storage rule. An address is a path of the machine, so only its kind,
-  `session`, is kept.
+  passes the label storage rule. An address (a path, a socket, `scheme:rest`, `host:port`) is a
+  place on the machine or the network, so only its kind, `session`, is kept. A message sent to a
+  session therefore has no name on the `sent` row.
 - **`delivered` is what the answer to the call says**, and `NULL` on a row that was received.
 
 ### `session_lineage`

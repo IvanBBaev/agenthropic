@@ -80,19 +80,21 @@ function changes(run: () => void): number {
 }
 
 describe('the layouts', () => {
-  it('keeps the first instant of a prompt, the last known origin, and its session', () => {
+  it('keeps the first instant of a prompt, the origin beside it, and its session', () => {
     const at = (submittedAt: string, origin: 'human' | 'peer' | null, sessionId = 's-1'): number =>
       mergeFacts(temp.db, PROMPTS, sessionId, [{ promptId: 'p-1', submittedAt, origin }]);
     expect(at(AT, null)).toBe(1);
     expect(at(EARLIER, 'human')).toBe(0);
     expect(at(AT, null)).toBe(0);
+    expect(at(AT, 'peer')).toBe(0);
+    expect(at(EARLIER, null)).toBe(0);
     expect(at(EARLIER, 'peer', 's-2')).toBe(0);
     expect(all('prompts')).toEqual([
       { prompt_id: 'p-1', session_id: 's-1', submitted_at: EARLIER, origin: 'human' },
     ]);
   });
 
-  it('marks a session without durations, and takes no figure back', () => {
+  it('marks a session without durations, and takes the figures of one record together', () => {
     const write = (row: SessionDurationsRow): number =>
       mergeFacts(temp.db, SESSION_DURATIONS, 's-1', [row]);
     expect(write(NO_DURATIONS)).toBe(1);
@@ -106,13 +108,14 @@ describe('the layouts', () => {
       },
     ]);
     write({ wallMs: 90, apiMs: 50, apiWithoutRetriesMs: 40, toolMs: 0 });
-    write({ ...NO_DURATIONS, wallMs: 95 });
+    expect(changes(() => write(NO_DURATIONS))).toBe(0);
+    write({ ...NO_DURATIONS, wallMs: 200, apiMs: 120 });
     const known = {
       session_id: 's-1',
-      wall_ms: 95,
-      api_ms: 50,
-      api_without_retries_ms: 40,
-      tool_ms: 0,
+      wall_ms: 200,
+      api_ms: 120,
+      api_without_retries_ms: null,
+      tool_ms: null,
     };
     expect(all('session_durations')).toEqual([known]);
     expect(changes(() => write(NO_DURATIONS))).toBe(0);
@@ -174,6 +177,16 @@ describe('normalizeSession', () => {
           .mcpProblems[0]!.server,
     );
     expect(servers).toEqual(['gadget-store', null, null, null, null]);
+  });
+
+  it('stores the code of a failed server only when the storage rule leaves it as it is', () => {
+    const [problem] = parsed().mcpProblems!;
+    const codes = ['ECONNREFUSED', `AKIA${'A1B2'.repeat(4)}`, null].map(
+      (errorCode) =>
+        normalizeSession({ ...parsed(), mcpProblems: [{ ...problem!, errorCode }] }, OPTIONS)
+          .mcpProblems[0]!.errorCode,
+    );
+    expect(codes).toEqual(['ECONNREFUSED', null, null]);
   });
 
   it('accepts a parse without any of these facts, and still marks the session', () => {

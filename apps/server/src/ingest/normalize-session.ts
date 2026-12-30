@@ -528,6 +528,7 @@ export function normalizeSession(
       ...problem,
       agentId: problem.agentId ?? parsed.sessionId,
       server: storedName(problem.server),
+      errorCode: storedName(problem.errorCode),
     })),
     toolDenials: (parsed.toolDenials ?? []).map((denial) => ({
       ...denial,

@@ -176,3 +176,32 @@ describe('extractPromptFacts - thinking', () => {
     expect(facts(bare, bare)).toEqual([['m1', null, 200]]);
   });
 });
+
+describe('extractPromptFacts - several transcripts', () => {
+  it('takes the prompt from the original when the copy of a fork, read first, lacks it', () => {
+    const { messages } = extractPromptFacts(
+      [
+        transcript('fork', [user(1, null), answer(2, id(1), 'm1')]),
+        transcript('b2', [user(1, null, { promptId: P1 }), answer(3, id(1), 'm2')]),
+      ],
+      new Map([['fork', 'b2']]),
+    );
+    expect(messages.map((m) => [m.messageId, m.promptId])).toEqual([
+      ['m1', P1],
+      ['m2', P1],
+    ]);
+  });
+
+  it('reads a prompt from its earliest record, wherever that is', () => {
+    const late = user(5, null, { promptId: P1, origin: { kind: 'peer' } });
+    const early = user(1, null, { promptId: P1, origin: { kind: 'human' } });
+    const silent = { ...early, uuid: id(9), origin: undefined };
+    const prompt = (...records: unknown[]) =>
+      extractPromptFacts(records.map((record, n) => transcript(`b${n}`, [record]))).prompts;
+    const expected = [{ promptId: P1, submittedAt: at(1), origin: 'human' }];
+    expect(prompt(late, early)).toEqual(expected);
+    expect(prompt(early, late)).toEqual(expected);
+    expect(prompt(silent, early)).toEqual(expected);
+    expect(prompt(early, silent)).toEqual(expected);
+  });
+});
