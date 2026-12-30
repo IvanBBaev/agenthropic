@@ -85,6 +85,8 @@ export type {
   SlowToolCallDto,
   ToolLatencyDto,
   ToolLatencyRowDto,
+  McpProblemsDto,
+  McpServerProblemsDto,
   HookSessionDto,
   HookTimeDto,
   HookToolCallDto,

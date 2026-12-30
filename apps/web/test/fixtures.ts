@@ -52,6 +52,8 @@ import type {
   SlowToolCallDto,
   ToolLatencyDto,
   ToolLatencyRowDto,
+  McpProblemsDto,
+  McpServerProblemsDto,
   HookSessionDto,
   HookToolCallDto,
   LimitHitDto,
@@ -1545,6 +1547,35 @@ export function toolLatency(overrides: Partial<ToolLatencyDto> = {}): ToolLatenc
       slowToolCall({ toolUseId: 'toolu_2', agentId: 'session-1', durationMs: 40 }),
       slowToolCall({ toolUseId: 'toolu_3', durationMs: 5 }),
     ],
+    ...overrides,
+  };
+}
+
+export function mcpServerProblems(
+  overrides: Partial<McpServerProblemsDto> = {},
+): McpServerProblemsDto {
+  return {
+    server: 'server-1',
+    sessions: 2,
+    pendingSessions: 1,
+    failedSessions: 2,
+    pendingTimes: 3,
+    failedTimes: 40,
+    lastErrorCode: 'ECONNREFUSED',
+    lastAt: '2026-04-02T00:10:00.000Z',
+    lastSessionId: 'session-1',
+    ...overrides,
+  };
+}
+
+export function mcpProblems(overrides: Partial<McpProblemsDto> = {}): McpProblemsDto {
+  return {
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    sessionCount: 2,
+    times: 43,
+    serverCount: 1,
+    servers: [mcpServerProblems()],
     ...overrides,
   };
 }

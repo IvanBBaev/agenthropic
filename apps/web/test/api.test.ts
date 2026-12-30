@@ -12,6 +12,7 @@ import {
   fetchHookDelivery,
   fetchHookHealth,
   fetchToolLatency,
+  fetchMcpProblems,
   fetchLimitHits,
   fetchLimitWindows,
   fetchThroughput,
@@ -46,6 +47,7 @@ import {
   hookDelivery,
   hookHealth,
   toolLatency,
+  mcpProblems,
   limitHits,
   limitWindows,
   jsonResponse,
@@ -535,6 +537,15 @@ describe('fetchToolLatency', () => {
   });
 });
 
+describe('fetchMcpProblems', () => {
+  it('asks for the period and accepts a guarded body', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, mcpProblems()));
+    const result = await fetchMcpProblems('secret-token', 72, 50);
+    expect(lastRequest().url).toBe('/api/mcp/problems?hours=72&limit=50');
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -966,6 +977,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
     ['fetchCompactions', (token) => fetchCompactions(token, 24, 50)],
     ['fetchToolLatency', (token) => fetchToolLatency(token, { hours: 24, project: null }, 50)],
+    ['fetchMcpProblems', (token) => fetchMcpProblems(token, 24, 50)],
     [
       'fetchHookHealth',
       (token) => fetchHookHealth(token, { kind: 'period', hours: 24, project: null }, 50),

@@ -1,0 +1,31 @@
+{
+  "from": "2026-01-22T09:00:00.000Z",
+  "until": "2026-01-22T10:00:00.000Z",
+  "sessionCount": 1,
+  "times": 2,
+  "serverCount": 2,
+  "servers": [
+    {
+      "server": "gadget-index",
+      "sessions": 1,
+      "pendingSessions": 1,
+      "failedSessions": 0,
+      "pendingTimes": 1,
+      "failedTimes": 0,
+      "lastErrorCode": null,
+      "lastAt": "2026-01-22T09:00:12.000Z",
+      "lastSessionId": "d2d2d2d2-1111-4222-8333-444444444444"
+    },
+    {
+      "server": "gadget-store",
+      "sessions": 1,
+      "pendingSessions": 0,
+      "failedSessions": 1,
+      "pendingTimes": 0,
+      "failedTimes": 1,
+      "lastErrorCode": "ECONNREFUSED",
+      "lastAt": "2026-01-22T09:00:12.000Z",
+      "lastSessionId": "d2d2d2d2-1111-4222-8333-444444444444"
+    }
+  ]
+}

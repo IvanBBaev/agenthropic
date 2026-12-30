@@ -54,6 +54,7 @@ import type {
   HookDeliveryDto,
   HookHealthDto,
   ToolLatencyDto,
+  McpProblemsDto,
   LimitHitsDto,
   LimitWindowsDto,
   SessionThroughputDto,
@@ -86,6 +87,7 @@ import {
   isHookDelivery,
   isHookHealth,
   isToolLatency,
+  isMcpProblems,
   isLimitHits,
   isLimitWindows,
   isThroughput,
@@ -723,6 +725,24 @@ export function fetchToolLatency(
     `/api/tools/latency?${params.toString()}`,
     token,
     isToolLatency,
+    signal,
+  );
+}
+
+/**
+ * GET /api/mcp/problems (LAT-8) - the MCP servers recorded as pending or failed
+ * in the last `hours`; `limit` caps the list. The server bounds both.
+ */
+export function fetchMcpProblems(
+  token: string,
+  hours: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<McpProblemsDto>> {
+  return getJson<McpProblemsDto>(
+    `/api/mcp/problems?hours=${String(hours)}&limit=${String(limit)}`,
+    token,
+    isMcpProblems,
     signal,
   );
 }

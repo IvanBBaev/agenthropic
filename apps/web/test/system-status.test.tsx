@@ -382,6 +382,10 @@ describe('SystemView', () => {
     expect(show({ report: fullReport() })).toContain('Loading tool latency…');
   });
 
+  it('mounts the MCP server problems after it', () => {
+    expect(show({ report: fullReport() })).toContain('Loading MCP server problems…');
+  });
+
   it('lists coverage, skips and drift', () => {
     const text = show({ report: fullReport() });
     const rows = (name: string): (string | null)[][] =>

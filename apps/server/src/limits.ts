@@ -81,6 +81,12 @@ export const MAX_TOOL_LATENCY_WINDOW_HOURS = 168;
 export const DEFAULT_TOOL_LATENCY_ROWS = 50;
 export const MAX_TOOL_LATENCY_ROWS = 200;
 
+/** `/api/mcp/problems`: the period it reads, and how many servers it lists. */
+export const DEFAULT_MCP_PROBLEMS_WINDOW_HOURS = 24;
+export const MAX_MCP_PROBLEMS_WINDOW_HOURS = 168;
+export const DEFAULT_MCP_PROBLEMS_ROWS = 50;
+export const MAX_MCP_PROBLEMS_ROWS = 200;
+
 /** `/api/sessions/:id/timeline`: how many calls make a page, and how many marks it lists. */
 export const MAX_TIMELINE_CALLS = 2000;
 export const MAX_TIMELINE_MARKS = 500;

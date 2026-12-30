@@ -58,6 +58,7 @@ import {
   HookDeliverySchema,
   HookHealthSchema,
   ToolLatencySchema,
+  McpProblemsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -95,6 +96,10 @@ import {
   DEFAULT_TOOL_LATENCY_WINDOW_HOURS,
   MAX_TOOL_LATENCY_ROWS,
   MAX_TOOL_LATENCY_WINDOW_HOURS,
+  DEFAULT_MCP_PROBLEMS_ROWS,
+  DEFAULT_MCP_PROBLEMS_WINDOW_HOURS,
+  MAX_MCP_PROBLEMS_ROWS,
+  MAX_MCP_PROBLEMS_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -125,6 +130,7 @@ import {
   getHookDelivery,
   getHookHealth,
   getToolLatency,
+  getMcpProblems,
   sessionHasAgent,
   getSessionDurations,
   getSessionGit,
@@ -480,6 +486,24 @@ const ToolLatencyQuerySchema = Type.Object(
       minimum: 1,
       maximum: MAX_TOOL_LATENCY_ROWS,
       default: DEFAULT_TOOL_LATENCY_ROWS,
+    }),
+  },
+  { additionalProperties: false },
+);
+
+/** LAT-8 - the period of `/api/mcp/problems` (`hours`, `until`), of every session. */
+const McpProblemsQuerySchema = Type.Object(
+  {
+    hours: Type.Integer({
+      minimum: 1,
+      maximum: MAX_MCP_PROBLEMS_WINDOW_HOURS,
+      default: DEFAULT_MCP_PROBLEMS_WINDOW_HOURS,
+    }),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_MCP_PROBLEMS_ROWS,
+      default: DEFAULT_MCP_PROBLEMS_ROWS,
     }),
   },
   { additionalProperties: false },
@@ -1111,6 +1135,41 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...latency,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LAT-8 - the MCP servers recorded as pending or failed in a period
+  // (read-models/mcp-problems.ts). Names, codes and counts, never an error's text.
+  typed.get(
+    '/api/mcp/problems',
+    {
+      schema: {
+        querystring: McpProblemsQuerySchema,
+        response: { 200: McpProblemsSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, limit } = request.query;
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const scope = { untilMs: Date.parse(end), hours };
+      const problems = readSnapshot(db, () => getMcpProblems(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...problems,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

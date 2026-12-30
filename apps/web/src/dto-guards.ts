@@ -1372,6 +1372,31 @@ export function isToolLatency(body: Record<string, unknown>): boolean {
   );
 }
 
+/** LAT-8. `GET /api/mcp/problems` - the System page's MCP server panel. */
+export function isMcpProblems(body: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(body, ['sessionCount', 'times', 'serverCount']) &&
+    typeof body['from'] === 'string' &&
+    typeof body['until'] === 'string' &&
+    isArrayOfRecords(
+      body['servers'],
+      (row) =>
+        isStringOrNull(row['server']) &&
+        isStringOrNull(row['lastErrorCode']) &&
+        typeof row['lastAt'] === 'string' &&
+        typeof row['lastSessionId'] === 'string' &&
+        hasNumbers(row, [
+          'sessions',
+          'pendingSessions',
+          'failedSessions',
+          'pendingTimes',
+          'failedTimes',
+        ]),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /**
  * HK-2. `GET /api/hooks/delivery` - the System page's delivery check. A period,
  * a session or an instant that does not apply is an explicit null.

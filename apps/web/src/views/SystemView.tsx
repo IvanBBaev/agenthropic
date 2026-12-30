@@ -21,6 +21,7 @@ import {
 } from './system/system-model';
 import { HookDeliveryPanel } from './system/HookDeliveryPanel';
 import { HookHealthPanel } from './system/HookHealthPanel';
+import { McpProblemsPanel } from './system/McpProblemsPanel';
 import { ToolLatencyPanel } from './system/ToolLatencyPanel';
 import type { ViewProps } from './types';
 
@@ -234,6 +235,7 @@ export function SystemView(props: ViewProps) {
       <HookHealthPanel {...props} />
       <HookDeliveryPanel {...props} />
       <ToolLatencyPanel {...props} />
+      <McpProblemsPanel {...props} />
     </>
   );
 }

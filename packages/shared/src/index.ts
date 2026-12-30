@@ -379,6 +379,8 @@ export {
   ToolLatencySchema,
 } from './schemas/tool-latency';
 export type { ToolLatencyRowDto, SlowToolCallDto, ToolLatencyDto } from './schemas/tool-latency';
+export { McpServerProblemsSchema, McpProblemsSchema } from './schemas/mcp-problems';
+export type { McpServerProblemsDto, McpProblemsDto } from './schemas/mcp-problems';
 export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
