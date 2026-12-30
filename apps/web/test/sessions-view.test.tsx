@@ -123,6 +123,11 @@ describe('SessionsView', () => {
     // The session has no pull request and no git operation: asked for, not shown.
     expect(requests.mock.calls.filter(([url]) => String(url).endsWith('/git'))).toHaveLength(1);
     expect(screen.queryByTestId('session-git')).toBeNull();
+    // Nor did its agents send a message.
+    expect(requests.mock.calls.filter(([url]) => String(url).endsWith('/messages'))).toHaveLength(
+      1,
+    );
+    expect(screen.queryByTestId('session-messages')).toBeNull();
     // Two siblings under one key make React warn and can duplicate a panel.
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();

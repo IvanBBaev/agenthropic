@@ -167,6 +167,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/workflows` },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/git` },
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/prompts` },
+  { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/messages` },
   { method: 'POST' as const, url: HOOK_EVENT_PATH },
 ];
 
@@ -1200,6 +1201,8 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
         url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/durations`,
       },
       { name: 'session-prompts', url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/prompts` },
+      // The same session: a send to a name, a hand-back, and an arrival from another session.
+      { name: 'session-messages', url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/messages` },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

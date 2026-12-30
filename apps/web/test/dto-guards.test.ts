@@ -33,6 +33,7 @@ import {
   isSessionDurations,
   isSessionGit,
   isSessionPrompts,
+  isSessionMessages,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -74,9 +75,11 @@ import {
   sessionToolsWith,
   gitOperation,
   sessionDurations,
+  messagePair,
   sessionGit,
   sessionPrompt,
   sessionPrompts,
+  sessionMessages,
   sessionTimeline,
   timelineCall,
   timelineLane,
@@ -1619,6 +1622,69 @@ describe('isSessionDurations', () => {
     }
     const coverage = { ...durations.coverage, latestIngestFailed: 'yes' };
     expect(isSessionDurations(body({ ...durations, coverage }))).toBe(false);
+  });
+});
+
+describe('isSessionMessages', () => {
+  const pair = messagePair();
+  const answer = sessionMessages({ pairs: [pair] });
+  const withPair = (value: unknown) => body({ ...answer, pairs: [value] });
+
+  it('accepts an empty and a populated answer, and every kind of recipient', () => {
+    expect(isSessionMessages(body(sessionMessages({ recorded: false })))).toBe(true);
+    expect(isSessionMessages(body(answer))).toBe(true);
+    for (const kind of ['name', 'session', 'parent', null] as const) {
+      const recipient = { ...pair.recipient, kind, agentId: null, names: ['gadget-buyer'] };
+      expect(isSessionMessages(withPair({ ...pair, recipient }))).toBe(true);
+    }
+  });
+
+  it.each(['sessionId', 'recorded', 'pairs', 'coverage'] as const)(
+    'refuses a body with no `%s`',
+    (key) => {
+      expect(isSessionMessages(omit(answer, key))).toBe(false);
+    },
+  );
+
+  it.each([
+    'sender',
+    'recipient',
+    'messages',
+    'handbacks',
+    'delivered',
+    'notDelivered',
+    'firstAt',
+    'lastAt',
+  ] as const)('refuses a pair with no `%s`', (key) => {
+    expect(isSessionMessages(withPair(omit(pair, key)))).toBe(false);
+  });
+
+  it('refuses a recipient it could not name', () => {
+    for (const change of [
+      { kind: 'team' },
+      { agentId: 7 },
+      { names: 'gadget-buyer' },
+      { names: [7] },
+    ]) {
+      const recipient = { ...pair.recipient, ...change };
+      expect(isSessionMessages(withPair({ ...pair, recipient }))).toBe(false);
+    }
+  });
+
+  it.each(['partial', 'pairs', 'messages', 'arrivals'] as const)(
+    'refuses a coverage with no `%s`',
+    (key) => {
+      expect(isSessionMessages(body({ ...answer, coverage: omit(answer.coverage, key) }))).toBe(
+        false,
+      );
+    },
+  );
+
+  it('takes the ingest note only as a boolean', () => {
+    const noted = (latestIngestFailed: unknown) =>
+      body({ ...answer, coverage: { ...answer.coverage, latestIngestFailed } });
+    expect(isSessionMessages(noted(true))).toBe(true);
+    expect(isSessionMessages(noted('no'))).toBe(false);
   });
 });
 

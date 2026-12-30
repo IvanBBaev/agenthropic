@@ -45,6 +45,7 @@ import {
   SessionGitResponseSchema,
   SessionPromptsResponseSchema,
   SessionListResponseSchema,
+  SessionMessagesResponseSchema,
   SessionRejectedErrorSchema,
   SessionThroughputSchema,
   SessionTimelineResponseSchema,
@@ -142,6 +143,7 @@ import {
   getSessionDurations,
   getSessionGit,
   getSessionPrompts,
+  getSessionMessages,
   getSessionTimeline,
   getSessionWorkflows,
   getSessionTools,
@@ -1767,6 +1769,45 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             ...prompts,
             coverage: {
               ...prompts.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // LAT-4: who messaged whom in the session. Beside the tree, never in it: no
+  // tree or DAG read model reads this table. Unknown and rejected sessions, and
+  // `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/messages',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionMessagesResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const messages = readSnapshot(db, () => getSessionMessages(db, id));
+      if (messages === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? messages
+        : {
+            ...messages,
+            coverage: {
+              ...messages.coverage,
               latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };

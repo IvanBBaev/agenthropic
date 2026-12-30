@@ -124,6 +124,10 @@ export type {
   SessionPromptDto,
   SessionPromptsDto,
   SessionPullRequestDto,
+  MessagePairDto,
+  MessageRecipientDto,
+  MessageSenderDto,
+  SessionMessagesDto,
   TokenBucketsDto,
   ToolCallCountsDto,
 } from '../../../packages/shared/src/index';

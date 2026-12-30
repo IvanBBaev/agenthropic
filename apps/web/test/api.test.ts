@@ -24,6 +24,7 @@ import {
   fetchSessionDurations,
   fetchSessionGit,
   fetchSessionPrompts,
+  fetchSessionMessages,
   fetchSessionTimeline,
   fetchSessionWorkflows,
   fetchGlobalDag,
@@ -64,9 +65,11 @@ import {
   sessionToolsWith,
   gitOperation,
   sessionDurations,
+  messagePair,
   sessionGit,
   sessionPrompt,
   sessionPrompts,
+  sessionMessages,
   sessionTimeline,
   timelineLane,
   sessionWorkflows,
@@ -862,6 +865,21 @@ describe('fetchSessionPrompts', () => {
   });
 });
 
+describe('fetchSessionMessages', () => {
+  it('URL-encodes the session id and returns the pairs unchanged', async () => {
+    const messages = sessionMessages({ pairs: [messagePair()] });
+    fetchMock.mockResolvedValue(jsonResponse(200, messages));
+    const result = await fetchSessionMessages('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/messages');
+    expect(result).toEqual({ kind: 'ok', data: messages });
+  });
+
+  it('refuses a body that does not say whether messages were recorded', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionMessages(), recorded: undefined }));
+    expect((await fetchSessionMessages('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -1001,6 +1019,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchSessionDurations', (token) => fetchSessionDurations(token, 'session-1')],
     ['fetchSessionGit', (token) => fetchSessionGit(token, 'session-1')],
     ['fetchSessionPrompts', (token) => fetchSessionPrompts(token, 'session-1')],
+    ['fetchSessionMessages', (token) => fetchSessionMessages(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],

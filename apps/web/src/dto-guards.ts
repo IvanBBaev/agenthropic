@@ -1732,6 +1732,50 @@ export function isSessionPrompts(body: Record<string, unknown>): boolean {
   );
 }
 
+const RECIPIENT_KINDS: readonly unknown[] = ['agent', 'name', 'session', 'parent', null];
+
+function isMessagePair(pair: Record<string, unknown>): boolean {
+  const sender = recordAt(pair, 'sender');
+  const recipient = recordAt(pair, 'recipient');
+  return (
+    sender !== null &&
+    typeof sender['agentId'] === 'string' &&
+    recipient !== null &&
+    RECIPIENT_KINDS.includes(recipient['kind']) &&
+    (recipient['agentId'] === null || typeof recipient['agentId'] === 'string') &&
+    Array.isArray(recipient['names']) &&
+    recipient['names'].every((name) => typeof name === 'string') &&
+    hasNumbers(pair, ['messages', 'handbacks', 'delivered', 'notDelivered']) &&
+    typeof pair['firstAt'] === 'string' &&
+    typeof pair['lastAt'] === 'string'
+  );
+}
+
+/**
+ * LAT-4. `GET /api/sessions/:id/messages` - the session's "Messages between
+ * agents" panel.
+ *
+ * - `recorded` decides between "not recorded" and no panel, so it must be there;
+ * - a recipient's kind is a closed list, because each one is a sentence this
+ *   build has to know.
+ */
+export function isSessionMessages(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  const arrivals = coverage === null ? null : recordAt(coverage, 'arrivals');
+  return (
+    typeof body['sessionId'] === 'string' &&
+    typeof body['recorded'] === 'boolean' &&
+    isArrayOfRecords(body['pairs'], isMessagePair) &&
+    coverage !== null &&
+    arrivals !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    hasNumbers(coverage, ['pairs', 'messages']) &&
+    hasNumbers(arrivals, ['matched', 'unmatched', 'unkeyed']) &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

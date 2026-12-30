@@ -64,6 +64,7 @@ import type {
   SessionDurationsDto,
   SessionGitDto,
   SessionPromptsDto,
+  SessionMessagesDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   SessionTreeDto,
@@ -98,6 +99,7 @@ import {
   isSessionDurations,
   isSessionGit,
   isSessionPrompts,
+  isSessionMessages,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -1104,6 +1106,23 @@ export function fetchSessionPrompts(
     `/api/sessions/${encodeURIComponent(sessionId)}/prompts`,
     token,
     isSessionPrompts,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/messages (LAT-4) - who messaged whom in the session. A
+ * 404 / 409 arrives as the error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionMessages(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionMessagesDto>> {
+  return getJson<SessionMessagesDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/messages`,
+    token,
+    isSessionMessages,
     signal,
   );
 }

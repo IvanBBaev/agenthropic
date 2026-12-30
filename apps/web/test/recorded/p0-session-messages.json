@@ -1,0 +1,62 @@
+{
+  "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+  "recorded": true,
+  "pairs": [
+    {
+      "sender": {
+        "agentId": "d2d2d201",
+        "agentType": "subagent",
+        "subagentType": "general-purpose",
+        "agentDescription": "Synthetic subagent task: sort them."
+      },
+      "recipient": {
+        "kind": "agent",
+        "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+        "agentType": "main",
+        "subagentType": null,
+        "agentDescription": null,
+        "names": []
+      },
+      "messages": 1,
+      "handbacks": 1,
+      "delivered": 0,
+      "notDelivered": 0,
+      "firstAt": "2026-01-22T09:01:02.000Z",
+      "lastAt": "2026-01-22T09:01:02.000Z"
+    },
+    {
+      "sender": {
+        "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+        "agentType": "main",
+        "subagentType": null,
+        "agentDescription": null
+      },
+      "recipient": {
+        "kind": "name",
+        "agentId": null,
+        "agentType": null,
+        "subagentType": null,
+        "agentDescription": null,
+        "names": [
+          "gadget-buyer"
+        ]
+      },
+      "messages": 1,
+      "handbacks": 0,
+      "delivered": 1,
+      "notDelivered": 0,
+      "firstAt": "2026-01-22T09:00:06.000Z",
+      "lastAt": "2026-01-22T09:00:06.000Z"
+    }
+  ],
+  "coverage": {
+    "partial": null,
+    "pairs": 2,
+    "messages": 2,
+    "arrivals": {
+      "matched": 1,
+      "unmatched": 1,
+      "unkeyed": 0
+    }
+  }
+}

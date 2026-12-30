@@ -104,6 +104,9 @@ export const MAX_SESSION_PULL_REQUESTS = 200;
 /** `/api/sessions/:id/prompts`: how many prompts it lists, the newest. */
 export const MAX_SESSION_PROMPTS = 500;
 
+/** `/api/sessions/:id/messages`: how many sender and recipient pairs it lists. */
+export const MAX_SESSION_MESSAGE_PAIRS = 200;
+
 /**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse

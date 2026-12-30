@@ -159,6 +159,18 @@ export type {
   SessionPromptDto,
   SessionPromptsDto,
 } from './schemas/session-prompts';
+export {
+  MessagePairSchema,
+  MessageRecipientSchema,
+  MessageSenderSchema,
+  SessionMessagesResponseSchema,
+} from './schemas/session-messages';
+export type {
+  MessagePairDto,
+  MessageRecipientDto,
+  MessageSenderDto,
+  SessionMessagesDto,
+} from './schemas/session-messages';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export { PromptCacheSchema } from './schemas/prompt-cache';

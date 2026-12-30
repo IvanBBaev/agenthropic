@@ -41,6 +41,8 @@ import {
   SessionDurationsResponseSchema,
   SessionGitResponseSchema,
   SessionPromptsResponseSchema,
+  MessagePairSchema,
+  SessionMessagesResponseSchema,
   SessionTimelineResponseSchema,
   SessionWorkflowsResponseSchema,
   ToolCallCountsSchema,
@@ -130,6 +132,7 @@ import {
   isSessionDurations,
   isSessionGit,
   isSessionPrompts,
+  isSessionMessages,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -665,6 +668,19 @@ const BUILDERS: ReadonlyArray<{
     ],
   },
   {
+    name: 'sessionMessages',
+    schema: SessionMessagesResponseSchema,
+    samples: () => [
+      fixtures.sessionMessages(),
+      fixtures.sessionMessages({ recorded: false, pairs: [fixtures.messagePair()] }),
+    ],
+  },
+  {
+    name: 'messagePair',
+    schema: MessagePairSchema,
+    samples: () => [fixtures.messagePair()],
+  },
+  {
     name: 'sessionGit',
     schema: SessionGitResponseSchema,
     samples: () => [
@@ -818,6 +834,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     recording: 'session-prompts',
     schema: SessionPromptsResponseSchema,
     guard: isSessionPrompts,
+  },
+  {
+    recording: 'session-messages',
+    schema: SessionMessagesResponseSchema,
+    guard: isSessionMessages,
   },
 ];
 
@@ -1013,6 +1034,10 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
         latestIngestFailed: true,
       },
     }),
+  },
+  {
+    label: 'fixture sessionMessages',
+    body: fixtures.sessionMessages({ pairs: [fixtures.messagePair()] }),
   },
 ];
 

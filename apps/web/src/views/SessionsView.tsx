@@ -124,6 +124,7 @@ import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionDurationsPanel } from './session/SessionDurationsPanel';
 import { SessionPromptsPanel } from './session/SessionPromptsPanel';
 import { SessionGitPanel } from './session/SessionGitPanel';
+import { SessionMessagesPanel } from './session/SessionMessagesPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
 import { SessionWavesPanel } from './session/SessionWavesPanel';
@@ -1299,6 +1300,15 @@ function SessionsPage({
           {selectedId !== null && (
             <SessionGitPanel
               key={`git-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionMessagesPanel
+              key={`messages-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}

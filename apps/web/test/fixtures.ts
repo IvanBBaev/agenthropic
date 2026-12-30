@@ -72,6 +72,8 @@ import type {
   PromptFiguresDto,
   SessionPromptDto,
   SessionPromptsDto,
+  MessagePairDto,
+  SessionMessagesDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   WorkflowAgentDto,
@@ -1912,10 +1914,57 @@ export function sessionPrompts(overrides: Partial<SessionPromptsDto> = {}): Sess
   };
 }
 
+/** LAT-4: one sender and recipient; by default the main agent to a stored subagent. */
+export function messagePair(overrides: Partial<MessagePairDto> = {}): MessagePairDto {
+  return {
+    sender: {
+      agentId: 'sess-1111-2222-3333-444444444444',
+      agentType: 'main',
+      subagentType: null,
+      agentDescription: null,
+    },
+    recipient: {
+      kind: 'agent',
+      agentId: 'abcdef0123456789',
+      agentType: 'subagent',
+      subagentType: 'Explore',
+      agentDescription: 'Map the code',
+      names: [],
+    },
+    messages: 2,
+    handbacks: 0,
+    delivered: 1,
+    notDelivered: 0,
+    firstAt: '2026-12-26T09:00:00.000Z',
+    lastAt: '2026-12-26T09:05:00.000Z',
+    ...overrides,
+  };
+}
+
+/**
+ * A `/api/sessions/:id/messages` answer that lists everything it counts: the
+ * counts follow the pairs given, and by default the session is known to have none.
+ */
+export function sessionMessages(overrides: Partial<SessionMessagesDto> = {}): SessionMessagesDto {
+  const { pairs = [] } = overrides;
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    recorded: true,
+    pairs,
+    coverage: {
+      partial: null,
+      pairs: pairs.length,
+      messages: pairs.reduce((total, pair) => total + pair.messages, 0),
+      arrivals: { matched: 0, unmatched: 0, unkeyed: 0 },
+    },
+    ...overrides,
+  };
+}
+
 /**
  * A fetch stub for a SessionsView test that is NOT about the Durations, the Models, the
- * Tools, the Timeline, the Workflow runs, the Git, the Prompts or the Hook events panel (the
- * `withQuietApiErrors` pattern): each panel's own request is answered
+ * Tools, the Timeline, the Workflow runs, the Git, the Prompts, the Messages or the Hook
+ * events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -1957,6 +2006,11 @@ export function withQuietSessionPanels(
     if (prompts !== null) {
       const sessionId = decodeURIComponent(prompts[1]!);
       return Promise.resolve(jsonResponse(200, sessionPrompts({ sessionId })));
+    }
+    const messages = /^\/api\/sessions\/([^/?]+)\/messages$/.exec(String(input));
+    if (messages !== null) {
+      const sessionId = decodeURIComponent(messages[1]!);
+      return Promise.resolve(jsonResponse(200, sessionMessages({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null
