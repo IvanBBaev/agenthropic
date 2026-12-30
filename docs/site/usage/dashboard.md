@@ -265,6 +265,16 @@ status frame moves the agent out of `working`. The list comes from the snapshot 
 call that was answered a moment ago stays until the next one. The card also shows when the
 session started, when it was last seen and the time between the two.
 
+**When the prompt cache expires** *(added 2026-12-30)*. The card of a `working` or `waiting`
+session shows how long its prompt cache still lasts:
+`prompt cache (estimate): 5-minute lifetime, about 3m left`. The time counts from the last
+request of the main conversation, and the lifetime is the one its usage recorded, 5 minutes or
+1 hour; a request that wrote both shows both. A request that only read the cache restarts the
+time but does not record the lifetime, so the line uses the latest earlier write by the same
+model and says so. A session whose last request used no cache, or whose lifetime was never
+recorded, has no line. The line counts down on the page's clock, which moves every 30 seconds,
+and sends no request. Subagents have caches of their own and are not covered.
+
 **Waiting for your answer** *(added 2026-12-26)*. A session with an agent that asked you a
 question and has no answer yet is in the first band of the board, before the sessions that need
 attention, and its card says `waiting for your answer since 10:03 (4m)`. The board asks the

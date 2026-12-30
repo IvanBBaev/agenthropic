@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   durations, the wall clock, and the ratio of the two. A duration goes from first to last
   activity, so it includes waiting, and the page says so. A group with an agent that is still
   running has no ratio yet. The figures come from the session tree; there is no new route.
+- **When the prompt cache expires.** The card of a live session shows the time left until its
+  prompt cache runs out, counted from the last request of the main conversation and the
+  lifetime its usage recorded (5 minutes, 1 hour or both). It counts down on the page's own
+  clock and is marked as an estimate. A session whose last request used no cache, or whose
+  lifetime was never recorded, shows nothing. `GET /api/sessions` carries it as `promptCaches`.
 - **How a subagent was started.** A node of the session tree carries a letter for what
   changes how it is read: `F` a fork, `W` a worktree, `B` ran in the background; a list under
   the tree says the same in words. The agent drawer has a new part, **How it was started**:

@@ -428,7 +428,7 @@ sets `additionalProperties: false`, so a field not listed here cannot appear.
 *(Amended 2026-10-08: the honesty fields landed 2026-10-05 and were missing from these
 lists.)*
 
-**`GET /api/sessions`** → `{ sessions, total, limit, offset, openCalls }`. Each session summary is
+**`GET /api/sessions`** → `{ sessions, total, limit, offset, openCalls, promptCaches }`. Each session summary is
 `id`, `title`, `customTitle`, `agentName`, `projectSlug`, `status`, `startedAt`,
 `lastActivityAt` (all but `id` nullable; `title` is the session title Claude Code generated, added 2026-12-09, and is a
 name rather than an identity — two sessions can share one),
@@ -507,6 +507,18 @@ earliest such question; it is `null` when there is none or its time was not reco
 computed on each read: the stored `status` stays `working`. The question and its options are
 not stored or served. A permission prompt is not reported here, because the transcript does
 not tell it apart from a tool that is still running.
+
+`promptCaches` *(added 2026-12-30)* says when the prompt cache of each returned live session
+(stored status `working` or `waiting`) runs out. A row is `{ sessionId, lastRequestAt, parts,
+lifetimeFrom }`. `parts` has one `{ lifetimeSeconds, expiresAt }` per lifetime in use, `300` or
+`3600`, shortest first; `expiresAt` is `lastRequestAt` plus the lifetime and can be in the past.
+The last request of the main conversation decides; a subagent's requests are not counted. When
+that request wrote to the cache, the lifetimes are the ones it wrote and `lifetimeFrom` is
+`request`. When it only read the cache, its usage does not name a lifetime, so the one of the
+latest earlier write by the same model is used and `lifetimeFrom` is `earlier-write`. A session
+has no row when its last request used no cache, when no such write is recorded, or when the
+request has no recorded time: no lifetime is assumed. The instants are estimates. A cache write
+that was recorded without its lifetime counts as a 5-minute one, as it does for cost.
 
 **`GET /api/sessions/:id`** → the same summary shape plus `edgeCount` and `models`, a
 per-model array of `{ model, tokens, costUsd, unpricedTokens }`.
