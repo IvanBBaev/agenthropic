@@ -124,6 +124,7 @@ import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionGitPanel } from './session/SessionGitPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
+import { SessionWavesPanel } from './session/SessionWavesPanel';
 import { SessionWorkflowsPanel } from './session/SessionWorkflowsPanel';
 import { useSessionTree, type SessionTreeRead } from './session/use-session-tree';
 import { UnpricedNote, unpricedTitleSuffix } from './unpriced';
@@ -1238,6 +1239,7 @@ function SessionsPage({
               onRefresh={refreshTree}
             />
           )}
+          {treeState.kind === 'ready' && <SessionWavesPanel tree={treeState.tree} nowMs={nowMs} />}
           {selectedId !== null && (
             <SessionModelsPanel
               key={`models-${selectedId}`}
