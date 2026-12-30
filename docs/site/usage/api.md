@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-three routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-two `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-four routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-three `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -28,7 +28,8 @@
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, since
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
->   `/api/sessions/:id/durations` and `/api/mcp/problems`) and one `POST`
+>   `/api/sessions/:id/durations`, `/api/mcp/problems` and `/api/sessions/:id/prompts`) and
+>   one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -1038,6 +1039,30 @@ tree.
 - **`coverage`** is `{ readForDurations, partial, latestIngestFailed? }`. `readForDurations: false`
   means that the session was not read again since these durations are stored, so a `null` can
   still be in the transcript. The other two are as on `/tools`.
+
+**`GET /api/sessions/:id/prompts`** → `{ sessionId, credentialKind, total, notRecorded, notListed,
+prompts, coverage }`.
+
+*(Added 2026-12-31.)* What each prompt of one session spent. The refusals are those of the
+session tree.
+
+- **Figures.** `total`, `notRecorded`, `notListed` and every prompt carry `{ tokens, costUsd,
+  unpricedTokens, messages, agents, models }`. `costUsd` covers the priced tokens only.
+  `messages` counts the answers of a model, each once; tool calls are not counted, because their
+  records do not name a prompt. `agents` counts the distinct agents with usage, the main agent
+  included. A model is `{ model, tokens, unpricedTokens }`, most tokens first.
+- **The parts add up.** The tokens, dollars, unpriced tokens and messages of `prompts`,
+  `notListed` and `notRecorded` add up to `total`, which is the session's own total. `agents` and
+  `models` do not, because several prompts can reach the same ones.
+- **A prompt** adds `{ number, submittedAt, origin }`, newest first, at most 500. `number` is its
+  place in the session by time, from 1. `origin` is `human`, `peer`, `task-notification`,
+  `coordinator`, `auto-continuation`, `unclassified`, `other`, or `null` when the records do not
+  say. Neither the text nor the record id is served.
+- **`notListed`** is the older prompts together when there are more than 500.
+  **`notRecorded`** is usage whose records name no prompt that is stored for this session.
+- **`coverage`** is `{ partial, usageRecordsDropped, recorded, prompts, latestIngestFailed? }`.
+  `prompts` counts every stored prompt. `recorded: false` means that the session was last read by a
+  version that did not record prompts, so `prompts: 0` is then not a count.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

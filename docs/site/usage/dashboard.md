@@ -616,6 +616,29 @@ follow the stream.
   totals; the page adds nothing up. When part of the transcript could not be read, or usage
   records were excluded, the panel says so.
 
+### Prompts: what each request cost
+
+*Added 2026-12-31.* Under the Models panel, the selected session gets a **Prompts** panel - the
+browser side of `GET /api/sessions/:id/prompts`
+([API reference](api.md#response-payloads-field-by-field)). One row per prompt, newest first:
+when it was submitted, what submitted it, and the tokens, cost, model calls, agents and models
+that it reached. It is read once when a session is selected, has its own **Refresh prompts**
+button and age line, and does not follow the stream.
+
+- **A prompt is its number and its time.** Its text is not stored.
+- **From** is not always a person: Claude Code also submits prompts itself, for example when a
+  background task ends. **Not said** means that the records do not tell.
+- **The rows add up to the session** in tokens, cost, unpriced tokens and model calls. Usage
+  whose records name no stored prompt is the row **no prompt recorded**. Only the newest 500
+  prompts have a row of their own; the older ones share one row.
+- **Agents and models do not add up**, because several prompts can reach the same ones.
+- **Model calls** are answers of a model. Tool calls are not included, because their records do
+  not name a prompt.
+- **Cost** carries the basis of the session, like every dollar figure. A row with no priced
+  token reads **unpriced** instead of an amount.
+- **After an upgrade** a session that was not read again yet says that its prompts were not
+  recorded, instead of showing none.
+
 ### Tools: what each agent called
 
 *Added 2026-12-23.* Under the tree, the selected session gets a **Tools** panel - the
