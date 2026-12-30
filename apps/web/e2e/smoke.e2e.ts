@@ -729,19 +729,19 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(drawer).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`#/sessions/${KNOWN_SESSION}$`));
 
-  // 4c. The timeline of the session with records: the main agent's two calls,
-  //     one answered and one never, and on both agents one compaction and one
-  //     refusal. The subagent called nothing and still has its row.
+  // 4c. The timeline of the session with records: the main agent's four calls,
+  //     two answered, one refused and one never, and on both agents one compaction and one
+  //     refusal. The subagent's one call hands its result back and has no answer.
   await openRoute(page, `sessions/${SESSION_RECORDS_SESSION_ID}`);
   const timeline = page.getByTestId('session-timeline');
   await expect(timeline.getByTestId('session-timeline-summary')).toContainText(
-    '2 tool calls by 2 agents.',
+    '5 tool calls by 2 agents.',
   );
-  const mainLane = timeline.getByRole('img', { name: /: 2 calls \(1 with no result\)$/ });
-  await expect(mainLane.locator('.timeline-call')).toHaveCount(2);
-  await expect(mainLane.locator('.timeline-answered')).toHaveCount(1);
+  const mainLane = timeline.getByRole('img', { name: /: 4 calls \(1 error, 1 with no result\)$/ });
+  await expect(mainLane.locator('.timeline-call')).toHaveCount(4);
+  await expect(mainLane.locator('.timeline-answered')).toHaveCount(2);
   await expect(mainLane.locator('.timeline-open')).toHaveCount(1);
-  const childLane = timeline.getByRole('img', { name: /: 0 calls$/ });
+  const childLane = timeline.getByRole('img', { name: /: 1 call \(1 with no result\)$/ });
   for (const lane of [mainLane, childLane]) {
     await expect(lane.locator('.timeline-compaction')).toHaveCount(1);
     await expect(lane.locator('.timeline-limit')).toHaveCount(1);
