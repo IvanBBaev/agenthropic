@@ -1435,6 +1435,39 @@ export function isToolDenials(body: Record<string, unknown>): boolean {
   );
 }
 
+function isPeerSessionRef(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value['sessionId'] === 'string' &&
+    isStringOrNull(value['project']) &&
+    isStringOrNull(value['title']) &&
+    isStringOrNull(value['customTitle'])
+  );
+}
+
+/** LAT-6. `GET /api/peers` - the two panels on messages between sessions. */
+export function isPeerSessions(body: Record<string, unknown>): boolean {
+  const unplaced = body['unplaced'];
+  return (
+    hasNumbers(body, ['messages', 'pairCount', 'sessionsNotRecorded']) &&
+    isStringOrNull(body['sessionId']) &&
+    isStringOrNull(body['from']) &&
+    isStringOrNull(body['until']) &&
+    isRecord(unplaced) &&
+    hasNumbers(unplaced, ['sent', 'received']) &&
+    isArrayOfRecords(
+      body['pairs'],
+      (row) =>
+        isPeerSessionRef(row['session']) &&
+        (row['peer'] === null || isPeerSessionRef(row['peer'])) &&
+        isStringOrNull(row['peerName']) &&
+        typeof row['lastAt'] === 'string' &&
+        hasNumbers(row, ['sent', 'received', 'notDelivered']),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /**
  * HK-2. `GET /api/hooks/delivery` - the System page's delivery check. A period,
  * a session or an instant that does not apply is an explicit null.

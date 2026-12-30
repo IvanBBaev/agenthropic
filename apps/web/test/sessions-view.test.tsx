@@ -129,6 +129,11 @@ describe('SessionsView', () => {
       1,
     );
     expect(screen.queryByTestId('session-messages')).toBeNull();
+    // Nor a message with another session.
+    expect(
+      requests.mock.calls.filter(([url]) => String(url).startsWith('/api/peers?session=')),
+    ).toHaveLength(1);
+    expect(screen.queryByTestId('session-peers')).toBeNull();
     // Two siblings under one key make React warn and can duplicate a panel.
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();

@@ -53,6 +53,8 @@ import type {
   ToolLatencyDto,
   ToolLatencyRowDto,
   McpProblemsDto,
+  PeerSessionPairDto,
+  PeerSessionsDto,
   McpServerProblemsDto,
   ToolDenialRowDto,
   ToolDenialsDto,
@@ -1636,6 +1638,38 @@ export function toolDenials(overrides: Partial<ToolDenialsDto> = {}): ToolDenial
   };
 }
 
+export function peerSessionPair(overrides: Partial<PeerSessionPairDto> = {}): PeerSessionPairDto {
+  return {
+    session: {
+      sessionId: 'session-1',
+      project: 'alpha',
+      title: 'First session',
+      customTitle: null,
+    },
+    peer: { sessionId: 'session-2', project: null, title: null, customTitle: 'Second session' },
+    peerName: null,
+    sent: 3,
+    received: 1,
+    notDelivered: 1,
+    lastAt: '2026-04-02T00:10:00.000Z',
+    ...overrides,
+  };
+}
+
+export function peerSessions(overrides: Partial<PeerSessionsDto> = {}): PeerSessionsDto {
+  return {
+    sessionId: null,
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    messages: 4,
+    pairCount: 1,
+    pairs: [peerSessionPair()],
+    unplaced: { sent: 0, received: 0 },
+    sessionsNotRecorded: 0,
+    ...overrides,
+  };
+}
+
 /** A window in which nothing was used. */
 export function idleThroughput(overrides: Partial<ThroughputDto> = {}): ThroughputDto {
   const none = { input: 0, cacheWrite: 0, output: 0, cacheRead: 0 };
@@ -2047,6 +2081,12 @@ export function withQuietSessionPanels(
     if (lineage !== null) {
       const sessionId = decodeURIComponent(lineage[1]!);
       return Promise.resolve(jsonResponse(200, sessionLineage({ sessionId })));
+    }
+    const peers = /^\/api\/peers\?session=([^&]+)/.exec(String(input));
+    if (peers !== null) {
+      const sessionId = decodeURIComponent(peers[1]!);
+      const none = { from: null, until: null, messages: 0, pairCount: 0, pairs: [] };
+      return Promise.resolve(jsonResponse(200, peerSessions({ sessionId, ...none })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

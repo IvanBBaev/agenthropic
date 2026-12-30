@@ -56,6 +56,7 @@ import type {
   ToolLatencyDto,
   McpProblemsDto,
   ToolDenialsDto,
+  PeerSessionsDto,
   LimitHitsDto,
   LimitWindowsDto,
   SessionThroughputDto,
@@ -93,6 +94,7 @@ import {
   isToolLatency,
   isMcpProblems,
   isToolDenials,
+  isPeerSessions,
   isLimitHits,
   isLimitWindows,
   isThroughput,
@@ -769,6 +771,28 @@ export function fetchToolDenials(
     `/api/tools/denials?hours=${String(hours)}&limit=${String(limit)}`,
     token,
     isToolDenials,
+    signal,
+  );
+}
+
+/**
+ * GET /api/peers (LAT-6) - which sessions sent messages to each other, in the
+ * last `hours` or with one session; `limit` caps the list. The server bounds both.
+ */
+export function fetchPeerSessions(
+  token: string,
+  scope: { readonly hours: number } | { readonly sessionId: string },
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<PeerSessionsDto>> {
+  const of =
+    'hours' in scope
+      ? `hours=${String(scope.hours)}`
+      : `session=${encodeURIComponent(scope.sessionId)}`;
+  return getJson<PeerSessionsDto>(
+    `/api/peers?${of}&limit=${String(limit)}`,
+    token,
+    isPeerSessions,
     signal,
   );
 }

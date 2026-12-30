@@ -1012,6 +1012,10 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
         fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/messages')).length;
       const lineageReads = (): number =>
         fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/lineage')).length;
+      // Not under `/api/sessions`, so not part of the sum below.
+      const peerReads = (): number =>
+        fetchMock.mock.calls.filter(([url]) => String(url).startsWith('/api/peers?session='))
+          .length;
       const modelReads = (): number =>
         fetchMock.mock.calls.filter(([url]) => /^\/api\/sessions\/[^/?]+$/.test(String(url)))
           .length;
@@ -1058,6 +1062,7 @@ describe('a server still replaying its corpus is a wait, not an error', () => {
       expect(promptReads()).toBe(1);
       expect(messageReads()).toBe(1);
       expect(lineageReads()).toBe(1);
+      expect(peerReads()).toBe(1);
       expect(screen.getByTestId('tree-provenance')).toBeDefined();
     });
 

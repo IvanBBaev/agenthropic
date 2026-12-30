@@ -390,6 +390,10 @@ describe('SystemView', () => {
     expect(show({ report: fullReport() })).toContain('Loading refused tool calls…');
   });
 
+  it('mounts the messages between sessions after them', () => {
+    expect(show({ report: fullReport() })).toContain('Loading messages between sessions…');
+  });
+
   it('lists coverage, skips and drift', () => {
     const text = show({ report: fullReport() });
     const rows = (name: string): (string | null)[][] =>

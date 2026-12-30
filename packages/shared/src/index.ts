@@ -408,6 +408,16 @@ export type { McpServerProblemsDto, McpProblemsDto } from './schemas/mcp-problem
 export { ToolDenialRowSchema, ToolRefusalSchema, ToolDenialsSchema } from './schemas/tool-denials';
 export type { ToolDenialRowDto, ToolRefusalDto, ToolDenialsDto } from './schemas/tool-denials';
 export {
+  PeerSessionRefSchema,
+  PeerSessionPairSchema,
+  PeerSessionsSchema,
+} from './schemas/peer-sessions';
+export type {
+  PeerSessionRefDto,
+  PeerSessionPairDto,
+  PeerSessionsDto,
+} from './schemas/peer-sessions';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

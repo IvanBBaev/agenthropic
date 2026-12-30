@@ -1,0 +1,28 @@
+{
+  "sessionId": null,
+  "from": "2026-01-22T09:00:00.000Z",
+  "until": "2026-01-22T10:00:00.000Z",
+  "messages": 1,
+  "pairCount": 1,
+  "pairs": [
+    {
+      "session": {
+        "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+        "project": "-Users-synthetic-p0-project",
+        "title": null,
+        "customTitle": "Gadget sorting, second try"
+      },
+      "peer": null,
+      "peerName": "gadget-buyer",
+      "sent": 0,
+      "received": 1,
+      "notDelivered": 0,
+      "lastAt": "2026-01-22T09:00:14.000Z"
+    }
+  ],
+  "unplaced": {
+    "sent": 1,
+    "received": 0
+  },
+  "sessionsNotRecorded": 0
+}

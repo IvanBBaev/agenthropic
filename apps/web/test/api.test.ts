@@ -14,6 +14,7 @@ import {
   fetchToolLatency,
   fetchMcpProblems,
   fetchToolDenials,
+  fetchPeerSessions,
   fetchLimitHits,
   fetchLimitWindows,
   fetchThroughput,
@@ -53,6 +54,7 @@ import {
   toolLatency,
   mcpProblems,
   toolDenials,
+  peerSessions,
   limitHits,
   limitWindows,
   jsonResponse,
@@ -566,6 +568,18 @@ describe('fetchToolDenials', () => {
   });
 });
 
+describe('fetchPeerSessions', () => {
+  it.each([
+    [{ hours: 72 }, 'hours=72'],
+    [{ sessionId: 'weird/id?x' }, 'session=weird%2Fid%3Fx'],
+  ])('asks for %j and accepts a guarded body', async (scope, query) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, peerSessions()));
+    const result = await fetchPeerSessions('secret-token', scope, 50);
+    expect(lastRequest().url).toBe(`/api/peers?${query}&limit=50`);
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -1047,6 +1061,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchToolLatency', (token) => fetchToolLatency(token, { hours: 24, project: null }, 50)],
     ['fetchMcpProblems', (token) => fetchMcpProblems(token, 24, 50)],
     ['fetchToolDenials', (token) => fetchToolDenials(token, 24, 50)],
+    ['fetchPeerSessions', (token) => fetchPeerSessions(token, { hours: 24 }, 50)],
     [
       'fetchHookHealth',
       (token) => fetchHookHealth(token, { kind: 'period', hours: 24, project: null }, 50),

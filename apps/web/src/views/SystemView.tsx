@@ -22,6 +22,7 @@ import {
 import { HookDeliveryPanel } from './system/HookDeliveryPanel';
 import { HookHealthPanel } from './system/HookHealthPanel';
 import { McpProblemsPanel } from './system/McpProblemsPanel';
+import { PeerSessionsPanel } from './system/PeerSessionsPanel';
 import { ToolLatencyPanel } from './system/ToolLatencyPanel';
 import { ToolDenialsPanel } from './system/ToolDenialsPanel';
 import type { ViewProps } from './types';
@@ -238,6 +239,7 @@ export function SystemView(props: ViewProps) {
       <ToolLatencyPanel {...props} />
       <McpProblemsPanel {...props} />
       <ToolDenialsPanel {...props} />
+      <PeerSessionsPanel {...props} />
     </>
   );
 }

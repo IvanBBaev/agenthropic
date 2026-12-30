@@ -149,6 +149,7 @@ const GUARDED_ENDPOINTS = [
   { method: 'GET' as const, url: `/api/sessions/${LIVE_SESSION}/throughput` },
   { method: 'GET' as const, url: '/api/throughput' },
   { method: 'GET' as const, url: '/api/context' },
+  { method: 'GET' as const, url: '/api/peers' },
   { method: 'GET' as const, url: '/api/limits/hits' },
   { method: 'GET' as const, url: '/api/limits/windows' },
   { method: 'GET' as const, url: '/api/compactions' },
@@ -1184,6 +1185,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'tool-latency', url: '/api/tools/latency?hours=54&until=2026-01-22T15:00:30Z' },
       { name: 'mcp-problems', url: '/api/mcp/problems?hours=1&until=2026-01-22T09:59:30Z' },
       { name: 'tool-denials', url: '/api/tools/denials?hours=1&until=2026-01-22T09:59:30Z' },
+      { name: 'peer-sessions', url: '/api/peers?hours=1&until=2026-01-22T09:59:30Z' },
       // The session whose spawns came back as errors, so the recording
       // carries answered and flagged calls, not only unanswered ones.
       { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },

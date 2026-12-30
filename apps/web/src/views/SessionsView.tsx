@@ -126,6 +126,7 @@ import { SessionLineagePanel } from './session/SessionLineagePanel';
 import { SessionPromptsPanel } from './session/SessionPromptsPanel';
 import { SessionGitPanel } from './session/SessionGitPanel';
 import { SessionMessagesPanel } from './session/SessionMessagesPanel';
+import { SessionPeersPanel } from './session/SessionPeersPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
 import { SessionWavesPanel } from './session/SessionWavesPanel';
@@ -1319,6 +1320,15 @@ function SessionsPage({
           {selectedId !== null && (
             <SessionLineagePanel
               key={`lineage-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionPeersPanel
+              key={`peers-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}

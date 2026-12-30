@@ -63,6 +63,7 @@ import {
   ToolLatencySchema,
   McpProblemsSchema,
   ToolDenialsSchema,
+  PeerSessionsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -102,12 +103,16 @@ import {
   MAX_TOOL_LATENCY_WINDOW_HOURS,
   DEFAULT_MCP_PROBLEMS_ROWS,
   DEFAULT_MCP_PROBLEMS_WINDOW_HOURS,
+  DEFAULT_PEERS_ROWS,
+  DEFAULT_PEERS_WINDOW_HOURS,
   MAX_MCP_PROBLEMS_ROWS,
   MAX_MCP_PROBLEMS_WINDOW_HOURS,
   DEFAULT_TOOL_DENIALS_ROWS,
   DEFAULT_TOOL_DENIALS_WINDOW_HOURS,
   MAX_TOOL_DENIALS_ROWS,
   MAX_TOOL_DENIALS_WINDOW_HOURS,
+  MAX_PEERS_ROWS,
+  MAX_PEERS_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -140,6 +145,7 @@ import {
   getToolLatency,
   getMcpProblems,
   getToolDenials,
+  getPeerSessions,
   sessionHasAgent,
   getSessionDurations,
   getSessionGit,
@@ -158,6 +164,7 @@ import {
   sessionExists,
   type CompactionScope,
   type ContextScope,
+  type PeerSessionsScope,
   type HookScope,
 } from './queries';
 import {
@@ -535,6 +542,17 @@ const ToolDenialsQuerySchema = Type.Object(
       maximum: MAX_TOOL_DENIALS_ROWS,
       default: DEFAULT_TOOL_DENIALS_ROWS,
     }),
+  },
+  { additionalProperties: false },
+);
+
+/** LAT-6 - `/api/peers` reads a period (`hours`, `until`) or one `session` whole. */
+const PeersQuerySchema = Type.Object(
+  {
+    hours: Type.Optional(Type.Integer({ minimum: 1, maximum: MAX_PEERS_WINDOW_HOURS })),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    session: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    limit: Type.Integer({ minimum: 1, maximum: MAX_PEERS_ROWS, default: DEFAULT_PEERS_ROWS }),
   },
   { additionalProperties: false },
 );
@@ -1235,6 +1253,66 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...denials,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LAT-6 - which sessions sent messages to each other, in a period or for one
+  // session (read-models/peer-sessions.ts). Counts and labels, never a text or a key.
+  typed.get(
+    '/api/peers',
+    {
+      schema: {
+        querystring: PeersQuerySchema,
+        response: {
+          200: PeerSessionsSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, session, limit } = request.query;
+      if (session !== undefined && (hours !== undefined || until !== undefined)) {
+        return reply.code(400).send({
+          error: 'A `session` is read whole: send either `session` or `hours` and `until`.',
+        });
+      }
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      if (session !== undefined && !sessionExists(db, session)) {
+        const rejected = rejectedSession(session, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      const scope: PeerSessionsScope =
+        session === undefined
+          ? {
+              kind: 'period',
+              untilMs: Date.parse(end),
+              hours: hours ?? DEFAULT_PEERS_WINDOW_HOURS,
+            }
+          : { kind: 'session', sessionId: session };
+      const peers = readSnapshot(db, () => getPeerSessions(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...peers,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

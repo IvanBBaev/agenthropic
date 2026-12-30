@@ -136,6 +136,7 @@ const ENDPOINTS = [
   '/api/sessions/SID/prompts',
   '/api/sessions/SID/messages',
   '/api/sessions/SID/lineage',
+  '/api/peers?session=SID',
 ] as const;
 
 const notFoundProvider: SubstrateProvider = {
