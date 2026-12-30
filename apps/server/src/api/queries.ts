@@ -82,6 +82,7 @@ export { getSessionTimeline } from './read-models/timeline';
 export { getSessionWorkflows } from './read-models/workflows';
 export { getSessionDurations } from './read-models/session-durations';
 export { getSessionGit } from './read-models/session-git';
+export { getSessionLineage } from './read-models/session-lineage';
 export { getSessionPrompts } from './read-models/session-prompts';
 export { getSessionMessages } from './read-models/session-messages';
 export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';

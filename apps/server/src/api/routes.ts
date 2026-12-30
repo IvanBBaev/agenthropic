@@ -43,6 +43,7 @@ import {
   SessionEventsResponseSchema,
   SessionDurationsResponseSchema,
   SessionGitResponseSchema,
+  SessionLineageResponseSchema,
   SessionPromptsResponseSchema,
   SessionListResponseSchema,
   SessionMessagesResponseSchema,
@@ -142,6 +143,7 @@ import {
   sessionHasAgent,
   getSessionDurations,
   getSessionGit,
+  getSessionLineage,
   getSessionPrompts,
   getSessionMessages,
   getSessionTimeline,
@@ -1808,6 +1810,45 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             ...messages,
             coverage: {
               ...messages.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // LAT-5: what the session's own records say about where it came from, and the
+  // sessions that name it. Unknown and rejected sessions, and
+  // `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/lineage',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionLineageResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const lineage = readSnapshot(db, () => getSessionLineage(db, id));
+      if (lineage === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? lineage
+        : {
+            ...lineage,
+            coverage: {
+              ...lineage.coverage,
               latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };

@@ -65,6 +65,7 @@ import type {
   SessionGitDto,
   SessionPromptsDto,
   SessionMessagesDto,
+  SessionLineageDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   SessionTreeDto,
@@ -100,6 +101,7 @@ import {
   isSessionGit,
   isSessionPrompts,
   isSessionMessages,
+  isSessionLineage,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -1123,6 +1125,23 @@ export function fetchSessionMessages(
     `/api/sessions/${encodeURIComponent(sessionId)}/messages`,
     token,
     isSessionMessages,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/lineage (LAT-5) - where the session came from. A 404 /
+ * 409 arrives as the error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionLineage(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionLineageDto>> {
+  return getJson<SessionLineageDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/lineage`,
+    token,
+    isSessionLineage,
     signal,
   );
 }

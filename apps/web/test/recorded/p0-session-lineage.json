@@ -1,0 +1,13 @@
+{
+  "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+  "resumed": true,
+  "compacted": false,
+  "sources": [],
+  "derived": [],
+  "coverage": {
+    "partial": null,
+    "recorded": true,
+    "sources": 0,
+    "derived": 0
+  }
+}

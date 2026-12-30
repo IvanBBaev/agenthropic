@@ -25,6 +25,7 @@ import {
   fetchSessionGit,
   fetchSessionPrompts,
   fetchSessionMessages,
+  fetchSessionLineage,
   fetchSessionTimeline,
   fetchSessionWorkflows,
   fetchGlobalDag,
@@ -70,6 +71,8 @@ import {
   sessionPrompt,
   sessionPrompts,
   sessionMessages,
+  lineageLink,
+  sessionLineage,
   sessionTimeline,
   timelineLane,
   sessionWorkflows,
@@ -880,6 +883,21 @@ describe('fetchSessionMessages', () => {
   });
 });
 
+describe('fetchSessionLineage', () => {
+  it('URL-encodes the session id and returns the lineage unchanged', async () => {
+    const answer = sessionLineage({ resumed: true, sources: [lineageLink()] });
+    fetchMock.mockResolvedValue(jsonResponse(200, answer));
+    const result = await fetchSessionLineage('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/lineage');
+    expect(result).toEqual({ kind: 'ok', data: answer });
+  });
+
+  it('refuses a body whose coverage is missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionLineage(), coverage: {} }));
+    expect((await fetchSessionLineage('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchCostAnalysis', () => {
   it('URL-encodes the session id', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, costAnalysis()));
@@ -1020,6 +1038,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchSessionGit', (token) => fetchSessionGit(token, 'session-1')],
     ['fetchSessionPrompts', (token) => fetchSessionPrompts(token, 'session-1')],
     ['fetchSessionMessages', (token) => fetchSessionMessages(token, 'session-1')],
+    ['fetchSessionLineage', (token) => fetchSessionLineage(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],

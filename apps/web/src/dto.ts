@@ -123,6 +123,8 @@ export type {
   PromptFiguresDto,
   SessionPromptDto,
   SessionPromptsDto,
+  LineageLinkDto,
+  SessionLineageDto,
   SessionPullRequestDto,
   MessagePairDto,
   MessageRecipientDto,

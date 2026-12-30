@@ -34,6 +34,7 @@ import {
   isSessionGit,
   isSessionPrompts,
   isSessionMessages,
+  isSessionLineage,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -80,6 +81,8 @@ import {
   sessionPrompt,
   sessionPrompts,
   sessionMessages,
+  lineageLink,
+  sessionLineage,
   sessionTimeline,
   timelineCall,
   timelineLane,
@@ -1813,5 +1816,51 @@ describe('isSessionPrompts', () => {
     }
     const coverage = { ...answer.coverage, latestIngestFailed: 'yes' };
     expect(isSessionPrompts(body({ ...answer, coverage }))).toBe(false);
+  });
+});
+
+describe('isSessionLineage', () => {
+  const answer = sessionLineage({ sources: [lineageLink()], derived: [lineageLink()] });
+
+  it('accepts what the panel can draw', () => {
+    for (const accepted of [
+      answer,
+      sessionLineage(),
+      { ...answer, sources: [{ ...lineageLink(), relation: 'something-new' }] },
+      { ...answer, derived: [lineageLink({ startedAt: null, known: false })] },
+      { ...answer, coverage: { ...answer.coverage, latestIngestFailed: true } },
+    ]) {
+      expect(isSessionLineage(body(accepted))).toBe(true);
+    }
+  });
+
+  it('refuses an answer without one of its parts', () => {
+    for (const key of [
+      'sessionId',
+      'resumed',
+      'compacted',
+      'sources',
+      'derived',
+      'coverage',
+    ] as const) {
+      expect(isSessionLineage(omit(answer, key)), key).toBe(false);
+    }
+  });
+
+  it('refuses a link it could not name', () => {
+    for (const key of ['sessionId', 'relation', 'startedAt', 'known'] as const) {
+      const link = omit(lineageLink(), key);
+      expect(isSessionLineage(body({ ...answer, sources: [link] })), key).toBe(false);
+      expect(isSessionLineage(body({ ...answer, derived: [link] })), key).toBe(false);
+    }
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    for (const key of ['partial', 'recorded', 'sources', 'derived'] as const) {
+      const coverage = omit(answer.coverage, key);
+      expect(isSessionLineage(body({ ...answer, coverage })), key).toBe(false);
+    }
+    const coverage = { ...answer.coverage, latestIngestFailed: 'yes' };
+    expect(isSessionLineage(body({ ...answer, coverage }))).toBe(false);
   });
 });

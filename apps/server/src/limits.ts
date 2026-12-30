@@ -107,6 +107,9 @@ export const MAX_SESSION_PROMPTS = 500;
 /** `/api/sessions/:id/messages`: how many sender and recipient pairs it lists. */
 export const MAX_SESSION_MESSAGE_PAIRS = 200;
 
+/** `/api/sessions/:id/lineage`: how many sessions each of its two lists holds, the newest. */
+export const MAX_SESSION_LINEAGE_LINKS = 200;
+
 /**
  * The deepest container nesting a hook payload may have: at most this many
  * arrays/objects inside one another. Redaction and canonicalisation recurse

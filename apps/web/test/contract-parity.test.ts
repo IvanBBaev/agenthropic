@@ -43,6 +43,7 @@ import {
   SessionPromptsResponseSchema,
   MessagePairSchema,
   SessionMessagesResponseSchema,
+  SessionLineageResponseSchema,
   SessionTimelineResponseSchema,
   SessionWorkflowsResponseSchema,
   ToolCallCountsSchema,
@@ -133,6 +134,7 @@ import {
   isSessionGit,
   isSessionPrompts,
   isSessionMessages,
+  isSessionLineage,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -710,6 +712,17 @@ const BUILDERS: ReadonlyArray<{
     ],
   },
   {
+    name: 'sessionLineage',
+    schema: SessionLineageResponseSchema,
+    samples: () => [
+      fixtures.sessionLineage(),
+      fixtures.sessionLineage({
+        sources: [fixtures.lineageLink()],
+        derived: [fixtures.lineageLink({ relation: 'other', startedAt: null, known: false })],
+      }),
+    ],
+  },
+  {
     name: 'sessionTimeline',
     schema: SessionTimelineResponseSchema,
     samples: () => [
@@ -756,6 +769,8 @@ const NOT_A_DTO = new Set([
   // Parts of `sessionPrompts`, checked inside it.
   'promptFigures',
   'sessionPrompt',
+  // A part of `sessionLineage`, checked inside it.
+  'lineageLink',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
@@ -839,6 +854,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     recording: 'session-messages',
     schema: SessionMessagesResponseSchema,
     guard: isSessionMessages,
+  },
+  {
+    recording: 'session-lineage',
+    schema: SessionLineageResponseSchema,
+    guard: isSessionLineage,
   },
 ];
 
@@ -1038,6 +1058,20 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
   {
     label: 'fixture sessionMessages',
     body: fixtures.sessionMessages({ pairs: [fixtures.messagePair()] }),
+  },
+  {
+    label: 'fixture sessionLineage',
+    body: fixtures.sessionLineage({
+      sources: [fixtures.lineageLink({ startedAt: null })],
+      derived: [fixtures.lineageLink()],
+      coverage: {
+        partial: fixtures.OVERSIZE_PARTIAL,
+        recorded: true,
+        sources: 1,
+        derived: 1,
+        latestIngestFailed: true,
+      },
+    }),
   },
 ];
 

@@ -1776,6 +1776,39 @@ export function isSessionMessages(body: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * LAT-5. `GET /api/sessions/:id/lineage` - the session's "Where it came from"
+ * panel.
+ *
+ * - the flags decide what the panel states as a fact, so each is a real boolean;
+ * - `known` decides whether a session is a link; a `relation` this build does
+ *   not know is still a link.
+ */
+export function isSessionLineage(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  return (
+    typeof body['sessionId'] === 'string' &&
+    typeof body['resumed'] === 'boolean' &&
+    typeof body['compacted'] === 'boolean' &&
+    ['sources', 'derived'].every((key) =>
+      isArrayOfRecords(
+        body[key],
+        (link) =>
+          typeof link['sessionId'] === 'string' &&
+          typeof link['relation'] === 'string' &&
+          isStringOrNull(link['startedAt']) &&
+          typeof link['known'] === 'boolean',
+      ),
+    ) &&
+    coverage !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    typeof coverage['recorded'] === 'boolean' &&
+    hasNumbers(coverage, ['sources', 'derived']) &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

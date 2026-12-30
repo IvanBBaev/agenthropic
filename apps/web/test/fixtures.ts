@@ -74,6 +74,8 @@ import type {
   SessionPromptsDto,
   MessagePairDto,
   SessionMessagesDto,
+  LineageLinkDto,
+  SessionLineageDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   WorkflowAgentDto,
@@ -1961,10 +1963,39 @@ export function sessionMessages(overrides: Partial<SessionMessagesDto> = {}): Se
   };
 }
 
+/** One link of `sessionLineage`: a stored session, as a subprocess. */
+export function lineageLink(overrides: Partial<LineageLinkDto> = {}): LineageLinkDto {
+  return {
+    sessionId: 'sess-5555-6666-7777-888888888888',
+    relation: 'subprocess',
+    startedAt: '2026-12-26T09:00:00.000Z',
+    known: true,
+    ...overrides,
+  };
+}
+
+/** A `/api/sessions/:id/lineage` answer: by default nothing is recorded. */
+export function sessionLineage(overrides: Partial<SessionLineageDto> = {}): SessionLineageDto {
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    resumed: false,
+    compacted: false,
+    sources: [],
+    derived: [],
+    coverage: {
+      partial: null,
+      recorded: true,
+      sources: overrides.sources?.length ?? 0,
+      derived: overrides.derived?.length ?? 0,
+    },
+    ...overrides,
+  };
+}
+
 /**
  * A fetch stub for a SessionsView test that is NOT about the Durations, the Models, the
- * Tools, the Timeline, the Workflow runs, the Git, the Prompts, the Messages or the Hook
- * events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * Tools, the Timeline, the Workflow runs, the Git, the Prompts, the Messages, the Origin
+ * or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -2011,6 +2042,11 @@ export function withQuietSessionPanels(
     if (messages !== null) {
       const sessionId = decodeURIComponent(messages[1]!);
       return Promise.resolve(jsonResponse(200, sessionMessages({ sessionId })));
+    }
+    const lineage = /^\/api\/sessions\/([^/?]+)\/lineage$/.exec(String(input));
+    if (lineage !== null) {
+      const sessionId = decodeURIComponent(lineage[1]!);
+      return Promise.resolve(jsonResponse(200, sessionLineage({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

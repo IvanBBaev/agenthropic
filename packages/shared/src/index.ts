@@ -149,6 +149,8 @@ export {
 export type { GitOperationDto, SessionGitDto, SessionPullRequestDto } from './schemas/session-git';
 export { SessionDurationsResponseSchema } from './schemas/session-durations';
 export type { SessionDurationsDto } from './schemas/session-durations';
+export { LineageLinkSchema, SessionLineageResponseSchema } from './schemas/session-lineage';
+export type { LineageLinkDto, SessionLineageDto } from './schemas/session-lineage';
 export {
   PromptFiguresSchema,
   SessionPromptSchema,

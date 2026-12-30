@@ -104,7 +104,7 @@ describe('SessionsView', () => {
     );
   });
 
-  it('mounts one Durations, Models, Prompts, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
+  it('mounts one Durations, Models, Prompts, Tools, Timeline, Origin and Hook events panel for the selected session, under distinct keys', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     routeFetch();
     const requests = vi.fn(withQuietSessionPanels(fetchMock));
@@ -117,6 +117,7 @@ describe('SessionsView', () => {
     expect(screen.getAllByTestId('session-prompts')).toHaveLength(1);
     expect(screen.getAllByTestId('session-tools')).toHaveLength(1);
     expect(screen.getAllByTestId('session-timeline')).toHaveLength(1);
+    expect(screen.getAllByTestId('session-lineage')).toHaveLength(1);
     expect(screen.getAllByTestId('session-events')).toHaveLength(1);
     // This session ran no workflow, so that panel is absent.
     expect(screen.queryByTestId('session-workflows')).toBeNull();
