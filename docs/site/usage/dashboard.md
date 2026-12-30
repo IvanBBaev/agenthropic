@@ -731,6 +731,28 @@ and age line, and does not follow the stream.
 - **Not recorded** in place of a branch means that the record names none, or that the name looked
   like a credential and was not stored. No commit id, message or command is stored.
 
+### Messages between agents: who wrote to whom
+
+*Added 2026-12-31.* A session whose agents sent each other messages gets a **Messages between
+agents** panel under the panels above - the browser side of `GET /api/sessions/:id/messages`
+([API reference](api.md#response-payloads-field-by-field)). A session known to have none has no
+such panel. It is read once when a session is selected, has its own **Refresh messages** button
+and age line, and does not follow the stream.
+
+- **It is not the agent tree.** A row says who wrote to whom, not who started whom. No message
+  adds an agent to the tree or the DAG, or moves one.
+- **Each row is a sender and a recipient**, with the number of messages, the first and the last.
+  A message is counted once, where it was sent. The total over the table is a sum over all agents
+  of the session together. A *hand-back* is a subagent's result sent to its parent.
+- **A recipient is shown as it was recorded**, also when the session has no such agent stored.
+  *another session* has no name, because addresses are not stored; several sessions can share
+  that row.
+- **Delivery** is what the tool result said. *not said* is not a failure.
+- **Messages that arrived with no matching send** in this session are stated in a sentence of
+  their own and never added: the sender is in another session, or its transcript was not read.
+- **Not recorded** means that the session was last read by a version that did not record messages.
+  It does not mean that there were none.
+
 ### Hook events: what the hooks reported
 
 *Added 2026-12-26.* Last in the column, the selected session gets a **Hook events**

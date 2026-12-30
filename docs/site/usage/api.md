@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-five routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-four `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-six routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-five `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -28,8 +28,8 @@
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, since
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
->   `/api/sessions/:id/durations`, `/api/mcp/problems`, `/api/sessions/:id/prompts` and
->   `/api/tools/denials`) and one `POST`
+>   `/api/sessions/:id/durations`, `/api/mcp/problems`, `/api/sessions/:id/prompts`,
+>   `/api/tools/denials` and `/api/sessions/:id/messages`) and one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -370,7 +370,8 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
-  `/timeline`, `/workflows`, `/git`, `/durations` and `/cost-analysis`, and `GET /api/context?session=`.
+  `/timeline`, `/workflows`, `/git`, `/durations`, `/prompts`, `/messages` and
+  `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -1089,6 +1090,33 @@ session tree.
 - **`coverage`** is `{ partial, usageRecordsDropped, recorded, prompts, latestIngestFailed? }`.
   `prompts` counts every stored prompt. `recorded: false` means that the session was last read by a
   version that did not record prompts, so `prompts: 0` is then not a count.
+
+**`GET /api/sessions/:id/messages`** → `{ sessionId, recorded, pairs, coverage }`.
+
+*(Added 2026-12-31.)* Who messaged whom in one session. This is not the agent tree: which agent
+started which is `parentAgentId` of `/tree`, and no message adds an agent or changes a parent.
+A message is counted once, where it was sent. No message text and no address is stored, so no
+field carries one. The refusals are those of the session tree.
+
+- **`recorded: false`** means that the session was last read by a version that did not record
+  messages. Its empty `pairs` then means "not recorded", not "none".
+- **A pair** is `{ sender, recipient, messages, handbacks, delivered, notDelivered, firstAt,
+  lastAt }`: every message one agent sent to one recipient. The pairs with the most messages come
+  first, at most 200. `handbacks` is the part of `messages` that gave a subagent's result to its
+  parent. `delivered` and `notDelivered` are what the tool results said; the rest of `messages`
+  has no such statement, which is not a failure.
+- **`sender`** is `{ agentId, agentType, subagentType, agentDescription }`. The labels are `null`
+  when the session has no such agent stored.
+- **`recipient`** has the same fields, and `kind` and `names`. `kind` is `agent` (its id is
+  known), `name` (only a name was recorded), `session` (another session, without a name, because
+  addresses are not stored), `parent` (the parent of the sender is not stored) or `null` (not
+  recorded). `agentId` is `null` for every kind but `agent`. `names` lists the names that the
+  sender used for it.
+- **`coverage`** is `{ partial, pairs, messages, arrivals, latestIngestFailed? }`. `pairs` and
+  `messages` count everything stored, including what the cap left out; `messages` is a sum over
+  all agents of the session. `arrivals` is `{ matched, unmatched, unkeyed }`, the messages that
+  agents of this session received: the send is in this session too, is not in this session, or
+  cannot be told. They are never added to `messages`. The other two are as on `/tools`.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

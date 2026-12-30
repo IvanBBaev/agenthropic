@@ -47,6 +47,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Usage whose records name no prompt is one row, so the rows add up to the session's total. The
   text of a prompt is not stored. Tool calls are not counted, because their records do not name
   a prompt. `GET /api/sessions/:id/prompts` serves it.
+- **Messages between agents.** A session whose agents wrote to each other has a Messages between
+  agents panel: sender, recipient, number of messages, what was said of their delivery, first and
+  last. It is apart from the agent tree: a message never adds an agent or changes a parent. A
+  recipient that is not a stored agent is shown as recorded, and a session read before messages
+  were recorded says so instead of showing 0. No message text is stored.
+  `GET /api/sessions/:id/messages` serves it.
 - **What the dollars are, everywhere they are shown.** The labels of the Cost page ("API
   bill", "API-equivalent", "payment not recorded", "mixed, not a bill") now also stand beside
   the dollars on the Live and Sessions pages, in the agent drawer, "What changed since", the
@@ -386,8 +392,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from; MCP servers that were pending or failed, with the error code; and tool calls that were
   refused, with who or what refused them. The text of a prompt or a message, a reason and an error
   message are not stored. No token count, cost or edge changes. The recorded
-  durations and the prompts of a session, the MCP problems and the refused calls are shown, as
-  described above. No page or API field shows the other facts yet.
+  durations and the prompts of a session, the messages between its agents, the MCP problems and the
+  refused calls are shown, as described above. No page or API field shows the other facts yet.
 
 ### Changed
 
