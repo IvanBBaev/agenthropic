@@ -542,6 +542,28 @@ branch. **Details of one agent** is the same thing as a list of buttons, for the
 - **Not in it:** no prompt, tool input or tool output, and not the prompt the agent was
   started with.
 
+### Parallel agents: durations beside the wall clock
+
+*Added 2026-12-30.* A session with subagents gets a **Parallel agents** panel directly under the
+tree. It has one row per wave: when it started, which agent started it, the number of agents, the
+sum of their durations, the wall clock, and the first divided by the second. It makes no request
+of its own: it is worked out from the tree, follows the stream with it, and is as old as it is.
+
+- **A wave** is the agents that one agent started less than 5 seconds after each other. Agents
+  that were started alone are folded under **Started alone**; their ratio is 1.0 by definition.
+- **A duration goes from first to last activity**, so it includes waiting, for a tool or for a
+  permission. The sum is over parallel agents, so it can be longer than the wall clock.
+- **A ratio of 3.0** means that the durations add up to three times the wall clock. It does not
+  say how long the same work would have taken one agent after the other, and the panel gives no
+  verdict.
+- **Still running** stands in place of the ratio while an agent of the wave has not finished; the
+  sum and the wall clock are then marked *so far*. An agent whose end was not seen counts up to
+  its last recorded activity.
+- **Not known** means that the last activity of an agent of the wave is missing or unreadable, or
+  that the wall clock is zero, which leaves no ratio.
+- **Waves can overlap**, so there is no total. Agents whose parent or first activity is not
+  recorded are in no wave, and a line says how many they are.
+
 ### Models: what each model used
 
 *Added 2026-12-26.* Under the tree, the selected session gets a **Models** panel - the

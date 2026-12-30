@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Parallel agents.** A session with subagents has a Parallel agents panel under the tree: for
+  each group of agents that one agent started within 5 seconds of each other, the sum of their
+  durations, the wall clock, and the ratio of the two. A duration goes from first to last
+  activity, so it includes waiting, and the page says so. A group with an agent that is still
+  running has no ratio yet. The figures come from the session tree; there is no new route.
 - **How a subagent was started.** A node of the session tree carries a letter for what
   changes how it is read: `F` a fork, `W` a worktree, `B` ran in the background; a list under
   the tree says the same in words. The agent drawer has a new part, **How it was started**:
