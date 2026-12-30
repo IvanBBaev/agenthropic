@@ -122,6 +122,7 @@ import { SessionEventsPanel } from './session/SessionEventsPanel';
 import { SessionHeader } from './session/SessionHeader';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
 import { SessionDurationsPanel } from './session/SessionDurationsPanel';
+import { SessionPromptsPanel } from './session/SessionPromptsPanel';
 import { SessionGitPanel } from './session/SessionGitPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
@@ -1253,6 +1254,15 @@ function SessionsPage({
           {selectedId !== null && (
             <SessionModelsPanel
               key={`models-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
+          {selectedId !== null && (
+            <SessionPromptsPanel
+              key={`prompts-${selectedId}`}
               token={token}
               sessionId={selectedId}
               nowMs={nowMs}

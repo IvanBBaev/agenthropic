@@ -149,6 +149,16 @@ export {
 export type { GitOperationDto, SessionGitDto, SessionPullRequestDto } from './schemas/session-git';
 export { SessionDurationsResponseSchema } from './schemas/session-durations';
 export type { SessionDurationsDto } from './schemas/session-durations';
+export {
+  PromptFiguresSchema,
+  SessionPromptSchema,
+  SessionPromptsResponseSchema,
+} from './schemas/session-prompts';
+export type {
+  PromptFiguresDto,
+  SessionPromptDto,
+  SessionPromptsDto,
+} from './schemas/session-prompts';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export { PromptCacheSchema } from './schemas/prompt-cache';

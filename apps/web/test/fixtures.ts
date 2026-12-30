@@ -66,6 +66,9 @@ import type {
   GitOperationDto,
   SessionDurationsDto,
   SessionGitDto,
+  PromptFiguresDto,
+  SessionPromptDto,
+  SessionPromptsDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   WorkflowAgentDto,
@@ -1811,9 +1814,59 @@ export function sessionGit(overrides: Partial<SessionGitDto> = {}): SessionGitDt
   };
 }
 
+/** What one set of usage records spent, for `sessionPrompts`: nothing by default. */
+export function promptFigures(overrides: Partial<PromptFiguresDto> = {}): PromptFiguresDto {
+  return {
+    tokens: 0,
+    costUsd: 0,
+    unpricedTokens: 0,
+    messages: 0,
+    agents: 0,
+    models: [],
+    ...overrides,
+  };
+}
+
+/** One prompt of `sessionPrompts`, answered by one call of one agent. */
+export function sessionPrompt(overrides: Partial<SessionPromptDto> = {}): SessionPromptDto {
+  return {
+    number: 1,
+    submittedAt: '2026-12-26T09:00:00.000Z',
+    origin: 'human',
+    ...promptFigures({
+      tokens: 1000,
+      costUsd: 0.5,
+      messages: 1,
+      agents: 1,
+      models: [{ model: 'model-a', tokens: 1000, unpricedTokens: 0 }],
+    }),
+    ...overrides,
+  };
+}
+
+/** A `/api/sessions/:id/prompts` answer: by default a session with nothing in it. */
+export function sessionPrompts(overrides: Partial<SessionPromptsDto> = {}): SessionPromptsDto {
+  return {
+    sessionId: 'sess-1111-2222-3333-444444444444',
+    credentialKind: 'subscription_login',
+    total: promptFigures(),
+    notRecorded: promptFigures(),
+    notListed: promptFigures(),
+    prompts: [],
+    coverage: {
+      partial: null,
+      usageRecordsDropped: 0,
+      recorded: true,
+      prompts: overrides.prompts?.length ?? 0,
+    },
+    ...overrides,
+  };
+}
+
 /**
- * A fetch stub for a SessionsView test that is NOT about the Durations, the Models, the Tools, the
- * Timeline, the Workflow runs, the Git or the Hook events panel (the `withQuietApiErrors` pattern): each panel's own request is answered
+ * A fetch stub for a SessionsView test that is NOT about the Durations, the Models, the
+ * Tools, the Timeline, the Workflow runs, the Git, the Prompts or the Hook events panel (the
+ * `withQuietApiErrors` pattern): each panel's own request is answered
  * with an empty body for the session it names, and every other request goes to
  * `inner` - so `inner`'s responses and call log stay the tree's and the list's.
  */
@@ -1850,6 +1903,11 @@ export function withQuietSessionPanels(
     if (git !== null) {
       const sessionId = decodeURIComponent(git[1]!);
       return Promise.resolve(jsonResponse(200, sessionGit({ sessionId })));
+    }
+    const prompts = /^\/api\/sessions\/([^/?]+)\/prompts$/.exec(String(input));
+    if (prompts !== null) {
+      const sessionId = decodeURIComponent(prompts[1]!);
+      return Promise.resolve(jsonResponse(200, sessionPrompts({ sessionId })));
     }
     const match = /^\/api\/sessions\/([^/?]+)\/tools$/.exec(String(input));
     return match === null

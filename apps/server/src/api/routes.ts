@@ -43,6 +43,7 @@ import {
   SessionEventsResponseSchema,
   SessionDurationsResponseSchema,
   SessionGitResponseSchema,
+  SessionPromptsResponseSchema,
   SessionListResponseSchema,
   SessionRejectedErrorSchema,
   SessionThroughputSchema,
@@ -134,6 +135,7 @@ import {
   sessionHasAgent,
   getSessionDurations,
   getSessionGit,
+  getSessionPrompts,
   getSessionTimeline,
   getSessionWorkflows,
   getSessionTools,
@@ -1668,6 +1670,44 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             ...durations,
             coverage: {
               ...durations.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // LAT-7: what each prompt of the session spent. Unknown and rejected
+  // sessions, and `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/prompts',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionPromptsResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const prompts = readSnapshot(db, () => getSessionPrompts(db, id));
+      if (prompts === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? prompts
+        : {
+            ...prompts,
+            coverage: {
+              ...prompts.coverage,
               latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };

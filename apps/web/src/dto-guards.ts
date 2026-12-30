@@ -1647,6 +1647,53 @@ export function isSessionDurations(body: Record<string, unknown>): boolean {
   );
 }
 
+const PROMPT_FIGURES = ['tokens', 'costUsd', 'unpricedTokens', 'messages', 'agents'];
+
+function isPromptFigures(figures: Record<string, unknown>): boolean {
+  return (
+    hasNumbers(figures, PROMPT_FIGURES) &&
+    isArrayOfRecords(
+      figures['models'],
+      (model) =>
+        typeof model['model'] === 'string' && hasNumbers(model, ['tokens', 'unpricedTokens']),
+    )
+  );
+}
+
+/**
+ * LAT-7. `GET /api/sessions/:id/prompts` - the session's "Prompts" panel.
+ *
+ * - every row prints all its figures, and the rows are read as adding up to the
+ *   total, so a missing part refuses the body;
+ * - `recorded` tells "no prompt" from "not looked for", so it must be there;
+ * - an origin is a word: one this build does not know is printed as it came.
+ */
+export function isSessionPrompts(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  return (
+    typeof body['sessionId'] === 'string' &&
+    hasCredentialKind(body) &&
+    ['total', 'notRecorded', 'notListed'].every((key) => {
+      const figures = recordAt(body, key);
+      return figures !== null && isPromptFigures(figures);
+    }) &&
+    isArrayOfRecords(
+      body['prompts'],
+      (prompt) =>
+        hasNumbers(prompt, ['number']) &&
+        typeof prompt['submittedAt'] === 'string' &&
+        isStringOrNull(prompt['origin']) &&
+        isPromptFigures(prompt),
+    ) &&
+    coverage !== null &&
+    isPartialOrNull(coverage['partial']) &&
+    hasNumbers(coverage, ['usageRecordsDropped', 'prompts']) &&
+    typeof coverage['recorded'] === 'boolean' &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

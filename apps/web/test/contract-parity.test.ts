@@ -40,6 +40,7 @@ import {
   SessionToolsResponseSchema,
   SessionDurationsResponseSchema,
   SessionGitResponseSchema,
+  SessionPromptsResponseSchema,
   SessionTimelineResponseSchema,
   SessionWorkflowsResponseSchema,
   ToolCallCountsSchema,
@@ -124,6 +125,7 @@ import {
   isSessionTools,
   isSessionDurations,
   isSessionGit,
+  isSessionPrompts,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -663,6 +665,16 @@ const BUILDERS: ReadonlyArray<{
     ],
   },
   {
+    name: 'sessionPrompts',
+    schema: SessionPromptsResponseSchema,
+    samples: () => [
+      fixtures.sessionPrompts(),
+      fixtures.sessionPrompts({
+        prompts: [fixtures.sessionPrompt(), fixtures.sessionPrompt({ number: 2, origin: null })],
+      }),
+    ],
+  },
+  {
     name: 'sessionTimeline',
     schema: SessionTimelineResponseSchema,
     samples: () => [
@@ -706,6 +718,9 @@ const NOT_A_DTO = new Set([
   'workflowRun',
   // A part of `sessionGit`, checked inside it.
   'gitOperation',
+  // Parts of `sessionPrompts`, checked inside it.
+  'promptFigures',
+  'sessionPrompt',
 ]);
 
 describe('web fixture builders match the shared schemas (QA-11)', () => {
@@ -778,6 +793,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     recording: 'session-durations',
     schema: SessionDurationsResponseSchema,
     guard: isSessionDurations,
+  },
+  {
+    recording: 'session-prompts',
+    schema: SessionPromptsResponseSchema,
+    guard: isSessionPrompts,
   },
 ];
 
@@ -958,6 +978,19 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
       thinking: { ms: 2_400, timed: 1, recorded: 2 },
       hooks: { ms: 41, timed: 1, recorded: 2 },
       compactions: { ms: 42_000, timed: 1, recorded: 1 },
+    }),
+  },
+  {
+    label: 'fixture sessionPrompts',
+    body: fixtures.sessionPrompts({
+      prompts: [fixtures.sessionPrompt({ origin: null })],
+      coverage: {
+        partial: fixtures.OVERSIZE_PARTIAL,
+        usageRecordsDropped: 1,
+        recorded: true,
+        prompts: 3,
+        latestIngestFailed: true,
+      },
     }),
   },
 ];

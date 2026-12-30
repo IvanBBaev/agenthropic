@@ -62,6 +62,7 @@ import type {
   SessionToolsDto,
   SessionDurationsDto,
   SessionGitDto,
+  SessionPromptsDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
   SessionTreeDto,
@@ -94,6 +95,7 @@ import {
   isSessionTools,
   isSessionDurations,
   isSessionGit,
+  isSessionPrompts,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -1065,6 +1067,23 @@ export function fetchSessionGit(
     `/api/sessions/${encodeURIComponent(sessionId)}/git`,
     token,
     isSessionGit,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/prompts (LAT-7) - the session's usage per prompt. A
+ * 404 / 409 arrives as the error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionPrompts(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionPromptsDto>> {
+  return getJson<SessionPromptsDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/prompts`,
+    token,
+    isSessionPrompts,
     signal,
   );
 }

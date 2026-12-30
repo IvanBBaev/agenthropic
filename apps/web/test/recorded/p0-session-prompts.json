@@ -1,0 +1,70 @@
+{
+  "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+  "credentialKind": "subscription_login",
+  "total": {
+    "tokens": 2850,
+    "costUsd": 0.00285,
+    "unpricedTokens": 0,
+    "messages": 3,
+    "agents": 2,
+    "models": [
+      {
+        "model": "synthetic-model-a",
+        "tokens": 2850,
+        "unpricedTokens": 0
+      }
+    ]
+  },
+  "notRecorded": {
+    "tokens": 0,
+    "costUsd": 0,
+    "unpricedTokens": 0,
+    "messages": 0,
+    "agents": 0,
+    "models": []
+  },
+  "notListed": {
+    "tokens": 0,
+    "costUsd": 0,
+    "unpricedTokens": 0,
+    "messages": 0,
+    "agents": 0,
+    "models": []
+  },
+  "prompts": [
+    {
+      "number": 2,
+      "submittedAt": "2026-01-22T09:00:14.000Z",
+      "origin": "peer",
+      "tokens": 0,
+      "costUsd": 0,
+      "unpricedTokens": 0,
+      "messages": 0,
+      "agents": 0,
+      "models": []
+    },
+    {
+      "number": 1,
+      "submittedAt": "2026-01-22T09:00:01.000Z",
+      "origin": "human",
+      "tokens": 2850,
+      "costUsd": 0.00285,
+      "unpricedTokens": 0,
+      "messages": 3,
+      "agents": 2,
+      "models": [
+        {
+          "model": "synthetic-model-a",
+          "tokens": 2850,
+          "unpricedTokens": 0
+        }
+      ]
+    }
+  ],
+  "coverage": {
+    "partial": null,
+    "usageRecordsDropped": 0,
+    "recorded": true,
+    "prompts": 2
+  }
+}

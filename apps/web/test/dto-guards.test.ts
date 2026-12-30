@@ -32,6 +32,7 @@ import {
   isSessionTools,
   isSessionDurations,
   isSessionGit,
+  isSessionPrompts,
   isSessionTimeline,
   isSessionWorkflows,
   isSessionTree,
@@ -74,6 +75,8 @@ import {
   gitOperation,
   sessionDurations,
   sessionGit,
+  sessionPrompt,
+  sessionPrompts,
   sessionTimeline,
   timelineCall,
   timelineLane,
@@ -1682,5 +1685,67 @@ describe('isSessionGit', () => {
     }
     const coverage = { ...git.coverage, latestIngestFailed: 'yes' };
     expect(isSessionGit(body({ ...git, coverage }))).toBe(false);
+  });
+});
+
+describe('isSessionPrompts', () => {
+  const answer = sessionPrompts({ prompts: [sessionPrompt()] });
+  const FIGURES = ['tokens', 'costUsd', 'unpricedTokens', 'messages', 'agents', 'models'] as const;
+
+  it('accepts what the panel can draw', () => {
+    for (const accepted of [
+      answer,
+      sessionPrompts(),
+      { ...answer, prompts: [{ ...sessionPrompt(), origin: 'something-new' }] },
+      { ...answer, prompts: [sessionPrompt({ origin: null })] },
+      { ...answer, coverage: { ...answer.coverage, latestIngestFailed: true } },
+    ]) {
+      expect(isSessionPrompts(body(accepted))).toBe(true);
+    }
+  });
+
+  it('refuses an answer without one of its parts', () => {
+    for (const key of [
+      'sessionId',
+      'credentialKind',
+      'total',
+      'notRecorded',
+      'notListed',
+      'prompts',
+      'coverage',
+    ] as const) {
+      expect(isSessionPrompts(omit(answer, key)), key).toBe(false);
+    }
+  });
+
+  it('refuses figures it could not print', () => {
+    for (const key of FIGURES) {
+      expect(isSessionPrompts(body({ ...answer, total: omit(answer.total, key) })), key).toBe(
+        false,
+      );
+      const prompt = omit(sessionPrompt(), key);
+      expect(isSessionPrompts(body({ ...answer, prompts: [prompt] })), key).toBe(false);
+    }
+    const model = { model: 'model-a', tokens: 1, unpricedTokens: 0 };
+    for (const key of ['model', 'tokens', 'unpricedTokens'] as const) {
+      const total = { ...answer.total, models: [omit(model, key)] };
+      expect(isSessionPrompts(body({ ...answer, total })), key).toBe(false);
+    }
+  });
+
+  it('refuses a prompt without its number, time or origin', () => {
+    for (const key of ['number', 'submittedAt', 'origin'] as const) {
+      const prompt = omit(sessionPrompt(), key);
+      expect(isSessionPrompts(body({ ...answer, prompts: [prompt] })), key).toBe(false);
+    }
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    for (const key of ['partial', 'usageRecordsDropped', 'recorded', 'prompts'] as const) {
+      const coverage = omit(answer.coverage, key);
+      expect(isSessionPrompts(body({ ...answer, coverage })), key).toBe(false);
+    }
+    const coverage = { ...answer.coverage, latestIngestFailed: 'yes' };
+    expect(isSessionPrompts(body({ ...answer, coverage }))).toBe(false);
   });
 });
