@@ -2,12 +2,12 @@
   "project": null,
   "from": "2026-01-20T09:01:00.000Z",
   "until": "2026-01-22T15:01:00.000Z",
-  "calls": 9,
-  "timed": 6,
-  "withoutResult": 3,
+  "calls": 12,
+  "timed": 8,
+  "withoutResult": 4,
   "untimed": 0,
   "undated": 0,
-  "toolCount": 2,
+  "toolCount": 5,
   "tools": [
     {
       "toolName": "Agent",
@@ -28,6 +28,36 @@
       "p50Ms": 1000,
       "p95Ms": 2000,
       "longestMs": 2000
+    },
+    {
+      "toolName": "SendMessage",
+      "calls": 1,
+      "timed": 1,
+      "withoutResult": 0,
+      "untimed": 0,
+      "p50Ms": 4000,
+      "p95Ms": 4000,
+      "longestMs": 4000
+    },
+    {
+      "toolName": "SubagentHandback",
+      "calls": 1,
+      "timed": 0,
+      "withoutResult": 1,
+      "untimed": 0,
+      "p50Ms": null,
+      "p95Ms": null,
+      "longestMs": null
+    },
+    {
+      "toolName": "WebFetch",
+      "calls": 1,
+      "timed": 1,
+      "withoutResult": 0,
+      "untimed": 0,
+      "p50Ms": 5000,
+      "p95Ms": 5000,
+      "longestMs": 5000
     }
   ],
   "slowest": [
@@ -48,6 +78,24 @@
       "agentId": "c0c0a000-1111-4222-8333-444444444444",
       "calledAt": "2026-01-22T15:00:04.000Z",
       "durationMs": 7000
+    },
+    {
+      "toolUseId": "toolu_01SynthRecordsFetch0004",
+      "toolName": "WebFetch",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "project": "-Users-synthetic-p0-project",
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "calledAt": "2026-01-22T09:00:06.000Z",
+      "durationMs": 5000
+    },
+    {
+      "toolUseId": "toolu_01SynthRecordsSend0003",
+      "toolName": "SendMessage",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "project": "-Users-synthetic-p0-project",
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "calledAt": "2026-01-22T09:00:06.000Z",
+      "durationMs": 4000
     },
     {
       "toolUseId": "toolu_01SynthOutcomeFail0001",
