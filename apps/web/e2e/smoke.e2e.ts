@@ -23,6 +23,10 @@
  *   System, the limits reached, the usage windows and the compactions on
  *   Limits, the session timeline, and the money labels and the "Tokens first"
  *   switch on Cost;
+ * - and those of 2026-12-30: the names a person gave a session, how an agent
+ *   was started, the workflow runs, the git operations and pull requests, the
+ *   usage per skill, agent type, source, effort and MCP tool, and the money
+ *   labels outside Cost;
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
@@ -35,17 +39,22 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import { SESSION_RECORDS_SESSION_ID, getFixture } from '@agenthropic/test-fixtures';
+import {
+  SESSION_RECORDS_AGENT_ID,
+  SESSION_RECORDS_SESSION_ID,
+  getFixture,
+} from '@agenthropic/test-fixtures';
 import { E2E_CLAUDE_SETTINGS, E2E_SLUG, corpusRoot, requireEnv } from './env';
 
-/** The known session: the `depth-2-sync` fixture's main transcript stem. */
-function knownSessionId(): string {
-  const main = getFixture('depth-2-sync').files.find((f) => !f.relativePath.includes('/'));
-  if (main === undefined) throw new Error('depth-2-sync ships no main transcript');
+/** The session id of a fixture: its main transcript's stem. */
+function fixtureSessionId(name: Parameters<typeof getFixture>[0]): string {
+  const main = getFixture(name).files.find((f) => !f.relativePath.includes('/'));
+  if (main === undefined) throw new Error(`${name} ships no main transcript`);
   return main.relativePath.slice(0, -'.jsonl'.length);
 }
 
-const KNOWN_SESSION = knownSessionId();
+/** The known session. */
+const KNOWN_SESSION = fixtureSessionId('depth-2-sync');
 const KNOWN_SHORT = `${KNOWN_SESSION.slice(0, 8)}…`;
 const KNOWN_COST = '$0.0017';
 /** Its depth-1 agent, between the main agent and the grandchild. */
@@ -53,6 +62,12 @@ const KNOWN_CHILD = 'd1d1a001';
 
 /** The session with records beside its conversation: refusals, compactions, a login. */
 const RECORDS_SHORT = `${SESSION_RECORDS_SESSION_ID.slice(0, 8)}…`;
+
+/** The agent it started, in a worktree of its own. */
+const RECORDS_CHILD = SESSION_RECORDS_AGENT_ID;
+
+/** The session with one workflow run of two agents. */
+const WORKFLOW_SESSION = fixtureSessionId('nested-workflow');
 
 /** The git branch the fresh session's transcript lines name. */
 const FRESH_BRANCH = 'e2e/cost-by-branch';
@@ -192,6 +207,76 @@ function writeFreshSession(sessionId: string): void {
     join(dir, `${sessionId}.jsonl`),
     lines.map((l) => JSON.stringify(l)).join('\n') + '\n',
   );
+}
+
+/** The one agent of {@link writeForkSession}. */
+const FORK_CHILD = 'f0f0b001';
+
+/**
+ * A session whose agent is a fork that ran in the background, which no fixture
+ * has, and whose given title replaced a generated one. It records no usage.
+ */
+function writeForkSession(sessionId: string): void {
+  const spawnId = 'toolu_01SynthSmokeForkSpawn';
+  const line = (fields: Record<string, unknown>): Record<string, unknown> => ({
+    parentUuid: null,
+    isSidechain: false,
+    sessionId,
+    uuid: randomUUID(),
+    timestamp: new Date().toISOString(),
+    ...fields,
+  });
+  const write = (path: string, lines: readonly unknown[]): void =>
+    writeFileSync(path, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+
+  const dir = join(corpusRoot(), E2E_SLUG);
+  const agents = join(dir, sessionId, 'subagents');
+  mkdirSync(agents, { recursive: true });
+  // The main transcript goes last, so no read finds it without its agent.
+  write(join(agents, `agent-${FORK_CHILD}.meta.json`), [
+    {
+      agentType: 'fork',
+      description: 'Synthetic fork task.',
+      toolUseId: spawnId,
+      spawnDepth: 1,
+      isFork: true,
+      requestShape: 'background',
+    },
+  ]);
+  write(join(agents, `agent-${FORK_CHILD}.jsonl`), [
+    line({
+      isSidechain: true,
+      agentId: FORK_CHILD,
+      type: 'user',
+      message: { role: 'user', content: 'Synthetic fork task.' },
+    }),
+  ]);
+  write(join(dir, `${sessionId}.jsonl`), [
+    line({ type: 'user', message: { role: 'user', content: 'Synthetic prompt: fork.' } }),
+    line({
+      type: 'assistant',
+      message: {
+        id: `msg_synth_fork_${sessionId.slice(0, 8)}`,
+        type: 'message',
+        role: 'assistant',
+        model: 'synthetic-model-a',
+        content: [
+          {
+            type: 'tool_use',
+            id: spawnId,
+            name: 'Agent',
+            input: {
+              prompt: 'Synthetic fork task.',
+              subagent_type: 'fork',
+              run_in_background: true,
+            },
+          },
+        ],
+      },
+    }),
+    { type: 'ai-title', sessionId, aiTitle: 'Synthetic generated title' },
+    { type: 'custom-title', sessionId, customTitle: 'Synthetic given title' },
+  ]);
 }
 
 async function signIn(page: Page): Promise<void> {
@@ -576,6 +661,9 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   //    A status names where it came from: the fixture's agents stopped writing
   //    in 2026-04 with no ending on record, so the watchdog aged them.
   await expect(board).toContainText(/unknown\s*\(from the watchdog, silent since /);
+  //    The dollars of a card say what they are: no login is on record here.
+  await expect(board).toContainText('payment not recorded');
+  await expect(board).not.toContainText('API-equivalent');
   await boardFilter.getByRole('button', { name: 'Clear filter' }).click();
   await expect(board.getByTestId('band-attention')).not.toContainText('(1)');
 
@@ -597,6 +685,12 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await listFilter.getByRole('button', { name: 'Clear filter' }).click();
   //    The whole list, most tokens first: the 177.3k of `usage-dedup` lead.
   await expect(list.getByText(/ tokens/).first()).toContainText('177.3k tokens');
+  //    A row goes by the title the person gave last, beside the agent name, and
+  //    labels its dollars: this session ran on a subscription login.
+  const recordsItem = list.getByRole('listitem').filter({ hasText: RECORDS_SHORT });
+  await expect(recordsItem).toContainText('Gadget sorting, second try');
+  await expect(recordsItem).toContainText('agent name gadget-sorter');
+  await expect(recordsItem).toContainText('API-equivalent');
 
   // 4. Session detail: the tokens and cost per model, and the hook events -
   //    none here, which the panel does not take for "nothing ran".
@@ -653,6 +747,74 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
     await expect(lane.locator('.timeline-limit')).toHaveCount(1);
   }
   await expect(timeline.getByTestId('timeline-marks')).toContainText('4 events');
+
+  // 4d. Its names stand above the panels. Its one agent ran in a worktree, so
+  //     the tree marks it W, and the details say what the call asked for and
+  //     what was recorded instead. Its dollars are labelled there too.
+  const header = page.getByTestId('session-header');
+  await expect(header).toContainText('Gadget sorting, second try');
+  await expect(header).toContainText('agent name gadget-sorter');
+  await expect(header).not.toContainText('generated title');
+  await expect(page.getByTestId(`node-spawn-${RECORDS_CHILD}`)).toHaveText('W');
+  await expect(page.getByTestId('tree-agent-spawns').locator('summary')).toHaveText(
+    'F fork · W worktree · B ran in the background: 1 agent',
+  );
+  await page.getByTestId(`tree-node-${RECORDS_CHILD}`).click();
+  await expect(drawer.getByRole('heading', { name: 'How it was started' })).toBeVisible();
+  const started = drawer.getByRole('list', { name: 'how this agent was started' });
+  for (const fact of [
+    'The call asked for the background, but it ran in the foreground.',
+    'The call asked for the model haiku. Its usage names synthetic-model-a: that is what ran.',
+    'The call asked for the isolation worktree.',
+    'Worktree /tmp/synthetic-worktrees/sort, on branch agent/sort.',
+  ]) {
+    await expect(started).toContainText(fact);
+  }
+  await expect(drawer).toContainText('API-equivalent');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+
+  // 4e. Its pull request and git operations. The link leaves the dashboard, so
+  //     it is read and never followed; no commit id is stored to be shown.
+  const git = page.getByTestId('session-git');
+  await expect(git.getByTestId('session-git-summary')).toContainText(
+    '1 pull request linked to this session. 3 git operations recorded: 1 commit, 1 push, 1 pull request action.',
+  );
+  const pullRequest = git
+    .getByRole('table', { name: 'linked pull requests' })
+    .getByRole('link', { name: 'example-org/gadgets#7' });
+  await expect(pullRequest).toHaveAttribute(
+    'href',
+    'https://github.com/example-org/gadgets/pull/7',
+  );
+  await expect(pullRequest).toHaveAttribute('rel', 'noopener noreferrer');
+  const operations = git.getByRole('table', { name: 'git operations' });
+  await expect(operations.locator('tbody tr')).toHaveCount(3);
+  for (const fact of ['feat/gadgets', 'pull request created', 'agent/sort']) {
+    await expect(operations).toContainText(fact);
+  }
+  await expect(git).not.toContainText('private-sha');
+  await expect(page.getByTestId('session-workflows')).toHaveCount(0);
+
+  // 4f. A workflow run: two agents, one with a phase, a label and a recorded
+  //     result, one with none of the three. An agent opens its details.
+  await openRoute(page, `sessions/${WORKFLOW_SESSION}`);
+  const workflows = page.getByTestId('session-workflows');
+  await expect(workflows.getByRole('heading', { name: 'Run wf_9f8e7d6c5b4a' })).toBeVisible();
+  await expect(workflows).toContainText('a result is recorded for 1 of 2.');
+  const run = workflows.getByRole('table', { name: 'workflow run wf_9f8e7d6c5b4a' });
+  const phases = run.getByRole('rowheader');
+  await expect(phases).toHaveCount(2);
+  await expect(phases.first()).toContainText('Review');
+  await expect(phases.first()).toContainText('1,101 tokens, $0.0011 payment not recorded');
+  await expect(phases.last()).toContainText('phase not recorded');
+  const reviewer = run.getByRole('row').filter({ hasText: 'review:gadgets' });
+  await expect(reviewer.getByRole('cell', { name: 'recorded', exact: true })).toHaveCount(1);
+  await expect(workflows).not.toContainText('Synthetic private answer.');
+  await reviewer.getByRole('button').click();
+  await expect(drawer.getByRole('heading', { level: 2 })).toContainText('deadbe01');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
 
   // 5. DAG: an agent's label in the picture is a link to its session. The
   //    default range is the last active days, counted back from the newest
@@ -777,6 +939,61 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(totalTiles.locator('.kpi').first()).toContainText('Total cost');
   await expect(month.locator('.kpi-value')).toHaveText('$0.05');
 
+  // 6e. The table of sessions as a file: the title the person gave, quoted for
+  //     its comma, and what the dollars are in the last column.
+  const [sessionsDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-sessions').click(),
+  ]);
+  const sessionLines = (await readFile(await sessionsDownload.path(), 'utf8')).split('\r\n');
+  expect(sessionLines[0]).toMatch(/^session_id,title,custom_title,.*,cost_basis$/);
+  const recordsLine = sessionLines.find((l) => l.startsWith(SESSION_RECORDS_SESSION_ID));
+  expect(recordsLine).toContain('"Gadget sorting, second try"');
+  expect(recordsLine).toMatch(/,API-equivalent$/);
+  expect(sessionLines.join('\n')).not.toContain(requireEnv('E2E_TOKEN'));
+
+  // 6f. Usage by what a message was spent on. With no days chosen it reads the
+  //     most recent ones, whose one message names no skill. On the day of the
+  //     session with records each split has that session's labels, on one
+  //     message of 950 tokens each. The agents of the two concurrent sessions
+  //     ran that day too, on the other model and of the same type, which is
+  //     known for them without a label; so that row has both models and is mixed.
+  const usage = page.getByTestId('usage-by-dimension');
+  const usageRow = (split: string, label: string) =>
+    usage
+      .getByRole('table', { name: `usage by ${split}` })
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: label, exact: true }) });
+  await expect(usage.getByTestId('dimension-scope')).toContainText(
+    'No days are chosen on this page',
+  );
+  await expect(usageRow('skill', 'not recorded')).toContainText('50.0k');
+  const costScope = page.getByRole('form', { name: 'cost scope' });
+  await costScope.getByLabel('Period').selectOption({ label: 'Custom days (UTC)' });
+  await costScope.getByLabel('First day (UTC)').fill('2026-01-22');
+  await costScope.getByLabel('Last day (UTC)').fill('2026-01-22');
+  await costScope.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(usage.getByTestId('dimension-scope')).toContainText('2026-01-22');
+  for (const [option, split, label, also] of [
+    ['Skill', 'skill', 'gadget-kit:sort'],
+    ['Agent type', 'agent type', 'general-purpose', 'synthetic-model-b 456'],
+    ['Request source', 'request source', 'agent:builtin'],
+    ['Effort level', 'effort level', 'low'],
+    ['MCP server', 'MCP server', 'gadget-store'],
+    ['MCP tool', 'MCP tool', 'gadget-store/list_gadgets'],
+  ] as const) {
+    await usage.getByLabel('Split usage by').selectOption({ label: option });
+    const row = usageRow(split, label);
+    await expect(row).toHaveCount(1);
+    await expect(row.getByRole('cell').last()).toHaveText(
+      also === undefined ? 'synthetic-model-a 950' : `synthetic-model-a 950, ${also}`,
+    );
+    const basis = also === undefined ? 'API-equivalent' : 'mixed, not a bill';
+    await expect(row.getByRole('cell', { name: basis, exact: true })).toHaveCount(1);
+  }
+  await costScope.getByRole('button', { name: 'Clear scope' }).click();
+  await expect(page.getByTestId('cost-scope')).toHaveCount(0);
+
   // 7. Limits: the last 24 hours hold one request, the one the first test
   //    wrote: 20,000 input and 30,000 output tokens by one agent. Its context
   //    is the input alone, for it read and wrote no cache. The window beside
@@ -850,6 +1067,18 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
     .locator('tbody tr');
   await expect(compacted).toHaveCount(1);
   await expect(compacted).toContainText('167.0k to 21.0k');
+
+  // 8. The two marks no fixture has, and a given title over a generated one.
+  //    The session is written here, after every step that counts sessions.
+  const forkSession = randomUUID();
+  await openRoute(page, 'live');
+  await expect(board).toContainText(KNOWN_SHORT);
+  writeForkSession(forkSession);
+  await expect(board).toContainText(`${forkSession.slice(0, 8)}…`, { timeout: 30_000 });
+  await openRoute(page, `sessions/${forkSession}`);
+  await expect(header).toContainText('Synthetic given title');
+  await expect(header).toContainText('generated title: Synthetic generated title');
+  await expect(page.getByTestId(`node-spawn-${FORK_CHILD}`)).toHaveText('F B');
 
   expect(consoleProblems).toEqual([]);
 });
