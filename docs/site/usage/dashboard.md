@@ -753,6 +753,14 @@ and age line, and does not follow the stream.
 - **Not recorded** means that the session was last read by a version that did not record messages.
   It does not mean that there were none.
 
+### Messages with other sessions
+
+*Added 2026-12-31.* A session that exchanged messages with other sessions gets this panel: each peer
+with the messages sent to it and received from it, how many were not delivered, and the last one. It
+covers the whole session, is read once when the session is selected, and has its own **Refresh
+peers** button. A session known to have no such message has no panel. The words mean the same as in
+[Messages between sessions](#messages-between-sessions) on the System page.
+
 ### Where it came from: resumed, compacted or started by another session
 
 *Added 2026-12-31.* The selected session gets a **Where it came from** panel - the browser side of
@@ -1524,9 +1532,9 @@ some are left out. A failed read of this report leaves the rest of the page in p
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
 itself works. Everything on it except the [hook runs](#hook-runs), the
 [delivery check](#own-delivery-check), the [tool latency](#tool-latency), the
-[MCP server problems](#mcp-server-problems) and the [refused tool calls](#refused-tool-calls) comes
-from [`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more
-when a corpus replay ends.
+[MCP server problems](#mcp-server-problems), the [refused tool calls](#refused-tool-calls) and the
+[messages between sessions](#messages-between-sessions) comes from [`GET /api/health`](api.md), read
+when the page opens, again every 30 seconds, and once more when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
 
@@ -1654,6 +1662,24 @@ opens, when you change the period and when you press **Refresh refused tool call
 - **Not recorded** counts the sessions that were not read since refusals are stored. Refused calls
   there are unknown, so an empty panel with this note does not mean that nothing was refused.
 - **The reason is not stored**, so the panel cannot show it.
+
+### Messages between sessions
+
+*Added 2026-12-31.* Which sessions talk to each other? The panel covers the last 6 hours to 7 days.
+It comes from [`GET /api/peers`](api.md), and is read when the page opens, when you change the
+period and when you press **Refresh messages between sessions**.
+
+- **Each row is a pair of sessions**, with the messages from A to B, those from B to A, how many of
+  both were not delivered, and the last one. Which session is A has no meaning. A message is
+  counted once, also when both sessions recorded it.
+- **unknown session** is a session that is not in this database, for example one on another
+  machine. It has no link. Several unknown sessions can share a row; where a name was recorded, the
+  row says so.
+- **A message whose other end cannot be told** is stated in a sentence under the table and is in no
+  row. It may have gone to an agent of its own session.
+- **Not recorded** counts the sessions last read by a version that did not record messages. An empty
+  panel with this note does not mean that there were no messages.
+- **It is not who started whom.** A message never adds or moves an agent in the tree or the DAG.
 
 ## (f) Limits: how much was used per minute?
 

@@ -274,6 +274,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a link to their session and agent. Calls that were interrupted or cancelled are counted apart,
   because nobody refused them. The reason is not stored. Sessions whose refusals were never read are
   named as not recorded, not as zero. It is served by the new `GET /api/tools/denials`. No migration.
+- **Messages between sessions.** The System page shows which sessions sent messages to each other in
+  the last 6 hours to 7 days: how many each way, how many were not delivered, and the last one. A
+  selected session lists its own peers. A message with both ends stored is counted once. A session
+  that is not in the database keeps its row and is called unknown, without a link. A message whose
+  other end cannot be told is counted apart, never guessed. These are messages, not who started whom.
+  It is served by the new `GET /api/peers`. No migration.
 - **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
   by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
   or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
@@ -397,9 +403,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from; MCP servers that were pending or failed, with the error code; and tool calls that were
   refused, with who or what refused them. The text of a prompt or a message, a reason and an error
   message are not stored. No token count, cost or edge changes. The recorded
-  durations, the prompts and the origin of a session, the messages between its agents, the MCP
-  problems and the refused calls are shown, as described above. No page or API field shows the
-  other facts yet.
+  durations, the prompts and the origin of a session, the messages between its agents and with other
+  sessions, the MCP problems and the refused calls are shown, as described above. No page or API
+  field shows the other facts yet.
 
 ### Changed
 

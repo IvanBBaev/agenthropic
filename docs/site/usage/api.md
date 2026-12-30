@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-seven routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-six `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-eight routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-seven `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -29,8 +29,8 @@
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
 >   `/api/sessions/:id/durations`, `/api/mcp/problems`, `/api/sessions/:id/prompts`,
->   `/api/tools/denials`, `/api/sessions/:id/messages` and `/api/sessions/:id/lineage`) and one
->   `POST`
+>   `/api/tools/denials`, `/api/sessions/:id/messages`, `/api/sessions/:id/lineage` and
+>   `/api/peers`) and one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -372,7 +372,7 @@ so a new route is gated by construction rather than by remembering.)*
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
   `/timeline`, `/workflows`, `/git`, `/durations`, `/prompts`, `/messages`, `/lineage` and
-  `/cost-analysis`, and `GET /api/context?session=`.
+  `/cost-analysis`, and `GET /api/context?session=` and `GET /api/peers?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -934,6 +934,38 @@ tool. The reason for a refusal is not stored, and neither is the input of the ca
   the main agent.
 - **`sessionsNotRecorded`** counts the sessions active in the period that were not read since
   refusals are stored. Their refusals are unknown, not zero.
+- `coverage` is as on `/api/throughput`.
+
+**`GET /api/peers`** → `{ sessionId, from, until, messages, pairCount, pairs, unplaced,
+sessionsNotRecorded, coverage? }`.
+
+*(Added 2026-12-31.)* Which sessions sent messages to each other, in one period or for one session.
+Messages between agents of one session are on `/api/sessions/:id/messages`, not here. A message is
+not an edge of the agent tree, and its text and address are not stored.
+
+- **Parameters.** `hours` is a whole number from 1 to 168, default 24, and `until` is the end of
+  the period, default now. Or `session`, an id: that session is read whole, and `from` and `until`
+  are `null`. `session` together with `hours` or `until` is a `400`. `limit` is a whole number from
+  1 to 200, default 50, and caps `pairs`; `messages` and `pairCount` always cover everything. With
+  `session`, the refusals are those of the session tree.
+- **What one message is.** A message can be stored twice, where it was sent and where it arrived.
+  The two are one message only when they carry the same key. It counts at the time it was sent, or
+  at the time it arrived when no send is stored. Nothing is matched by a name or a time.
+- **A pair** is `{ session, peer, peerName, sent, received, notDelivered, lastAt }`, most messages
+  first. `sent` went from `session` to the peer and `received` came back. In a period, two stored
+  sessions are one pair, and `session` is the one with the lower id. With `session=`, it is always
+  the session asked for. `notDelivered` counts the messages of both directions whose send was
+  answered with a failure.
+- **`session` and `peer`** are `{ sessionId, project, title, customTitle }`.
+- **`peer: null` is an unknown session**: the record says that the other end is a session, but that
+  session is not in the database. `peerName` is then the name the sender was recorded with, or
+  `null`. All unknown sessions with the same name, or with none, share one pair, so `pairCount` can
+  be lower than the number of sessions.
+- **`unplaced`** is `{ sent, received }`: messages with one stored end and no record of what the
+  other end was. It may have been an agent of the same session, so they are in no pair and not in
+  `messages`.
+- **`sessionsNotRecorded`** counts the sessions of the scope that were last read by a version that
+  did not record messages. Their messages are unknown, not zero.
 - `coverage` is as on `/api/throughput`.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.

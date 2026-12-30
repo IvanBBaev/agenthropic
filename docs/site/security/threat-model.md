@@ -689,7 +689,9 @@ migration 42, and other answers that name a session, such as `/api/cost/summary`
 `/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. Of the
 labels of migration 43, `/api/cost/by-dimension` serves all but the plugin, which no API serves.
 Of the names of migration 44, `/api/sessions/:id/messages` serves those that a message was
-sent to, and `/api/mcp/problems` those of the MCP servers.
+sent to, `/api/peers` those of senders in sessions that are not in the database, and
+`/api/mcp/problems` those of the MCP servers. `/api/peers` also serves the titles of the sessions
+it lists.
 The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
