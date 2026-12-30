@@ -59,6 +59,7 @@ import type {
   SessionThroughputDto,
   ThroughputDto,
   SessionToolsDto,
+  SessionDurationsDto,
   SessionGitDto,
   SessionTimelineDto,
   SessionWorkflowsDto,
@@ -89,6 +90,7 @@ import {
   isLimitWindows,
   isThroughput,
   isSessionTools,
+  isSessionDurations,
   isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
@@ -1007,6 +1009,24 @@ export function fetchSessionWorkflows(
     `/api/sessions/${encodeURIComponent(sessionId)}/workflows`,
     token,
     isSessionWorkflows,
+    signal,
+  );
+}
+
+/**
+ * GET /api/sessions/:id/durations (LAT-1) - the session's wall clock and the
+ * parts of its work that carry a recorded duration. A 404 / 409 arrives as the
+ * error arm with `reason` set, like the tree's.
+ */
+export function fetchSessionDurations(
+  token: string,
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<ApiResult<SessionDurationsDto>> {
+  return getJson<SessionDurationsDto>(
+    `/api/sessions/${encodeURIComponent(sessionId)}/durations`,
+    token,
+    isSessionDurations,
     signal,
   );
 }

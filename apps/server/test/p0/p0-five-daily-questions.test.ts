@@ -1191,6 +1191,11 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       // The session whose transcript links a pull request and reports git
       // operations; no other fixture session has either.
       { name: 'session-git', url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/git` },
+      // Thinking, hook and compaction times, and no cost record: the totals are null.
+      {
+        name: 'session-durations',
+        url: `/api/sessions/${SESSION_RECORDS_SESSION_ID}/durations`,
+      },
     ];
     for (const { name, url } of recorded) {
       const response = await app.inject({ method: 'GET', url, headers: AUTH });

@@ -147,6 +147,8 @@ export {
   SessionPullRequestSchema,
 } from './schemas/session-git';
 export type { GitOperationDto, SessionGitDto, SessionPullRequestDto } from './schemas/session-git';
+export { SessionDurationsResponseSchema } from './schemas/session-durations';
+export type { SessionDurationsDto } from './schemas/session-durations';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
 export { PromptCacheSchema } from './schemas/prompt-cache';

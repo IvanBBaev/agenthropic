@@ -41,6 +41,7 @@ import {
   SESSION_SORT_KEYS,
   SessionDetailSchema,
   SessionEventsResponseSchema,
+  SessionDurationsResponseSchema,
   SessionGitResponseSchema,
   SessionListResponseSchema,
   SessionRejectedErrorSchema,
@@ -125,6 +126,7 @@ import {
   getHookHealth,
   getToolLatency,
   sessionHasAgent,
+  getSessionDurations,
   getSessionGit,
   getSessionTimeline,
   getSessionWorkflows,
@@ -1568,6 +1570,45 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             ...git,
             coverage: {
               ...git.coverage,
+              latestIngestFailed: options.ingestRejection(id) !== undefined,
+            },
+          };
+    },
+  );
+
+  // LAT-1: the wall clock of the session and the parts that carry a recorded
+  // duration; they overlap and are never added. Unknown and rejected sessions,
+  // and `latestIngestFailed`, as above.
+  typed.get(
+    '/api/sessions/:id/durations',
+    {
+      schema: {
+        params: SessionParamsSchema,
+        response: {
+          200: SessionDurationsResponseSchema,
+          400: ApiErrorSchema,
+          404: ApiErrorSchema,
+          409: SessionRejectedErrorSchema,
+          500: ApiErrorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params;
+      const durations = readSnapshot(db, () => getSessionDurations(db, id));
+      if (durations === undefined) {
+        const rejected = rejectedSession(id, request.log);
+        if (rejected !== undefined) {
+          return reply.code(409).send(rejected);
+        }
+        return reply.code(404).send({ error: 'Session not found.' });
+      }
+      return options.ingestRejection === undefined
+        ? durations
+        : {
+            ...durations,
+            coverage: {
+              ...durations.coverage,
               latestIngestFailed: options.ingestRejection(id) !== undefined,
             },
           };

@@ -1,0 +1,26 @@
+{
+  "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+  "wallMs": null,
+  "modelMs": null,
+  "retriesMs": null,
+  "toolsMs": null,
+  "thinking": {
+    "ms": 2400,
+    "timed": 1,
+    "recorded": 3
+  },
+  "hooks": {
+    "ms": 60041,
+    "timed": 2,
+    "recorded": 3
+  },
+  "compactions": {
+    "ms": 84000,
+    "timed": 2,
+    "recorded": 2
+  },
+  "coverage": {
+    "readForDurations": true,
+    "partial": null
+  }
+}

@@ -38,6 +38,7 @@ import {
   ApiErrorKindSchema,
   ApiErrorReportSchema,
   SessionToolsResponseSchema,
+  SessionDurationsResponseSchema,
   SessionGitResponseSchema,
   SessionTimelineResponseSchema,
   SessionWorkflowsResponseSchema,
@@ -118,6 +119,7 @@ import {
   isSessionThroughput,
   isThroughput,
   isSessionTools,
+  isSessionDurations,
   isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
@@ -613,6 +615,22 @@ const BUILDERS: ReadonlyArray<{
     samples: () => [fixtures.sessionToolsWith()],
   },
   {
+    name: 'sessionDurations',
+    schema: SessionDurationsResponseSchema,
+    samples: () => [
+      fixtures.sessionDurations(),
+      fixtures.sessionDurations({
+        wallMs: 60_000,
+        modelMs: 90_000,
+        retriesMs: 0,
+        toolsMs: 4_000,
+        thinking: { ms: 2_400, timed: 1, recorded: 2 },
+        hooks: { ms: 41, timed: 1, recorded: 2 },
+        compactions: { ms: 42_000, timed: 1, recorded: 1 },
+      }),
+    ],
+  },
+  {
     name: 'sessionGit',
     schema: SessionGitResponseSchema,
     samples: () => [
@@ -742,6 +760,11 @@ const GUARDED_ROUTES: ReadonlyArray<{
     guard: isSessionWorkflows,
   },
   { recording: 'session-git', schema: SessionGitResponseSchema, guard: isSessionGit },
+  {
+    recording: 'session-durations',
+    schema: SessionDurationsResponseSchema,
+    guard: isSessionDurations,
+  },
 ];
 
 function readRecording(name: string): Record<string, unknown> {
@@ -908,6 +931,18 @@ const FIXTURE_PAYLOADS: ReadonlyArray<{ readonly label: string; readonly body: u
           pullRequest: { number: 7, repository: null },
         }),
       ],
+    }),
+  },
+  {
+    label: 'fixture sessionDurations',
+    body: fixtures.sessionDurations({
+      wallMs: 60_000,
+      modelMs: 90_000,
+      retriesMs: 0,
+      toolsMs: 4_000,
+      thinking: { ms: 2_400, timed: 1, recorded: 2 },
+      hooks: { ms: 41, timed: 1, recorded: 2 },
+      compactions: { ms: 42_000, timed: 1, recorded: 1 },
     }),
   },
 ];

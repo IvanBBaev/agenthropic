@@ -121,6 +121,7 @@ import { SessionName } from './SessionName';
 import { SessionEventsPanel } from './session/SessionEventsPanel';
 import { SessionHeader } from './session/SessionHeader';
 import { SessionModelsPanel } from './session/SessionModelsPanel';
+import { SessionDurationsPanel } from './session/SessionDurationsPanel';
 import { SessionGitPanel } from './session/SessionGitPanel';
 import { SessionTimelinePanel } from './session/SessionTimelinePanel';
 import { SessionToolsPanel } from './session/SessionToolsPanel';
@@ -1240,6 +1241,15 @@ function SessionsPage({
             />
           )}
           {treeState.kind === 'ready' && <SessionWavesPanel tree={treeState.tree} nowMs={nowMs} />}
+          {selectedId !== null && (
+            <SessionDurationsPanel
+              key={`durations-${selectedId}`}
+              token={token}
+              sessionId={selectedId}
+              nowMs={nowMs}
+              onAuthRejected={onAuthRejected}
+            />
+          )}
           {selectedId !== null && (
             <SessionModelsPanel
               key={`models-${selectedId}`}

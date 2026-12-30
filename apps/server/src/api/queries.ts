@@ -76,6 +76,7 @@ export { listPromptCaches } from './read-models/prompt-cache';
 export { getSessionTools } from './read-models/session-tools';
 export { getSessionTimeline } from './read-models/timeline';
 export { getSessionWorkflows } from './read-models/workflows';
+export { getSessionDurations } from './read-models/session-durations';
 export { getSessionGit } from './read-models/session-git';
 export { type DelegationLeakageProbe, getDelegationLeakage } from './read-models/leakage';
 export { getUsageByDimension } from './read-models/usage-dimensions';

@@ -30,6 +30,7 @@ import {
   isSessionEvents,
   isSessionList,
   isSessionTools,
+  isSessionDurations,
   isSessionGit,
   isSessionTimeline,
   isSessionWorkflows,
@@ -71,6 +72,7 @@ import {
   sessionTools,
   sessionToolsWith,
   gitOperation,
+  sessionDurations,
   sessionGit,
   sessionTimeline,
   timelineCall,
@@ -1569,6 +1571,51 @@ describe('isSessionWorkflows', () => {
     expect(isSessionWorkflows(body({ ...answer, coverage: { latestIngestFailed: 'no' } }))).toBe(
       false,
     );
+  });
+});
+
+describe('isSessionDurations', () => {
+  const durations = sessionDurations({ wallMs: 60_000, modelMs: 0 });
+
+  it('accepts recorded and unrecorded durations', () => {
+    for (const accepted of [
+      durations,
+      sessionDurations({ hooks: { ms: 41, timed: 1, recorded: 2 } }),
+      { ...durations, coverage: { ...durations.coverage, latestIngestFailed: true } },
+    ]) {
+      expect(isSessionDurations(body(accepted))).toBe(true);
+    }
+  });
+
+  it.each([
+    'sessionId',
+    'wallMs',
+    'modelMs',
+    'retriesMs',
+    'toolsMs',
+    'thinking',
+    'hooks',
+    'compactions',
+    'coverage',
+  ] as const)('refuses a body with no `%s`', (key) => {
+    expect(isSessionDurations(omit(durations, key))).toBe(false);
+  });
+
+  it('refuses a duration that is no number, and a sum with no counts', () => {
+    expect(isSessionDurations(body({ ...durations, wallMs: '60' }))).toBe(false);
+    for (const key of ['ms', 'timed', 'recorded'] as const) {
+      const hooks = omit(durations.hooks, key);
+      expect(isSessionDurations(body({ ...durations, hooks })), key).toBe(false);
+    }
+  });
+
+  it('refuses a coverage note it could not say', () => {
+    for (const key of ['readForDurations', 'partial'] as const) {
+      const coverage = omit(durations.coverage, key);
+      expect(isSessionDurations(body({ ...durations, coverage })), key).toBe(false);
+    }
+    const coverage = { ...durations.coverage, latestIngestFailed: 'yes' };
+    expect(isSessionDurations(body({ ...durations, coverage }))).toBe(false);
   });
 });
 

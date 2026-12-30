@@ -104,7 +104,7 @@ describe('SessionsView', () => {
     );
   });
 
-  it('mounts one Models, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
+  it('mounts one Durations, Models, Tools, Timeline and Hook events panel for the selected session, under distinct keys', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     routeFetch();
     const requests = vi.fn(withQuietSessionPanels(fetchMock));
@@ -112,6 +112,7 @@ describe('SessionsView', () => {
     renderView();
     fireEvent.click(await screen.findByRole('button', { name: /agenthropic/ }));
     await screen.findByTestId('session-models-summary');
+    expect(screen.getAllByTestId('session-durations')).toHaveLength(1);
     expect(screen.getAllByTestId('session-models')).toHaveLength(1);
     expect(screen.getAllByTestId('session-tools')).toHaveLength(1);
     expect(screen.getAllByTestId('session-timeline')).toHaveLength(1);

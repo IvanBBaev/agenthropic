@@ -19,6 +19,7 @@ import {
   fetchCostReconciliation,
   fetchCostSummary,
   fetchSessionTools,
+  fetchSessionDurations,
   fetchSessionGit,
   fetchSessionTimeline,
   fetchSessionWorkflows,
@@ -57,6 +58,7 @@ import {
   sessionTree,
   sessionToolsWith,
   gitOperation,
+  sessionDurations,
   sessionGit,
   sessionTimeline,
   timelineLane,
@@ -790,6 +792,21 @@ describe('fetchSessionWorkflows', () => {
   });
 });
 
+describe('fetchSessionDurations', () => {
+  it('URL-encodes the session id and returns the durations unchanged', async () => {
+    const durations = sessionDurations({ wallMs: 1_000 });
+    fetchMock.mockResolvedValue(jsonResponse(200, durations));
+    const result = await fetchSessionDurations('secret-token', 'weird/id?x');
+    expect(lastRequest().url).toBe('/api/sessions/weird%2Fid%3Fx/durations');
+    expect(result).toEqual({ kind: 'ok', data: durations });
+  });
+
+  it('refuses a body whose coverage is missing', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ...sessionDurations(), coverage: {} }));
+    expect((await fetchSessionDurations('secret-token', 'session-1')).kind).toBe('error');
+  });
+});
+
 describe('fetchSessionGit', () => {
   it('URL-encodes the session id and returns the lists unchanged', async () => {
     const git = sessionGit({ operations: [gitOperation()] });
@@ -941,6 +958,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchSessionTools', (token) => fetchSessionTools(token, 'session-1')],
     ['fetchSessionTimeline', (token) => fetchSessionTimeline(token, 'session-1', null)],
     ['fetchSessionWorkflows', (token) => fetchSessionWorkflows(token, 'session-1')],
+    ['fetchSessionDurations', (token) => fetchSessionDurations(token, 'session-1')],
     ['fetchSessionGit', (token) => fetchSessionGit(token, 'session-1')],
     ['fetchApiErrors', (token) => fetchApiErrors(token, { from: '2026-12-15' })],
     ['fetchChanges', (token) => fetchChanges(token, '2026-09-29')],

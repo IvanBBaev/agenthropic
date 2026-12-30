@@ -1596,6 +1596,32 @@ export function isSessionGit(body: Record<string, unknown>): boolean {
   );
 }
 
+/**
+ * LAT-1. `GET /api/sessions/:id/durations` - the "Where the time went" panel.
+ *
+ * - a duration is a number or null: anything else would print as a time or go
+ *   missing from the list of what was not recorded;
+ * - `readForDurations` decides whether the panel says that the session was not
+ *   read again.
+ */
+export function isSessionDurations(body: Record<string, unknown>): boolean {
+  const coverage = recordAt(body, 'coverage');
+  const isMs = (value: unknown): boolean => value === null || typeof value === 'number';
+  return (
+    typeof body['sessionId'] === 'string' &&
+    ['wallMs', 'modelMs', 'retriesMs', 'toolsMs'].every((key) => isMs(body[key])) &&
+    ['thinking', 'hooks', 'compactions'].every((key) => {
+      const sum = recordAt(body, key);
+      return sum !== null && isMs(sum['ms']) && hasNumbers(sum, ['timed', 'recorded']);
+    }) &&
+    coverage !== null &&
+    typeof coverage['readForDurations'] === 'boolean' &&
+    isPartialOrNull(coverage['partial']) &&
+    (coverage['latestIngestFailed'] === undefined ||
+      typeof coverage['latestIngestFailed'] === 'boolean')
+  );
+}
+
 // --- GET /api/health ----------------------------------------------------------
 
 const HEALTH_NUMBERS = [

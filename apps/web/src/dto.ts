@@ -113,6 +113,7 @@ export type {
   WorkflowPhaseDto,
   WorkflowRunDto,
   GitOperationDto,
+  SessionDurationsDto,
   SessionGitDto,
   SessionPullRequestDto,
   TokenBucketsDto,
