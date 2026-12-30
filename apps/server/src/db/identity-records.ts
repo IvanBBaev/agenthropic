@@ -206,9 +206,9 @@ function mergedSql(table: string, column: string, rule: MergeRule): string {
 
 /**
  * Merge one session's rows into one table and return how many did not exist
- * before. A row another session already holds is left alone: `session_id` is
- * in every key but that of `agent_spawns`, and there it follows the owner of
- * the agent, which `agents` never changes either.
+ * before. A row another session already holds is left alone. `session_id` is in
+ * every key but two: `agent_spawns`, where it follows the owner of the agent,
+ * which `agents` never changes either, and `prompts`, whose id names one session.
  */
 export function mergeFacts<Row>(
   db: SqliteDatabase,

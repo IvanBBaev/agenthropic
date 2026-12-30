@@ -61,6 +61,13 @@ constraint, and invariant named in the tables is sourced.
 | `workflow_runs` | Projection | **Built** (migration 42) | One row per workflow run of a session. What `GET /api/sessions/:id/workflows` reads | Identity and outcomes (2026-12-29) |
 | `workflow_run_agents` | Projection | **Built** (migration 42) | One row per agent of a run: place, phase, label and whether a result was recorded - never the result. What `GET /api/sessions/:id/workflows` reads | Identity and outcomes (2026-12-29) |
 | `usage_attribution` | Projection | **Built** (migration 43) | One row per message with a label: skill, plugin, MCP server and tool, agent type, request source, effort - never a token count and never a prompt. `GET /api/cost/by-dimension` reads every label but the plugin | [ADR-0014](../contributing/decisions/adr-usage-attribution-side-table.md) (2026-12-30) |
+| `session_durations` | Projection | **Built** (migration 44) | One row per session read: wall clock, model, model without retries and tool time, as Claude Code recorded them. Nothing reads it yet | [Durations and the rest](#durations-prompts-messages-and-refusals) (2026-12-30) |
+| `usage_message_facts` | Projection | **Built** (migration 44) | The prompt and the thinking time of one usage message. Nothing reads it yet | same |
+| `prompts` | Projection | **Built** (migration 44) | One row per prompt: id, instant, what submitted it - never the text. Nothing reads it yet | same |
+| `agent_messages` | Projection | **Built** (migration 44) | One row per end of a message between agents or sessions - never the text, never an edge of the tree. Nothing reads it yet | same |
+| `session_lineage` | Projection | **Built** (migration 44) | The sessions a session says it derives from, itself included. Nothing reads it yet | same |
+| `mcp_server_problems` | Projection | **Built** (migration 44) | One row per MCP server a record names as pending or failed: name, error code - never the message. Nothing reads it yet | same |
+| `tool_denials` | Projection | **Built** (migration 44) | One row per tool call that was refused or did not run: kind, instant, who decided - never the reason. Nothing reads it yet | same |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |
 | `pricing_audit` | Reference (audit) | **Built** (migration 27) | Append-only record of every rate the operator `pricing` CLI wrote: model, bucket, instant, new and previous rate, note. Migration-seeded rates are not in it | R15, DAT-4, D3 |
 | `ingest_checkpoints` | Operational cache | **Built** (migration 9) | Opt-in durable replay memory: which sessions' bytes have not moved since the last run. A cache of work already done — never dashboard truth | `WP-IN10` |
@@ -140,6 +147,7 @@ leaves the schema byte-identical.
 | 41 | `session-records` | Four tables of facts the transcripts already held: `hook_runs`, `limit_refusals`, `usage_limit_snapshots` and `compactions`. `credential_kind` on `sessions` (CHECK: `subscription_login`, `api_key`, `not_recorded`; the default is `not_recorded`) and a nullable `result_at` on `tool_calls` |
 | 42 | `identity-outcomes` | Five tables: `session_pull_requests`, `git_operations`, `agent_spawns`, `workflow_runs` and `workflow_run_agents`. `custom_title` and `agent_name` on `sessions`, under the same rule and bound as `sessions.title` |
 | 43 | `usage-attribution` | `usage_attribution`, two partial indexes on it, and one `AFTER DELETE` trigger on `token_usage` that removes a message's labels with its last ledger row. No ledger row is read or written |
+| 44 | `durations-messages-prompts` | Seven tables: `session_durations`, `usage_message_facts`, `prompts`, `agent_messages`, `session_lineage`, `mcp_server_problems` and `tool_denials`, their indexes, and one `AFTER DELETE` trigger on `token_usage` that removes a message's row in `usage_message_facts` with its last ledger row. No existing row is read or written |
 
 Three properties of that list are worth stating explicitly, because they are the reason
 the ledger table exists at all.
@@ -1698,6 +1706,216 @@ On the author's corpus (2026-12-29, two full ingests of 554 sessions, counts onl
   worktree path has 85 characters and the longest worktree branch 32.
 - **A second ingest changed nothing** in any session whose files had not changed in between:
   544 sessions, compared row by row over every table.
+
+## Durations, prompts, messages and refusals
+
+Added 2026-12-30 by migration 44 (`durations-messages-prompts`): seven tables. They say how long
+a session waited for the model and for its tools, which prompt a message was spent on, who wrote
+to whom, where a session came from, which MCP servers were not ready, and which tool calls were
+refused.
+
+- **What is already stored is not repeated.** The run time of a hook, a compaction or a tool
+  call, and the pause before an API retry, are in `hook_runs`, `compactions`, `tool_calls` and
+  `api_errors`.
+- **"Not recorded" is not zero.** Every session read since migration 44 has a row in
+  `session_durations`, with `NULL`s when it recorded no durations. With that row, no rows in
+  another of these tables means that none were recorded. Without it, the session has not been
+  read again since the upgrade, and a reader must say "not recorded". `sessions.partial_reason`
+  tells a session whose main transcript could not be read.
+- **What is never stored:** the text of a message or a prompt, a tool input, the reason for a
+  refusal, an error message, the address a message was sent to.
+- **`agent_messages`, `mcp_server_problems` and `tool_denials` are written like the tables of
+  migration 41**: one record is one row (one row per server named, for MCP), an unreadable
+  `uuid` or `timestamp` leaves the record out, and a copied record follows the same ownership
+  rules.
+- **`session_durations`, `prompts` and `session_lineage` are merged like those of migration
+  42**: a `NULL` never takes back a stored value.
+- **Nothing here is an input of the ledger or the tree.** No token count, cost or parent is
+  computed from these tables. A message between agents is not an edge: it never creates or moves
+  an agent and is never written to `orchestration_edges`.
+- **No foreign keys.** A message can name an agent, and a lineage row a session, that the
+  database does not hold.
+- **Not in any change counter.** A pass that changes only these tables leaves `ingest_seq` where
+  it was, so a reader must not key a cache on it for these facts.
+- **Nothing bounds these tables.** Retention has no rule for them. The rows of
+  `usage_message_facts` go with their message's last ledger row.
+
+### `session_durations`
+
+```sql
+CREATE TABLE session_durations (
+  session_id             TEXT    NOT NULL PRIMARY KEY,
+  wall_ms                INTEGER,  -- CHECK on all four: NULL or >= 0
+  api_ms                 INTEGER,
+  api_without_retries_ms INTEGER,
+  tool_ms                INTEGER
+) WITHOUT ROWID;
+```
+
+- **Claude Code's own clock.** The four figures come from one record of the main transcript,
+  `cost-state`, and are totals up to that record. The last readable one counts. A session that
+  went on after it has run longer than `wall_ms` says.
+- **`wall_ms` includes the time the session waited for the user.**
+- **`api_ms - api_without_retries_ms` is the time lost to retries**: failed attempts and the
+  pauses between them.
+- **The parts do not add up to the whole.** Agents run side by side, so `api_ms` or `tool_ms` can
+  exceed `wall_ms`. What is left of the wall clock is not a stored fact.
+
+### `usage_message_facts` and `prompts`
+
+```sql
+CREATE TABLE usage_message_facts (
+  message_id  TEXT    NOT NULL PRIMARY KEY,
+  prompt_id   TEXT,
+  thinking_ms INTEGER   -- CHECK: NULL or >= 0
+) WITHOUT ROWID;
+
+CREATE TABLE prompts (
+  prompt_id    TEXT NOT NULL PRIMARY KEY,
+  session_id   TEXT NOT NULL,
+  submitted_at TEXT NOT NULL,
+  origin       TEXT  -- CHECK: NULL or one of the words below
+);
+```
+
+- **`usage_message_facts` stands beside the ledger** as `usage_attribution` does, for the reasons
+  in [ADR-0014](../contributing/decisions/adr-usage-attribution-side-table.md): one row per
+  message, written only for a message the ledger holds under the session, merged, and removed by
+  a trigger with the message's last ledger row.
+- **Join it from the ledger with a `LEFT JOIN`.** The ledger has several rows per message, one
+  per price bucket. Tokens can be summed over that join; `thinking_ms` cannot, because it would
+  count once per bucket.
+- **The prompt is found, not read.** A usage record does not name its prompt. Ingest walks up
+  from it, parent by parent, to the nearest user record, which does. When that walk finds none,
+  `prompt_id` is `NULL`, and those tokens belong to no prompt. A message with neither a prompt nor
+  a thinking time has no row at all.
+- **A subagent's messages count to the prompt the session was working on**, so the sum over a
+  session's prompts and the messages without one is the session's total.
+- **`thinking_ms` is part of the wait for the model**, not beside it.
+- **`submitted_at` is the instant of the prompt's first record**, the main transcript first.
+- **`origin` says what submitted the prompt**: `human`, `peer`, `task-notification`,
+  `coordinator`, `auto-continuation` or `unclassified`, `other` for a word ingest does not know,
+  `NULL` when the record does not say. A prompt is not always a person's.
+
+### `agent_messages`
+
+```sql
+CREATE TABLE agent_messages (
+  id            TEXT    NOT NULL PRIMARY KEY,
+  session_id    TEXT    NOT NULL,
+  agent_id      TEXT    NOT NULL,  -- the agent of this session
+  direction     TEXT    NOT NULL,  -- CHECK: 'sent' or 'received'
+  kind          TEXT    NOT NULL,  -- CHECK: 'message' or 'handback'
+  occurred_at   TEXT    NOT NULL,
+  peer_kind     TEXT,     -- CHECK: NULL, 'agent', 'name', 'session', 'main' or 'parent'
+  peer_agent_id TEXT,
+  peer_name     TEXT,
+  match_key     TEXT,
+  delivered     INTEGER   -- CHECK: NULL, 0 or 1
+);
+```
+
+- **A row is one end of a message.** `sent` is the call that sent it, `received` the record it
+  arrived as. Both are kept, because the transcript of the other end can be missing. **One message
+  can be two rows, so the two directions must never be added up.**
+- **`match_key` is the id both ends share**, `NULL` when none was recorded. Two rows with one key
+  are one message. A row without a key cannot be paired.
+- **`handback` is a subagent giving its result to its parent.** Its `peer_kind` is `parent`, and
+  the parent is `agents.parent_agent_id`.
+- **The peer is the other end, as far as the record names it.** `main` is the main agent, whose id
+  is the session id. An agent id or a name can be missing or unknown to the database. A name
+  passes the label storage rule. An address is a path of the machine, so only its kind,
+  `session`, is kept.
+- **`delivered` is what the answer to the call says**, and `NULL` on a row that was received.
+
+### `session_lineage`
+
+```sql
+CREATE TABLE session_lineage (
+  session_id        TEXT NOT NULL,
+  relation          TEXT NOT NULL,  -- CHECK: 'resume', 'compact', 'subprocess' or 'other'
+  source_session_id TEXT NOT NULL,
+  source_started_at TEXT,
+  PRIMARY KEY (session_id, relation, source_session_id)
+) WITHOUT ROWID;
+```
+
+- **On a resume or a compaction the source is the session itself**, because Claude Code keeps the
+  session's id. The row says that it happened, not when or how often. A reader that follows the
+  sources must stop at a session it has seen.
+- **A fork from another session is not recorded.** No record names such a source, so no row says
+  "forked from", and nothing is inferred from names or times.
+
+### `mcp_server_problems`
+
+```sql
+CREATE TABLE mcp_server_problems (
+  uuid        TEXT    NOT NULL,
+  state       TEXT    NOT NULL,  -- CHECK: 'pending' or 'failed'
+  ordinal     INTEGER NOT NULL,  -- the server's place in the record's list
+  session_id  TEXT    NOT NULL,
+  agent_id    TEXT    NOT NULL,
+  recorded_at TEXT    NOT NULL,
+  server      TEXT,
+  error_code  TEXT,              -- such as ECONNREFUSED
+  will_retry  INTEGER,           -- CHECK: NULL, 0 or 1
+  PRIMARY KEY (uuid, state, ordinal)
+);
+```
+
+- **A row is an observation, not an attempt.** Claude Code names a server that stays down again
+  each time it writes the state of its tools. The number of rows says how often it was seen down;
+  the number of sessions says more.
+- **`server` is stored exact or not at all**, like the names of `usage_attribution`. A row without
+  a name still counts.
+- **`error_code` and `will_retry` are of a failed server only.** A server that waits for a login is
+  not a failure and has no row.
+
+### `tool_denials`
+
+```sql
+CREATE TABLE tool_denials (
+  uuid        TEXT NOT NULL PRIMARY KEY,
+  session_id  TEXT NOT NULL,
+  agent_id    TEXT NOT NULL,
+  denied_at   TEXT NOT NULL,
+  kind        TEXT NOT NULL,  -- CHECK: one of the words below
+  decided_by  TEXT,           -- CHECK: NULL, 'config' or 'hook'
+  tool_use_id TEXT
+);
+```
+
+- **`kind` is Claude Code's word**: `automode-blocked`, `automode-unavailable`, `permission-rule`,
+  `user-rejected`, `interrupted` or `cancelled`, and `other` for a word ingest does not know.
+- **`interrupted` and `cancelled` are nobody's refusal.** The call did not run, but no rule, hook
+  or person said no.
+- **A hook that refuses a call is recorded as `permission-rule`** with `decided_by` `hook`.
+- **The tool's name is the call's**: `tool_calls.tool_name`, joined on `tool_use_id`.
+
+### Indexes of migration 44
+
+`prompts`, `agent_messages`, `mcp_server_problems` and `tool_denials` each have two:
+`(session_id, instant)` for the page of one session and `(instant)` for a period over all of them.
+`usage_message_facts` has one on `prompt_id`, `agent_messages` one on `match_key`, both only over
+rows that have the value, and `session_lineage` one on `source_session_id`.
+
+### What the corpus holds
+
+On the author's corpus (2026-12-30, one full ingest of 556 sessions, counts only, PROVISIONAL):
+
+| Table | Rows | Sessions | Notable |
+| --- | --- | --- | --- |
+| `session_durations` | 556 | 556 | 550 with all four figures, 6 with none; `api_ms` exceeds `wall_ms` in 3 |
+| `usage_message_facts` | 449,832 | - | 228,837 with a thinking time |
+| `prompts` | 15,444 | 556 | 4,577 from a person, 5,876 from task notifications, 4,454 from peers; 533 do not say |
+| `agent_messages` | 18,046 | - | 9,573 sent and 8,473 received; 61 of the sent were not delivered; 5,653 keys have both ends |
+| `session_lineage` | 95 | - | 72 compactions, 20 resumes, 3 subprocesses; only the subprocesses name another session |
+| `mcp_server_problems` | 6,288 | - | 5,763 failed, 525 pending; every one with a server name |
+| `tool_denials` | 855 | - | 211 by a permission rule, 90 of them by a hook; 92 interrupted or cancelled |
+
+3,824 of the 453,656 messages in the ledger belong to no prompt. All but 9 of them are model calls
+that Claude Code records outside the transcripts: they have no parent to walk up from, and no row
+in `usage_message_facts`.
 
 ## `ingest_failures` — the retry budget across restarts
 

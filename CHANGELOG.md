@@ -360,13 +360,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   count, cost or total changes. Prompts and tool inputs and outputs are not stored. The
   Cost page shows them, as described above, except the plugin, which no page or API field shows
   yet.
+- **Durations, prompts, messages, MCP problems and refused calls are stored (migration 44).** Ingest
+  now keeps how long a session waited for the model and for its tools, and how much of that went
+  to retries; how long the model thought and which prompt each message was spent on; who sent a
+  message to whom, between agents and between sessions; the sessions a session says it derives
+  from; MCP servers that were pending or failed, with the error code; and tool calls that were
+  refused, with who or what refused them. The text of a prompt or a message, a reason and an error
+  message are not stored. No token count, cost or edge changes. No page or API field shows these
+  facts yet.
 
 ### Changed
 
-- **Replay checkpoint revision 14.** The first start after the upgrade re-reads the corpus
+- **Replay checkpoint revision 15.** The first start after the upgrade re-reads the corpus
   once, so that finished sessions get their recorded endings, hook runs, limits,
-  compactions, the facts of migration 42 and the labels of migration 43. Agents that failed in the past become `error`
-  in that pass. An armed alert rule on `error` fires for each such agent last
+  compactions, the facts of migrations 42 and 44 and the labels of migration 43. Agents that
+  failed in the past become `error` in that pass. An armed alert rule on `error` fires for each such agent last
   seen since the rule was armed.
 - **Global DAG layout.** The DAG is drawn as one block per connected part - in practice
   one per session - set in rows, the most recently active first, and a layer of more than

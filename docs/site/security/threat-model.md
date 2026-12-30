@@ -652,6 +652,18 @@ name that is already stored, a replay does not remove it: it stays until the led
 message go. A change that tightens the rule must therefore clear the stored labels in its own
 migration and force a re-read, which stores again the ones that pass.
 
+Migration 44, of the same day, adds two kinds of names. The name an agent or a session is
+addressed by in a message passes the rule and is stored masked and cut like a label. The name of
+an MCP server that was pending or failed is stored only when the rule changes nothing in it. The
+rest is ids, instants, numbers and words from fixed lists, and the error code of a failed server,
+which is stored only when it has the shape of one. Ingest does not store the text of a message or
+a prompt, the reason a call was refused, an error message, or the address a message was sent to,
+which is a path of the machine.
+
+The new tables say more about how a person works than the old ones did: when each prompt was
+submitted, which agents and sessions wrote to each other, and which calls were refused. They are
+under the same file permissions and the same token as the rest of the database.
+
 The rule masks a fixed list of shapes (`apps/server/src/hooks/redact.ts`), and hook payloads
 pass the same list:
 
@@ -675,6 +687,7 @@ kind in a title or a branch is stored as it stands. The session routes
 migration 42, and other answers that name a session, such as `/api/cost/summary`,
 `/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. Of the
 labels of migration 43, `/api/cost/by-dimension` serves all but the plugin, which no API serves.
+No API serves the names of migration 44 yet.
 The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,
