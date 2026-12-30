@@ -727,7 +727,11 @@ function hasDimensionFigures(row: Record<string, unknown>): boolean {
   return (
     hasNumbers(row, DIMENSION_NUMBERS) &&
     hasCredentialTokens(row) &&
-    (row['lastAt'] === null || typeof row['lastAt'] === 'string')
+    (row['lastAt'] === null || typeof row['lastAt'] === 'string') &&
+    isArrayOfRecords(
+      row['models'],
+      (model) => typeof model['model'] === 'string' && hasNumbers(model, ['tokens']),
+    )
   );
 }
 

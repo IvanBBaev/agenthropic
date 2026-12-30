@@ -925,7 +925,14 @@ export const DelegationLeakageSchema = Type.Object(
 export type DelegationLeakageDto = Static<typeof DelegationLeakageSchema>;
 
 /** What `/api/cost/by-dimension` can group the usage by, as its parameter spells it. */
-export const USAGE_DIMENSIONS = ['skill'] as const;
+export const USAGE_DIMENSIONS = [
+  'skill',
+  'agent_type',
+  'request_source',
+  'effort',
+  'mcp_server',
+  'mcp_tool',
+] as const;
 
 export type UsageDimension = (typeof USAGE_DIMENSIONS)[number];
 
@@ -934,6 +941,12 @@ export const DEFAULT_DIMENSION_DAYS = 7;
 
 /** Most names one `/api/cost/by-dimension` answer lists. */
 export const MAX_DIMENSION_VALUES = 50;
+
+/**
+ * The name the dimension `agent_type` gives the main agent of a session, which
+ * has no type. In brackets, so it cannot be read as the type of a subagent.
+ */
+export const MAIN_AGENT_VALUE = '(main agent)';
 
 /** What one name, or a whole scope, spent. */
 export const UsageDimensionFiguresSchema = Type.Object(
@@ -950,6 +963,20 @@ export const UsageDimensionFiguresSchema = Type.Object(
     agents: Type.Integer({ minimum: 0 }),
     /** The newest of those messages; null when there is none. */
     lastAt: nullable(Type.String()),
+    /**
+     * `tokens` and `messages` by the model that spent them, most tokens first,
+     * equal ones by name. Every model is listed, so both add up.
+     */
+    models: Type.Array(
+      Type.Object(
+        {
+          model: Type.String(),
+          tokens: Type.Integer({ minimum: 0 }),
+          messages: Type.Integer({ minimum: 0 }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
   },
   { additionalProperties: false },
 );
@@ -967,11 +994,23 @@ export type UsageDimensionFiguresDto = Static<typeof UsageDimensionFiguresSchema
 export const UsageByDimensionSchema = Type.Object(
   {
     /** As asked: one literal per entry of USAGE_DIMENSIONS. */
-    dimension: Type.Union([Type.Literal('skill')]),
+    dimension: Type.Union([
+      Type.Literal('skill'),
+      Type.Literal('agent_type'),
+      Type.Literal('request_source'),
+      Type.Literal('effort'),
+      Type.Literal('mcp_server'),
+      Type.Literal('mcp_tool'),
+    ]),
     total: UsageDimensionFiguresSchema,
     /** Messages with no name in this dimension. Not the same as "none was used". */
     notRecorded: UsageDimensionFiguresSchema,
-    /** Most tokens first, equal ones by name; at most MAX_DIMENSION_VALUES. */
+    /**
+     * Most tokens first, equal ones by name; at most MAX_DIMENSION_VALUES. An
+     * MCP tool is `server/tool`, because two servers can name a tool alike; a
+     * server's name holds no `/`, so the first one ends it. `/tool` is a tool
+     * whose server was not recorded. The main agent is MAIN_AGENT_VALUE.
+     */
     values: Type.Array(
       Type.Object(
         { value: Type.String(), ...UsageDimensionFiguresSchema.properties },

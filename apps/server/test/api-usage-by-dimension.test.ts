@@ -1,5 +1,5 @@
 /**
- * DIM-5 (2026-12-30) - GET /api/cost/by-dimension: the usage of a day window,
+ * DIM-5, DIM-6 (2026-12-30) - GET /api/cost/by-dimension: the usage of a day window,
  * split by the label its messages were spent under.
  *
  * Seeded output rates: claude-sonnet-5 $10, claude-haiku-4-5-20251001 $5 per
@@ -19,10 +19,12 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  MAIN_AGENT_VALUE,
   MAX_DIMENSION_VALUES,
   USAGE_DIMENSIONS,
   UsageByDimensionSchema,
   type UsageByDimensionDto,
+  type UsageDimension,
 } from '@agenthropic/shared';
 import { getCostSummary, getUsageByDimension } from '../src/api/queries';
 import { datedInWindowSql } from '../src/api/read-models/shared';
@@ -32,7 +34,7 @@ import { buildServer } from '../src/server';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
 
 const AUTH = { authorization: `Bearer ${TEST_TOKEN}` };
-const URL = '/api/cost/by-dimension?dimension=skill';
+const ROUTE = '/api/cost/by-dimension?dimension=skill';
 const D1 = '2026-07-10';
 const D2 = '2026-07-11';
 const AT1 = `${D1}T01:00:00.000Z`;
@@ -64,6 +66,29 @@ function insertUsage(db: SqliteDatabase, usage: Usage): void {
     usage.bucket ?? 'output',
     (usage.mtok ?? 1) * MTOK,
     usage.at,
+  );
+}
+
+interface Labels {
+  readonly agent_type?: string;
+  readonly request_source?: string;
+  readonly effort?: string;
+  readonly mcp_server?: string;
+  readonly mcp_tool?: string;
+}
+
+/** The labels of one message; what is left out is NULL, as the parser stores it. */
+function labels(db: SqliteDatabase, messageId: string, given: Labels): void {
+  db.prepare(
+    `INSERT INTO usage_attribution (message_id, agent_type, request_source, effort, mcp_server, mcp_tool)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(
+    messageId,
+    given.agent_type ?? null,
+    given.request_source ?? null,
+    given.effort ?? null,
+    given.mcp_server ?? null,
+    given.mcp_tool ?? null,
   );
 }
 
@@ -123,7 +148,14 @@ const NOTHING = {
   sessions: 0,
   agents: 0,
   lastAt: null,
+  models: [],
 };
+
+const onModel = (model: string, mtok: number, messages: number) => ({
+  model,
+  tokens: mtok * MTOK,
+  messages,
+});
 
 const paidBy = (subscriptionLogin: number, apiKey: number, notRecorded = 0) => ({
   subscriptionLogin: subscriptionLogin * MTOK,
@@ -131,7 +163,7 @@ const paidBy = (subscriptionLogin: number, apiKey: number, notRecorded = 0) => (
   notRecorded: notRecorded * MTOK,
 });
 
-describe('GET /api/cost/by-dimension (DIM-5)', () => {
+describe('GET /api/cost/by-dimension (DIM-5, DIM-6)', () => {
   let temp: TempDb;
   let app: FastifyInstance;
 
@@ -146,11 +178,13 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
     temp.cleanup();
   });
 
-  const read = async (query = `&from=${D1}`): Promise<UsageByDimensionDto> => {
-    const response = await app.inject({ method: 'GET', url: `${URL}${query}`, headers: AUTH });
+  const get = async (query: string): Promise<UsageByDimensionDto> => {
+    const url = `/api/cost/by-dimension?${query}`;
+    const response = await app.inject({ method: 'GET', url, headers: AUTH });
     expect(response.statusCode).toBe(200);
     return response.json();
   };
+  const read = (query = `&from=${D1}`) => get(`dimension=skill${query}`);
 
   /** The names, with the not-recorded line last, and their Mtok. */
   const split = (answer: UsageByDimensionDto) => [
@@ -159,7 +193,7 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
   ];
 
   it('refuses a request without the token', async () => {
-    expect((await app.inject({ method: 'GET', url: URL })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: ROUTE })).statusCode).toBe(401);
   });
 
   it('answers zeros on an empty ledger', async () => {
@@ -192,6 +226,7 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
         sessions: 2,
         agents: 3,
         lastAt: AT2,
+        models: [onModel(HAIKU, 7, 2), onModel(SONNET, 6, 4)],
       },
       notRecorded: {
         tokens: 2 * MTOK,
@@ -202,6 +237,7 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
         sessions: 1,
         agents: 1,
         lastAt: AT2,
+        models: [onModel(SONNET, 2, 2)],
       },
       values: [
         {
@@ -214,6 +250,7 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
           sessions: 1,
           agents: 1,
           lastAt: AT2,
+          models: [onModel(HAIKU, 6, 1)],
         },
         {
           value: 'tidy-notes',
@@ -225,6 +262,7 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
           sessions: 2,
           agents: 3,
           lastAt: AT2,
+          models: [onModel(SONNET, 4, 2), onModel(HAIKU, 1, 1)],
         },
       ],
       valueCount: 2,
@@ -237,37 +275,130 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
     });
   });
 
-  it.each([
-    ['every day', `&from=${D1}`, { from: D1 }],
-    ['the first day', `&from=${D1}&to=${D1}`, { from: D1, to: D1 }],
-    ['up to the last day', `&to=${D2}`, { to: D2 }],
-    ['one project', `&from=${D1}&project=proj-alpha`, { from: D1, project: 'proj-alpha' }],
-  ])("adds up to the ledger's own total over %s", async (_name, query, filter) => {
-    seed(temp.db);
-    // Usage of a session with no row of its own, and tokens nothing can price.
-    insertUsage(temp.db, { session: 's-gone', agent: null, id: 'g-1', model: SONNET, at: AT1 });
-    insertUsage(temp.db, {
-      session: 's-alpha',
-      agent: 'm-alpha',
-      id: 'a-5',
-      model: 'some-unknown-model',
-      at: AT1,
-    });
-    label(temp.db, 'a-5', 'tidy-notes');
+  describe.each(USAGE_DIMENSIONS)('by %s', (dimension) => {
+    it.each([
+      ['every day', { from: D1 }],
+      ['the first day', { from: D1, to: D1 }],
+      ['up to the last day', { to: D2 }],
+      ['one project', { from: D1, project: 'proj-alpha' }],
+    ])("adds up to the ledger's own total over %s", async (_name, filter) => {
+      seed(temp.db);
+      // Usage of a session with no row of its own, and tokens nothing can price.
+      insertUsage(temp.db, { session: 's-gone', agent: null, id: 'g-1', model: SONNET, at: AT1 });
+      insertUsage(temp.db, {
+        session: 's-alpha',
+        agent: 'm-alpha',
+        id: 'a-5',
+        model: 'some-unknown-model',
+        at: AT1,
+      });
+      label(temp.db, 'a-5', 'tidy-notes');
+      // Every label at once, on a message of two buckets.
+      const both = { session: 's-alpha', agent: 'helper', id: 'a-6', model: HAIKU, at: AT1 };
+      insertUsage(temp.db, both);
+      insertUsage(temp.db, { ...both, bucket: 'input', mtok: 3 });
+      labels(temp.db, 'a-6', {
+        agent_type: 'Gardener',
+        request_source: 'agent:builtin',
+        effort: 'low',
+        mcp_server: 'garden',
+        mcp_tool: 'water',
+      });
 
-    const answer = await read(query);
-    const { totals } = getCostSummary(temp.db, 1, undefined, filter);
-    expect(answer.total).toMatchObject({
-      tokens: totals.tokens,
-      unpricedTokens: totals.unpricedTokens,
+      const query = new URLSearchParams({ dimension, ...filter }).toString();
+      const answer = await get(query);
+      const { totals } = getCostSummary(temp.db, 1, undefined, filter);
+      expect(answer.dimension).toBe(dimension);
+      expect(answer.total).toMatchObject({
+        tokens: totals.tokens,
+        unpricedTokens: totals.unpricedTokens,
+      });
+      expect(answer.total.costUsd).toBeCloseTo(totals.costUsd, 9);
+      const parts = [...answer.values, answer.notRecorded];
+      for (const field of ['tokens', 'costUsd', 'unpricedTokens', 'messages'] as const) {
+        const sum = parts.reduce((added, part) => added + part[field], 0);
+        expect(sum, field).toBeCloseTo(answer.total[field], 9);
+      }
+      for (const part of [answer.total, ...parts]) {
+        for (const field of ['tokens', 'messages'] as const) {
+          const sum = part.models.reduce((added, model) => added + model[field], 0);
+          expect(sum, `models, ${field}`).toBe(part[field]);
+        }
+      }
+      expect(answer.total.tokens).toBeGreaterThan(0);
+      expect(answer.values.length).toBeGreaterThan(0);
     });
-    expect(answer.total.costUsd).toBeCloseTo(totals.costUsd, 9);
-    const parts = [...answer.values, answer.notRecorded];
-    for (const field of ['tokens', 'costUsd', 'unpricedTokens', 'messages'] as const) {
-      const sum = parts.reduce((added, part) => added + part[field], 0);
-      expect(sum, field).toBeCloseTo(answer.total[field], 9);
-    }
-    expect(answer.total.tokens).toBeGreaterThan(0);
+  });
+
+  it('takes the agent type from the message, then from the agent, and names the main agent', async () => {
+    insertSession(temp.db, 's-a', 'proj', 'not_recorded', ['m-a', 'typed', 'untyped']);
+    temp.db.prepare(`UPDATE agents SET subagent_type = 'my-gardener' WHERE id = 'typed'`).run();
+    const spend = (id: string, agent: string | null, mtok: number, session = 's-a') =>
+      insertUsage(temp.db, { session, agent, id, model: SONNET, at: AT1, mtok });
+    spend('labelled', 'untyped', 32);
+    labels(temp.db, 'labelled', { agent_type: 'Explore', request_source: 'agent:builtin' });
+    spend('custom', 'typed', 16);
+    labels(temp.db, 'custom', { request_source: 'agent:custom' });
+    spend('no-label-row', 'typed', 8);
+    spend('main', 'm-a', 4);
+    labels(temp.db, 'main', { request_source: 'sdk' });
+    // Stored nowhere: an agent without a type, no agent, and a session without a row.
+    spend('untyped', 'untyped', 2);
+    spend('nobody', null, 1);
+    spend('gone', 'm-a', 0.5, 's-gone');
+
+    const answer = await get(`dimension=agent_type&from=${D1}`);
+    expect(split(answer)).toEqual([
+      ['Explore', 32],
+      ['my-gardener', 24],
+      [MAIN_AGENT_VALUE, 4],
+      [null, 3.5],
+    ]);
+    expect(answer.values[1]).toMatchObject({ messages: 2, agents: 1 });
+  });
+
+  it('names an MCP tool with its server, and keeps a half-recorded one honest', async () => {
+    insertSession(temp.db, 's-a', 'proj', 'not_recorded', ['m-a']);
+    const spend = (id: string, mtok: number, given: Labels) => {
+      insertUsage(temp.db, { session: 's-a', agent: 'm-a', id, model: SONNET, at: AT1, mtok });
+      labels(temp.db, id, given);
+    };
+    spend('1', 16, { mcp_server: 'garden', mcp_tool: 'list' });
+    spend('2', 8, { mcp_server: 'kitchen', mcp_tool: 'list' });
+    spend('3', 4, { mcp_tool: 'list' });
+    spend('4', 2, { mcp_server: 'garden' });
+    spend('5', 1, {});
+    expect(split(await get(`dimension=mcp_tool&from=${D1}`))).toEqual([
+      ['garden/list', 16],
+      ['kitchen/list', 8],
+      ['/list', 4],
+      [null, 3],
+    ]);
+    expect(split(await get(`dimension=mcp_server&from=${D1}`))).toEqual([
+      ['garden', 18],
+      ['kitchen', 8],
+      [null, 5],
+    ]);
+  });
+
+  it('splits each effort level by model', async () => {
+    insertSession(temp.db, 's-a', 'proj', 'not_recorded', ['m-a']);
+    const spend = (id: string, model: string, mtok: number, effort?: string) => {
+      insertUsage(temp.db, { session: 's-a', agent: 'm-a', id, model, at: AT1, mtok });
+      if (effort !== undefined) labels(temp.db, id, { effort });
+    };
+    spend('1', SONNET, 1, 'high');
+    spend('2', SONNET, 1, 'high');
+    spend('3', HAIKU, 2, 'high');
+    spend('4', HAIKU, 1, 'low');
+    spend('5', SONNET, 1);
+    const answer = await get(`dimension=effort&from=${D1}`);
+    expect(answer.values.map(({ value, models }) => [value, models])).toEqual([
+      // Equal tokens: by name.
+      ['high', [onModel(HAIKU, 2, 1), onModel(SONNET, 2, 2)]],
+      ['low', [onModel(HAIKU, 1, 1)]],
+    ]);
+    expect(answer.notRecorded.models).toEqual([onModel(SONNET, 1, 1)]);
   });
 
   it('counts a session without a row as not recorded, and no agent for it', async () => {
@@ -388,11 +519,11 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
     ['/api/cost/by-dimension', 'no dimension'],
     ['/api/cost/by-dimension?dimension=colour', 'an unknown dimension'],
     ['/api/cost/by-dimension?dimension=skill%20FROM%20x', 'SQL in place of a dimension'],
-    [`${URL}&from=2026-7-1`, 'a malformed day'],
-    [`${URL}&from=2026-02-30`, 'a day the calendar does not have'],
-    [`${URL}&from=${D2}&to=${D1}`, 'a window that ends before it starts'],
-    [`${URL}&project=`, 'an empty project'],
-    [`${URL}&project=${'p'.repeat(5000)}`, 'a project past the length bound'],
+    [`${ROUTE}&from=2026-7-1`, 'a malformed day'],
+    [`${ROUTE}&from=2026-02-30`, 'a day the calendar does not have'],
+    [`${ROUTE}&from=${D2}&to=${D1}`, 'a window that ends before it starts'],
+    [`${ROUTE}&project=`, 'an empty project'],
+    [`${ROUTE}&project=${'p'.repeat(5000)}`, 'a project past the length bound'],
   ])('refuses %s with a 400 (%s)', async (url) => {
     expect((await app.inject({ method: 'GET', url, headers: AUTH })).statusCode).toBe(400);
   });
@@ -412,26 +543,26 @@ describe('GET /api/cost/by-dimension (DIM-5)', () => {
     ]);
   });
 
-  it.each([false, true])(
-    'walks the window, not the labels or a session (project: %s)',
-    (scoped) => {
-      const dated = datedInWindowSql({ from: D1 });
-      const plan = temp.db
-        .prepare<unknown[], { detail: string }>(
-          `EXPLAIN QUERY PLAN ${usageByDimensionSql('skill', dated.sql, scoped)}`,
-        )
-        .all(...dated.params, ...(scoped ? ['proj-alpha'] : []))
-        .map(({ detail }) => detail);
-      expect(plan).toContainEqual(
-        expect.stringMatching(
-          /^SEARCH tu USING INDEX idx_token_usage_occurred_at_id \(occurred_at>/,
-        ),
-      );
-      expect(plan).toContainEqual(
-        expect.stringMatching(/^SEARCH ua USING PRIMARY KEY \(message_id=\?\)/),
-      );
-    },
-  );
+  it.each(
+    USAGE_DIMENSIONS.flatMap((dimension): [UsageDimension, boolean][] => [
+      [dimension, false],
+      [dimension, true],
+    ]),
+  )('walks the window, not the labels or a session (%s, project: %s)', (dimension, scoped) => {
+    const dated = datedInWindowSql({ from: D1 });
+    const plan = temp.db
+      .prepare<unknown[], { detail: string }>(
+        `EXPLAIN QUERY PLAN ${usageByDimensionSql(dimension, dated.sql, scoped)}`,
+      )
+      .all(...dated.params, ...(scoped ? ['proj-alpha'] : []))
+      .map(({ detail }) => detail);
+    expect(plan).toContainEqual(
+      expect.stringMatching(/^SEARCH tu USING INDEX idx_token_usage_occurred_at_id \(occurred_at>/),
+    );
+    expect(plan).toContainEqual(
+      expect.stringMatching(/^SEARCH ua USING PRIMARY KEY \(message_id=\?\)/),
+    );
+  });
 });
 
 /** The seeded price of the one input Mtok of `a-1`, in dollars. */

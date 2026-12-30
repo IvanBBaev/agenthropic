@@ -608,6 +608,7 @@ export function dimensionFigures(
     sessions: 0,
     agents: 0,
     lastAt: null,
+    models: [],
     ...overrides,
   };
 }
@@ -645,6 +646,10 @@ export function filledUsageByDimension(
       sessions: 2,
       agents: 3,
       lastAt: '2026-12-29T10:00:00.000Z',
+      models: [
+        { model: 'model-large', tokens: 3500, messages: 7 },
+        { model: 'model-small', tokens: 500, messages: 2 },
+      ],
     }),
     notRecorded: dimensionFigures({
       tokens: 3000,
@@ -654,6 +659,10 @@ export function filledUsageByDimension(
       sessions: 2,
       agents: 3,
       lastAt: '2026-12-29T10:00:00.000Z',
+      models: [
+        { model: 'model-large', tokens: 2500, messages: 5 },
+        { model: 'model-small', tokens: 500, messages: 2 },
+      ],
     }),
     values: [
       {
@@ -666,6 +675,7 @@ export function filledUsageByDimension(
           sessions: 1,
           agents: 1,
           lastAt: '2026-12-28T10:00:00.000Z',
+          models: [{ model: 'model-large', tokens: 1000, messages: 2 }],
         }),
       },
     ],

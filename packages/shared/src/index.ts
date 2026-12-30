@@ -212,6 +212,7 @@ export {
   MAX_LEAKAGE_AGENT_TYPES,
   DelegationLeakageSchema,
   DelegationLeakageScopeSchema,
+  MAIN_AGENT_VALUE,
   USAGE_DIMENSIONS,
   DEFAULT_DIMENSION_DAYS,
   MAX_DIMENSION_VALUES,

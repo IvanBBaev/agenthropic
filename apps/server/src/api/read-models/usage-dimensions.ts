@@ -1,5 +1,5 @@
 /**
- * DIM-5: the usage of a day window, split by one label Claude Code wrote on
+ * DIM-5, DIM-6: the usage of a day window, split by one label Claude Code wrote on
  * the messages (`usage_attribution`).
  *
  * The read starts from the ledger and LEFT JOINs the labels, one row per
@@ -7,12 +7,19 @@
  * label row, or with NULL in the column, lands in `notRecorded`, and the parts
  * add up to the ledger's own sum for the scope.
  *
+ * Two dimensions need more than a column. An MCP tool is named together with its
+ * server. An agent's type is on the message only for a built-in or a plugin
+ * agent; for a user-defined one it is the type stored for the agent, and the
+ * main agent, which has none, gets a name of its own. So `notRecorded` keeps
+ * only messages whose fact is stored nowhere.
+ *
  * No figure is a count or a duration of runs. A label marks messages; it marks
  * neither a start nor an end, a subagent's messages can carry the label its
  * parent worked under, and a stretch of messages can span hours of waiting.
  */
 import {
   DEFAULT_DIMENSION_DAYS,
+  MAIN_AGENT_VALUE,
   MAX_DIMENSION_VALUES,
   type CredentialKindDto,
   type UsageByDimensionDto,
@@ -25,14 +32,26 @@ import { COST_USD, UNPRICED, datedInWindowSql, pricedCte } from './shared';
 
 const DAY_MS = 86_400_000;
 
-/** The label column behind each dimension: the only names put into the SQL. */
-const DIMENSION_COLUMN: Record<UsageDimension, string> = {
-  skill: 'skill',
+/** The label behind each dimension: with VALUE_SQL, all that is put into the SQL. */
+const LABEL_SQL: Record<UsageDimension, string> = {
+  skill: 'ua.skill',
+  agent_type: 'ua.agent_type',
+  request_source: 'ua.request_source',
+  effort: 'ua.effort',
+  mcp_server: 'ua.mcp_server',
+  // NULL without a tool. A tool without its server keeps the slash in front.
+  mcp_tool: `COALESCE(ua.mcp_server, '') || '/' || ua.mcp_tool`,
 };
 
-/** What one agent of one session spent under one label. */
+/** The name in the answer, where it is not the label alone. Read after the grouping. */
+const VALUE_SQL: Partial<Record<UsageDimension, string>> = {
+  agent_type: `COALESCE(g.label, CASE a.type WHEN 'main' THEN '${MAIN_AGENT_VALUE}' ELSE a.subagent_type END)`,
+};
+
+/** What one agent of one session spent under one label on one model. */
 interface GroupRow {
   readonly value: string | null;
+  readonly model: string;
   readonly session_id: string;
   /** NULL when the ledger row names no agent of its own session. */
   readonly agent_id: string | null;
@@ -60,7 +79,8 @@ export function usageByDimensionSql(
     WITH ${pricedCte(`WHERE ${dated}${inProject ? ` AND ${IN_PROJECT}` : ''}`)},
     grouped AS (
       SELECT
-        ua.${DIMENSION_COLUMN[dimension]} AS value,
+        ${LABEL_SQL[dimension]} AS label,
+        priced.model AS model,
         priced.session_id AS session_id,
         priced.agent_id AS agent_id,
         SUM(tokens) AS tokens,
@@ -70,9 +90,9 @@ export function usageByDimensionSql(
         MAX(priced.occurred_at) AS last_at
       FROM priced
       LEFT JOIN usage_attribution ua ON ua.message_id = priced.message_id
-      GROUP BY 1, 2, 3
+      GROUP BY 1, 2, 3, 4
     )
-    SELECT g.value, g.session_id, a.id AS agent_id, s.credential_kind,
+    SELECT ${VALUE_SQL[dimension] ?? 'g.label'} AS value, g.model, g.session_id, a.id AS agent_id, s.credential_kind,
            g.tokens, g.cost_usd, g.unpriced_tokens, g.messages, g.last_at
     FROM grouped g
     LEFT JOIN sessions s ON s.id = g.session_id
@@ -90,6 +110,7 @@ class Figures {
   };
   private readonly sessions = new Set<string>();
   private readonly agents = new Set<string>();
+  private readonly models = new Map<string, { tokens: number; messages: number }>();
   private lastAt: string | null = null;
 
   add(row: GroupRow): void {
@@ -101,6 +122,10 @@ class Figures {
     this.sum.messages += row.messages;
     this.sessions.add(row.session_id);
     if (row.agent_id !== null) this.agents.add(row.agent_id);
+    const model = this.models.get(row.model) ?? { tokens: 0, messages: 0 };
+    this.models.set(row.model, model);
+    model.tokens += row.tokens;
+    model.messages += row.messages;
     if (this.lastAt === null || row.last_at > this.lastAt) this.lastAt = row.last_at;
   }
 
@@ -110,6 +135,9 @@ class Figures {
       sessions: this.sessions.size,
       agents: this.agents.size,
       lastAt: this.lastAt,
+      models: [...this.models]
+        .map(([model, spent]) => ({ model, ...spent }))
+        .sort((a, b) => b.tokens - a.tokens || byBinary(a.model, b.model)),
     };
   }
 }

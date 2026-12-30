@@ -792,6 +792,9 @@ describe('isUsageByDimension', () => {
     ['a row with no name', { values: [{ ...skill, value: null }] }],
     ['a row with no cost', { values: [{ ...skill, costUsd: undefined }] }],
     ['a row with a numeric instant', { values: [{ ...skill, lastAt: 7 }] }],
+    ['a row with no models', { values: [{ ...skill, models: undefined }] }],
+    ['a model with no name', { total: { ...total, models: [{ tokens: 1 }] } }],
+    ['a model with no tokens', { total: { ...total, models: [{ model: 'm' }] } }],
     ['a scope that hides its first day', { scope: { ...scope, from: undefined } }],
   ])('refuses %s', (_name, overrides) => {
     expect(isUsageByDimension(body(filledUsageByDimension(overrides as never)))).toBe(false);

@@ -2,7 +2,7 @@
   "dimension": "skill",
   "total": {
     "tokens": 201690,
-    "costUsd": 0.20169000000000006,
+    "costUsd": 0.20169000000000004,
     "unpricedTokens": 0,
     "credentialTokens": {
       "subscriptionLogin": 2850,
@@ -12,11 +12,23 @@
     "messages": 31,
     "sessions": 12,
     "agents": 24,
-    "lastAt": "2026-04-02T00:00:05.000Z"
+    "lastAt": "2026-04-02T00:00:05.000Z",
+    "models": [
+      {
+        "model": "synthetic-model-a",
+        "tokens": 120666,
+        "messages": 20
+      },
+      {
+        "model": "synthetic-model-b",
+        "tokens": 81024,
+        "messages": 11
+      }
+    ]
   },
   "notRecorded": {
     "tokens": 200740,
-    "costUsd": 0.20074000000000006,
+    "costUsd": 0.20074000000000003,
     "unpricedTokens": 0,
     "credentialTokens": {
       "subscriptionLogin": 1900,
@@ -26,7 +38,19 @@
     "messages": 30,
     "sessions": 12,
     "agents": 24,
-    "lastAt": "2026-04-02T00:00:05.000Z"
+    "lastAt": "2026-04-02T00:00:05.000Z",
+    "models": [
+      {
+        "model": "synthetic-model-a",
+        "tokens": 119716,
+        "messages": 19
+      },
+      {
+        "model": "synthetic-model-b",
+        "tokens": 81024,
+        "messages": 11
+      }
+    ]
   },
   "values": [
     {
@@ -42,7 +66,14 @@
       "messages": 1,
       "sessions": 1,
       "agents": 1,
-      "lastAt": "2026-01-22T09:00:02.000Z"
+      "lastAt": "2026-01-22T09:00:02.000Z",
+      "models": [
+        {
+          "model": "synthetic-model-a",
+          "tokens": 950,
+          "messages": 1
+        }
+      ]
     }
   ],
   "valueCount": 1,

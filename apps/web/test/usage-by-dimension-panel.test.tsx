@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-/** DIM-5: the usage by skill panel of the cost page. */
+/** DIM-5, DIM-6: the usage by one label panel of the cost page. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { UsageByDimensionDto } from '../src/dto';
+import type { UsageByDimensionDto, UsageDimension } from '../src/dto';
 import { MoneyContext } from '../src/views/cost/money';
 import { WHOLE_CORPUS, type CostScopeChoice } from '../src/views/cost/scope';
 import { UsageByDimensionPanel } from '../src/views/cost/UsageByDimensionPanel';
@@ -45,10 +45,8 @@ async function renderReport(report: UsageByDimensionDto): Promise<void> {
   await screen.findByTestId('dimension-scope');
 }
 
-function rows(): (string | null)[][] {
-  const [, ...body] = within(screen.getByRole('table', { name: 'usage by skill' })).getAllByRole(
-    'row',
-  );
+function rows(name = 'usage by skill'): (string | null)[][] {
+  const [, ...body] = within(screen.getByRole('table', { name })).getAllByRole('row');
   return body.map((row) =>
     within(row)
       .getAllByRole('cell')
@@ -58,6 +56,8 @@ function rows(): (string | null)[][] {
 
 const tiles = () => screen.getByRole('group', { name: 'usage by skill totals' }).textContent;
 const text = (testId: string) => screen.getByTestId(testId).textContent;
+const choose = (dimension: UsageDimension) =>
+  fireEvent.change(screen.getByLabelText('Split usage by'), { target: { value: dimension } });
 const urls = () => fetchMock.mock.calls.map(([url]) => String(url));
 
 describe('UsageByDimensionPanel', () => {
@@ -65,7 +65,19 @@ describe('UsageByDimensionPanel', () => {
     await renderReport(filledUsageByDimension());
     expect(urls()).toEqual(['/api/cost/by-dimension?dimension=skill']);
     expect(rows()).toEqual([
-      ['gadget-kit:sort', '1,000', '25.0%', '$0.50', 'API bill', '0', '2', '1', '1', '2026-12-28'],
+      [
+        'gadget-kit:sort',
+        '1,000',
+        '25.0%',
+        '$0.50',
+        'API bill',
+        '0',
+        '2',
+        '1',
+        '1',
+        '2026-12-28',
+        'model-large 1,000',
+      ],
       [
         'not recorded',
         '3,000',
@@ -77,6 +89,7 @@ describe('UsageByDimensionPanel', () => {
         '2',
         '3',
         '2026-12-29',
+        'model-large 2,500, model-small 500',
       ],
     ]);
     expect(tiles()).toContain('$2.00from 2026-12-24 UTC · 4,000 tokensmixed, not a bill');
@@ -188,6 +201,91 @@ describe('UsageByDimensionPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry usage by skill' }));
     await screen.findByRole('table', { name: 'usage by skill' });
     expect(onAuthRejected).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['agent_type', 'agent type', 'Agent type', 'an', 'The main agent of a session has no type'],
+    ['request_source', 'request source', 'Request source', 'a', '"sdk" is the main conversation'],
+    ['effort', 'effort level', 'Effort level', 'an', 'not the one asked for when an agent was'],
+    ['mcp_server', 'MCP server', 'MCP server', 'an', "not of the tool's answer alone"],
+    ['mcp_tool', 'MCP tool', 'MCP tool', 'an', 'as "server/tool", because two servers'],
+  ] as const)('splits the usage by %s on request', async (dimension, noun, head, article, rule) => {
+    await renderReport(filledUsageByDimension());
+    const [row] = filledUsageByDimension().values;
+    const values = [{ ...row!, value: 'some-name', tokens: 600 }];
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, filledUsageByDimension({ dimension, values, valueCount: 3 })),
+    );
+    choose(dimension);
+    // The skills are gone at once: nothing stands under a name it was not read for.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByText(`Loading usage by ${noun}…`)).toBeTruthy();
+    await screen.findByRole('table', { name: `usage by ${noun}` });
+
+    expect(urls()).toEqual([
+      '/api/cost/by-dimension?dimension=skill',
+      `/api/cost/by-dimension?dimension=${dimension}`,
+    ]);
+    expect(screen.getByRole('heading', { name: `Usage by ${noun}` })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: head })).toBeTruthy();
+    expect(rows(`usage by ${noun}`).map(([name]) => name)).toEqual(['some-name', 'not recorded']);
+    expect(screen.getByRole('group', { name: `usage by ${noun} totals` }).textContent).toContain(
+      `Tokens with ${article} ${noun} recorded1,00025.0% of all tokens, 3 ${noun}s`,
+    );
+    expect(text('dimension-capped')).toContain(`2 more ${noun}s with fewer tokens`);
+    expect(text('dimension-explained')).toContain(rule);
+    expect(text('dimension-explained')).toContain('The rows add up to all usage in the scope.');
+    // Only a skill has runs to speak of.
+    expect(screen.queryByTestId('dimension-runs')).toBeNull();
+  });
+
+  it('says that the server of an MCP tool was not recorded', async () => {
+    await renderReport(filledUsageByDimension());
+    const [row] = filledUsageByDimension().values;
+    const named = (value: string) => ({ ...row!, value });
+    fetchMock.mockResolvedValue(
+      jsonResponse(
+        200,
+        filledUsageByDimension({
+          dimension: 'mcp_tool',
+          values: [named('garden/water'), named('/water')],
+        }),
+      ),
+    );
+    choose('mcp_tool');
+    await screen.findByRole('table', { name: 'usage by MCP tool' });
+    expect(rows('usage by MCP tool').map(([name]) => name)).toEqual([
+      'garden/water',
+      'water (server not recorded)',
+      'not recorded',
+    ]);
+  });
+
+  it('names the largest models of a row and adds up the others', async () => {
+    const models = [40, 30, 20, 7, 3].map((tokens, index) => ({
+      model: `model-${index}`,
+      tokens,
+      messages: 1,
+    }));
+    await renderReport(
+      filledUsageByDimension({ values: [], notRecorded: dimensionFigures({ models }) }),
+    );
+    expect(rows()[0]?.at(-1)).toBe('model-0 40, model-1 30, model-2 20, 2 more 10');
+  });
+
+  it('drops the answer for a dimension the reader left', async () => {
+    let late!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (late = resolve)));
+    render(panel());
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, filledUsageByDimension({ dimension: 'effort' })),
+    );
+    choose('effort');
+    await screen.findByRole('table', { name: 'usage by effort level' });
+    late(jsonResponse(200, filledUsageByDimension()));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole('table', { name: 'usage by skill' })).toBeNull();
+    expect(screen.getByRole('table', { name: 'usage by effort level' })).toBeTruthy();
   });
 
   it('hands a rejected token to the shell', async () => {

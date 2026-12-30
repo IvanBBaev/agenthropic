@@ -1572,7 +1572,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
     },
   );
 
-  // DIM-5 - the usage of a day window by what its messages were spent under.
+  // DIM-5, DIM-6 - the usage of a day window by what its messages were spent under.
   // Uncached: a change that touches only labels moves no `ingest_seq`, so a
   // cache keyed on it would serve the old labels.
   typed.get(

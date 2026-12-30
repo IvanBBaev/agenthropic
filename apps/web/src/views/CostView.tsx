@@ -65,7 +65,8 @@
  * reads for itself too, but inside the page's scope (cost/LeakagePanel.tsx).
  *
  * AMENDED 2026-12-30 (DIM-5): then the usage by skill, on the same terms
- * (cost/UsageByDimensionPanel.tsx).
+ * (cost/UsageByDimensionPanel.tsx). DIM-6 gave that panel a menu: agent type,
+ * request source, effort, MCP server or tool in the skill's place, one read each.
  *
  * AMENDED 2026-12-29 (CST-4): every dollar says what it is - an API bill, an
  * API-equivalent, or a figure whose payment was not recorded - by the rule in
