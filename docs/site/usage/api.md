@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-four routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-three `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-five routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-four `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -28,8 +28,8 @@
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, since
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
->   `/api/sessions/:id/durations`, `/api/mcp/problems` and `/api/sessions/:id/prompts`) and
->   one `POST`
+>   `/api/sessions/:id/durations`, `/api/mcp/problems`, `/api/sessions/:id/prompts` and
+>   `/api/tools/denials`) and one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -906,6 +906,32 @@ Names, states and error codes only: the text of an error is not stored.
 - **`lastErrorCode`** is the code of the last failure. It is `null` when that failure had no code,
   and when the server was only pending. `lastAt` and `lastSessionId` are of the last record of
   either state.
+- `coverage` is as on `/api/throughput`.
+
+**`GET /api/tools/denials`** → `{ from, until, refused, rule, hook, user, autoMode,
+autoModeUnavailable, other, interrupted, cancelled, sessionCount, sessionsNotRecorded, toolCount,
+tools, latest, coverage }`.
+
+*(Added 2026-12-31.)* The tool calls that were refused in one period, by who refused them and by
+tool. The reason for a refusal is not stored, and neither is the input of the call.
+
+- **Parameters.** `hours` is a whole number from 1 to 168, default 24, and `until` is the end of
+  the period, default now. `limit` is a whole number from 1 to 200, default 50, and caps `tools`
+  and `latest` separately. A bad value is a `400`. The counts always cover the whole period.
+- **`refused`** is the sum of six counts. `rule` is a permission rule, also when the record does
+  not say who decided. `hook` is a permission rule decided by a hook, and is not in `rule`. `user`
+  is a person. `autoMode` is auto mode. `autoModeUnavailable` means that auto mode could not check the
+  call. `other` is a kind of refusal that this version does not know.
+- **`interrupted` and `cancelled` are not refusals.** The call did not run, but nobody refused it.
+  They are not part of `refused` or `sessionCount`, and not listed in `latest`.
+- **A tool** in `tools` is `{ toolName }` with the same nine counts, most refused calls first.
+  `toolName` is `null` when the call itself is not stored or has no name; all of those are one row.
+  `toolCount` counts all rows, listed or not.
+- **`latest`** lists refused calls, latest first, as `{ uuid, refusedAt, by, toolName, sessionId,
+  agentId }`. `by` is the name of one of the six counts. `agentId` equals `sessionId` for
+  the main agent.
+- **`sessionsNotRecorded`** counts the sessions active in the period that were not read since
+  refusals are stored. Their refusals are unknown, not zero.
 - `coverage` is as on `/api/throughput`.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.

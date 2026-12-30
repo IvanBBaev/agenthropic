@@ -1484,9 +1484,10 @@ some are left out. A failed read of this report leaves the rest of the page in p
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
 itself works. Everything on it except the [hook runs](#hook-runs), the
-[delivery check](#own-delivery-check), the [tool latency](#tool-latency) and the
-[MCP server problems](#mcp-server-problems) comes from [`GET /api/health`](api.md), read when the
-page opens, again every 30 seconds, and once more when a corpus replay ends.
+[delivery check](#own-delivery-check), the [tool latency](#tool-latency), the
+[MCP server problems](#mcp-server-problems) and the [refused tool calls](#refused-tool-calls) comes
+from [`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more
+when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
 
@@ -1597,6 +1598,23 @@ when you press **Refresh MCP server problems**.
 - **server not named** collects the records that gave no name.
 - **A server that is not listed is not proven healthy.** Only problems are recorded, so the server
   may have worked or may not have been used. A server waiting for a login is not counted as failed.
+
+### Refused tool calls
+
+*Added 2026-12-31.* Which tool calls were not allowed, and who refused them? The panel covers the last
+6 hours to 7 days. It comes from [`GET /api/tools/denials`](api.md), and is read when the page
+opens, when you change the period and when you press **Refresh refused tool calls**.
+
+- **Who refused.** A **permission rule**, a **hook**, the **user** or **auto mode**. **Auto mode
+  unavailable** means that auto mode could not check the call. **Other** is a kind of refusal that this
+  version does not know. A record that does not say who decided counts as a permission rule.
+- **Interrupted** and **Cancelled** are not refusals. The call did not run, but nobody refused it, so
+  these calls are counted apart and are not in the list of the latest.
+- **Latest refused calls** links each call to its session and to its agent.
+- **unknown tool** collects the calls whose own record is not stored or has no name.
+- **Not recorded** counts the sessions that were not read since refusals are stored. Refused calls
+  there are unknown, so an empty panel with this note does not mean that nothing was refused.
+- **The reason is not stored**, so the panel cannot show it.
 
 ## (f) Limits: how much was used per minute?
 

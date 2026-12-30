@@ -258,6 +258,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   last error code, and the last session with a link. Only problems are recorded, so a server
   that is not listed is not called healthy. It is served by the new `GET /api/mcp/problems`.
   No migration.
+- **Refused tool calls.** The System page shows which tool calls were refused in the last 6 hours
+  to 7 days: by a permission rule, a hook, the user or auto mode, per tool, and the latest ones with
+  a link to their session and agent. Calls that were interrupted or cancelled are counted apart,
+  because nobody refused them. The reason is not stored. Sessions whose refusals were never read are
+  named as not recorded, not as zero. It is served by the new `GET /api/tools/denials`. No migration.
 - **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
   by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
   or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
@@ -381,8 +386,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from; MCP servers that were pending or failed, with the error code; and tool calls that were
   refused, with who or what refused them. The text of a prompt or a message, a reason and an error
   message are not stored. No token count, cost or edge changes. The recorded
-  durations and the prompts of a session and the MCP problems are shown, as described above. No
-  page or API field shows the other facts yet.
+  durations and the prompts of a session, the MCP problems and the refused calls are shown, as
+  described above. No page or API field shows the other facts yet.
 
 ### Changed
 
