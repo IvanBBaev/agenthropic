@@ -198,6 +198,15 @@ describe('getToolLatency', () => {
     expect(read.slowest.map(({ durationMs }) => durationMs)).toEqual([24]);
   });
 
+  it('orders tools with equally many calls by name, the unnamed one first', () => {
+    call('b', at(1), { tool: 'Bash' });
+    call('nameless', at(2), { tool: null });
+    call('r', at(3), { tool: 'Read' });
+    call('e', at(4), { tool: 'Edit' });
+    const { tools } = getToolLatency(db, HOUR, 50);
+    expect(tools.map(({ toolName }) => toolName)).toEqual([null, 'Bash', 'Edit', 'Read']);
+  });
+
   it('puts the later call first among equal times, then orders by id', () => {
     call('b', at(1));
     call('a', at(1));
