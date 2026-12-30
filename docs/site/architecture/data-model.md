@@ -1794,8 +1794,8 @@ CREATE TABLE prompts (
 - **A subagent's messages count to the prompt the session was working on**, so the sum over a
   session's prompts and the messages without one is the session's total.
 - **`thinking_ms` is part of the wait for the model**, not beside it.
-- **`submitted_at` is the instant of the prompt's earliest record**, and `origin` is what that
-  record says.
+- **`submitted_at` is the instant of the prompt's earliest record**, and `origin` is
+  what the earliest record that names one says. On 268 of 15,444 prompts that is a later record.
 - **A prompt belongs to the first session ingested with it.** No prompt was found in two sessions.
   If one ever is, its `session_id` depends on the order of ingest, unlike the owner of a ledger row.
 - **`origin` says what submitted the prompt**: `human`, `peer`, `task-notification`,
@@ -1913,7 +1913,7 @@ On the author's corpus (2026-12-30, one full ingest of 556 sessions, counts only
 | --- | --- | --- | --- |
 | `session_durations` | 556 | 556 | 550 with all four figures, 6 with none; `api_ms` exceeds `wall_ms` in 3 |
 | `usage_message_facts` | 449,832 | - | 228,837 with a thinking time |
-| `prompts` | 15,444 | 556 | 4,577 from a person, 5,876 from task notifications, 4,454 from peers; 533 do not say |
+| `prompts` | 15,444 | 556 | 4,718 from a person, 5,981 from task notifications, 4,560 from peers; 177 do not say |
 | `agent_messages` | 18,046 | - | 9,573 sent and 8,473 received; 61 of the sent were not delivered; 5,653 keys have both ends |
 | `session_lineage` | 95 | - | 72 compactions, 20 resumes, 3 subprocesses; only the subprocesses name another session |
 | `mcp_server_problems` | 6,288 | - | 5,763 failed, 525 pending; every one with a server name |

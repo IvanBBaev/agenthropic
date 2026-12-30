@@ -99,7 +99,7 @@ export const PROMPTS: FactTable<PromptRow> = {
   key: ['prompt_id'],
   columns: ['prompt_id', 'submitted_at', 'origin'],
   // A pass without the main transcript sees a later record of the prompt, which
-  // must not overwrite what the first one says.
+  // must not overwrite the origin that an earlier one names.
   merge: { submitted_at: 'least', origin: { follows: 'submitted_at' } },
   cells: (row) => [row.promptId, row.submittedAt, row.origin],
 };

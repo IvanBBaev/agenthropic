@@ -14,8 +14,9 @@
  * on, so the walk needs no spawn edge.
  *
  * 15,487 prompt ids were found, each in one session only. A prompt is not always
- * a person's: `origin.kind` on its first record says what submitted it, and is
- * absent on some. A word not listed in {@link PromptOrigin} is `other`.
+ * a person's: `origin.kind` says what submitted it. The first record of 268
+ * prompts lacks it where a later one has it, so the earliest that has it counts;
+ * some prompts have none. A word not listed in {@link PromptOrigin} is `other`.
  *
  * THINKING TIME is `thinkingDurationMs` on the assistant record that holds the
  * thinking block: a positive integer on each of 244,366 records. 13,084
@@ -52,7 +53,7 @@ export interface ParsedPrompt {
   readonly promptId: string;
   /** The instant of its earliest record. */
   readonly submittedAt: string;
-  /** What that record says; null when it does not. */
+  /** What the earliest record that names one says; null when none does. */
   readonly origin: PromptOrigin | null;
 }
 
@@ -123,6 +124,7 @@ export function extractPromptFacts(
 ): ParsedPromptFacts {
   const links = new Map<unknown, Link>();
   const prompts = new Map<string, ParsedPrompt>();
+  const originAt = new Map<string, string>();
   for (const { records } of transcripts) {
     for (const raw of records) {
       const record = asRecord(raw);
@@ -140,12 +142,15 @@ export function extractPromptFacts(
       const submittedAt = instantOf(record['timestamp']);
       if (promptId === null || submittedAt === null) continue;
       const known = prompts.get(promptId);
-      if (known !== undefined && known.submittedAt < submittedAt) continue;
       const origin = originOf(asRecord(record['origin'])?.['kind']);
+      const namedAt = originAt.get(promptId);
+      const names = origin !== null && (namedAt === undefined || submittedAt < namedAt);
+      if (names) originAt.set(promptId, submittedAt);
       prompts.set(promptId, {
         promptId,
-        submittedAt,
-        origin: known?.submittedAt === submittedAt ? (known.origin ?? origin) : origin,
+        submittedAt:
+          known !== undefined && known.submittedAt < submittedAt ? known.submittedAt : submittedAt,
+        origin: names ? origin : (known?.origin ?? null),
       });
     }
   }

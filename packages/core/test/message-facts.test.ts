@@ -192,7 +192,7 @@ describe('extractPromptFacts - several transcripts', () => {
     ]);
   });
 
-  it('reads a prompt from its earliest record, wherever that is', () => {
+  it('takes the first instant of a prompt and the first origin named, in any order', () => {
     const late = user(5, null, { promptId: P1, origin: { kind: 'peer' } });
     const early = user(1, null, { promptId: P1, origin: { kind: 'human' } });
     const silent = { ...early, uuid: id(9), origin: undefined };
@@ -203,5 +203,8 @@ describe('extractPromptFacts - several transcripts', () => {
     expect(prompt(early, late)).toEqual(expected);
     expect(prompt(silent, early)).toEqual(expected);
     expect(prompt(early, silent)).toEqual(expected);
+    const unnamed = [{ promptId: P1, submittedAt: at(1), origin: 'peer' }];
+    expect(prompt(silent, late)).toEqual(unnamed);
+    expect(prompt(late, silent)).toEqual(unnamed);
   });
 });

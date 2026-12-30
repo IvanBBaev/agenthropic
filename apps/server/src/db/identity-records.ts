@@ -93,17 +93,15 @@ export const GIT_OPERATIONS: RecordTable<GitOperationRow> = {
 type Cell = string | number | null;
 
 /**
- * How a stored value and an incoming one become one. Under each rule a NULL
- * gives way to the other side.
+ * How a stored value and an incoming one become one. Under each rule but
+ * `together` a NULL gives way to the other side.
  *  - `latest`: the incoming value;
  *  - `least`: the smaller one, for the instant something was first seen;
- *  - `greatest`: the larger one, for a flag that once true stays true.
- *
- * Two rules decide for a row, not for a value, so a NULL can win under them:
+ *  - `greatest`: the larger one, for a flag that once true stays true;
+ *  - `follows`: the one beside the smaller instant in the NOT NULL column named,
+ *    the incoming one when the instants are equal;
  *  - `together`: figures of one record. All such columns come from the incoming
- *    row when it has any of them, and from the stored row when it has none;
- *  - `follows`: the value beside the smaller of the two instants in the NOT NULL
- *    column named. At the same instant a NULL gives way.
+ *    row when it has any of them, and from the stored row when it has none.
  */
 type MergeRule = 'latest' | 'least' | 'greatest' | 'together' | { readonly follows: string };
 
@@ -211,8 +209,7 @@ function mergedSql(table: string, column: string, merge: FactTable<never>['merge
   }
   if (typeof rule === 'object') {
     const [storedAt, incomingAt] = [`${table}.${rule.follows}`, `excluded.${rule.follows}`];
-    return `CASE WHEN ${incomingAt} < ${storedAt} THEN ${incoming}
-                 WHEN ${storedAt} < ${incomingAt} THEN ${stored}
+    return `CASE WHEN ${storedAt} < ${incomingAt} THEN COALESCE(${stored}, ${incoming})
                  ELSE COALESCE(${incoming}, ${stored}) END`;
   }
   if (rule === 'latest') {
