@@ -56,6 +56,7 @@ import {
   credentialTokens,
   globalDag,
   openToolCall,
+  promptCache,
   projectCost,
   branchBreakdown,
   branchCost,
@@ -138,6 +139,15 @@ describe('isSessionList', () => {
     expect(
       isSessionList(body({ ...list, openCalls: [omit(openToolCall(), 'waitingOnUser') as never] })),
     ).toBe(false);
+  });
+
+  it('refuses a missing `promptCaches`, and a cache without parts or a lifetime', () => {
+    const list = sessionList([sessionSummary()], { promptCaches: [promptCache()] });
+    const withCache = (cache: unknown) => body({ ...list, promptCaches: [cache as never] });
+    expect(isSessionList(body(list))).toBe(true);
+    expect(isSessionList(omit(list, 'promptCaches'))).toBe(false);
+    expect(isSessionList(withCache(omit(promptCache(), 'parts')))).toBe(false);
+    expect(isSessionList(withCache({ ...promptCache(), parts: [{ expiresAt: 'x' }] }))).toBe(false);
   });
 
   it('refuses a missing `total`, which the list prints as a count', () => {

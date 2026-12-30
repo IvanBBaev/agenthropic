@@ -352,12 +352,18 @@ function isOpenToolCall(row: Record<string, unknown>): boolean {
   return hasNumbers(row, ['openCount']) && typeof row['waitingOnUser'] === 'boolean';
 }
 
+/** LAT-10: one live session's cache; the card counts each part down to its own instant. */
+function isPromptCache(row: Record<string, unknown>): boolean {
+  return isArrayOfRecords(row['parts'], (part) => hasNumbers(part, ['lifetimeSeconds']));
+}
+
 /** `GET /api/sessions` - drives the live board and the session list. */
 export function isSessionList(body: Record<string, unknown>): boolean {
   return (
     hasNumbers(body, SESSION_LIST_NUMBERS) &&
     isArrayOfRecords(body['sessions'], isSessionSummary) &&
-    isArrayOfRecords(body['openCalls'], isOpenToolCall)
+    isArrayOfRecords(body['openCalls'], isOpenToolCall) &&
+    isArrayOfRecords(body['promptCaches'], isPromptCache)
   );
 }
 

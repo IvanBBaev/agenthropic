@@ -126,6 +126,7 @@ import {
   getSessionTree,
   isUtcDay,
   listOpenToolCalls,
+  listPromptCaches,
   listSessions,
   normalizeSinceInstant,
   sessionExists,
@@ -584,6 +585,7 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
             db,
             sessions.map((session) => session.id),
           ),
+          promptCaches: listPromptCaches(db, sessions),
         };
       });
     },

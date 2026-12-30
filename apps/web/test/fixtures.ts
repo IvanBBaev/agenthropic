@@ -30,6 +30,7 @@ import type {
   OpenToolCallDto,
   OrchestrationEdgeDto,
   ProjectCostDto,
+  PromptCacheDto,
   SessionCostDto,
   SessionCostReconciliationDto,
   SessionDetailDto,
@@ -176,6 +177,18 @@ export function sessionList(
     limit: 50,
     offset: 0,
     openCalls: [],
+    promptCaches: [],
+    ...overrides,
+  };
+}
+
+/** A live session's cache: one 5-minute part, written by the last request itself. */
+export function promptCache(overrides: Partial<PromptCacheDto> = {}): PromptCacheDto {
+  return {
+    sessionId: 'aaaaaaaa-1111-2222-3333-444444444444',
+    lastRequestAt: '2026-07-29T10:00:00.000Z',
+    parts: [{ lifetimeSeconds: 300, expiresAt: '2026-07-29T10:05:00.000Z' }],
+    lifetimeFrom: 'request',
     ...overrides,
   };
 }

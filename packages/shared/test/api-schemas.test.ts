@@ -201,6 +201,7 @@ describe('graph schemas', () => {
       limit: 50,
       offset: 0,
       openCalls: [],
+      promptCaches: [],
     });
     for (const statusSource of [
       'hook',
@@ -269,6 +270,7 @@ describe('session schemas', () => {
         limit: 50,
         offset: 0,
         openCalls: [],
+        promptCaches: [],
       }),
     ).toBe(true);
     const withoutCounts: Record<string, unknown> = { ...sessionSummary };
@@ -280,8 +282,36 @@ describe('session schemas', () => {
         limit: 50,
         offset: 0,
         openCalls: [],
+        promptCaches: [],
       }),
     ).toBe(false);
+  });
+
+  it('a prompt cache names one or two parts under a recorded lifetime (LAT-10)', () => {
+    const list = (parts: unknown): unknown => ({
+      sessions: [sessionSummary],
+      total: 1,
+      limit: 50,
+      offset: 0,
+      openCalls: [],
+      promptCaches: [
+        {
+          sessionId: 'session-1',
+          lastRequestAt: '2026-07-11T10:00:00.000Z',
+          parts,
+          lifetimeFrom: 'request',
+        },
+      ],
+    });
+    const part = { lifetimeSeconds: 300, expiresAt: '2026-07-11T10:05:00.000Z' };
+    expect(Value.Check(SessionListResponseSchema, list([part]))).toBe(true);
+    expect(
+      Value.Check(SessionListResponseSchema, list([part, { ...part, lifetimeSeconds: 3600 }])),
+    ).toBe(true);
+    expect(Value.Check(SessionListResponseSchema, list([]))).toBe(false);
+    expect(Value.Check(SessionListResponseSchema, list([{ ...part, lifetimeSeconds: 60 }]))).toBe(
+      false,
+    );
   });
 
   it('statusCounts must include the unknown bucket', () => {
@@ -293,6 +323,7 @@ describe('session schemas', () => {
         limit: 50,
         offset: 0,
         openCalls: [],
+        promptCaches: [],
       }),
     ).toBe(false);
   });
@@ -304,6 +335,7 @@ describe('session schemas', () => {
       limit: 50,
       offset: 0,
       openCalls: [],
+      promptCaches: [],
     });
     const missingOne: Record<string, unknown> = { ...sessionSummary.outcomeCauseCounts };
     delete missingOne.unclassified;
@@ -327,6 +359,7 @@ describe('session schemas', () => {
         limit: 50,
         offset: 0,
         openCalls: [],
+        promptCaches: [],
       }),
     ).toBe(false);
   });

@@ -17,6 +17,7 @@ import {
   jsonResponse,
   openToolCall,
   outcomeCauseCounts,
+  promptCache,
   sessionList,
   sessionSummary,
   statusCounts,
@@ -1711,6 +1712,94 @@ describe('LiveView - what a working agent is inside (ST-2)', () => {
     expect(screen.queryByTestId(testId)).toBeNull();
     expect(screen.getByTestId(`provenance-${session.id}`).textContent).toContain(
       'outcome causes, tokens and cost',
+    );
+  });
+});
+
+describe('LiveView - the prompt cache of a live session (LAT-10)', () => {
+  const START = Date.parse('2026-07-29T10:00:00.000Z');
+  const session = sessionSummary({ statusCounts: statusCounts({ working: 1 }) });
+  const testId = `prompt-cache-${session.id}`;
+  const line = (): string | null => screen.getByTestId(testId).textContent;
+  const part = (lifetimeSeconds: 300 | 3600) => ({
+    lifetimeSeconds,
+    expiresAt: new Date(START + lifetimeSeconds * 1000).toISOString(),
+  });
+
+  async function open(...caches: ReturnType<typeof promptCache>[]): Promise<void> {
+    vi.useFakeTimers();
+    vi.setSystemTime(START);
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, sessionList([session], { promptCaches: caches })),
+    );
+    renderView();
+    await pass(0);
+  }
+
+  async function pass(ms: number): Promise<void> {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
+
+  it('counts both lifetimes down to expired on the page clock, without a request', async () => {
+    await open(promptCache({ parts: [part(300), part(3600)] }));
+    expect(line()).toBe(
+      'prompt cache (estimate): 5-minute lifetime, about 5m left; 1-hour lifetime, about 1h 00m left',
+    );
+    const requests = fetchMock.mock.calls.length;
+
+    await pass(2 * 60_000);
+    expect(line()).toContain('5-minute lifetime, about 3m left; 1-hour lifetime, about 58m left');
+    await pass(2.5 * 60_000);
+    expect(line()).toContain('5-minute lifetime, under 1m left;');
+    await pass(30_000);
+    expect(line()).toContain('5-minute lifetime, expired; 1-hour lifetime, about 55m left');
+    await pass(55 * 60_000);
+    expect(line()).toBe(
+      'prompt cache (estimate): 5-minute lifetime, expired; 1-hour lifetime, expired',
+    );
+    expect(fetchMock.mock.calls).toHaveLength(requests);
+  });
+
+  it('never prints more than the lifetime while the page clock is behind the request', async () => {
+    const expiresAt = new Date(START + 330_000).toISOString();
+    await open(promptCache({ parts: [{ lifetimeSeconds: 300, expiresAt }] }));
+    expect(line()).toBe('prompt cache (estimate): 5-minute lifetime, about 5m left');
+  });
+
+  it('says when an earlier request recorded the lifetime, and when an instant is unreadable', async () => {
+    await open(
+      promptCache({
+        parts: [{ lifetimeSeconds: 3600, expiresAt: 'soon' }],
+        lifetimeFrom: 'earlier-write',
+      }),
+    );
+    expect(line()).toBe(
+      'prompt cache (estimate): 1-hour lifetime, expiry timestamp unreadable (lifetime recorded by an earlier request)',
+    );
+  });
+
+  it('prints nothing for a session without a row', async () => {
+    await open(promptCache({ sessionId: 'bbbbbbbb-1111-2222-3333-444444444444' }));
+    expect(screen.getByRole('list', { name: 'sessions' })).toBeDefined();
+    expect(screen.queryByTestId(testId)).toBeNull();
+  });
+
+  it('is named among the figures a status frame does not update', async () => {
+    await open(promptCache());
+    act(() => {
+      MockEventSource.latest().emit('agent-status-changed', {
+        type: 'agent-status-changed',
+        sessionId: session.id,
+        agentId: 'agent-main',
+        status: 'waiting',
+        previousStatus: 'working',
+        occurredAt: '2026-07-29T10:00:00.000Z',
+      });
+    });
+    expect(screen.getByTestId(`provenance-${session.id}`).textContent).toContain(
+      'outcome causes, prompt cache, tokens and cost',
     );
   });
 });

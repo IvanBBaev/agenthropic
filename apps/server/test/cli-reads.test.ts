@@ -64,7 +64,14 @@ const EMPTY_SUMMARY = {
   malformedLinesSkipped: 0,
 };
 
-const EMPTY_LIST = { sessions: [], total: 0, limit: 50, offset: 0, openCalls: [] };
+const EMPTY_LIST = {
+  sessions: [],
+  total: 0,
+  limit: 50,
+  offset: 0,
+  openCalls: [],
+  promptCaches: [],
+};
 
 function session(fields: Record<string, unknown>): Record<string, unknown> {
   return {

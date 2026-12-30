@@ -58,6 +58,7 @@ export type {
   OrchestrationEdgeDto,
   OrchestrationEdgeSource,
   ProjectCostDto,
+  PromptCacheDto,
   SessionCostDto,
   SessionCostReconciliationDto,
   SessionDetailDto,

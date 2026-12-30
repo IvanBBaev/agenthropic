@@ -8,6 +8,7 @@ import { nullable, StatusSourceSchema } from './common';
 import { OrchestrationEdgeDtoSchema, SessionTreeAgentSchema } from './graph';
 import { CredentialKindSchema, ModelCostSchema, SessionHonestyFields } from './cost';
 import { OpenToolCallSchema } from './open-calls';
+import { PromptCacheSchema } from './prompt-cache';
 
 /**
  * Per-status agent counts. `unknown` is a first-class bucket: the status
@@ -120,6 +121,8 @@ export const SessionListResponseSchema = Type.Object(
     offset: Type.Integer({ minimum: 0 }),
     /** What the working agents of the listed sessions are inside (ST-2). */
     openCalls: Type.Array(OpenToolCallSchema),
+    /** When the prompt cache of each listed live session runs out (LAT-10). */
+    promptCaches: Type.Array(PromptCacheSchema),
   },
   { additionalProperties: false },
 );

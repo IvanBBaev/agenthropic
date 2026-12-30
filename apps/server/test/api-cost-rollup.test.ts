@@ -140,6 +140,7 @@ describe('/api/sessions paging past the end', () => {
         limit: 10,
         offset: 10,
         openCalls: [],
+        promptCaches: [],
       });
     } finally {
       await app.close();

@@ -56,6 +56,7 @@ import {
   OpenToolCallSchema,
   OrchestrationEdgeDtoSchema,
   ProjectCostSchema,
+  PromptCacheSchema,
   SessionCostSchema,
   SessionCostReconciliationSchema,
   SessionDetailSchema,
@@ -163,7 +164,10 @@ const BUILDERS: ReadonlyArray<{
     schema: SessionListResponseSchema,
     samples: () => [
       fixtures.sessionList(),
-      fixtures.sessionList([fixtures.sessionSummary()], { openCalls: [fixtures.openToolCall()] }),
+      fixtures.sessionList([fixtures.sessionSummary()], {
+        openCalls: [fixtures.openToolCall()],
+        promptCaches: [fixtures.promptCache()],
+      }),
     ],
   },
   {
@@ -194,6 +198,14 @@ const BUILDERS: ReadonlyArray<{
       fixtures.openToolCall(),
       fixtures.openToolCall({ agentType: null, tool: null, calledAt: null, openCount: 3 }),
       fixtures.openToolCall({ waitingOnUser: true, waitingSince: '2026-07-29T10:03:00.000Z' }),
+    ],
+  },
+  {
+    name: 'promptCache',
+    schema: PromptCacheSchema,
+    samples: () => [
+      fixtures.promptCache(),
+      fixtures.promptCache({ lifetimeFrom: 'earlier-write' }),
     ],
   },
   { name: 'agentNode', schema: AgentNodeSchema, samples: () => [fixtures.agentNode()] },

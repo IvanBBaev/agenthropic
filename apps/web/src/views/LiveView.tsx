@@ -68,12 +68,15 @@
  * question older than the 50 most recent sessions would not be on the page. A
  * status frame that moves the asking agent out of `working` takes the session
  * out of the band without waiting for a re-read (`openCallsOf`).
+ *
+ * AMENDED 2026-12-30 (LAT-10): the prompt cache line counts down on the shared
+ * clock from the instants of the last read; no request is sent for it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchSessions } from '../api';
 import { readNowMs, useNowMs } from '../clock';
 import { createCoalescer } from '../coalesce';
-import type { OpenToolCallDto } from '../dto';
+import type { OpenToolCallDto, PromptCacheDto } from '../dto';
 import {
   agentDescription,
   agentTypeLabel,
@@ -103,6 +106,7 @@ import {
   moreRows,
   SESSION_LIMIT,
 } from './live/board-filter';
+import { promptCacheText } from './live/prompt-cache';
 import type { BoardBand, BoardSession } from './live-model';
 import {
   applyAgentStatusChange,
@@ -211,6 +215,8 @@ type BoardState =
       readonly fetchedAtMs: number;
       /** What each working agent was inside at that read (ST-2). */
       readonly openCalls: readonly OpenToolCallDto[];
+      /** When each live session's prompt cache runs out, as of that read (LAT-10). */
+      readonly promptCaches: readonly PromptCacheDto[];
       /**
        * The last gap/seam observation this read was issued after (MM3). A
        * banner may say its cards were refetched only when this is at least the
@@ -333,6 +339,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
           kind: 'ready',
           sessions: result.data.sessions,
           openCalls: result.data.openCalls,
+          promptCaches: result.data.promptCaches,
           total: result.data.total,
           fetchedAtMs: readNowMs(),
           covers,
@@ -652,6 +659,7 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
     const patches = livePatchCount(session);
     const causeLine = outcomeCauseLine(session.outcomeCauseCounts);
     const openCalls = openCallsOf(session, board.openCalls);
+    const promptCache = board.promptCaches.find((cache) => cache.sessionId === session.id);
     const when = sessionWhenText(session.startedAt, session.lastActivityAt, nowMs);
     return (
       <li key={session.id} className={`card card-${band}`} data-band={band}>
@@ -734,6 +742,11 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
             ))}
           </ul>
         )}
+        {promptCache !== undefined && (
+          <p className="muted card-causes" data-testid={`prompt-cache-${session.id}`}>
+            {promptCacheText(promptCache, nowMs)}
+          </p>
+        )}
         <div className="card-metrics muted">
           {when !== null && <span data-testid={`card-when-${session.id}`}>{when}</span>}
           <span>
@@ -762,7 +775,8 @@ export function LiveView({ token, sse, onAuthRejected, replayEpoch }: ViewProps)
           <p className="muted card-provenance" data-testid={`provenance-${session.id}`}>
             Live from the stream: the buckets above, and the time beside them. Read {snapshotAge}{' '}
             and not updated since: the session status, agent count, outcome causes,{' '}
-            {openCalls.length > 0 && 'open tool calls, '}tokens and cost ({patches} status{' '}
+            {openCalls.length > 0 && 'open tool calls, '}
+            {promptCache !== undefined && 'prompt cache, '}tokens and cost ({patches} status{' '}
             {patches === 1 ? 'frame' : 'frames'} applied).
           </p>
         )}

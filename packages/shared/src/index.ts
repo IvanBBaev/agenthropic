@@ -149,6 +149,8 @@ export {
 export type { GitOperationDto, SessionGitDto, SessionPullRequestDto } from './schemas/session-git';
 export { OpenToolCallSchema } from './schemas/open-calls';
 export type { OpenToolCallDto } from './schemas/open-calls';
+export { PromptCacheSchema } from './schemas/prompt-cache';
+export type { PromptCacheDto, PromptCacheLifetime } from './schemas/prompt-cache';
 export {
   AgentNodeSchema,
   AgentSpawnSchema,

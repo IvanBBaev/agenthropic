@@ -573,6 +573,7 @@ describe('session endpoints (WP-U3)', () => {
         limit: 50,
         offset: 0,
         openCalls: [],
+        promptCaches: [],
       });
     } finally {
       await emptyApp.close();
