@@ -138,6 +138,16 @@ describe('getMcpProblems', () => {
     expect(names(1)).toEqual(['wide']);
     expect(getMcpProblems(db, HOUR, 1)).toMatchObject({ serverCount: 5, times: 8 });
   });
+
+  it.each([
+    ['first', 'a', 'b'],
+    ['last', 'b', 'a'],
+  ])('puts a server without a name before its equals when it is read %s', (_, unnamed, named) => {
+    problem('failed', at(1), { uuid: unnamed, server: null });
+    problem('failed', at(1), { uuid: named });
+    const { servers } = getMcpProblems(db, HOUR, 50);
+    expect(servers.map(({ server }) => server)).toEqual([null, 'alpha']);
+  });
 });
 
 describe('the query plan', () => {
