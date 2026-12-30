@@ -65,7 +65,7 @@ constraint, and invariant named in the tables is sourced.
 | `usage_message_facts` | Projection | **Built** (migration 44) | The prompt and the thinking time of one usage message. `GET /api/sessions/:id/durations` reads the thinking time, and `GET /api/sessions/:id/prompts` the prompt | same |
 | `prompts` | Projection | **Built** (migration 44) | One row per prompt: id, instant, what submitted it - never the text. What `GET /api/sessions/:id/prompts` reads | same |
 | `agent_messages` | Projection | **Built** (migration 44) | One row per end of a message between agents or sessions - never the text, never an edge of the tree. What `GET /api/sessions/:id/messages` reads | same |
-| `session_lineage` | Projection | **Built** (migration 44) | The sessions a session says it derives from, itself included. Nothing reads it yet | same |
+| `session_lineage` | Projection | **Built** (migration 44) | The sessions a session says it derives from, itself included. What `GET /api/sessions/:id/lineage` reads | same |
 | `mcp_server_problems` | Projection | **Built** (migration 44) | One row per MCP server a record names as pending or failed: name, error code - never the message. Nothing reads it yet | same |
 | `tool_denials` | Projection | **Built** (migration 44) | One row per tool call that was refused or did not run: kind, instant, who decided - never the reason. `GET /api/tools/denials` reads it | same |
 | `model_pricing` | Reference | **Built** (migration 7, converged by 11, `effective_from` canonicalized and guarded by 14, ten rows for two models added by 18, `claude-opus-5-5` added by 19 and `claude-sonnet-5` re-priced to the official page by 20; `PROVISIONAL` seed) | Versioned per-token rates, dated, per `(model, bucket)` | CD-4, `WP-C1` |

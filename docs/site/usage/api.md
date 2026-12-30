@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-six routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-31). Thirty-five `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-seven routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-six `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -29,7 +29,8 @@
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
 >   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
 >   `/api/sessions/:id/durations`, `/api/mcp/problems`, `/api/sessions/:id/prompts`,
->   `/api/tools/denials` and `/api/sessions/:id/messages`) and one `POST`
+>   `/api/tools/denials`, `/api/sessions/:id/messages` and `/api/sessions/:id/lineage`) and one
+>   `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -370,7 +371,7 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
-  `/timeline`, `/workflows`, `/git`, `/durations`, `/prompts`, `/messages` and
+  `/timeline`, `/workflows`, `/git`, `/durations`, `/prompts`, `/messages`, `/lineage` and
   `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
@@ -1117,6 +1118,26 @@ field carries one. The refusals are those of the session tree.
   all agents of the session. `arrivals` is `{ matched, unmatched, unkeyed }`, the messages that
   agents of this session received: the send is in this session too, is not in this session, or
   cannot be told. They are never added to `messages`. The other two are as on `/tools`.
+
+**`GET /api/sessions/:id/lineage`** → `{ sessionId, resumed, compacted, sources, derived,
+coverage }`.
+
+*(Added 2026-12-31.)* What the records say about where one session came from. The refusals are
+those of the session tree.
+
+- **`resumed` and `compacted`** are facts about the session itself, which keeps its id. The record
+  gives neither a time nor a count. `false` means "not recorded": many compactions leave no such
+  record, so `compacted: false` does not mean that the session was never compacted.
+- **`sources`** are the other sessions this one names, and **`derived`** the sessions that name
+  this one, one step in each direction, newest first, at most 200 each. A link is `{ sessionId,
+  relation, startedAt, known }`. `relation` is `subprocess` or `other` (a word this version does
+  not know). `startedAt` can be `null`; in `sources` it is what the record says, in `derived` the
+  start of the stored session. `known: false` means that the session is not in the database.
+- **A fork is not recorded**, so no link says "forked from", and nothing is inferred from names,
+  times or directories.
+- **`coverage`** is `{ partial, recorded, sources, derived, latestIngestFailed? }`. The two counts
+  are of all links, listed or not. `recorded: false` means that the session was last read by a
+  version that did not record its sources; `derived` does not depend on it.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

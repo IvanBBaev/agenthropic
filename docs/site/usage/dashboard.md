@@ -753,6 +753,23 @@ and age line, and does not follow the stream.
 - **Not recorded** means that the session was last read by a version that did not record messages.
   It does not mean that there were none.
 
+### Where it came from: resumed, compacted or started by another session
+
+*Added 2026-12-31.* The selected session gets a **Where it came from** panel - the browser side of
+`GET /api/sessions/:id/lineage` ([API reference](api.md#response-payloads-field-by-field)). It is
+read once when a session is selected, has its own **Refresh origin** button and age line, and does
+not follow the stream.
+
+- **Resumed and compacted** are said about the session itself, because it keeps its id. The
+  records say neither when it happened nor how often.
+- **Derives from** and **Sessions that derive from this one** list the links to other sessions,
+  for example one that started this one as a subprocess. Click a session to open it. One that is
+  not in the database is named by its full id and has no link.
+- **Not recorded is not "no".** Many compactions leave no record here, and a fork from another
+  session leaves none. The [Timeline](#timeline-when-each-agent-was-busy) panel marks the
+  compactions that were recorded with a time.
+- **After an upgrade** a session that was not read again yet says that its origin was not recorded.
+
 ### Hook events: what the hooks reported
 
 *Added 2026-12-26.* Last in the column, the selected session gets a **Hook events**
