@@ -123,7 +123,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tokens, share, cost, messages, sessions, agents and the day of last use. Messages with no skill
   name have a row of their own, so the rows add up to all usage in the scope. The number of runs and
   their duration are not recorded, and the panel says so. The new `GET /api/cost/by-dimension` takes
-  `dimension` (`skill`), `from`, `to` and `project`; without days it reads the last 7.
+  `dimension`, `from`, `to` and `project`; without days it reads the last 7.
+- **Usage by agent type, request source, effort level, MCP server and MCP tool.** A menu on the same
+  panel, and the values `agent_type`, `request_source`, `effort`, `mcp_server` and `mcp_tool` of the
+  same `dimension` parameter. Each row, for a skill too, names the models that spent its tokens. An
+  MCP tool is shown with its server, and the main agent has a row of its own among the agent types.
 - **Top agents by period and project.** The Cost page's agent burners follow the scope.
   They come from a new endpoint, `/api/cost/top-agents` (`from`, `to`, `project`, and
   `topN` from 1 to 100, default 10), which ranks every stored agent. Before, the page

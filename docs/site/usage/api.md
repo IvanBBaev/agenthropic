@@ -1174,24 +1174,36 @@ and the same `400` sentences, and echoes it in `scope`.
 
 **`GET /api/cost/by-dimension?dimension&from&to&project`** → `{ dimension, total, notRecorded,
 values, valueCount, scope }` *(added 2026-12-30)* — the usage of a scope split by one label that
-Claude Code writes on the messages. `dimension` is required and `skill` is its only value; anything
-else is a `400`. `from`, `to` and `project` are the cost summary's, with the same validation and
-the same `400` sentences.
+Claude Code writes on the messages. `dimension` is required and takes one of the values below;
+anything else is a `400`. `from`, `to` and `project` are the cost summary's, with the same
+validation and the same `400` sentences.
+
+| `dimension` | A `value` is | `notRecorded` holds |
+|---|---|---|
+| `skill` | The skill the message was spent under. | Messages with no skill name. |
+| `agent_type` | The type on the message. Where the message has none, the type stored for its agent, which is how an agent you defined yourself gets its row. The main agent of a session has no type and is `(main agent)`. | Messages whose type is in neither place. |
+| `request_source` | The part of Claude Code that sent the request, as written: `sdk` is the main conversation, `agent:builtin` a built-in agent, `agent:custom` one that you or a plugin defined. | Messages with no source written. |
+| `effort` | The effort level the message ran at. It is not the level asked for when an agent was started. | Messages with no level written. |
+| `mcp_server` | The MCP server the message counts toward. | Messages with no server name. |
+| `mcp_tool` | `server/tool`, because two servers can name a tool alike. A server's name holds no `/`, so the first one ends it. `/tool` is a tool whose server was not recorded. | Messages with no tool name, also when they name a server. |
 
 - **The default is the last 7 UTC days**, today included. It applies when both `from` and `to` are
   missing, because the work grows with the period. `scope` echoes the days that were read. With only
   `to`, the read starts at the oldest usage; for everything, send a `from` that is early enough.
 - **Figures.** `total`, `notRecorded` and each entry of `values` have the same fields: `tokens`,
   `costUsd`, `unpricedTokens`, `credentialTokens` (the tokens by how their session was paid for, as in
-  the cost summary), `messages`, `sessions`, `agents` and `lastAt`, the instant of the newest
-  message. `costUsd` prices each message at the rate of its own date.
+  the cost summary), `messages`, `sessions`, `agents`, `lastAt`, the instant of the newest
+  message, and `models`. `costUsd` prices each message at the rate of its own date.
+- **`models`** is `{ model, tokens, messages }` for every model behind the figures, most tokens
+  first. Both numbers add up to those of the row, so `dimension=effort` is the usage by effort level
+  and model. It has no dollars; the cost by model is in the cost summary.
 - **Nothing is dropped.** `total` is all usage in the scope. A message with no stored label is in
-  `notRecorded`: no skill was in use, or the name was not written, or it was refused by the
-  storage rule. The answer cannot tell these apart, so it never says "no skill".
+  `notRecorded`: for a skill or an MCP name, none was in use, or the name was not written, or it
+  was refused by the storage rule. The answer cannot tell these apart, so it never says "no skill".
 - **What adds up.** `tokens`, `costUsd`, `unpricedTokens`, `credentialTokens` and `messages` of
-  `notRecorded` and of all skills add up to `total`. `sessions` and `agents` do not: one that used
+  `notRecorded` and of all values add up to `total`. `sessions` and `agents` do not: one that used
   two skills is counted under both, and once in `total`.
-- **`values`** lists the 50 skills with the most tokens, most first. `valueCount` says how many
+- **`values`** lists the 50 values with the most tokens, most first. `valueCount` says how many
   there are.
 - **Runs are not recorded.** No field counts the runs of a skill or says how long one took. The
   label marks messages and nothing stored marks where a run starts or ends. The time between the

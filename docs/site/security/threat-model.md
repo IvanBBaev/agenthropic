@@ -674,7 +674,7 @@ kind in a title or a branch is stored as it stands. The session routes
 (`/api/sessions`, and `tree`, `git` and `workflows` of one session) serve the values of
 migration 42, and other answers that name a session, such as `/api/cost/summary`,
 `/api/changes`, `/api/errors` and `/api/dag/global`, serve its custom title. Of the
-labels of migration 43, `/api/cost/by-dimension` serves the skill names and no API serves the others.
+labels of migration 43, `/api/cost/by-dimension` serves all but the plugin, which no API serves.
 The known gaps, for stored labels and hook payloads alike:
 
 - **Keys of an exact length.** An `AIza…` key directly followed by `_`, `-`, a letter or a digit,

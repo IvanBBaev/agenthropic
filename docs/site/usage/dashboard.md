@@ -1120,8 +1120,9 @@ project with usage and what it cost. **Apply** re-reads the summary for that sco
   tokens carry no timestamp and are left out.
 - **The delegation leakage follows the scope too** *(added 2026-12-26)*; see
   [below](#delegation-leakage-subagents-on-the-model-of-their-parent).
-- **Usage by skill follows the scope too** *(added 2026-12-30)*, except that with no days chosen it
-  reads the last 7; see [below](#usage-by-skill).
+- **Usage by skill, agent type, effort or MCP tool follows the scope too** *(added 2026-12-30)*,
+  except that with no days chosen it reads the last 7; see
+  [below](#usage-by-skill-agent-type-effort-or-mcp-tool).
 - **Burners:** the agent ranking follows the scope too *(since 2026-12-24)*: an agent's
   tokens, cost and models count only its usage inside the scope.
 - **What it does not narrow:** the local-time strip at the top. Its *Saved by delegation*
@@ -1341,23 +1342,36 @@ split them by model and by agent type.
 The panel reads for itself: a failed read leaves the rest of the page in place and has its own
 Retry button.
 
-### Usage by skill
+### Usage by skill, agent type, effort or MCP tool
 
-Under the delegation leakage, a panel splits the usage of the scope by the skill it was spent
-under. Claude Code writes the name of the skill on each message. For every skill the table shows
-its tokens, their share of all tokens in the scope, their cost and what kind of dollars it is, the
-tokens without a price, the messages, the sessions, the agents and the day it was last used.
+Under the delegation leakage, a panel splits the usage of the scope by one label that Claude Code
+writes on each message. It opens with the skill. The menu *Split usage by* changes it to one of
+these:
+
+- **Agent type.** The type written on the message, or else the type stored for the agent that spent
+  it. The main agent of a session has no type and has the row "(main agent)".
+- **Request source.** The part of Claude Code that sent the request, in its own words: `sdk` is the
+  main conversation, `agent:builtin` a built-in agent, `agent:custom` one that you or a plugin
+  defined.
+- **Effort level.** The level each message ran at, not the one asked for when an agent was started.
+- **MCP server** and **MCP tool.** A tool is shown behind its server, `server/tool`, because two
+  servers can name a tool alike. The tokens are those of the whole message, not of the tool's answer
+  alone.
+
+For every row the table shows its tokens, their share of all tokens in the scope, their cost and
+what kind of dollars it is, the tokens without a price, the messages, the sessions, the agents, the
+day it was last used and the models with the most tokens. The dollars are not split by model.
 
 - **With no days chosen it reads the last 7 UTC days**, and says so. The rest of the page then
   covers all time, so the two totals differ. Choose days in the scope form to read a longer period.
-- **The rows add up to all usage in the scope.** Messages with no skill name are in the row "not
-  recorded". Either no skill was in use, or the name was not written or not kept; the records do not
-  say which. Sessions and agents do not add up, because one that used two skills is in both rows.
-- **The number of runs and their duration are not recorded**, and the panel says so. Nothing stored
+- **The rows add up to all usage in the scope.** Messages with nothing recorded are in the row "not
+  recorded". For a skill or an MCP name, either none was in use, or the name was not written or not
+  kept; the records do not say which. Sessions and agents do not add up, because one that used two skills is in both rows.
+- **The number of runs of a skill and their duration are not recorded**, and the panel says so. Nothing stored
   marks where one run of a skill ends and the next begins, and the time between the first and the
   last message includes the hours nobody worked. The messages, sessions, agents and the last day are
   what the records support.
-- The table lists the 50 skills with the most tokens and says how many it leaves out and how many
+- The table lists the 50 names with the most tokens and says how many it leaves out and how many
   tokens they have.
 
 The panel reads for itself: a failed read leaves the rest of the page in place and has its own
