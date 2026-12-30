@@ -54,6 +54,9 @@ import type {
   ToolLatencyRowDto,
   McpProblemsDto,
   McpServerProblemsDto,
+  ToolDenialRowDto,
+  ToolDenialsDto,
+  ToolRefusalDto,
   HookSessionDto,
   HookToolCallDto,
   LimitHitDto,
@@ -1579,6 +1582,52 @@ export function mcpProblems(overrides: Partial<McpProblemsDto> = {}): McpProblem
     times: 43,
     serverCount: 1,
     servers: [mcpServerProblems()],
+    ...overrides,
+  };
+}
+
+export function toolDenialRow(overrides: Partial<ToolDenialRowDto> = {}): ToolDenialRowDto {
+  return {
+    toolName: 'Bash',
+    refused: 21,
+    rule: 1,
+    hook: 2,
+    user: 3,
+    autoMode: 4,
+    autoModeUnavailable: 5,
+    other: 6,
+    interrupted: 7,
+    cancelled: 8,
+    ...overrides,
+  };
+}
+
+export function toolRefusal(overrides: Partial<ToolRefusalDto> = {}): ToolRefusalDto {
+  return {
+    uuid: 'record-1',
+    refusedAt: '2026-04-02T00:10:00.000Z',
+    by: 'hook',
+    toolName: 'Bash',
+    sessionId: 'session-1',
+    agentId: 'agent-1',
+    ...overrides,
+  };
+}
+
+export function toolDenials(overrides: Partial<ToolDenialsDto> = {}): ToolDenialsDto {
+  const { toolName, ...counts } = toolDenialRow();
+  return {
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    ...counts,
+    sessionCount: 2,
+    sessionsNotRecorded: 0,
+    toolCount: 1,
+    tools: [{ toolName, ...counts }],
+    latest: [
+      toolRefusal(),
+      toolRefusal({ uuid: 'record-2', by: 'user', toolName: null, agentId: 'session-1' }),
+    ],
     ...overrides,
   };
 }

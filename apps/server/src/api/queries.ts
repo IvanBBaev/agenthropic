@@ -33,6 +33,7 @@
  * `hook-delivery` (2026-12-29) sets the runs of our own hooks beside the events received.
  * `tool-latency` (2026-12-30) times one period's tool calls per tool.
  * `mcp-problems` (2026-12-31) counts one period's pending and failed MCP servers.
+ * `tool-denials` (2026-12-31) counts one period's refused tool calls by refuser and tool.
  * `timeline` (2026-12-29) pages one session's tool calls by time.
  * `workflows` (2026-12-30) groups the agents of one session's workflow runs by phase.
  * `prompt-cache` (2026-12-30) dates the end of each live session's prompt cache.
@@ -71,6 +72,7 @@ export { getNow } from './read-models/now';
 export { getHookHealth, type HookScope } from './read-models/hook-health';
 export { getToolLatency, type ToolLatencyScope } from './read-models/tool-latency';
 export { getMcpProblems, type McpProblemsScope } from './read-models/mcp-problems';
+export { getToolDenials, type ToolDenialsScope } from './read-models/tool-denials';
 export { getHookDelivery } from './read-models/hook-delivery';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';

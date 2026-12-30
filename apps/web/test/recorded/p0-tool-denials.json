@@ -1,0 +1,40 @@
+{
+  "from": "2026-01-22T09:00:00.000Z",
+  "until": "2026-01-22T10:00:00.000Z",
+  "refused": 1,
+  "rule": 0,
+  "hook": 1,
+  "user": 0,
+  "autoMode": 0,
+  "autoModeUnavailable": 0,
+  "other": 0,
+  "interrupted": 0,
+  "cancelled": 0,
+  "sessionCount": 1,
+  "sessionsNotRecorded": 0,
+  "toolCount": 1,
+  "tools": [
+    {
+      "toolName": "WebFetch",
+      "refused": 1,
+      "rule": 0,
+      "hook": 1,
+      "user": 0,
+      "autoMode": 0,
+      "autoModeUnavailable": 0,
+      "other": 0,
+      "interrupted": 0,
+      "cancelled": 0
+    }
+  ],
+  "latest": [
+    {
+      "uuid": "d2d2d2d0-0000-4000-8000-000000000011",
+      "refusedAt": "2026-01-22T09:00:11.000Z",
+      "by": "hook",
+      "toolName": "WebFetch",
+      "sessionId": "d2d2d2d2-1111-4222-8333-444444444444",
+      "agentId": "d2d2d2d2-1111-4222-8333-444444444444"
+    }
+  ]
+}

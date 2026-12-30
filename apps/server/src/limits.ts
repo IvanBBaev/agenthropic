@@ -87,6 +87,12 @@ export const MAX_MCP_PROBLEMS_WINDOW_HOURS = 168;
 export const DEFAULT_MCP_PROBLEMS_ROWS = 50;
 export const MAX_MCP_PROBLEMS_ROWS = 200;
 
+/** `/api/tools/denials`: the period it reads, and how many tools and latest refusals it lists. */
+export const DEFAULT_TOOL_DENIALS_WINDOW_HOURS = 24;
+export const MAX_TOOL_DENIALS_WINDOW_HOURS = 168;
+export const DEFAULT_TOOL_DENIALS_ROWS = 50;
+export const MAX_TOOL_DENIALS_ROWS = 200;
+
 /** `/api/sessions/:id/timeline`: how many calls make a page, and how many marks it lists. */
 export const MAX_TIMELINE_CALLS = 2000;
 export const MAX_TIMELINE_MARKS = 500;

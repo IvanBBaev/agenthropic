@@ -60,6 +60,7 @@ import {
   HookHealthSchema,
   ToolLatencySchema,
   McpProblemsSchema,
+  ToolDenialsSchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -101,6 +102,10 @@ import {
   DEFAULT_MCP_PROBLEMS_WINDOW_HOURS,
   MAX_MCP_PROBLEMS_ROWS,
   MAX_MCP_PROBLEMS_WINDOW_HOURS,
+  DEFAULT_TOOL_DENIALS_ROWS,
+  DEFAULT_TOOL_DENIALS_WINDOW_HOURS,
+  MAX_TOOL_DENIALS_ROWS,
+  MAX_TOOL_DENIALS_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -132,6 +137,7 @@ import {
   getHookHealth,
   getToolLatency,
   getMcpProblems,
+  getToolDenials,
   sessionHasAgent,
   getSessionDurations,
   getSessionGit,
@@ -506,6 +512,24 @@ const McpProblemsQuerySchema = Type.Object(
       minimum: 1,
       maximum: MAX_MCP_PROBLEMS_ROWS,
       default: DEFAULT_MCP_PROBLEMS_ROWS,
+    }),
+  },
+  { additionalProperties: false },
+);
+
+/** LAT-9 - the period of `/api/tools/denials` (`hours`, `until`), of every session. */
+const ToolDenialsQuerySchema = Type.Object(
+  {
+    hours: Type.Integer({
+      minimum: 1,
+      maximum: MAX_TOOL_DENIALS_WINDOW_HOURS,
+      default: DEFAULT_TOOL_DENIALS_WINDOW_HOURS,
+    }),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_TOOL_DENIALS_ROWS,
+      default: DEFAULT_TOOL_DENIALS_ROWS,
     }),
   },
   { additionalProperties: false },
@@ -1172,6 +1196,41 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...problems,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LAT-9 - the tool calls refused in a period, by refuser and tool, and the latest
+  // (read-models/tool-denials.ts). Names and kinds only, never the reason.
+  typed.get(
+    '/api/tools/denials',
+    {
+      schema: {
+        querystring: ToolDenialsQuerySchema,
+        response: { 200: ToolDenialsSchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, limit } = request.query;
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const scope = { untilMs: Date.parse(end), hours };
+      const denials = readSnapshot(db, () => getToolDenials(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...denials,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,

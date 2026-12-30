@@ -386,6 +386,10 @@ describe('SystemView', () => {
     expect(show({ report: fullReport() })).toContain('Loading MCP server problems…');
   });
 
+  it('mounts the refused tool calls after it', () => {
+    expect(show({ report: fullReport() })).toContain('Loading refused tool calls…');
+  });
+
   it('lists coverage, skips and drift', () => {
     const text = show({ report: fullReport() });
     const rows = (name: string): (string | null)[][] =>

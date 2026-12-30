@@ -1181,6 +1181,7 @@ describe('P0 proof 4 - the five daily questions, answered over real HTTP', () =>
       { name: 'hook-delivery', url: '/api/hooks/delivery?hours=1&until=2026-04-02T00:29:30Z' },
       { name: 'tool-latency', url: '/api/tools/latency?hours=54&until=2026-01-22T15:00:30Z' },
       { name: 'mcp-problems', url: '/api/mcp/problems?hours=1&until=2026-01-22T09:59:30Z' },
+      { name: 'tool-denials', url: '/api/tools/denials?hours=1&until=2026-01-22T09:59:30Z' },
       // The session whose spawns came back as errors, so the recording
       // carries answered and flagged calls, not only unanswered ones.
       { name: 'session-tools', url: `/api/sessions/${ERROR_SESSION}/tools` },

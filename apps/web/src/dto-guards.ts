@@ -1397,6 +1397,44 @@ export function isMcpProblems(body: Record<string, unknown>): boolean {
   );
 }
 
+const hasDenialCounts = (record: Record<string, unknown>): boolean =>
+  hasNumbers(record, [
+    'refused',
+    'rule',
+    'hook',
+    'user',
+    'autoMode',
+    'autoModeUnavailable',
+    'other',
+    'interrupted',
+    'cancelled',
+  ]);
+
+/**
+ * LAT-9. `GET /api/tools/denials` - the System page's refused tool calls panel.
+ * `by` is any string: the panel shows a word it does not know as other.
+ */
+export function isToolDenials(body: Record<string, unknown>): boolean {
+  return (
+    hasDenialCounts(body) &&
+    hasNumbers(body, ['sessionCount', 'sessionsNotRecorded', 'toolCount']) &&
+    typeof body['from'] === 'string' &&
+    typeof body['until'] === 'string' &&
+    isArrayOfRecords(
+      body['tools'],
+      (tool) => isStringOrNull(tool['toolName']) && hasDenialCounts(tool),
+    ) &&
+    isArrayOfRecords(
+      body['latest'],
+      (call) =>
+        ['uuid', 'refusedAt', 'by', 'sessionId', 'agentId'].every(
+          (key) => typeof call[key] === 'string',
+        ) && isStringOrNull(call['toolName']),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /**
  * HK-2. `GET /api/hooks/delivery` - the System page's delivery check. A period,
  * a session or an instant that does not apply is an explicit null.

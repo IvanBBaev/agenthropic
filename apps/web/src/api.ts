@@ -55,6 +55,7 @@ import type {
   HookHealthDto,
   ToolLatencyDto,
   McpProblemsDto,
+  ToolDenialsDto,
   LimitHitsDto,
   LimitWindowsDto,
   SessionThroughputDto,
@@ -89,6 +90,7 @@ import {
   isHookHealth,
   isToolLatency,
   isMcpProblems,
+  isToolDenials,
   isLimitHits,
   isLimitWindows,
   isThroughput,
@@ -745,6 +747,24 @@ export function fetchMcpProblems(
     `/api/mcp/problems?hours=${String(hours)}&limit=${String(limit)}`,
     token,
     isMcpProblems,
+    signal,
+  );
+}
+
+/**
+ * GET /api/tools/denials (LAT-9) - the tool calls refused in the last `hours`, by
+ * refuser and tool, and the latest; `limit` caps each list. The server bounds both.
+ */
+export function fetchToolDenials(
+  token: string,
+  hours: number,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<ToolDenialsDto>> {
+  return getJson<ToolDenialsDto>(
+    `/api/tools/denials?hours=${String(hours)}&limit=${String(limit)}`,
+    token,
+    isToolDenials,
     signal,
   );
 }
