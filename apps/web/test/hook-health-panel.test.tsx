@@ -43,7 +43,7 @@ const coverage = (sessionsExcluded: number) => ({
 async function show(body = hookHealth()) {
   fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, body)));
   const rendered = render(panel());
-  await screen.findByTestId('system-hooks');
+  await screen.findByTestId('system-hook-runs');
   return rendered;
 }
 
@@ -205,7 +205,7 @@ describe('HookHealthPanel', () => {
     await screen.findByTestId('system-hooks-error');
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, hookHealth())));
     fireEvent.click(screen.getByRole('button', { name: 'Show all hook runs' }));
-    await screen.findByTestId('system-hooks');
+    await screen.findByTestId('system-hook-runs');
     expect(lastUrl()).toBe('/api/hooks/health?hours=24&limit=50');
   });
 
@@ -238,7 +238,7 @@ describe('HookHealthPanel', () => {
     );
     fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, hookHealth())));
     fireEvent.click(screen.getByRole('button', { name: 'Retry hook runs' }));
-    expect(await screen.findByTestId('system-hooks')).toBeDefined();
+    expect(await screen.findByTestId('system-hook-runs')).toBeDefined();
   });
 
   it('hands a refused token up', async () => {

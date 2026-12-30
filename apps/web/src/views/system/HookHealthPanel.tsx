@@ -360,7 +360,7 @@ export function HookHealthPanel({ token, onAuthRejected, replayEpoch }: ViewProp
   const age = snapshotAge(state.fetchedAtMs, nowMs);
 
   return (
-    <section aria-labelledby="system-hooks-heading" data-testid="system-hooks">
+    <section aria-labelledby="system-hooks-heading" data-testid="system-hook-runs">
       <h2 id="system-hooks-heading">Hook runs</h2>
       <div
         className={age.aged ? 'truncation-banner' : 'muted card-provenance'}
