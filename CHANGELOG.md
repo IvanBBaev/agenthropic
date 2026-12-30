@@ -342,8 +342,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **What the tokens were spent under is stored (migration 43).** For each message, ingest now
   keeps the skill, plugin, MCP server, MCP tool and agent type it is recorded under, who
   issued the request, and the effort level. The labels are in a table of their own: no token
-  count, cost or total changes. Prompts and tool inputs and outputs are not stored. No page
-  and no API field shows these yet.
+  count, cost or total changes. Prompts and tool inputs and outputs are not stored. The
+  Cost page shows them, as described above, except the plugin, which no page or API field shows
+  yet.
 
 ### Changed
 

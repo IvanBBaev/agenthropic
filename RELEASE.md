@@ -329,9 +329,10 @@ scan."**
       under tsx on the synthetic fixture corpus, in a throwaway temp directory on
       `127.0.0.1:7391`. Headless Chromium then signs in and checks seven routes: `#/live`,
       `#/sessions`, `#/sessions/<id>`, `#/dag`, `#/cost`, `#/limits` and `#/system`. It also
-      opens the details of an agent from the session tree and from the DAG, the timeline of a
-      session, the hook panels on System, the limit, window and compaction panels on Limits,
-      and the "Tokens first" switch on Cost.
+      opens the details of an agent from the session tree and from the DAG, the timeline, the
+      workflow runs and the git panel of a session, the hook panels on System, the limit,
+      window and compaction panels on Limits, and the "Tokens first" switch and the usage
+      splits on Cost.
       - The pass: every route shows figures the fixtures or the server account for: a known
         session, a dollar figure, a DAG edge, a peak per minute or a health fact.
         One new session is written to the corpus mid-test, and its `session-ingested` frame

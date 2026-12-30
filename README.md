@@ -105,6 +105,9 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   context the requests of each agent carried, the usage limits that were reached, the usage
   windows open now, and the context compactions;
 - a timeline of one session: its tool calls per agent, with compactions and limits marked;
+- sessions named by the title you gave them in Claude Code, and their agent names;
+- how each subagent was started (a fork, in a worktree, in the background), the workflow runs
+  of a session by phase, and its linked pull requests and git operations;
 - search, filters and ordering on Live and Sessions, search and filters on the global DAG,
   and sortable cost tables;
 - the details of one agent, opened from the session tree or the DAG;
@@ -112,8 +115,11 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   of every status;
 - models and hook events per session; the token split, the cache hit ratio, pricing drift
   and delegation leakage on Cost;
-- a label on every Cost figure that says what the dollars are (an API bill, an
-  API-equivalent value, mixed, or not recorded), and a switch that shows tokens first;
+- usage by skill, agent type, request source, effort level, MCP server and MCP tool, with
+  the models of each row;
+- a label beside the dollars on the pages, in the terminal commands and in the CSV files
+  (`cost_basis`) that says what they are (an API bill, an API-equivalent value, mixed, or not
+  recorded), and a switch on Cost that shows tokens first;
 - a warning on System when Claude Code is set to delete transcripts early;
 - terminal commands: [`pnpm run cli doctor`](docs/site/operations/doctor.md), a read-only
   check of the setup, and
@@ -122,7 +128,7 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   to your own settings.
 
 The first start after an upgrade from `v1.0.0` re-reads the whole corpus once (schema
-migration 42, replay revision 13). Until it ends, the header says that the server is
+migration 43, replay revision 14). Until it ends, the header says that the server is
 replaying the corpus.
 
 An opt-in Telegram alerting core is in the tree. It is off unless

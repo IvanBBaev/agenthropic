@@ -72,6 +72,9 @@ and the quantified acceptance criteria in
   package. Re-measured 2026-12-29: **368 test files / 7382 tests**, still green —
   `apps/server` 211/3592, `apps/web` 89/2518, `packages/core` 43/849,
   `packages/test-fixtures` 6/168, `packages/shared` 19/255; 100% on all four axes in every
+  package. Re-measured 2026-12-30: **380 test files / 7738 tests**, still green —
+  `apps/server` 216/3737, `apps/web` 95/2714, `packages/core` 43/851,
+  `packages/test-fixtures` 6/168, `packages/shared` 20/268; 100% on all four axes in every
   package.)*
 > - **The coverage gate is no longer ">90%" anywhere in the repo. It is 100.** All five
 >   packages run `vitest run --coverage` and all five pin `lines`/`branches`/`functions`/
@@ -881,6 +884,17 @@ server's CSP, so a broken build, a blocked script or a dead SSE stream would pas
   reads the token split and cache-hit ratio in the cost tables, and opens the Limits page
   for its throughput and context panels. The transcript retention on System and the
   auto-compact window on Limits must be the values of the synthetic settings file.
+- It reads the hook runs and the delivery check on System, the limits reached, the usage
+  windows and the compactions on Limits, the timeline of a session, and the money labels with
+  the "Tokens first" switch on Cost.
+- It checks a session's given title and agent name on Sessions and in the session header, how
+  a subagent was started (the letter on its node and the part of the agent drawer), the
+  workflow runs by phase, and the pull requests and git operations. The pull request link is
+  read and never followed. On Cost it goes through all six usage splits and their models. The
+  money label is also checked on Live, on Sessions and in the drawer, and `cost_basis` in the
+  sessions CSV.
+- Near its end it writes one more session, a fork that ran in the background, and expects
+  both letters on the node and the generated title behind the given one.
 - Any console error or warning fails either test, CSP violations included.
 
 Run it with `pnpm --filter @agenthropic/web e2e`, which builds the SPA first. It is a local

@@ -19,6 +19,32 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-30 · Session names, workflow runs, git operations and usage by label
+
+On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
+`[Unreleased]`.
+
+- **Session names.** A session is named by the title the person gave it in Claude Code, on the
+  pages, in the terminal commands and in the CSV. Live and Sessions also show its agent name
+  (`dbbda93`, `0c1708c`).
+- **How a subagent was started.** The session tree marks a fork, a worktree and a background
+  run, and the agent details say what was asked for and what is recorded (`00a84d8`,
+  `eddfdec`).
+- **Workflow runs.** The runs of a session, with their agents by phase and what each phase used
+  (`de6edb0`, `2e5419a`, `b13012b`).
+- **Git and pull requests.** The pull requests linked to a session and the git operations its
+  tool results reported (`adb4348`, `e042ccb`, `5aa493d`).
+- **What the dollars are.** The labels of the Cost page also stand beside the dollars on the
+  other pages and in the terminal, and every CSV file has a `cost_basis` column (`b052c72`,
+  `782d17e`, `cb78abd`).
+- **Usage by label.** The Cost page splits usage by skill, agent type, request source, effort
+  level, MCP server and MCP tool, with the models of each row (`3dc0532`, `22574d2`,
+  `207924d`, `f668f27`). The labels are stored per message. Migration 43 and replay revision
+  14: the first start after an upgrade reads the corpus once more (`73d04c1`, `dd89d3a`,
+  `16f944e`, `e14a960`).
+- **Browser smoke.** It also opens the session names, how a subagent was started, the workflow
+  runs, the git panel, the money labels outside Cost and all six usage splits (`653966c`).
+
 ### 2026-12-29 · Hook runs, usage windows, compactions, session timeline and cost labels
 
 On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`

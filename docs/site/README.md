@@ -28,11 +28,12 @@ What runs today:
 - the SSE live stream;
 - the read API;
 - the dashboard: live status with API errors, the session tree and a session's tools,
-  models and throughput, the global DAG with filters, the details of one agent, cost by
-  period, project and branch, limits (usage per minute, context per request, limits
-  reached, compactions) and system health;
+  models, throughput, timeline, workflow runs and git operations, the global DAG with
+  filters, the details of one agent, cost by period, project, branch, skill, agent type and
+  MCP tool, limits (usage per minute, context per request, usage windows, limits reached,
+  compactions) and system health;
 - terminal commands: `pnpm run cli doctor`, a read-only check of the setup, and `today`,
-  `sessions` and `top`, which print usage from the running server.
+  `sessions`, `top` and `limits`, which print usage from the running server.
 
 The Limits and System pages, the agent details, these commands and other additions are on
 `main` and not in a tagged release yet; the changelog lists all of them under
