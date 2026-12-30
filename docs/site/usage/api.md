@@ -15,8 +15,8 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Thirty-one routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-30). Thirty `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+> - **Thirty-two routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-31). Thirty-one `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
 >   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
@@ -25,9 +25,10 @@
 >   `/api/cost/top-agents`, since 2026-12-26 `/api/cost/delegation-leakage` and
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
->   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, and since
+>   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, since
 >   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
->   `/api/cost/by-dimension` and `/api/tools/latency`) and one `POST`
+>   `/api/cost/by-dimension` and `/api/tools/latency`, and since 2026-12-31
+>   `/api/sessions/:id/durations`) and one `POST`
 >   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
@@ -368,7 +369,7 @@ so a new route is gated by construction rather than by remembering.)*
 
 - **A session ingest rejected is a `409`, not a `404`** (since 2026-10-01), on every
   per-session read - `GET /api/sessions/:id`, `/tree`, `/events`, `/throughput`, `/tools`,
-  `/timeline`, `/workflows`, `/git` and `/cost-analysis`, and `GET /api/context?session=`.
+  `/timeline`, `/workflows`, `/git`, `/durations` and `/cost-analysis`, and `GET /api/context?session=`.
   When the session is not in the database but ingest holds a failure against it, the
   answer is `409` with a machine-readable body:
 
@@ -990,6 +991,30 @@ repository. The refusals are those of the session tree.
   and `operations` (`{ branch, commit, push, pr }`) count everything stored, including what the
   caps left out. The other two are as on `/tools`. An operation is stored only when a tool
   result reported it, so an empty list does not mean that no git command ran.
+
+**`GET /api/sessions/:id/durations`** → `{ sessionId, wallMs, modelMs, retriesMs, toolsMs, thinking,
+hooks, compactions, coverage }`.
+
+*(Added 2026-12-31.)* The wall clock of one session and the parts of its work that carry a
+recorded duration, in milliseconds. This is not a breakdown: every part is summed over agents
+that can run side by side, and some parts lie inside others, so they can exceed the wall clock.
+Do not add them up. There is no field for what is left of the wall clock, because it is not
+recorded and cannot be worked out from parts that overlap. The refusals are those of the session
+tree.
+
+- **A `null` time is "not recorded"**, never 0. A recorded 0 is served as 0.
+- **`wallMs`, `modelMs`, `retriesMs` and `toolsMs`** come from the last cost record of the main
+  transcript and end there. `wallMs` includes waiting for the user. `modelMs` includes failed
+  attempts and the pauses before retries; `retriesMs` is that part of it, the difference between
+  the model time with and without retries. The totals are running ones, and in a few transcripts
+  they drop back on the way. The last record then can cover only part of the session.
+- **`thinking`, `hooks` and `compactions`** are `{ ms, timed, recorded }`, summed over every
+  transcript that was read. `recorded` counts the records and `timed` those with a duration, so
+  `ms` covers only `timed` of them. Thinking is part of the model time and is counted once per
+  answer of the model. A hook that ran in the background records no duration.
+- **`coverage`** is `{ readForDurations, partial, latestIngestFailed? }`. `readForDurations: false`
+  means that the session was not read again since these durations are stored, so a `null` can
+  still be in the transcript. The other two are as on `/tools`.
 
 **`GET /api/sessions/:id/events`** → `{ sessionId, events, total, limit, offset }`, each
 event `{ id, rawEventId, agentId, eventType, occurredAt, occurredAtSource }`.

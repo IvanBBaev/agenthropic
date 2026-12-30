@@ -574,6 +574,29 @@ of its own: it is worked out from the tree, follows the stream with it, and is a
 - **Waves can overlap**, so there is no total. Agents whose parent or first activity is not
   recorded are in no wave, and a line says how many they are.
 
+### Where the time went: the recorded durations
+
+*Added 2026-12-31.* Above the Models panel, **Where the time went** shows the wall clock of the
+selected session and, in a table, each part of its work that has a recorded duration - the
+browser side of `GET /api/sessions/:id/durations`
+([API reference](api.md#response-payloads-field-by-field)). It is read once when a session is
+selected, shows its age, and has a **Refresh durations** button.
+
+- **The parts do not add up to the wall clock.** Each is summed over all agents, and agents run
+  side by side, so a part can be longer than the wall clock. Thinking and retries lie inside the
+  model time. The panel therefore has no total, no percentages and no bar.
+- **The wall clock includes waiting for you.** What is left of it is not recorded and cannot be
+  worked out from parts that overlap, so the panel does not show it.
+- **Every part names its source.** The wall clock, model, retry and tool times are running totals
+  that Claude Code writes to the main transcript, taken from the last such record. A session that
+  went on after it ran longer than they say.
+- **Thinking, hooks and compaction** are summed over every transcript that was read. The source
+  says how many of the records carry a duration; a hook that ran in the background has none.
+- **Not recorded is not 0.** A part without a duration has no row and is named under the table. A
+  session that was not read again since durations are stored says so.
+- **In a few transcripts the totals drop back on the way.** There the last record can cover only
+  part of the session, so its times can be too low.
+
 ### Models: what each model used
 
 *Added 2026-12-26.* Under the tree, the selected session gets a **Models** panel - the

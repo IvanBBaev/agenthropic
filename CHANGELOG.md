@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agents grouped by phase, their labels, whether a result was recorded, and the tokens and
   cost of each phase. Each agent opens its details. A run's name, status and duration are not
   recorded, and the panel says so. `GET /api/sessions/:id/workflows` serves it.
+- **Where the time went.** The session page shows the wall clock of a session and the recorded time
+  of the model, its retries and thinking, the tools, the hooks and compaction, each with its
+  source. The parts overlap, so they are not added up, and a part that was not recorded is named
+  as such, not shown as 0. `GET /api/sessions/:id/durations` serves it.
 - **Git and pull requests.** A session with a linked pull request or a recorded git operation
   has a Git and pull requests panel: the pull requests that Claude Code linked to it, and the
   commits, pushes, merges, rebases and pull request actions that its tool results reported,
