@@ -1437,8 +1437,8 @@ some are left out. A failed read of this report leaves the rest of the page in p
 ## (e) System status: can the figures be trusted right now?
 
 *Added 2026-12.* The other views show what was read. This one shows whether the reading
-itself works. Everything on it except the [hook runs](#hook-runs) and the
-[delivery check](#own-delivery-check) comes from
+itself works. Everything on it except the [hook runs](#hook-runs), the
+[delivery check](#own-delivery-check) and the [tool latency](#tool-latency) comes from
 [`GET /api/health`](api.md), read when the page opens, again every 30 seconds, and once more when a corpus replay ends.
 
 **The strip under the header** is on every view and carries four facts:
@@ -1513,6 +1513,26 @@ scope and when you press **Refresh delivery check**.
   installed and the runs belong to other tools. The page cannot tell which: it does not read
   the settings file of Claude Code. The **hooks** line above shows what arrived since the
   server started.
+
+### Tool latency
+
+*Added 2026-12-30.* How long did tool calls take? The panel shows the calls made in the last
+6 hours to 7 days, in every project or in one. It comes from
+[`GET /api/tools/latency`](api.md), and is read when the page opens, when you change the period
+or the project and when you press **Refresh tool latency**.
+
+- **Per tool**: the calls, how many were timed, p50, p95 and the longest, most calls first.
+- **p50 and p95** are nearest-rank percentiles: the times of a tool are sorted, and the figure is
+  the first that at least 50% or 95% of them do not exceed. It is always the time of a real call.
+  Below 20 timed calls, p95 is the longest one.
+- **The time runs from the call to its result.** It includes the wait for a permission, so a slow
+  tool can be a slow answer from you. A tool started in the background answers at once, so its
+  time is the launch and not the work.
+- **Calls without a result** are counted, not timed. They are still running, were interrupted,
+  or their session ended first. A call whose result time was not recorded is not timed either.
+- **Slowest calls** lists the longest calls of all tools, with a link to the session and the agent.
+- **Tool calls of project** takes the exact name of a project. The field suggests those of the
+  slowest calls. Empty it to see every project again.
 
 ## (f) Limits: how much was used per minute?
 

@@ -15,10 +15,9 @@
 > _(planned shape — exact path undecided)_ marking below are out of date. What actually
 > ships in `apps/server/src`:
 >
-> - **Twenty-nine routes, all under `/api/`, all behind the one auth gate** (re-counted
->   2026-12-30). Twenty-eight `GET`
->   (`/api/health`, `/api/stream`, `/api/sessions`, `/api/sessions/:id`,
->   `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
+> - **Thirty-one routes, all under `/api/`, all behind the one auth gate** (re-counted
+>   2026-12-30). Thirty `GET` (`/api/health`, `/api/stream`, `/api/sessions`,
+>   `/api/sessions/:id`, `/api/sessions/:id/tree`, `/api/sessions/:id/events`,
 >   `/api/sessions/:id/throughput`, `/api/sessions/:id/tools`,
 >   `/api/sessions/:id/cost-analysis`, `/api/cost/summary`,
 >   `/api/cost/delegation-savings`, `/api/cost/reconciliation`, `/api/dag/global`,
@@ -27,8 +26,9 @@
 >   `/api/throughput`, since 2026-12-27 `/api/context`, and since 2026-12-29
 >   `/api/limits/hits`, `/api/compactions`, `/api/limits/windows`, `/api/now`,
 >   `/api/hooks/health`, `/api/hooks/delivery` and `/api/sessions/:id/timeline`, and since
->   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git` and
->   `/api/cost/by-dimension`) and one `POST` (`/api/hooks/event`, the hook liveness receiver).
+>   2026-12-30 `/api/sessions/:id/workflows`, `/api/sessions/:id/git`,
+>   `/api/cost/by-dimension` and `/api/tools/latency`) and one `POST`
+>   (`/api/hooks/event`, the hook liveness receiver).
 >   Note the `/api` prefix — the design-era table below writes the tree route as
 >   `GET /sessions/:id/tree`; the real path is `/api/sessions/:id/tree`.
 > - **The gate is registered before any route** and authorizes on the *routed* path
@@ -855,6 +855,33 @@ beside the events the receiver stored, for the four hook events the installer su
 - Both sides use the same period. A run at its edge can have its event just outside it.
 - `coverage` is as on `/api/throughput`.
 - The log is scanned whole on each read. Do not poll this route.
+
+**`GET /api/tools/latency`** → `{ project, from, until, calls, timed, withoutResult, untimed,
+undated, toolCount, tools, slowest, coverage }`.
+
+*(Added 2026-12-30.)* How long the tool calls made in one period took, per tool, and the slowest
+of them. Names and times only: no input or output of a tool is stored.
+
+- **Parameters.** `hours` is a whole number from 1 to 168, default 24, and `until` is the end of
+  the period, default now. `project` narrows it to one project, by its exact name; an unknown one
+  has no calls. `limit` is a whole number from 1 to 200, default 50, and caps `tools` and
+  `slowest` separately. A bad value is a `400`. The counts always cover the whole scope.
+- **The time** runs from the call to its result, in milliseconds. It includes the wait for a
+  permission. A tool started in the background answers at once, so its time is the launch.
+- **What is timed.** `calls` is the sum of `timed`, `withoutResult` (no result is recorded) and
+  `untimed` (there is a result, but its time is missing or earlier than the call). Only `timed`
+  calls have a time; the others are never timed as zero.
+- **`undated`** counts calls without a start time, in sessions active in the period. No period
+  can hold them, so they are in no other figure.
+- **A tool** is `{ toolName, calls, timed, withoutResult, untimed, p50Ms, p95Ms, longestMs }`,
+  most calls first. The three times are `null` when no call was timed. `toolCount` counts all
+  tools, listed or not.
+- **The percentile rule** is the nearest rank: with the `n` times of a tool in ascending order,
+  p95 is the one at position `ceil(0.95 × n)`, counted from 1. It is never an average of two.
+- **A slow call** is `{ toolUseId, toolName, sessionId, project, agentId, calledAt, durationMs }`,
+  longest first. `agentId` equals `sessionId` for the main agent.
+- `coverage` is as on `/api/throughput`.
+- Without `project` all stored calls are scanned on each read. Do not poll this route.
 
 **`GET /api/sessions/:id/tools`** → `{ sessionId, totals, toolCount, agents, coverage }`.
 

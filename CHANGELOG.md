@@ -239,6 +239,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   session and hook event, and lists each gap with its size. A transcript does not say whose hook
   ran, so the runs are given as "at most". It is served by the new `GET /api/hooks/delivery`. No
   migration.
+- **Tool latency.** The System page shows how long tool calls took in the last 6 hours to 7 days,
+  in every project or in one: calls, p50, p95 and the longest per tool, and the slowest calls
+  with a link to their session and agent. The time includes the wait for a permission, and a
+  tool started in the background is timed to its launch only. Calls without a result are
+  counted, not timed. It is served by the new `GET /api/tools/latency`. No migration.
 - **What the dollars are, and tokens first.** Every dollar on the Cost page is now labelled
   by how its sessions were paid for: "API bill", "API-equivalent" for a subscription login,
   or "payment not recorded". A sum of different kinds is "mixed, not a bill". A **Tokens
