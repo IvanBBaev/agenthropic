@@ -1337,6 +1337,41 @@ export function isHookHealth(body: Record<string, unknown>): boolean {
   );
 }
 
+const hasCallCounts = (record: Record<string, unknown>): boolean =>
+  hasNumbers(record, ['calls', 'timed', 'withoutResult', 'untimed']);
+
+/**
+ * LAT-2. `GET /api/tools/latency` - the System page's tool latency panel. The
+ * times of a tool with no timed call are explicit nulls.
+ */
+export function isToolLatency(body: Record<string, unknown>): boolean {
+  return (
+    hasCallCounts(body) &&
+    hasNumbers(body, ['undated', 'toolCount']) &&
+    isStringOrNull(body['project']) &&
+    typeof body['from'] === 'string' &&
+    typeof body['until'] === 'string' &&
+    isArrayOfRecords(
+      body['tools'],
+      (tool) =>
+        isStringOrNull(tool['toolName']) &&
+        hasCallCounts(tool) &&
+        hasNullableNumbers(tool, ['p50Ms', 'p95Ms', 'longestMs']),
+    ) &&
+    isArrayOfRecords(
+      body['slowest'],
+      (call) =>
+        ['toolUseId', 'sessionId', 'agentId', 'calledAt'].every(
+          (key) => typeof call[key] === 'string',
+        ) &&
+        isStringOrNull(call['toolName']) &&
+        isStringOrNull(call['project']) &&
+        hasNumbers(call, ['durationMs']),
+    ) &&
+    hasOptionalCoverage(body)
+  );
+}
+
 /**
  * HK-2. `GET /api/hooks/delivery` - the System page's delivery check. A period,
  * a session or an instant that does not apply is an explicit null.

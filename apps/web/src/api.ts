@@ -53,6 +53,7 @@ import type {
   CompactionsDto,
   HookDeliveryDto,
   HookHealthDto,
+  ToolLatencyDto,
   LimitHitsDto,
   LimitWindowsDto,
   SessionThroughputDto,
@@ -83,6 +84,7 @@ import {
   isCompactions,
   isHookDelivery,
   isHookHealth,
+  isToolLatency,
   isLimitHits,
   isLimitWindows,
   isThroughput,
@@ -692,6 +694,33 @@ export function fetchHookDelivery(
     `/api/hooks/delivery?${hookScopeQuery(scope, limit)}`,
     token,
     isHookDelivery,
+    signal,
+  );
+}
+
+/** What `fetchToolLatency` reads: a period, of every project or of one. */
+export interface ToolLatencyScope {
+  readonly hours: number;
+  readonly project: string | null;
+}
+
+/**
+ * GET /api/tools/latency (LAT-2) - how long the tool calls of that scope took,
+ * per tool, and the slowest; `limit` caps each list. The server bounds both.
+ */
+export function fetchToolLatency(
+  token: string,
+  { hours, project }: ToolLatencyScope,
+  limit: number,
+  signal?: AbortSignal,
+): Promise<ApiResult<ToolLatencyDto>> {
+  const params = new URLSearchParams({ hours: String(hours) });
+  if (project !== null) params.set('project', project);
+  params.set('limit', String(limit));
+  return getJson<ToolLatencyDto>(
+    `/api/tools/latency?${params.toString()}`,
+    token,
+    isToolLatency,
     signal,
   );
 }

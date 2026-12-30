@@ -378,6 +378,10 @@ describe('SystemView', () => {
     expect(show({ report: fullReport() })).toContain('Loading the delivery check…');
   });
 
+  it('mounts the tool latency after them', () => {
+    expect(show({ report: fullReport() })).toContain('Loading tool latency…');
+  });
+
   it('lists coverage, skips and drift', () => {
     const text = show({ report: fullReport() });
     const rows = (name: string): (string | null)[][] =>

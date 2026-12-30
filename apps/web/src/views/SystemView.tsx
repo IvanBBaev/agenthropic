@@ -21,6 +21,7 @@ import {
 } from './system/system-model';
 import { HookDeliveryPanel } from './system/HookDeliveryPanel';
 import { HookHealthPanel } from './system/HookHealthPanel';
+import { ToolLatencyPanel } from './system/ToolLatencyPanel';
 import type { ViewProps } from './types';
 
 function Coverage({ report }: { readonly report: HealthDto }) {
@@ -232,6 +233,7 @@ export function SystemView(props: ViewProps) {
       <SystemStatus />
       <HookHealthPanel {...props} />
       <HookDeliveryPanel {...props} />
+      <ToolLatencyPanel {...props} />
     </>
   );
 }

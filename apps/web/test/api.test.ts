@@ -11,6 +11,7 @@ import {
   fetchCompactions,
   fetchHookDelivery,
   fetchHookHealth,
+  fetchToolLatency,
   fetchLimitHits,
   fetchLimitWindows,
   fetchThroughput,
@@ -43,6 +44,7 @@ import {
   compactions,
   hookDelivery,
   hookHealth,
+  toolLatency,
   limitHits,
   limitWindows,
   jsonResponse,
@@ -519,6 +521,18 @@ describe('fetchHookDelivery', () => {
   });
 });
 
+describe('fetchToolLatency', () => {
+  it.each([
+    [{ hours: 72, project: null }, 'hours=72&limit=50'],
+    [{ hours: 24, project: '-a&b' }, 'hours=24&project=-a%26b&limit=50'],
+  ])('asks for %o and accepts a guarded body', async (scope, query) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, toolLatency()));
+    const result = await fetchToolLatency('secret-token', scope, 50);
+    expect(lastRequest().url).toBe(`/api/tools/latency?${query}`);
+    expect(result.kind).toBe('ok');
+  });
+});
+
 describe('fetchSessionThroughput', () => {
   it('URL-encodes the session id and accepts a guarded body', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, sessionThroughput()));
@@ -933,6 +947,7 @@ const TOKEN_CARRYING_CALLS: ReadonlyArray<readonly [string, (token: string) => P
     ['fetchThroughput', (token) => fetchThroughput(token, 24)],
     ['fetchContext', (token) => fetchContext(token, 24, 50)],
     ['fetchCompactions', (token) => fetchCompactions(token, 24, 50)],
+    ['fetchToolLatency', (token) => fetchToolLatency(token, { hours: 24, project: null }, 50)],
     [
       'fetchHookHealth',
       (token) => fetchHookHealth(token, { kind: 'period', hours: 24, project: null }, 50),

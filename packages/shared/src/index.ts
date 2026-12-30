@@ -372,6 +372,12 @@ export type {
 export { HookDeliveryRowSchema, HookDeliverySchema } from './schemas/hook-delivery';
 export type { HookDeliveryRowDto, HookDeliveryDto } from './schemas/hook-delivery';
 export {
+  ToolLatencyRowSchema,
+  SlowToolCallSchema,
+  ToolLatencySchema,
+} from './schemas/tool-latency';
+export type { ToolLatencyRowDto, SlowToolCallDto, ToolLatencyDto } from './schemas/tool-latency';
+export {
   DAG_RANGE_KEYS,
   DagCountsSchema,
   DagScopeSchema,

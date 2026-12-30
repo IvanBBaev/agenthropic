@@ -31,6 +31,7 @@
  * `now` (2026-12-29) answers for this moment without walking the ledger.
  * `hook-health` (2026-12-29) groups the hook runs by hook, session and tool call.
  * `hook-delivery` (2026-12-29) sets the runs of our own hooks beside the events received.
+ * `tool-latency` (2026-12-30) times one period's tool calls per tool.
  * `timeline` (2026-12-29) pages one session's tool calls by time.
  * `workflows` (2026-12-30) groups the agents of one session's workflow runs by phase.
  * `prompt-cache` (2026-12-30) dates the end of each live session's prompt cache.
@@ -67,6 +68,7 @@ export { type CompactionScope, getCompactions } from './read-models/compactions'
 export { getLimitWindows } from './read-models/limit-windows';
 export { getNow } from './read-models/now';
 export { getHookHealth, type HookScope } from './read-models/hook-health';
+export { getToolLatency, type ToolLatencyScope } from './read-models/tool-latency';
 export { getHookDelivery } from './read-models/hook-delivery';
 export { getTopAgents } from './read-models/top-agents';
 export { listOpenToolCalls } from './read-models/open-calls';

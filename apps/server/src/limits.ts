@@ -75,6 +75,12 @@ export const MAX_HOOK_HEALTH_WINDOW_HOURS = 168;
 export const DEFAULT_HOOK_HEALTH_ROWS = 50;
 export const MAX_HOOK_HEALTH_ROWS = 200;
 
+/** `/api/tools/latency`: the period it reads, and how many tools and slowest calls it lists. */
+export const DEFAULT_TOOL_LATENCY_WINDOW_HOURS = 24;
+export const MAX_TOOL_LATENCY_WINDOW_HOURS = 168;
+export const DEFAULT_TOOL_LATENCY_ROWS = 50;
+export const MAX_TOOL_LATENCY_ROWS = 200;
+
 /** `/api/sessions/:id/timeline`: how many calls make a page, and how many marks it lists. */
 export const MAX_TIMELINE_CALLS = 2000;
 export const MAX_TIMELINE_MARKS = 500;

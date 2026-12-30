@@ -49,6 +49,9 @@ import type {
   HookDeliveryDto,
   HookDeliveryRowDto,
   HookHealthDto,
+  SlowToolCallDto,
+  ToolLatencyDto,
+  ToolLatencyRowDto,
   HookSessionDto,
   HookToolCallDto,
   LimitHitDto,
@@ -1493,6 +1496,54 @@ export function hookDelivery(overrides: Partial<HookDeliveryDto> = {}): HookDeli
     lastReceivedAt: null,
     rowCount: 1,
     rows: [hookDeliveryRow()],
+    ...overrides,
+  };
+}
+
+export function toolLatencyRow(overrides: Partial<ToolLatencyRowDto> = {}): ToolLatencyRowDto {
+  return {
+    toolName: 'Bash',
+    calls: 5,
+    timed: 3,
+    withoutResult: 1,
+    untimed: 1,
+    p50Ms: 40,
+    p95Ms: 65_000,
+    longestMs: 65_000,
+    ...overrides,
+  };
+}
+
+export function slowToolCall(overrides: Partial<SlowToolCallDto> = {}): SlowToolCallDto {
+  return {
+    toolUseId: 'toolu_1',
+    toolName: 'Bash',
+    sessionId: 'session-1',
+    project: 'project-1',
+    agentId: 'agent-1',
+    calledAt: '2026-04-02T00:10:00.000Z',
+    durationMs: 65_000,
+    ...overrides,
+  };
+}
+
+export function toolLatency(overrides: Partial<ToolLatencyDto> = {}): ToolLatencyDto {
+  return {
+    project: null,
+    from: '2026-04-01T00:30:00.000Z',
+    until: '2026-04-02T00:30:00.000Z',
+    calls: 5,
+    timed: 3,
+    withoutResult: 1,
+    untimed: 1,
+    undated: 0,
+    toolCount: 1,
+    tools: [toolLatencyRow()],
+    slowest: [
+      slowToolCall(),
+      slowToolCall({ toolUseId: 'toolu_2', agentId: 'session-1', durationMs: 40 }),
+      slowToolCall({ toolUseId: 'toolu_3', durationMs: 5 }),
+    ],
     ...overrides,
   };
 }

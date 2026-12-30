@@ -56,6 +56,7 @@ import {
   NowSchema,
   HookDeliverySchema,
   HookHealthSchema,
+  ToolLatencySchema,
   ThroughputSchema,
   type AgentStatus,
   type DagRange,
@@ -89,6 +90,10 @@ import {
   DEFAULT_HOOK_HEALTH_WINDOW_HOURS,
   MAX_HOOK_HEALTH_ROWS,
   MAX_HOOK_HEALTH_WINDOW_HOURS,
+  DEFAULT_TOOL_LATENCY_ROWS,
+  DEFAULT_TOOL_LATENCY_WINDOW_HOURS,
+  MAX_TOOL_LATENCY_ROWS,
+  MAX_TOOL_LATENCY_WINDOW_HOURS,
   MAX_CONTEXT_ROWS,
   MAX_CONTEXT_WINDOW_HOURS,
   MAX_LIMIT_HIT_ROWS,
@@ -118,6 +123,7 @@ import {
   getNow,
   getHookDelivery,
   getHookHealth,
+  getToolLatency,
   sessionHasAgent,
   getSessionGit,
   getSessionTimeline,
@@ -450,6 +456,28 @@ const HookHealthQuerySchema = Type.Object(
       minimum: 1,
       maximum: MAX_HOOK_HEALTH_ROWS,
       default: DEFAULT_HOOK_HEALTH_ROWS,
+    }),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * LAT-2 - the period of `/api/tools/latency` (`hours`, `until`), of every session
+ * or of one `project` (`sessions.project_slug`, exact).
+ */
+const ToolLatencyQuerySchema = Type.Object(
+  {
+    hours: Type.Integer({
+      minimum: 1,
+      maximum: MAX_TOOL_LATENCY_WINDOW_HOURS,
+      default: DEFAULT_TOOL_LATENCY_WINDOW_HOURS,
+    }),
+    until: Type.Optional(Type.String({ pattern: ISO_INSTANT_PATTERN })),
+    project: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_ID_LENGTH })),
+    limit: Type.Integer({
+      minimum: 1,
+      maximum: MAX_TOOL_LATENCY_ROWS,
+      default: DEFAULT_TOOL_LATENCY_ROWS,
     }),
   },
   { additionalProperties: false },
@@ -1046,6 +1074,41 @@ export const apiRoutes: FastifyPluginAsync<ApiRoutesOptions> = async (app, optio
       const exclusions = options.ingestExclusions?.();
       return {
         ...delivery,
+        ...(exclusions !== undefined && {
+          coverage: {
+            sessionsExcluded: exclusions.failing,
+            sessionsQuarantined: exclusions.quarantined,
+            sessionsStale: exclusions.stale,
+          },
+        }),
+      };
+    },
+  );
+
+  // LAT-2 - how long the tool calls of a period took, per tool, and the slowest
+  // (read-models/tool-latency.ts). Names and times only, never input or output.
+  typed.get(
+    '/api/tools/latency',
+    {
+      schema: {
+        querystring: ToolLatencyQuerySchema,
+        response: { 200: ToolLatencySchema, 400: ApiErrorSchema, 500: ApiErrorSchema },
+      },
+    },
+    async (request, reply) => {
+      const { hours, until, project, limit } = request.query;
+      const end = until === undefined ? new Date().toISOString() : normalizeSinceInstant(until);
+      if (end === null) {
+        return reply.code(400).send({
+          error:
+            'The `until` parameter must be an ISO-8601 instant with a zone designator (Z or ±hh:mm), or a bare UTC date.',
+        });
+      }
+      const scope = { untilMs: Date.parse(end), hours, project };
+      const latency = readSnapshot(db, () => getToolLatency(db, scope, limit));
+      const exclusions = options.ingestExclusions?.();
+      return {
+        ...latency,
         ...(exclusions !== undefined && {
           coverage: {
             sessionsExcluded: exclusions.failing,
