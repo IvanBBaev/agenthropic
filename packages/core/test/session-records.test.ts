@@ -139,6 +139,55 @@ describe('parseSession - session records', () => {
     ]);
   });
 
+  it('reads the prompts and what each billed message was spent on', () => {
+    const [PROMPT, PEER_PROMPT] = [1, 2].map((n) => `d2d2d2d8-0000-4000-8000-00000000000${n}`);
+    expect(parsed.prompts).toEqual([
+      { promptId: PROMPT, submittedAt: '2026-01-22T09:00:01.000Z', origin: 'human' },
+      { promptId: PEER_PROMPT, submittedAt: '2026-01-22T09:00:14.000Z', origin: 'peer' },
+    ]);
+    expect(parsed.messageFacts).toEqual([
+      { messageId: 'msg_synth_records_0001', promptId: PROMPT, thinkingMs: 2_400 },
+      { messageId: 'msg_synth_records_0002', promptId: PROMPT, thinkingMs: null },
+      { messageId: 'msg_synth_records_child_0001', promptId: PROMPT, thinkingMs: null },
+    ]);
+  });
+
+  it('reads both ends of the messages and makes no agent and no edge of them', () => {
+    expect(
+      parsed.agentMessages!.map((m) => [m.direction, m.kind, m.agentId, m.peerKind, m.peerName]),
+    ).toEqual([
+      ['sent', 'message', null, 'name', 'gadget-buyer'],
+      ['sent', 'handback', CHILD, 'parent', null],
+      ['received', 'handback', null, null, 'general-purpose'],
+      ['received', 'message', null, 'session', 'gadget-buyer'],
+    ]);
+    expect(parsed.agentMessages![2]!.matchKey).toBe(parsed.agentMessages![1]!.matchKey);
+    expect(parsed.agents).toHaveLength(2);
+    expect(parsed.edges).toHaveLength(1);
+  });
+
+  it('reads the resume, the servers that were not ready and the refused call', () => {
+    expect(parsed.lineage).toEqual([
+      { sourceSessionId: parsed.sessionId, relation: 'resume', sourceStartedAt: null },
+    ]);
+    expect(parsed.mcpProblems!.map((p) => [p.state, p.server, p.errorCode, p.willRetry])).toEqual([
+      ['pending', 'gadget-index', null, null],
+      ['failed', 'gadget-store', 'ECONNREFUSED', true],
+    ]);
+    expect(parsed.toolDenials).toMatchObject([
+      { agentId: null, kind: 'permission-rule', decidedBy: 'hook' },
+    ]);
+  });
+
+  it('knows no durations without a cost record, and reads them from one', () => {
+    expect(parsed.durations).toBeNull();
+    const [main, ...rest] = fixture.files;
+    const line = JSON.stringify({ type: 'cost-state', totalDuration: 90_000 });
+    expect(
+      parseSession({ files: [{ ...main!, lines: [...main!.lines, line] }, ...rest] }).durations,
+    ).toEqual({ wallMs: 90_000, apiMs: null, apiWithoutRetriesMs: null, toolMs: null });
+  });
+
   it('hands on no command line, output or message', () => {
     expect(JSON.stringify(parsed)).not.toContain('private');
   });
@@ -163,6 +212,9 @@ describe('parseSession - session records', () => {
       compactionRecordsUnreadable: 2,
       gitOperations: [],
       identityRecordsUnreadable: 3,
+      mcpProblems: [],
+      toolDenials: [],
+      sideRecordsUnreadable: 4,
     });
     expect(parsed).toMatchObject({
       hookRunRecordsUnreadable: 0,
@@ -171,6 +223,7 @@ describe('parseSession - session records', () => {
       identityRecordsUnreadable: 0,
       spawnCallsUnreadable: 0,
       workflowRecordsUnreadable: 0,
+      sideRecordsUnreadable: 0,
     });
   });
 });

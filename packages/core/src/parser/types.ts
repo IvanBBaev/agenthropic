@@ -6,6 +6,7 @@
 import type { AgentOutcomeCause, OrchestrationEdgeSource } from '@agenthropic/shared';
 import type { DedupedUsage } from '../types';
 import type { AgentRunEvidence } from './agent-outcome';
+import type { ParsedAgentMessage } from './agent-messages';
 import type { ParsedApiError } from './api-errors';
 import type { ParsedCostState } from './cost-state';
 import type { FormatCensus } from './format-census';
@@ -13,7 +14,12 @@ import type { ParsedCompaction } from './compaction';
 import type { CredentialKind } from './credential-kind';
 import type { ParsedHookRun } from './hook-runs';
 import type { ParsedGitOperation, ParsedPullRequest } from './identity-records';
+import type { ParsedMcpProblem } from './mcp-problems';
+import type { ParsedMessageFacts, ParsedPrompt } from './message-facts';
+import type { ParsedSessionDurations } from './session-durations';
+import type { ParsedSessionSource } from './session-lineage';
 import type { ParsedToolCall } from './tool-calls';
+import type { ParsedToolDenial } from './tool-denials';
 import type { ParsedUsageAttribution } from './usage-attribution';
 import type { ParsedLimitRefusal, ParsedUsageSnapshot } from './usage-limits';
 
@@ -161,6 +167,14 @@ export interface ParsedSession {
    */
   usageAttribution?: ParsedUsageAttribution[];
   /**
+   * The prompt and the thinking time of each {@link usage} entry, by
+   * `messageId` (see `message-facts.ts`). Optional on the type, always present
+   * on `parseSession`'s output, for the same additive reason as `outcomes`.
+   */
+  messageFacts?: readonly ParsedMessageFacts[];
+  /** The prompts submitted to the session: id, instant and origin, never text. Optional alike. */
+  prompts?: readonly ParsedPrompt[];
+  /**
    * Observed run outcomes, one per agent that has one. Almost always EMPTY —
    * corpus-wide only 33 spawn results out of 1276 carried an error at all, and
    * only a fraction of those belong to an agent that ran.
@@ -280,6 +294,26 @@ export interface ParsedSession {
    * `parseSession`'s output; `0` means nothing was left out.
    */
   hookRunRecordsUnreadable?: number;
+  /**
+   * How long the session ran and waited, from its last readable `cost-state`
+   * record (see `session-durations.ts`); null when it recorded none. Optional
+   * on the type, always present on `parseSession`'s output, like the fields
+   * below.
+   */
+  durations?: ParsedSessionDurations | null;
+  /** Messages the session's agents sent and received (see `agent-messages.ts`). */
+  agentMessages?: readonly ParsedAgentMessage[];
+  /** The sessions it says it derives from, itself included (see `session-lineage.ts`). */
+  lineage?: readonly ParsedSessionSource[];
+  /** MCP servers it was waiting for or could not reach (see `mcp-problems.ts`). */
+  mcpProblems?: readonly ParsedMcpProblem[];
+  /** Tool calls that were refused (see `tool-denials.ts`). */
+  toolDenials?: readonly ParsedToolDenial[];
+  /**
+   * Messages, lineage entries, MCP states and denials left out because they
+   * carried no usable identity or no readable instant; `0` means none was.
+   */
+  sideRecordsUnreadable?: number;
   /**
    * The requests the API refused because a usage limit was reached, one entry
    * per refused request (see `usage-limits.ts`). Optional on the type, always

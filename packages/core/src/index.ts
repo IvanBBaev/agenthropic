@@ -32,6 +32,31 @@ export { extractCredentialKind, REQUEST_ROUTE_RECORD_TYPE } from './parser/crede
 export type { CredentialKind } from './parser/credential-kind';
 export { extractHookRuns, hookLabel } from './parser/hook-runs';
 export type { ParsedHookRun, ParsedHookRuns } from './parser/hook-runs';
+export { extractAgentMessages } from './parser/agent-messages';
+export type {
+  MessagePeerKind,
+  ParsedAgentMessage,
+  ParsedAgentMessages,
+} from './parser/agent-messages';
+export { extractMcpProblems } from './parser/mcp-problems';
+export type { ParsedMcpProblem, ParsedMcpProblems } from './parser/mcp-problems';
+export { extractPromptFacts } from './parser/message-facts';
+export type {
+  ParsedMessageFacts,
+  ParsedPrompt,
+  ParsedPromptFacts,
+  PromptOrigin,
+} from './parser/message-facts';
+export { extractSessionDurations } from './parser/session-durations';
+export type { ParsedSessionDurations } from './parser/session-durations';
+export { extractSessionLineage } from './parser/session-lineage';
+export type {
+  ParsedSessionLineage,
+  ParsedSessionSource,
+  SessionRelation,
+} from './parser/session-lineage';
+export { extractToolDenials } from './parser/tool-denials';
+export type { ParsedToolDenial, ParsedToolDenials, ToolDenialKind } from './parser/tool-denials';
 export { extractIdentityRecords } from './parser/identity-records';
 export type {
   GitOperationKind,

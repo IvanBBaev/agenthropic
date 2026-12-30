@@ -34,10 +34,10 @@
  *
  *   vitest (vite's transform, esbuild at the time; what this file pins) and `tsx` (what
  *   `pnpm start`, `pnpm dev` and `pnpm bench` run) now produce an IDENTICAL
- *   checksum for THIRTY-EIGHT of the forty-three migrations - ids 1-6, 8, 9,
+ *   checksum for THIRTY-NINE of the forty-four migrations - ids 1-6, 8, 9,
  *   10, 12, 13, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
- *   33, 34, 35, 36, 37, 38, 39, 40, 41, 42 and 43. They differ on ids 7, 11, 14, 15 and 16. Running the pre-H-1
- *   whitespace-only formula over the SAME two transform outputs puts the
+ *   33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43 and 44. They differ on ids 7, 11,
+ *   14, 15 and 16. Running the pre-H-1 whitespace-only formula over the SAME two transform outputs puts the
  *   agreement at ZERO, so the agreeing set is what H-1 bought.
  *
  * Migration 17 (`agents-outcome-cause`) was appended after H-1 and joined that
@@ -161,6 +161,10 @@
  * Migration 43 (`usage-attribution`, appended 2026-12-29) is one `db.exec` of
  * literal SQL and was measured identical under tsx and vitest
  * (7f4ac0ccacdb4d2d93b716d927a0db1d2ca83607179340717eaa4d1c433667c4) on the
+ * day it was written.
+ * Migration 44 (`durations-messages-prompts`, appended 2026-12-30) is one
+ * `db.exec` of literal SQL and was measured identical under tsx and vitest
+ * (8b19539d1009291fd20070ee15228a60ad49b0edcc4bf19b287cc5219806d7f1) on the
  * day it was written.
  *
  * RE-MEASURED 2026-12-25 for vite 8, whose transform is oxc and no longer
@@ -511,6 +515,11 @@ const PINNED: readonly PinnedChecksum[] = [
     id: 43,
     name: 'usage-attribution',
     checksum: '7f4ac0ccacdb4d2d93b716d927a0db1d2ca83607179340717eaa4d1c433667c4',
+  },
+  {
+    id: 44,
+    name: 'durations-messages-prompts',
+    checksum: '8b19539d1009291fd20070ee15228a60ad49b0edcc4bf19b287cc5219806d7f1',
   },
 ];
 

@@ -102,7 +102,7 @@ export interface RecordInsertResult {
 }
 
 /** A tri-state flag as SQLite stores it. */
-function flag(value: boolean | null): 0 | 1 | null {
+export function flag(value: boolean | null): 0 | 1 | null {
   return value === null ? null : value ? 1 : 0;
 }
 

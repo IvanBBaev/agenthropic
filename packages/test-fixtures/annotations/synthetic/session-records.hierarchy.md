@@ -1,8 +1,9 @@
 # session-records — hierarchy ground truth (true by construction)
 
 The records Claude Code writes about a session beside its conversation: hook
-runs, usage-limit refusals, a `/usage` answer, compactions and request routes.
-None of them creates or moves an agent. The fixture was built with exactly one
+runs, usage-limit refusals, a `/usage` answer, compactions, request routes,
+messages between agents and sessions, a resume, MCP servers that were not ready
+and a refused call. None of them creates or moves an agent. The fixture was built with exactly one
 spawn, from the main agent; the sidecar `toolUseId` resolves to its `Agent`
 block in the main transcript.
 

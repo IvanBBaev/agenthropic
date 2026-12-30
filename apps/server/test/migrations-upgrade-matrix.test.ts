@@ -619,4 +619,44 @@ describe('historical-database upgrade matrix (QA-10)', () => {
       db.close();
     }
   });
+
+  it('migration 44 moves no token, no cost and no agent, and prunes nothing', () => {
+    const db = tempDb('activity');
+    try {
+      runMigrations(
+        db,
+        migrations.filter((m) => m.id <= 43),
+      );
+      seed(db, { schema: 43, shape: shapeOf(db) });
+      const read = (): unknown => {
+        // Every other table, row for row: the ledger, its roll-ups and the agents among them.
+        const {
+          session_durations: durations = [],
+          usage_message_facts: messageFacts = [],
+          prompts = [],
+          agent_messages: agentMessages = [],
+          session_lineage: lineage = [],
+          mcp_server_problems: problems = [],
+          tool_denials: denials = [],
+          ...data
+        } = dumpData(db);
+        // No row at all: an upgraded session is not recorded until it is read again.
+        expect([durations, messageFacts, prompts, agentMessages]).toEqual([[], [], [], []]);
+        expect([lineage, problems, denials]).toEqual([[], [], []]);
+        return [tokensPerBucket(db), ledgerUsd(db), getCostSummary(db, 10), data];
+      };
+      const before = read();
+      expect(tokensPerBucket(db)).toEqual(EXPECTED_TOKENS);
+      expect(
+        runMigrations(
+          db,
+          migrations.filter((m) => m.id <= 44),
+        ).appliedIds,
+      ).toEqual([44]);
+      expect(read()).toEqual(before);
+      expect(getCostSummary(db, 10).totals.costUsd).toBeCloseTo(ledgerUsd(db), 9);
+    } finally {
+      db.close();
+    }
+  });
 });

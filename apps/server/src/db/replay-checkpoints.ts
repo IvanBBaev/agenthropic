@@ -118,8 +118,13 @@ import type { SqliteDatabase } from './connection';
  *  - 14: migration 43 added `usage_attribution`. A revision-13 checkpoint would
  *    leave the messages of every finished session without a skill, an MCP
  *    server, a request source or an effort level.
+ *  - 15: migration 44 added `usage_message_facts`, `prompts`,
+ *    `session_durations`, `agent_messages`, `session_lineage`,
+ *    `mcp_server_problems` and `tool_denials`. A revision-14 checkpoint would
+ *    leave every finished session without a `session_durations` row, which is
+ *    what "not recorded" looks like in all seven.
  */
-export const REPLAY_CHECKPOINT_REVISION = 14;
+export const REPLAY_CHECKPOINT_REVISION = 15;
 
 export interface ReplayCheckpointStore {
   /**

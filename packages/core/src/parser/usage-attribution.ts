@@ -185,6 +185,11 @@ function addSources(
   return sources;
 }
 
+/** An MCP server's name; null for anything that is not shaped like one (see VALIDATION). */
+export function mcpServerName(value: unknown): string | null {
+  return named(value, SERVER_NAME, CONNECTOR_NAME);
+}
+
 /** Whether the transcript opens with the reference a forked subagent's does. */
 function opensWithForkReference(records: readonly unknown[]): boolean {
   return (
@@ -197,7 +202,7 @@ function labelsOf(record: JsonRecord, requestSource: UsageRequestSource | null):
   return {
     skill: named(record['attributionSkill'], NAME),
     plugin: named(record['attributionPlugin'], NAME),
-    mcpServer: named(record['attributionMcpServer'], SERVER_NAME, CONNECTOR_NAME),
+    mcpServer: mcpServerName(record['attributionMcpServer']),
     mcpTool: named(record['attributionMcpTool'], NAME),
     agentType: named(record['attributionAgent'], NAME),
     requestSource,
@@ -220,6 +225,49 @@ function filled(first: ParsedUsageAttribution, later: Labels): ParsedUsageAttrib
   };
 }
 
+/** One record the usage ledger bills, with the message and the owner it bills it to. */
+export interface OwnedUsageRecord {
+  readonly record: Readonly<Record<string, unknown>>;
+  readonly messageId: string;
+  /** Null for the main transcript (the main agent), else the subagent's hex. */
+  readonly agentId: string | null;
+  readonly transcript: UsageAttributionTranscript;
+}
+
+/**
+ * Every usage-bearing record of a session in the ledger's order, copies left
+ * out, so whatever is read per message agrees with the ledger on its owner. A
+ * message's records all come from one transcript.
+ */
+export function ownedUsageRecords(
+  transcripts: readonly UsageAttributionTranscript[],
+  forkParents: ReadonlyMap<string, string>,
+): OwnedUsageRecord[] {
+  const owners = ownersByMessage(transcripts);
+  const ownerOf = new Map<string, string | null>();
+  const owned: OwnedUsageRecord[] = [];
+  for (const transcript of transcripts) {
+    const { owner, isMain, records } = transcript;
+    const agentId = isMain ? null : owner;
+    const isFork = opensWithForkReference(records);
+    const forkParent = forkParents.get(owner);
+    for (const raw of records) {
+      const usage = usageRecord(raw);
+      if (usage === undefined) continue;
+      const { record, messageId } = usage;
+      // This transcript is always among them, so a second one means a copy.
+      const holders = owners.get(messageId)!;
+      if (isFork && record['parentUuid'] === null && holders.size > 1) continue;
+      if (forkParent !== undefined && holders.has(forkParent)) continue;
+      const known = ownerOf.get(messageId);
+      if (known !== undefined && known !== agentId) continue;
+      ownerOf.set(messageId, agentId);
+      owned.push({ record, messageId, agentId, transcript });
+    }
+  }
+  return owned;
+}
+
 /**
  * The attribution labels of every usage-bearing message of a session, one entry
  * per usage ledger row and in its order. `forkParents` maps an inline fork's hex
@@ -229,35 +277,30 @@ export function extractUsageAttribution(
   transcripts: readonly UsageAttributionTranscript[],
   forkParents: ReadonlyMap<string, string> = new Map(),
 ): ParsedUsageAttribution[] {
-  const owners = ownersByMessage(transcripts);
   const entries = new Map<string, ParsedUsageAttribution>();
   const sessionSources = new Map<unknown, UsageRequestSource>();
-  for (const { records } of transcripts) addSources(sessionSources, records);
-  for (const { owner, isMain, records } of transcripts) {
-    const agentId = isMain ? null : owner;
-    const isFork = opensWithForkReference(records);
-    const forkParent = forkParents.get(owner);
-    const ownSources = addSources(new Map(), records);
-    for (const raw of records) {
-      const usage = usageRecord(raw);
-      if (usage === undefined) continue;
-      const { record, messageId } = usage;
-      // This transcript is always among them, so a second one means a copy.
-      const holders = owners.get(messageId)!;
-      if (isFork && record['parentUuid'] === null && holders.size > 1) continue;
-      if (forkParent !== undefined && holders.has(forkParent)) continue;
-      const known = entries.get(messageId);
-      if (known !== undefined && known.agentId !== agentId) continue;
-      const request = record['requestRef'];
-      const labels = labelsOf(
-        record,
-        ownSources.get(request) ?? sessionSources.get(request) ?? null,
-      );
-      entries.set(
-        messageId,
-        known === undefined ? { messageId, agentId, ...labels } : filled(known, labels),
-      );
-    }
+  const sourcesByTranscript = new Map<
+    UsageAttributionTranscript,
+    Map<unknown, UsageRequestSource>
+  >();
+  for (const transcript of transcripts) {
+    addSources(sessionSources, transcript.records);
+    sourcesByTranscript.set(transcript, addSources(new Map(), transcript.records));
+  }
+  for (const { record, messageId, agentId, transcript } of ownedUsageRecords(
+    transcripts,
+    forkParents,
+  )) {
+    const request = record['requestRef'];
+    const labels = labelsOf(
+      record,
+      sourcesByTranscript.get(transcript)!.get(request) ?? sessionSources.get(request) ?? null,
+    );
+    const known = entries.get(messageId);
+    entries.set(
+      messageId,
+      known === undefined ? { messageId, agentId, ...labels } : filled(known, labels),
+    );
   }
   return [...entries.values()];
 }

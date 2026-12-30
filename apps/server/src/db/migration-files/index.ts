@@ -30,6 +30,7 @@ import { migration as migration040 } from './040-status-evidence';
 import { migration as migration041 } from './041-session-records';
 import { migration as migration042 } from './042-identity-outcomes';
 import { migration as migration043 } from './043-usage-attribution';
+import { migration as migration044 } from './044-durations-messages-prompts';
 
 export const fileMigrations: readonly Migration[] = [
   migration030,
@@ -46,4 +47,5 @@ export const fileMigrations: readonly Migration[] = [
   migration041,
   migration042,
   migration043,
+  migration044,
 ];

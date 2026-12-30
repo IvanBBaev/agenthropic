@@ -1,6 +1,6 @@
 /**
  * DP-4 - the labels of the usage ledger (migration 43): their writer
- * (`src/db/usage-attribution.ts`), what the normalizer lets through, and that an
+ * (`src/db/message-records.ts`), what the normalizer lets through, and that an
  * ingest with them leaves the ledger as an ingest without them does.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,13 +16,10 @@ import {
   SESSION_RECORDS_SESSION_ID as MAIN,
 } from '@agenthropic/test-fixtures';
 import { getCostSummary } from '../src/api/queries';
-import { openDatabase } from '../src/db/connection';
-import * as attribution from '../src/db/usage-attribution';
-import {
-  withoutStoredAttribution,
-  writeUsageAttribution,
-  type UsageAttributionRow,
-} from '../src/db/usage-attribution';
+import { openDatabase, type SqliteDatabase } from '../src/db/connection';
+import * as messageRecords from '../src/db/message-records';
+import { withoutStoredMessageRows, writeMessageRows } from '../src/db/message-records';
+import { USAGE_ATTRIBUTION, type UsageAttributionRow } from '../src/db/usage-attribution';
 import { ingestSession } from '../src/ingest/ingest-session';
 import { normalizeSession } from '../src/ingest/normalize-session';
 import { projectSession } from '../src/ingest/project-session';
@@ -51,6 +48,18 @@ const KNOWN: UsageAttributionRow = {
   requestSource: 'agent:builtin',
   effort: 'high',
 };
+
+const withoutStoredAttribution = (
+  db: SqliteDatabase,
+  sessionId: string,
+  rows: readonly UsageAttributionRow[],
+): readonly UsageAttributionRow[] =>
+  withoutStoredMessageRows(db, USAGE_ATTRIBUTION, sessionId, rows);
+const writeUsageAttribution = (
+  db: SqliteDatabase,
+  sessionId: string,
+  rows: readonly UsageAttributionRow[],
+): number => writeMessageRows(db, USAGE_ATTRIBUTION, sessionId, rows);
 
 let temp: TempDb;
 
@@ -282,11 +291,11 @@ describe('one ingest', () => {
   it('writes every label again when another connection commits after the pre-read', () => {
     ingest(getFixture('session-records'));
     const other = openDatabase(temp.path);
-    const read = attribution.withoutStoredAttribution;
-    vi.spyOn(attribution, 'withoutStoredAttribution').mockImplementation((...args) => {
+    const read = messageRecords.withoutStoredMessageRows;
+    vi.spyOn(messageRecords, 'withoutStoredMessageRows').mockImplementation((...args) => {
       const result = read(...args);
       expect(result).toEqual([]);
-      other.prepare('DELETE FROM usage_attribution').run();
+      other.prepare(`DELETE FROM ${args[1].table}`).run();
       return result;
     });
     ingest(getFixture('session-records'));

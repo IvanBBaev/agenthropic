@@ -2,8 +2,9 @@
  * Fixture `session-records` - the records Claude Code writes about a session
  * beside its conversation: hook runs, usage-limit refusals, a `/usage` answer,
  * context compactions, the route of the requests, the names a person gave, the
- * linked pull request, git operations, how the subagent was spawned, and what
- * each message's tokens were spent on.
+ * linked pull request, git operations, how the subagent was spawned, what each
+ * message's tokens were spent on, the prompts, messages to and from agents and
+ * sessions, a resume, MCP servers that were not ready and a refused call.
  *
  * Flat layout, base join path 1 (like `flat-tool-use`): one `Agent` spawn, and
  * the child transcript carries a hook run, a refusal and a compaction of its
@@ -22,7 +23,13 @@
  * - the spawn asked for the background and ran in the foreground: two facts;
  * - a message says its skill, MCP server and tool, agent type and effort itself,
  *   and names the request that says who asked; the second main message says none
- *   of it, which is unknown and not "no skill".
+ *   of it, which is unknown and not "no skill";
+ * - the child's message was spent on the main session's first prompt, and what
+ *   another session sent is a prompt with another origin;
+ * - the message to another session has an id both sides record, the handback is
+ *   known by its call; neither makes an agent or an edge;
+ * - the resumed session is this session: a source is not always another one;
+ * - a failed MCP server's error text and the reason of a refusal are private.
  *
  * All content is SYNTHETIC - invented ids, hex, timestamps and prose.
  */
@@ -33,6 +40,14 @@ export const SESSION_RECORDS_AGENT_ID = 'd2d2d201';
 
 const SPAWN_ID = 'toolu_01SynthRecordsSpawn0001';
 const BASH_ID = 'toolu_01SynthRecordsBash0002';
+const SEND_ID = 'toolu_01SynthRecordsSend0003';
+const FETCH_ID = 'toolu_01SynthRecordsFetch0004';
+const HANDBACK_ID = 'toolu_01SynthRecordsHandback0005';
+
+const PROMPT_ID = 'd2d2d2d8-0000-4000-8000-000000000001';
+const PEER_PROMPT_ID = 'd2d2d2d8-0000-4000-8000-000000000002';
+const SENT_MESSAGE_ID = 'd2d2d2d9-0000-4000-8000-000000000001';
+const RECEIVED_MESSAGE_ID = 'd2d2d2d9-0000-4000-8000-000000000002';
 
 /** `n`-th record of the main (`0`) or the child (`1`) transcript, `n` seconds in. */
 function record(
@@ -136,6 +151,8 @@ const mainLines = [
   record(0, 1, {
     type: 'user',
     cwd: '/home/synthetic/project',
+    promptId: PROMPT_ID,
+    origin: { kind: 'human' },
     message: { role: 'user', content: 'Synthetic user prompt: list the gadgets, then delegate.' },
   }),
   route('unrecorded'),
@@ -154,6 +171,7 @@ const mainLines = [
         attributionMcpTool: 'list_gadgets',
         requestRef: 'req_synth_records_0001',
         effort: 'high',
+        thinkingDurationMs: 2_400,
       },
     ),
   ),
@@ -227,6 +245,22 @@ const mainLines = [
           isolation: 'worktree',
         },
       },
+      {
+        type: 'tool_use',
+        id: SEND_ID,
+        name: 'SendMessage',
+        input: {
+          to: 'gadget-buyer',
+          recipient_kind: 'name',
+          message: 'Synthetic private message.',
+        },
+      },
+      {
+        type: 'tool_use',
+        id: FETCH_ID,
+        name: 'WebFetch',
+        input: { url: 'https://example.com/private-gadgets' },
+      },
     ]),
   ),
   record(0, 7, refusal()),
@@ -256,6 +290,70 @@ const mainLines = [
     },
   }),
   record(0, 9, compaction('manual', 150_000, 18_000)),
+  record(0, 10, {
+    type: 'user',
+    promptId: PROMPT_ID,
+    message: {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: SEND_ID, content: 'Sent.', is_error: false }],
+    },
+    toolUseResult: { success: true, msg_id: SENT_MESSAGE_ID },
+  }),
+  record(0, 11, {
+    type: 'user',
+    promptId: PROMPT_ID,
+    message: {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: FETCH_ID,
+          content: 'Synthetic private reason.',
+          is_error: true,
+        },
+      ],
+    },
+    toolDenialKind: 'permission-rule',
+    permissionDecision: { source: 'hook', reason: 'Synthetic private reason.' },
+  }),
+  record(0, 12, {
+    type: 'attachment',
+    attachment: {
+      type: 'deferred_tools_delta',
+      pendingMcpServers: ['gadget-index'],
+      failedMcpServers: [
+        {
+          name: 'gadget-store',
+          errorCode: 'ECONNREFUSED',
+          error: 'connect ECONNREFUSED private-address',
+          willRetry: true,
+        },
+      ],
+    },
+  }),
+  record(0, 13, {
+    type: 'user',
+    promptId: PROMPT_ID,
+    message: { role: 'user', content: 'Synthetic private report.' },
+    origin: {
+      kind: 'peer',
+      name: 'general-purpose',
+      handback: true,
+      handbackToolUseId: HANDBACK_ID,
+    },
+  }),
+  record(0, 14, {
+    type: 'user',
+    promptId: PEER_PROMPT_ID,
+    message: { role: 'user', content: 'Synthetic private answer.' },
+    origin: {
+      kind: 'peer',
+      from: 'uds:/tmp/private-place/gadget.sock',
+      name: 'gadget-buyer',
+      msg_id: RECEIVED_MESSAGE_ID,
+    },
+  }),
+  named('derived-from', { sessions: [{ id: SESSION_RECORDS_SESSION_ID, via: 'resume' }] }),
   named('custom-title', { customTitle: 'Gadget sorting' }),
   named('custom-title', { customTitle: 'Gadget sorting, second try' }),
   named('agent-name', { agentName: 'gadget-sorter' }),
@@ -271,17 +369,30 @@ const mainLines = [
 const childLines = [
   record(1, 1, {
     type: 'user',
+    promptId: PROMPT_ID,
     message: { role: 'user', content: 'Synthetic subagent task: sort them.' },
   }),
   request('req_synth_records_0002', 'agent:builtin:general-purpose'),
   record(
     1,
     2,
-    turn('msg_synth_records_child_0001', [{ type: 'text', text: 'Sorting.' }], {
-      attributionAgent: 'general-purpose',
-      requestRef: 'req_synth_records_0002',
-      effort: 'low',
-    }),
+    turn(
+      'msg_synth_records_child_0001',
+      [
+        { type: 'text', text: 'Sorting.' },
+        {
+          type: 'tool_use',
+          id: HANDBACK_ID,
+          name: 'SubagentHandback',
+          input: { message: 'Synthetic private report.' },
+        },
+      ],
+      {
+        attributionAgent: 'general-purpose',
+        requestRef: 'req_synth_records_0002',
+        effort: 'low',
+      },
+    ),
   ),
   record(
     1,
@@ -323,7 +434,9 @@ export const sessionRecords: Fixture = {
     'Records about the session beside its conversation: hook runs (sync, async, cancelled), ' +
     'usage-limit refusals on two agents, a /usage answer, compactions on two agents and the ' +
     'request routes, the title and name a person gave, a linked pull request, git operations, ' +
-    'the spawn parameters and what each message was spent on. Flat layout, base join path 1. Each record belongs to the agent whose ' +
+    'the spawn parameters, what each message was spent on, the prompts, messages between agents ' +
+    'and sessions, a resume, MCP servers that were not ready and a refused call. Flat layout, ' +
+    'base join path 1. Each record belongs to the agent whose ' +
     'transcript holds it, and no command line, output or message may be stored.',
   files: [
     { relativePath: `${SESSION_RECORDS_SESSION_ID}.jsonl`, lines: mainLines },

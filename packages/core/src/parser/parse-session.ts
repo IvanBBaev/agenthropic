@@ -44,6 +44,7 @@ import {
   type OutcomeSubject,
   type SpawnError,
 } from './agent-outcome';
+import { extractAgentMessages } from './agent-messages';
 import { extractApiErrors } from './api-errors';
 import { extractCostState } from './cost-state';
 import { extractSessionTitle } from './session-title';
@@ -52,6 +53,11 @@ import { extractCompactions } from './compaction';
 import { extractCredentialKind } from './credential-kind';
 import { extractHookRuns } from './hook-runs';
 import { extractIdentityRecords } from './identity-records';
+import { extractMcpProblems } from './mcp-problems';
+import { extractPromptFacts } from './message-facts';
+import { extractSessionDurations } from './session-durations';
+import { extractSessionLineage } from './session-lineage';
+import { extractToolDenials } from './tool-denials';
 import {
   extractSpawnCalls,
   readSpawnSidecar,
@@ -1320,6 +1326,11 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
   const usage: DedupedUsage[] = dedupeUsageByMessageId(extracted.rows);
   const apiErrors = extractApiErrors(transcripts, forkParents);
   const toolCalls = extractToolCalls(transcripts, forkParents);
+  const promptFacts = extractPromptFacts(billed, forkParents);
+  const agentMessages = extractAgentMessages(transcripts, toolCalls.calls, forkParents);
+  const lineage = extractSessionLineage(mainRecords);
+  const mcpProblems = extractMcpProblems(transcripts, forkParents);
+  const toolDenials = extractToolDenials(transcripts, forkParents);
   const hookRuns = extractHookRuns(transcripts, forkParents);
   const usageLimits = extractUsageLimits(transcripts, forkParents);
   const compactions = extractCompactions(transcripts, forkParents);
@@ -1333,6 +1344,8 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     edges,
     usage,
     usageAttribution: extractUsageAttribution(billed, forkParents),
+    messageFacts: promptFacts.messages,
+    prompts: promptFacts.prompts,
     outcomes,
     statusEvidence: resolveAgentRuns(transcripts, subjects),
     claudeCodeVersions: collectClaudeCodeVersions(files),
@@ -1356,6 +1369,16 @@ export function parseSession(substrate: SessionSubstrate): ParsedSession {
     toolUseBlocksUnreadable: toolCalls.unreadable,
     hookRuns: hookRuns.runs,
     hookRunRecordsUnreadable: hookRuns.unreadable,
+    durations: extractSessionDurations(mainRecords),
+    agentMessages: agentMessages.messages,
+    lineage: lineage.sources,
+    mcpProblems: mcpProblems.problems,
+    toolDenials: toolDenials.denials,
+    sideRecordsUnreadable:
+      agentMessages.unreadable +
+      lineage.unreadable +
+      mcpProblems.unreadable +
+      toolDenials.unreadable,
     limitRefusals: usageLimits.refusals,
     usageSnapshots: usageLimits.snapshots,
     usageLimitRecordsUnreadable: usageLimits.unreadable,

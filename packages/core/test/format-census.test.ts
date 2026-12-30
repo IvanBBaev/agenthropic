@@ -308,6 +308,7 @@ describe('parseSession - unknown record types and version attribution', () => {
       'assistant',
       'attachment',
       'custom-title',
+      'derived-from',
       'pr-link',
       'system',
       'user',

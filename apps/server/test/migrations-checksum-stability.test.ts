@@ -19,9 +19,9 @@
  * The normaliser cancels the classes a transform is free to vary - comments
  * (including annotations a transform INJECTS, such as vite's `@__PURE__` block
  * annotation), whitespace, and separators that are redundant before a closing
- * bracket. After it, vitest agrees with tsx on 40 of the 43, up from 0 - and
+ * bracket. After it, vitest agrees with tsx on 41 of the 44, up from 0 - and
  * `node --experimental-strip-types` agrees on ids 1-6, 8, 9, 10, 12, 13 and
- * 17-20, also up from 0 (migrations 21-43 measured under
+ * 17-20, also up from 0 (migrations 21-44 measured under
  * tsx and vitest only). Re-measured 2026-09-01 by running all
  * three, again on 2026-09-10 when migration 18 was appended, and again under
  * tsx and vitest on 2026-09-26 when migration 19 was appended, and under all
@@ -43,7 +43,8 @@
  * 2026-12-24 when migrations 36, 37 and 38 were appended, and under tsx and
  * vitest on 2026-12-25 when migration 39 was appended, and under tsx and vitest
  * on 2026-12-26 when migrations 40 and 41 were appended, and under tsx and
- * vitest on 2026-12-29 when migrations 42 and 43 were appended.
+ * vitest on 2026-12-29 when migrations 42 and 43 were appended, and under tsx
+ * and vitest on 2026-12-30 when migration 44 was appended.
  *
  * vite 8 (2026-12-25) replaced the transform vitest uses, from esbuild to oxc.
  * That is the change this file exists for, and the operator table did not move.
@@ -102,7 +103,9 @@
  * (`session-records`) is the thirty-sixth: four tables and two added columns.
  * Migration 42 (`identity-outcomes`) is the thirty-seventh: five tables and two
  * added columns. Migration 43 (`usage-attribution`) is the thirty-eighth: one
- * table, its two indexes and a trigger.
+ * table, its two indexes and a trigger. Migration 44
+ * (`durations-messages-prompts`) is the thirty-ninth: seven tables, their
+ * indexes and a trigger.
  *
  * It does NOT reach full executor independence, and that is not fixable while
  * the recorded checksums must stay byte-identical. The differences that survive
@@ -218,6 +221,7 @@ const OPERATOR_CHECKSUMS: Readonly<Record<number, string>> = {
   41: 'e9c867868975444f280608fb9ff89b18c686a405cb7af7097e2863b3684f5a02',
   42: '37d86c34ef86992a3ca3dc8db1f6076611db022f7a5550e42bcdffbe87da1ec4',
   43: '7f4ac0ccacdb4d2d93b716d927a0db1d2ca83607179340717eaa4d1c433667c4',
+  44: '8b19539d1009291fd20070ee15228a60ad49b0edcc4bf19b287cc5219806d7f1',
 };
 
 /**

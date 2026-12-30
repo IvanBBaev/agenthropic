@@ -27,6 +27,15 @@
 import { canonicalizeTimestamp } from '@agenthropic/core';
 import type { AgentRunVerdict, DedupedUsage, ParsedAgent, ParsedSession } from '@agenthropic/core';
 import type { AgentOutcomeCause, AgentStatus, SessionPartialDto } from '@agenthropic/shared';
+import type {
+  AgentMessageRow,
+  McpServerProblemRow,
+  PromptRow,
+  SessionDurationsRow,
+  SessionLineageRow,
+  ToolDenialRow,
+  UsageMessageFactsRow,
+} from '../db/activity-records';
 import type { AgentUpsert } from '../db/agents';
 import type { ApiErrorRow } from '../db/api-errors';
 import type { OrchestrationEdgeInsert } from '../db/edges';
@@ -149,6 +158,18 @@ export interface NormalizedSession {
   readonly agentSpawns: readonly AgentSpawnRow[];
   readonly workflowRuns: readonly WorkflowRunRow[];
   readonly workflowRunAgents: readonly WorkflowRunAgentRow[];
+  /**
+   * The tables of migration 44. `durations` is there for EVERY session, with
+   * nulls when it recorded none: its row also marks the session as read since
+   * that migration.
+   */
+  readonly messageFacts: readonly UsageMessageFactsRow[];
+  readonly prompts: readonly PromptRow[];
+  readonly durations: SessionDurationsRow;
+  readonly agentMessages: readonly AgentMessageRow[];
+  readonly lineage: readonly SessionLineageRow[];
+  readonly mcpProblems: readonly McpServerProblemRow[];
+  readonly toolDenials: readonly ToolDenialRow[];
 }
 
 /** The per-ingest facts the normalizer cannot derive from the substrate. */
@@ -494,8 +515,33 @@ export function normalizeSession(
         label: storedLabel(member.label),
       })),
     ),
+    messageFacts: parsed.messageFacts ?? [],
+    prompts: parsed.prompts ?? [],
+    durations: parsed.durations ?? NO_DURATIONS,
+    agentMessages: (parsed.agentMessages ?? []).map((message) => ({
+      ...message,
+      agentId: message.agentId ?? parsed.sessionId,
+      peerName: storedLabel(message.peerName),
+    })),
+    lineage: parsed.lineage ?? [],
+    mcpProblems: (parsed.mcpProblems ?? []).map((problem) => ({
+      ...problem,
+      agentId: problem.agentId ?? parsed.sessionId,
+      server: storedName(problem.server),
+    })),
+    toolDenials: (parsed.toolDenials ?? []).map((denial) => ({
+      ...denial,
+      agentId: denial.agentId ?? parsed.sessionId,
+    })),
   };
 }
+
+const NO_DURATIONS: SessionDurationsRow = {
+  wallMs: null,
+  apiMs: null,
+  apiWithoutRetriesMs: null,
+  toolMs: null,
+};
 
 /** The directory name of a workflow run. Anything else is not one, and is not stored. */
 const WORKFLOW_RUN_ID = /^wf_[\w-]{1,64}$/;

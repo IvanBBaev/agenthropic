@@ -73,6 +73,13 @@ function normalizedWith(agents: readonly AgentUpsert[]): NormalizedSession {
     agentSpawns: [],
     workflowRuns: [],
     workflowRunAgents: [],
+    messageFacts: [],
+    prompts: [],
+    durations: { wallMs: null, apiMs: null, apiWithoutRetriesMs: null, toolMs: null },
+    agentMessages: [],
+    lineage: [],
+    mcpProblems: [],
+    toolDenials: [],
   };
 }
 
