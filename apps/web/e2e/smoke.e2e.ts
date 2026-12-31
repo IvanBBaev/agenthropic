@@ -27,6 +27,11 @@
  *   was started, the workflow runs, the git operations and pull requests, the
  *   usage per skill, agent type, source, effort and MCP tool, and the money
  *   labels outside Cost;
+ * - and those of 2026-12-31: the tool latency, the MCP server problems, the
+ *   refused tool calls and the messages between sessions on System; the parallel
+ *   agents, the time of a session by part, its usage per prompt, the messages
+ *   between its agents, where it came from and its messages with other sessions
+ *   on its page; and the prompt cache line of a live card;
  * - the console stays clean (no CSP violation, no uncaught error).
  *
  * Figures are fixture facts at the 1 USD/Mtok synthetic price seeded by
@@ -276,6 +281,178 @@ function writeForkSession(sessionId: string): void {
     }),
     { type: 'ai-title', sessionId, aiTitle: 'Synthetic generated title' },
     { type: 'custom-title', sessionId, customTitle: 'Synthetic given title' },
+  ]);
+}
+
+/** The two agents that {@link writeLinkedSessions} starts together. */
+const WAVE_AGENTS = ['a1a1b001', 'a1a1b002'] as const;
+
+/**
+ * Two sessions of the last hour, for the panels that no dated fixture can fill.
+ * The first started two agents 100 ms apart an hour ago, long enough to count as
+ * finished, which ran for 10 and 6 minutes; had one call refused; found one MCP
+ * server failed; was started by `source`; wrote the 1-hour prompt cache; and
+ * sent a message to the second, which recorded its arrival.
+ */
+function writeLinkedSessions(sender: string, receiver: string, source: string): void {
+  const hourMs = 3_600_000;
+  const start = Date.now() - hourMs;
+  const messageId = randomUUID();
+  const line = (
+    sessionId: string,
+    offsetMs: number,
+    fields: Record<string, unknown>,
+  ): Record<string, unknown> => ({
+    parentUuid: null,
+    isSidechain: false,
+    sessionId,
+    uuid: randomUUID(),
+    timestamp: new Date(start + offsetMs).toISOString(),
+    ...fields,
+  });
+  const write = (path: string, lines: readonly unknown[]): void =>
+    writeFileSync(path, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const call = (offsetMs: number, id: string, content: readonly unknown[], usage?: unknown) =>
+    line(sender, offsetMs, {
+      type: 'assistant',
+      message: {
+        id: `msg_synth_${id}_${sender.slice(0, 8)}`,
+        type: 'message',
+        role: 'assistant',
+        model: 'synthetic-model-a',
+        content,
+        ...(usage === undefined ? {} : { usage }),
+      },
+    });
+  const answer = (offsetMs: number, id: string, fields: Record<string, unknown> = {}) =>
+    line(sender, offsetMs, {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: id,
+            content: 'Synthetic result.',
+            is_error: fields['toolDenialKind'] !== undefined,
+          },
+        ],
+      },
+      ...fields,
+    });
+  const spawnId = (agent: string): string => `toolu_01SynthSmokeWave${agent}`;
+  const runMs = [600_000, 360_000] as const;
+
+  const dir = join(corpusRoot(), E2E_SLUG);
+  const agents = join(dir, sender, 'subagents');
+  mkdirSync(agents, { recursive: true });
+  // The receiver goes first and the sender's main transcript last, so no read
+  // of the sender finds it without its agents or the other end.
+  write(join(dir, `${receiver}.jsonl`), [
+    line(receiver, hourMs - 20_000, {
+      type: 'user',
+      message: { role: 'user', content: 'Synthetic prompt: wait for a message.' },
+    }),
+    line(receiver, hourMs - 9_000, {
+      type: 'user',
+      message: { role: 'user', content: 'Synthetic private message.' },
+      origin: {
+        kind: 'peer',
+        from: 'uds:/tmp/synthetic-place/sender.sock',
+        name: 'synthetic-sender',
+        msg_id: messageId,
+      },
+    }),
+  ]);
+  WAVE_AGENTS.forEach((agent, i) => {
+    write(join(agents, `agent-${agent}.meta.json`), [
+      {
+        agentType: 'general-purpose',
+        description: `Synthetic wave task ${i + 1}.`,
+        toolUseId: spawnId(agent),
+        spawnDepth: 1,
+      },
+    ]);
+    write(
+      join(agents, `agent-${agent}.jsonl`),
+      [0, runMs[i]!].map((ms) =>
+        line(sender, 1_000 + i * 100 + ms, {
+          isSidechain: true,
+          agentId: agent,
+          type: 'user',
+          message: { role: 'user', content: 'Synthetic wave task.' },
+        }),
+      ),
+    );
+  });
+  write(join(dir, `${sender}.jsonl`), [
+    { type: 'derived-from', sessionId: sender, sessions: [{ id: source, via: 'subprocess' }] },
+    line(sender, 0, {
+      type: 'user',
+      promptId: randomUUID(),
+      origin: { kind: 'human' },
+      message: { role: 'user', content: 'Synthetic prompt: start two agents.' },
+    }),
+    line(sender, 100, {
+      type: 'attachment',
+      attachment: {
+        type: 'deferred_tools_delta',
+        failedMcpServers: [
+          {
+            name: 'gadget-store',
+            errorCode: 'ECONNREFUSED',
+            error: 'connect ECONNREFUSED private-address',
+            willRetry: true,
+          },
+        ],
+      },
+    }),
+    call(
+      900,
+      'wave',
+      WAVE_AGENTS.map((agent) => ({
+        type: 'tool_use',
+        id: spawnId(agent),
+        name: 'Agent',
+        input: { prompt: 'Synthetic wave task.', subagent_type: 'general-purpose' },
+      })),
+    ),
+    answer(361_100, spawnId(WAVE_AGENTS[1])),
+    answer(601_000, spawnId(WAVE_AGENTS[0])),
+    call(700_000, 'refused', [
+      {
+        type: 'tool_use',
+        id: 'toolu_01SynthSmokeRefused',
+        name: 'Bash',
+        input: { command: 'synthetic-private-command' },
+      },
+    ]),
+    answer(700_500, 'toolu_01SynthSmokeRefused', {
+      toolDenialKind: 'permission-rule',
+      permissionDecision: { source: 'config', reason: 'Synthetic private reason.' },
+    }),
+    call(hourMs - 10_000, 'send', [
+      {
+        type: 'tool_use',
+        id: 'toolu_01SynthSmokeSend',
+        name: 'SendMessage',
+        input: {
+          to: 'uds:/tmp/synthetic-place/receiver.sock',
+          recipient_kind: 'session',
+          message: 'Synthetic private message.',
+        },
+      },
+    ]),
+    answer(hourMs - 9_750, 'toolu_01SynthSmokeSend', {
+      toolUseResult: { success: true, msg_id: messageId },
+    }),
+    call(hourMs, 'cache', [{ type: 'text', text: 'Synthetic reply: both are done.' }], {
+      input_tokens: 100,
+      cache_creation_input_tokens: 2_000,
+      cache_read_input_tokens: 0,
+      cache_creation: { ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 2_000 },
+      output_tokens: 50,
+    }),
   ]);
 }
 
@@ -644,6 +821,29 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(deliveryRows).toHaveCount(1);
   await expect(deliveryRows.getByRole('cell', { name: 'Stop', exact: true })).toHaveCount(1);
 
+  // 1e. The four panels of 2026-12-31. No tool call, server problem, refusal or
+  //     message is inside their period yet: each says that none was recorded,
+  //     not that all is well. Step 9 fills them.
+  const latency = page.getByTestId('system-tool-latency');
+  await expect(latency.getByTestId('system-latency-empty')).toContainText(
+    'No tool call was recorded here.',
+  );
+  const mcp = page.getByTestId('system-mcp-problems');
+  await expect(mcp.getByTestId('system-mcp-empty')).toContainText(
+    'No MCP server was recorded as pending or failed here.',
+  );
+  await expect(mcp.getByTestId('system-mcp-limits-note')).toContainText(
+    'does not mean it is healthy',
+  );
+  const denials = page.getByTestId('system-tool-denials');
+  await expect(denials.getByTestId('system-denials-summary')).toContainText(
+    'No refused tool call was recorded here.',
+  );
+  const peers = page.getByTestId('system-peers');
+  await expect(peers.getByTestId('system-peers-empty')).toContainText(
+    'No message between two sessions was recorded here.',
+  );
+
   // 2. Live: the filter narrows the board on the server, and clears. No
   //    fixture leaves a question open, so the "waiting for your answer" band is
   //    not drawn - bands with no session are left out.
@@ -703,6 +903,34 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(page.getByTestId('session-events-summary')).toContainText(
     'No hook events stored for this session.',
   );
+
+  // 4a. The session records none of the newer facts, and its panels say so. Its
+  //     agents started one under the other, so no two started together; its
+  //     tokens are in no prompt; the panels of messages have nothing to show.
+  const waves = page.getByTestId('session-waves');
+  await expect(waves.getByTestId('session-waves-none')).toHaveText(
+    'No two agents are recorded as started together.',
+  );
+  await expect(waves.getByTestId('session-waves-alone')).toContainText('Started alone (2 agents)');
+  const durations = page.getByTestId('session-durations');
+  await expect(durations.getByTestId('session-durations-wall')).toBeVisible();
+  await expect(durations.getByTestId('session-durations-missing')).toContainText('Not recorded:');
+  const prompts = page.getByTestId('session-prompts');
+  await expect(prompts.getByTestId('session-prompts-summary')).toContainText(
+    '0 prompts, 1,675 tokens,',
+  );
+  const promptTable = prompts.getByRole('table', { name: 'session usage per prompt' });
+  await expect(
+    promptTable.getByRole('row').filter({ hasText: 'no prompt recorded' }),
+  ).toContainText('1,675');
+  const lineage = page.getByTestId('session-lineage');
+  await expect(lineage.getByTestId('session-lineage-facts')).toContainText(
+    'No resume, no compaction and no link to another session is recorded.',
+  );
+  const messages = page.getByTestId('session-messages');
+  await expect(messages).toHaveCount(0);
+  const sessionPeers = page.getByTestId('session-peers');
+  await expect(sessionPeers).toHaveCount(0);
 
   // 4b. A click on an agent in the tree opens its details beside the picture.
   //     The depth-1 agent of depth-2-sync wrote 20 + 40 + 200 + 500 = 760
@@ -795,6 +1023,42 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   }
   await expect(git).not.toContainText('private-sha');
   await expect(page.getByTestId('session-workflows')).toHaveCount(0);
+
+  // 4e2. The same session in the panels of 2026-12-31. A part with no recorded
+  //      time is named, not shown as zero. All its tokens belong to prompts, of
+  //      a person or of another session. One message names its recipient, one
+  //      hands a result back. The answer came from a session
+  //      that is not stored, which the panel says; for the message sent by name
+  //      no other end is known, so it is counted apart. No text of a message, reason or report is shown.
+  await expect(waves.getByTestId('session-waves-none')).toBeVisible();
+  const parts = durations.getByRole('table', { name: 'recorded durations' });
+  await expect(parts.getByRole('row').filter({ hasText: 'Thinking' })).toContainText(
+    'answers with a duration: 1 of 3',
+  );
+  await expect(parts.getByRole('row').filter({ hasText: 'Compaction' })).toContainText('1m 24s');
+  await expect(durations.getByTestId('session-durations-missing')).toContainText('model');
+  await expect(prompts.getByTestId('session-prompts-summary')).toContainText('2,850 tokens,');
+  await expect(promptTable).toContainText('a person');
+  await expect(messages.getByTestId('session-messages-summary')).toContainText('2 messages sent');
+  const messageTable = messages.getByRole('table', { name: 'messages by sender and recipient' });
+  await expect(messageTable.locator('tbody tr')).toHaveCount(2);
+  await expect(messageTable).toContainText('gadget-buyer');
+  await expect(messageTable).toContainText('1 (1 hand-back)');
+  await expect(lineage.getByTestId('session-lineage-facts')).toContainText(
+    'This session was resumed, and it kept its id.',
+  );
+  await expect(sessionPeers.getByTestId('session-peers-summary')).toContainText(
+    '1 message with 1 peer.',
+  );
+  const peerRow = sessionPeers
+    .getByRole('table', { name: 'peers of the session' })
+    .locator('tbody tr');
+  await expect(peerRow).toHaveCount(1);
+  await expect(peerRow).toContainText('unknown session, recorded as gadget-buyer');
+  await expect(sessionPeers.getByTestId('session-peers-unplaced')).toContainText('1 message');
+  for (const panel of [prompts, messages, sessionPeers]) {
+    await expect(panel).not.toContainText('Synthetic private');
+  }
 
   // 4f. A workflow run: two agents, one with a phase, a label and a recorded
   //     result, one with none of the three. An agent opens its details.
@@ -1079,6 +1343,68 @@ test('the system view, the filters, the sorts and the newer panels answer', asyn
   await expect(header).toContainText('Synthetic given title');
   await expect(header).toContainText('generated title: Synthetic generated title');
   await expect(page.getByTestId(`node-spawn-${FORK_CHILD}`)).toHaveText('F B');
+
+  // 9. Two sessions of the last hour, linked by one message. The card of the
+  //    sender counts its 1-hour prompt cache down and calls it an estimate.
+  const sender = randomUUID();
+  const receiver = randomUUID();
+  const shortOf = (id: string): string => `${id.slice(0, 8)}…`;
+  await openRoute(page, 'live');
+  await expect(board).toContainText(KNOWN_SHORT);
+  writeLinkedSessions(sender, receiver, forkSession);
+  await expect(board).toContainText(shortOf(sender), { timeout: 30_000 });
+  await expect(board).toContainText(shortOf(receiver));
+  await expect(page.getByTestId(`prompt-cache-${sender}`)).toHaveText(
+    /^prompt cache \(estimate\): 1-hour lifetime, about (1h|5\dm).* left$/,
+  );
+  await expect(page.getByTestId(`prompt-cache-${receiver}`)).toHaveCount(0);
+
+  // 9b. Its page: two agents worked 16 minutes in 10 of wall clock, the session that
+  //     started it, and the one it wrote to.
+  await openRoute(page, `sessions/${sender}`);
+  const wave = waves.getByRole('table', { name: 'waves of parallel agents' }).locator('tbody tr');
+  await expect(wave).toHaveCount(1);
+  for (const figure of ['16m', '10m', '1.6']) await expect(wave).toContainText(figure);
+  await expect(
+    lineage.getByRole('table', { name: 'Derives from' }).locator('tbody tr'),
+  ).toContainText('as a subprocess');
+  await expect(sessionPeers.getByTestId('session-peers-summary')).toContainText(
+    '1 message with 1 peer.',
+  );
+  await expect(peerRow).toContainText(shortOf(receiver));
+
+  // 9c. The same facts in the four System panels, for all sessions of the day.
+  //     The refused call is timed too: its answer is the refusal.
+  await openRoute(page, 'system');
+  await expect(latency.getByTestId('system-latency-summary')).toContainText('of 3 tools:');
+  const slowest = latency.getByRole('table', { name: 'slowest tool calls' }).locator('tbody tr');
+  await expect(slowest.first()).toContainText('Agent');
+  await expect(slowest.first()).toContainText('10m');
+  await expect(mcp.getByTestId('system-mcp-summary')).toContainText('1 server');
+  const problems = mcp
+    .getByRole('table', { name: 'MCP servers pending or failed' })
+    .locator('tbody tr');
+  await expect(problems).toHaveCount(1);
+  for (const fact of ['gadget-store', 'ECONNREFUSED']) await expect(problems).toContainText(fact);
+  await expect(mcp).not.toContainText('private-address');
+  await expect(denials.getByTestId('system-denials-summary')).toContainText(
+    '1 call was refused in 1 session.',
+  );
+  const refused = denials
+    .getByRole('table', { name: 'latest refused tool calls' })
+    .locator('tbody tr');
+  await expect(refused).toHaveCount(1);
+  for (const fact of ['Bash', shortOf(sender)]) await expect(refused).toContainText(fact);
+  await expect(denials).not.toContainText('rivate');
+  await expect(peers.getByTestId('system-peers-summary')).toContainText(
+    '1 message between 1 pair of sessions.',
+  );
+  const pair = peers
+    .getByRole('table', { name: 'sessions that message each other' })
+    .locator('tbody tr');
+  await expect(pair).toHaveCount(1);
+  for (const id of [sender, receiver]) await expect(pair).toContainText(shortOf(id));
+  await expect(peers).not.toContainText('synthetic-place');
 
   expect(consoleProblems).toEqual([]);
 });
