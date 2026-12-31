@@ -19,6 +19,30 @@ _**Closed 2026-12-07.** `v1.0.0` was tagged on `4d00a91` and released on 2026-12
 `main` and on the tag, and the docs site carries the post-tag status (W5-POST, `ffcacc2`).
 The `RELEASE.md` boxes are still the owner's to tick._
 
+### 2026-12-31 · Time, prompts, messages, MCP problems and refused calls
+
+On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`
+`[Unreleased]`.
+
+- **Parallel agents.** The agents that one agent started together, with the sum of their
+  durations beside the wall clock (`921254f`).
+- **Prompt cache countdown.** The card of a live session estimates when its prompt cache
+  expires (`e75a631`).
+- **Where the time went.** The recorded time of the model, its retries and thinking, the tools,
+  the hooks and compaction of a session, each with its source (`0f2e4ad`).
+- **Usage per prompt.** The tokens, cost, calls and agents of each prompt, without its text
+  (`49feba2`).
+- **Messages and origin.** Who wrote to whom inside a session (`288bafe`) and between sessions
+  (`139afe6`), and the session that another one came from (`e807c57`).
+- **System panels.** Tool latency with the slowest calls (`b121d6c`, `a0ebf63`), MCP servers
+  that were pending or failed (`a1af28d`, `35ff503`), and refused tool calls with who refused
+  them (`90cc946`).
+- **What is stored.** Migration 44 and replay revision 15: durations, prompts, messages, lineage,
+  MCP problems and denials, never their text. The first start after an upgrade reads the corpus
+  once more (`5e5ec9e`, `3ac32cb`, `c838d4a`).
+- **Browser smoke.** It also opens each of these panels, first empty and then with two
+  synthetic sessions that message each other (`60305e1`).
+
 ### 2026-12-30 · Session names, workflow runs, git operations and usage by label
 
 On `main`, after the `v1.0.0` tag; the wording for an upgrade is in `CHANGELOG.md`

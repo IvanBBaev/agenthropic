@@ -105,14 +105,20 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   context the requests of each agent carried, the usage limits that were reached, the usage
   windows open now, and the context compactions;
 - a timeline of one session: its tool calls per agent, with compactions and limits marked;
+- where the time of a session went, how long its parallel agents took beside the wall clock,
+  and the tokens and cost of each prompt;
+- which agents and which sessions sent messages to each other, and which session another one
+  was resumed, compacted or started from;
+- on System, how long tool calls took, which MCP servers did not come up, and which tool calls
+  were refused;
 - sessions named by the title you gave them in Claude Code, and their agent names;
 - how each subagent was started (a fork, in a worktree, in the background), the workflow runs
   of a session by phase, and its linked pull requests and git operations;
 - search, filters and ordering on Live and Sessions, search and filters on the global DAG,
   and sortable cost tables;
 - the details of one agent, opened from the session tree or the DAG;
-- a "Waiting for your answer" band, the open tool call of a working agent, and the source
-  of every status;
+- a "Waiting for your answer" band, the open tool call of a working agent, an estimate of
+  when the prompt cache of a live session expires, and the source of every status;
 - models and hook events per session; the token split, the cache hit ratio, pricing drift
   and delegation leakage on Cost;
 - usage by skill, agent type, request source, effort level, MCP server and MCP tool, with
@@ -128,7 +134,7 @@ On `main` since then, not in a tagged release yet (the `[Unreleased]` section of
   to your own settings.
 
 The first start after an upgrade from `v1.0.0` re-reads the whole corpus once (schema
-migration 43, replay revision 14). Until it ends, the header says that the server is
+migration 44, replay revision 15). Until it ends, the header says that the server is
 replaying the corpus.
 
 An opt-in Telegram alerting core is in the tree. It is off unless

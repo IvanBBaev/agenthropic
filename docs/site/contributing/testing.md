@@ -75,6 +75,9 @@ and the quantified acceptance criteria in
   package. Re-measured 2026-12-30: **380 test files / 7738 tests**, still green —
   `apps/server` 216/3737, `apps/web` 95/2714, `packages/core` 43/851,
   `packages/test-fixtures` 6/168, `packages/shared` 20/268; 100% on all four axes in every
+  package. Re-measured 2026-12-31: **424 test files / 8538 tests**, still green —
+  `apps/server` 227/3993, `apps/web` 117/3112, `packages/core` 50/966,
+  `packages/test-fixtures` 6/168, `packages/shared` 24/299; 100% on all four axes in every
   package.)*
 > - **The coverage gate is no longer ">90%" anywhere in the repo. It is 100.** All five
 >   packages run `vitest run --coverage` and all five pin `lines`/`branches`/`functions`/
@@ -895,6 +898,15 @@ server's CSP, so a broken build, a blocked script or a dead SSE stream would pas
   sessions CSV.
 - Near its end it writes one more session, a fork that ran in the background, and expects
   both letters on the node and the generated title behind the given one.
+- It reads the panels of 2026-12-31: the parallel agents, where the time went, the prompts, the
+  messages between agents, and where a session came from. On a session that recorded none of
+  it, it expects the empty wording or no panel, and it reads the four new System panels first
+  while they are empty.
+- At the very end it writes two sessions linked by one message. The sender says it was started
+  as a subprocess of the fork, ran two agents side by side, and recorded an MCP server that
+  refused the connection and a refused tool call. The test expects each fact in its panel and
+  the prompt cache line on Live. The synthetic error text, the reason and the addresses must
+  not be on the System panels.
 - Any console error or warning fails either test, CSP violations included.
 
 Run it with `pnpm --filter @agenthropic/web e2e`, which builds the SPA first. It is a local

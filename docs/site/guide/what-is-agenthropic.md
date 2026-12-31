@@ -32,12 +32,12 @@ is no longer true — see the update immediately below.)*
 > **not released**: no tag, no published package — version `0.3.0`, publishable in
 > principle (`publishConfig.access: public`, no `private` flag on the root package) but
 > never published, run from a checkout.
-> *(Amended 2026-12-30: `main` now has 43 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag. The first start after an upgrade from that tag re-reads the whole corpus once.)*
+> *(Amended 2026-12-31: `main` now has 44 migrations and two more views, Limits and System; all are newer than the `v1.0.0` tag. The first start after an upgrade from that tag re-reads the whole corpus once.)*
 > *(Amended 2026-11-25: the version is now `1.0.0`. The tag and GitHub Release are cut by the maintainer at the release commit — see `RELEASE.md` §7 and the repository's [Releases page](https://github.com/IvanBBaev/agenthropic/releases). The workspace packages stay `private: true` and unpublished.)*
 > *(Amended 2026-12-07: `v1.0.0` was tagged and released on 2026-12-04, three days after KC-4, by owner decision — see the [release notes](https://github.com/IvanBBaev/agenthropic/releases/tag/v1.0.0). The workspace packages stay `private: true` and unpublished.)*
 >
 > **Test figures, re-measured 2026-09-18:** **131 test files / 2428 tests** *(re-measured
-> again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**; 2026-12-30: **380 test files / 7738 tests**)*, with **100%
+> again 2026-09-23: **140 test files / 2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**; 2026-12-30: **380 test files / 7738 tests**; 2026-12-31: **424 test files / 8538 tests**)*, with **100%
 > statements, branches, functions and lines** enforced in **all five** packages —
 > `packages/test-fixtures` was folded into the gate rather than left outside it. Two
 > things that does not mean. It is not *unconditionally* merge-blocking: `main` has been
@@ -269,7 +269,7 @@ As of this writing, agenthropic is in the **bootstrap phase**:
   `packages/test-fixtures`, `hooks/`, on Node 22, with **131 test files / 2428 tests
   passing** and **100%** statements/branches/functions/lines enforced in all five
   packages, re-measured 2026-09-18 *(re-measured again 2026-09-23: **140 test files /
-  2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**; 2026-12-30: **380 test files / 7738 tests**, same 100%)*. What has *not* happened is a release: no tag, no
+  2621 tests**; 2026-09-26: **167 test files / 3060 tests**; 2026-10-08: **180 test files / 3398 tests**; 2026-10-10: **180 test files / 3438 tests**; 2026-10-22: **184 test files / 3487 tests**; 2026-10-23: **185 test files / 3519 tests**; 2026-10-24: **195 test files / 3736 tests**; 2026-10-28: **195 test files / 3747 tests**; 2026-12-26: **315 test files / 6227 tests**; 2026-12-29: **368 test files / 7382 tests**; 2026-12-30: **380 test files / 7738 tests**; 2026-12-31: **424 test files / 8538 tests**, same 100%)*. What has *not* happened is a release: no tag, no
   published package — version `0.3.0`, publishable (`publishConfig.access: public`)
   but never published. Amended 2026-11-25: the version is now `1.0.0`; see `RELEASE.md`
   §7 for the tag.)*

@@ -330,7 +330,9 @@ scan."**
       `127.0.0.1:7391`. Headless Chromium then signs in and checks seven routes: `#/live`,
       `#/sessions`, `#/sessions/<id>`, `#/dag`, `#/cost`, `#/limits` and `#/system`. It also
       opens the details of an agent from the session tree and from the DAG, the timeline, the
-      workflow runs and the git panel of a session, the hook panels on System, the limit,
+      workflow runs, the git panel, the parallel agents, the recorded durations, the prompts,
+      the messages and the origin of a session, the prompt cache line on Live, the hook, tool
+      latency, MCP problem, refused call and session message panels on System, the limit,
       window and compaction panels on Limits, and the "Tokens first" switch and the usage
       splits on Cost.
       - The pass: every route shows figures the fixtures or the server account for: a known

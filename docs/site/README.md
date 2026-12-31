@@ -28,10 +28,11 @@ What runs today:
 - the SSE live stream;
 - the read API;
 - the dashboard: live status with API errors, the session tree and a session's tools,
-  models, throughput, timeline, workflow runs and git operations, the global DAG with
-  filters, the details of one agent, cost by period, project, branch, skill, agent type and
-  MCP tool, limits (usage per minute, context per request, usage windows, limits reached,
-  compactions) and system health;
+  models, throughput, timeline, recorded durations, parallel agents, prompts, messages,
+  origin, workflow runs and git operations, the global DAG with filters, the details of one
+  agent, cost by period, project, branch, skill, agent type and MCP tool, limits (usage per
+  minute, context per request, usage windows, limits reached, compactions) and system health,
+  with tool latency, MCP server problems, refused tool calls and messages between sessions;
 - terminal commands: `pnpm run cli doctor`, a read-only check of the setup, and `today`,
   `sessions`, `top` and `limits`, which print usage from the running server.
 

@@ -405,7 +405,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   message are not stored. No token count, cost or edge changes. The recorded
   durations, the prompts and the origin of a session, the messages between its agents and with other
   sessions, the MCP problems and the refused calls are shown, as described above. No page or API
-  field shows the other facts yet.
+  field shows yet whether a failed MCP server was to be tried again.
 
 ### Changed
 

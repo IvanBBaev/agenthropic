@@ -599,7 +599,7 @@ curl -s -H "Authorization: Bearer $DASHBOARD_TOKEN" http://127.0.0.1:7341/api/he
 
 A new version can store more facts from the transcripts than the old one did. Its first
 start then re-reads the whole corpus once, and later starts do not. An upgrade from `v1.0.0`
-to the current `main` is such a case (schema migration 43, replay revision 14). The server
+to the current `main` is such a case (schema migration 44, replay revision 15). The server
 answers during the pass, and the header shows a *replaying the corpus, please wait* chip
 until it ends. [Troubleshooting](../operations/troubleshooting.md) has the details.
 *(Added 2026-12-29.)*
