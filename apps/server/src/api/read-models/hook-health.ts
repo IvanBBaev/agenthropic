@@ -197,8 +197,8 @@ export function getHookHealth(
     addTo(sessions, sessionId, row, () => ({ sessionId, ...newTally(), lastAt: '' }));
     if (toolUseId === null) continue;
     addTime(toolCallTime, durationMs);
-    // A fork copies its parent's calls, so one id can sit in two sessions.
-    const callKey = toolUseId + sessionId;
+    // Forks can share a call ID. Keep both text IDs distinct even at a variable-width boundary.
+    const callKey = JSON.stringify([toolUseId, sessionId]);
     let call = calls.get(callKey);
     if (call === undefined) {
       call = { toolUseId, sessionId, agentId, runs: 0, errors: 0, ms: 0, timedRuns: 0, lastAt: '' };

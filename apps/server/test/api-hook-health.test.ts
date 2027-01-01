@@ -290,6 +290,38 @@ describe('getHookHealth', () => {
     ]);
   });
 
+  it.each([
+    ['ab', 'bc'],
+    ['a:b', 'b:c'],
+    ['a","b', 'b","c'],
+  ])('keeps call and session IDs distinct across ambiguous boundaries (%#)', (call, session) => {
+    run('c', at(1), { ...NOT_FOUND, call });
+    run(session, at(2), { call: 'a', ms: 40 });
+    run('c', at(3), { call, ms: 10 });
+
+    const read = getHookHealth(db, HOUR, 50);
+    expect(read.toolCallCount).toBe(2);
+    expect(read.toolCallTime).toEqual({ ms: 52, runs: 3 });
+    expect(read.toolCalls).toMatchObject([
+      {
+        toolUseId: 'a',
+        sessionId: session,
+        agentId: `${session}-agent`,
+        errors: 0,
+        time: { ms: 40, runs: 1 },
+        lastAt: at(2),
+      },
+      {
+        toolUseId: call,
+        sessionId: 'c',
+        agentId: 'c-agent',
+        errors: 1,
+        time: { ms: 12, runs: 2 },
+        lastAt: at(3),
+      },
+    ]);
+  });
+
   it('adds up the hooks that one call ran in the same millisecond', () => {
     run('S', at(9), { call: 'a' });
     run('S', at(9), { call: 'a', label: 'format.sh', ms: 30 });
