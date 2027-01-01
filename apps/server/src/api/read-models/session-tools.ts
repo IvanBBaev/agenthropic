@@ -14,7 +14,7 @@
  * ONE QUERY, one GROUP BY (agent, tool): the agent and session figures are
  * sums of those groups, so the three levels cannot disagree. The agent's
  * labels come from its `agents` row (a primary-key lookup); a call whose agent
- * has no row keeps its counts and serves its labels as null.
+ * has no row in this session keeps its counts and serves its labels as null.
  *
  * Read-only, uncached: one indexed range (`idx_tool_calls_session`) per
  * request, over one session's calls.
@@ -116,7 +116,7 @@ export function getSessionTools(
               a.description AS agentDescription,
               MIN(g.firstAt) OVER (PARTITION BY g.agentId) AS agentFirstAt
          FROM grouped g
-         LEFT JOIN agents a ON a.id = g.agentId
+         LEFT JOIN agents a ON a.id = g.agentId AND a.session_id = @sessionId
         ORDER BY g.agentId = @sessionId DESC, agentFirstAt IS NULL, agentFirstAt, g.agentId,
                  g.calls DESC, g.tool IS NULL, g.tool`,
     )

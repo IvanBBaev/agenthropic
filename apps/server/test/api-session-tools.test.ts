@@ -178,6 +178,28 @@ describe('getSessionTools', () => {
     expect(profile.coverage).toEqual({ partial: null, unnamedCalls: 1 });
   });
 
+  it('keeps calls without borrowing an agent label from another session', () => {
+    seed(temp);
+    const owner = getSessionTools(temp.db, 's1')!;
+    temp.db.exec(`
+      INSERT INTO tool_calls (tool_use_id, session_id, agent_id, tool_name, called_at,
+                              result_recorded, is_error, detail_recorded, interrupted,
+                              timed_out_after_ms)
+      VALUES ('x2', 's2', 'ag1', 'Read', NULL, 0, NULL, 0, NULL, NULL);
+    `);
+    const other = getSessionTools(temp.db, 's2')!;
+    expect(other.agents[1]).toEqual({
+      agentId: 'ag1',
+      agentType: null,
+      subagentType: null,
+      agentDescription: null,
+      totals: { ...ZERO, calls: 1, noResult: 1 },
+      tools: [{ ...ZERO, tool: 'Read', calls: 1, noResult: 1 }],
+    });
+    expect(other.totals).toMatchObject({ calls: 2, noResult: 1, errors: 1 });
+    expect(getSessionTools(temp.db, 's1')).toEqual(owner);
+  });
+
   it('orders tools by calls first, then by name', () => {
     seed(temp);
     temp.db.exec(`
