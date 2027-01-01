@@ -98,7 +98,7 @@ export function getApiErrorReport(
   const scoped = `
     FROM api_errors e
     LEFT JOIN sessions s ON s.id = e.session_id
-    LEFT JOIN agents a ON a.id = e.agent_id
+    LEFT JOIN agents a ON a.id = e.agent_id AND a.session_id = e.session_id
    WHERE (@from IS NULL OR e.occurred_at >= @from)
      AND (@to IS NULL OR e.occurred_at < @to)
      AND (@project IS NULL OR s.project_slug = @project)`;

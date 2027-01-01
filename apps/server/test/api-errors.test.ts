@@ -149,6 +149,30 @@ describe('getApiErrorReport', () => {
     });
   });
 
+  it('keeps failures in their project without labels from another session', () => {
+    seed(temp);
+    // ag1 belongs to s1. Neither s2 nor the missing session owns that agent.
+    temp.db.exec("UPDATE api_errors SET agent_id = 'ag1' WHERE uuid IN ('e5', 'e6')");
+    const report = getApiErrorReport(temp.db, { project: 'proj-b' }, 20);
+    expect(report.totals).toMatchObject({ attempts: 2, sessions: 1 });
+    expect(report.classes).toMatchObject({ httpOther: 1, connection: 1 });
+    const unknownLabels = {
+      agentId: 'ag1',
+      agentType: null,
+      subagentType: null,
+      agentDescription: null,
+    };
+    expect(report.recent[0]).toMatchObject({ id: 'e5', sessionId: 's2', ...unknownLabels });
+    const all = getApiErrorReport(temp.db, {}, 20);
+    expect(all.totals).toMatchObject({ attempts: 6, sessions: 3 });
+    expect(all.recent[0]).toMatchObject({ id: 'e6', sessionId: 'ghost', ...unknownLabels });
+    expect(all.recent.find((row) => row.id === 'e2')).toMatchObject({
+      sessionId: 's1',
+      agentId: 'ag1',
+      agentDescription: 'Map the retry code',
+    });
+  });
+
   it('narrows every figure by the UTC day window, both bounds inclusive', () => {
     seed(temp);
     const day = getApiErrorReport(temp.db, { from: '2026-12-20', to: '2026-12-20' }, 20);
