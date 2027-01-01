@@ -171,13 +171,56 @@ describe('getPeerSessions', () => {
     sent('ghost', at(1), { key: 'k1' });
     received('A', at(2), { key: 'k1', name: 'was-here' });
     sent('A', at(3), { key: 'k2' });
-    received('ghost', at(4), { key: 'k2' });
+    received('ghost', at(4), { key: 'k2', name: 'known-sender' });
+    for (const scope of [HOUR, of('A')]) {
+      expect(getPeerSessions(db, scope, 50)).toMatchObject({
+        messages: 2,
+        pairs: [
+          { session: ref('A'), peer: null, peerName: null, sent: 1, received: 0 },
+          { session: ref('A'), peer: null, peerName: 'was-here', sent: 0, received: 1 },
+        ],
+      });
+    }
+  });
+
+  it('places a late arrival at its stored send even without the sender session', () => {
+    sent('ghost', at(0, -1), { key: 'before' });
+    received('A', at(0), { key: 'before', name: 'was-here' });
+    expect(getPeerSessions(db, HOUR, 50)).toMatchObject({ messages: 0, pairs: [] });
+
+    const lastAt = at(59, 59_999);
+    sent('ghost', lastAt, { key: 'last', delivered: 0 });
+    received('A', at(61), { key: 'last', name: 'was-here' });
+    received('A', at(62), { key: 'last', name: 'was-here' });
+    const pair = {
+      session: ref('A'),
+      peer: null,
+      peerName: 'was-here',
+      sent: 0,
+      notDelivered: 1,
+      lastAt,
+    };
     expect(getPeerSessions(db, HOUR, 50)).toMatchObject({
+      messages: 1,
+      pairCount: 1,
+      pairs: [{ ...pair, received: 1 }],
+      unplaced: { sent: 0, received: 0 },
+    });
+    const next = { ...HOUR, untilMs: Date.parse(at(119)) };
+    expect(getPeerSessions(db, next, 50)).toMatchObject({ messages: 0, pairs: [] });
+    expect(getPeerSessions(db, of('A'), 50)).toMatchObject({
       messages: 2,
-      pairs: [
-        { session: ref('A'), peer: null, peerName: null, sent: 1, received: 0 },
-        { session: ref('A'), peer: null, peerName: 'was-here', sent: 0, received: 1 },
-      ],
+      pairs: [{ ...pair, received: 2 }],
+    });
+  });
+
+  it('cannot form a pair when both session records are missing', () => {
+    sent('absent', at(1), { key: 'k' });
+    received('gone', at(2), { key: 'k' });
+    expect(getPeerSessions(db, HOUR, 50)).toMatchObject({
+      messages: 0,
+      pairs: [],
+      unplaced: { sent: 0, received: 0 },
     });
   });
 

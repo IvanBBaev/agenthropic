@@ -27,7 +27,7 @@ type EndRow = readonly [
   message: string,
   sessionId: string,
   peerKind: 'agent' | 'name' | 'session' | 'main' | 'parent' | null,
-  peerName: string | null,
+  senderName: string | null,
   at: string,
   delivered: 0 | 1 | null,
   otherSessionId: string | null,
@@ -42,7 +42,8 @@ const WITHIN = {
 const MESSAGE = `COALESCE(m.match_key, '#' || m.id)`;
 
 export const sentSql = (scope: keyof typeof WITHIN): string =>
-  `SELECT ${MESSAGE}, m.session_id, m.peer_kind, NULL, m.occurred_at, m.delivered, o.session_id
+  `SELECT ${MESSAGE}, m.session_id, m.peer_kind, o.peer_name,
+    m.occurred_at, m.delivered, o.session_id
   FROM agent_messages m
     LEFT JOIN agent_messages o ON o.match_key = m.match_key AND o.direction = 'received'
   WHERE ${WITHIN[scope]} AND m.direction = 'sent'`;
@@ -124,21 +125,26 @@ export function getPeerSessions(
       .raw()
       .iterate(...bounds);
     for (const row of rows as IterableIterator<EndRow>) {
-      const [message, sessionId, peerKind, peerName, at, delivered, otherId] = row;
+      const [message, sessionId, peerKind, senderName, at, delivered, otherId] = row;
       if (otherId === sessionId) continue;
+      // The send owns the period even when its session record is gone.
+      if (scope.kind === 'period' && direction === 'received' && otherId !== null) continue;
       if (otherId === null && peerKind !== 'session') {
         if (peerKind === null || peerKind === 'name') unplaced[direction].add(message);
         continue;
       }
       const own = refOf(sessionId);
       const other = otherId === null ? null : refOf(otherId);
-      if (own === null) continue;
-      if (other !== null && direction === 'received' && scope.kind === 'period') continue;
-      // In a period the same two sessions are one pair, whoever sent the message.
-      const turned = scope.kind === 'period' && other !== null && other.sessionId < own.sessionId;
+      // Lead with the known session, or the lower id when both are known.
+      const turned =
+        scope.kind === 'period' &&
+        other !== null &&
+        (own === null || other.sessionId < own.sessionId);
       const session = turned ? other : own;
+      if (session === null) continue;
       const peer = turned ? own : other;
-      const name = peer === null ? peerName : null;
+      const side = (direction === 'sent') === turned ? 'received' : 'sent';
+      const name = peer === null && side === 'received' ? senderName : null;
       const key = JSON.stringify([session.sessionId, peer?.sessionId, name]);
       let pair = pairs.get(key);
       if (pair === undefined) {
@@ -154,7 +160,7 @@ export function getPeerSessions(
         pairs.set(key, pair);
       }
       messages.add(message);
-      pair[(direction === 'sent') === turned ? 'received' : 'sent'].add(message);
+      pair[side].add(message);
       if (delivered === 0) pair.notDelivered.add(message);
       if (at > pair.lastAt) pair.lastAt = at;
     }
