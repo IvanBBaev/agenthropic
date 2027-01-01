@@ -47,10 +47,11 @@ export const SESSION_WAITS_ON_USER = `EXISTS (
 
 /**
  * One row per working agent of `sessionIds` with an unanswered call: the ones
- * that wait on the user first, then longest open first. An agent with several is described by the latest one and the
- * count: a call left unanswered earlier in the run must not hide the current
- * one. The question flag looks at all of them, because a question can have a
- * later call beside it. `called_at` is stored in one canonical form, so text order is time order.
+ * that wait on the user first, then longest open first. The card shows the
+ * earliest open question for a waiting agent, even when a later call beside
+ * it is the one named in the row. Order by that same question time, leaving
+ * an undated question last among the waits. Other agents keep the time of
+ * their latest open call. Stored instants are canonical, so text order is time order.
  *
  * CROSS JOIN fixes the join order. Left to itself SQLite reads every call of
  * every listed session and then looks at the agent; the working agents are few
@@ -87,7 +88,9 @@ export function listOpenToolCalls(
          open_count, waiting_on_user, waiting_since
        FROM open_calls
        WHERE position = 1
-       ORDER BY waiting_on_user DESC, called_at ASC NULLS LAST, agent_id ASC`,
+       ORDER BY waiting_on_user DESC,
+                CASE WHEN waiting_on_user = 1 THEN waiting_since ELSE called_at END ASC NULLS LAST,
+                agent_id ASC`,
     )
     .all(...sessionIds) as OpenCallRow[];
   return rows.map((row) => ({

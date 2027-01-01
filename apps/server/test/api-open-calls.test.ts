@@ -147,6 +147,37 @@ describe('an open question to the user (ST-3)', () => {
     expect(flagsOf('s1')[0]).toEqual(['s1', true, '2026-12-20T10:00:00.000Z']);
   });
 
+  it('orders waiting agents by their question time even beside a later open tool', () => {
+    question('m1');
+    question('a1');
+    temp.db.exec(
+      `UPDATE tool_calls SET called_at = '2026-12-20T10:02:00.000Z' WHERE tool_use_id = 'a1'`,
+    );
+    // The main agent still names Bash at 10:05, but has waited longer than its child.
+    expect(listOpenToolCalls(temp.db, ['s1'])).toEqual([
+      { ...S1_MAIN, waitingOnUser: true, waitingSince: '2026-12-20T10:00:00.000Z' },
+      {
+        ...S1_CHILD,
+        tool: 'AskUserQuestion',
+        calledAt: '2026-12-20T10:02:00.000Z',
+        waitingOnUser: true,
+        waitingSince: '2026-12-20T10:02:00.000Z',
+      },
+    ]);
+  });
+
+  it('leaves an undated question after dated waits even beside a timed call', () => {
+    question('m4');
+    question('a1');
+    temp.db.exec(
+      `UPDATE tool_calls SET called_at = '2026-12-20T10:06:00.000Z' WHERE tool_use_id = 'a1'`,
+    );
+    expect(flagsOf('s1')).toEqual([
+      ['ag1', true, '2026-12-20T10:06:00.000Z'],
+      ['s1', true, null],
+    ]);
+  });
+
   it('keeps the flag when the question carries no time, and lists it before older calls', () => {
     question('a1');
     expect(flagsOf('s1')).toEqual([
