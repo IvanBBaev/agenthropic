@@ -76,6 +76,27 @@ describe('getSessionLineage', () => {
     expect(coverage).toEqual({ partial: null, recorded: true, sources: 0, derived: 3 });
   });
 
+  it.each([
+    ['2026-12-20T03:00:00+02:00', at(2), 'child-2'],
+    ['2026-12-20T02:00:00Z', '2026-12-20T02:00:00.500Z', 'child-2'],
+    ['2026-12-20T01:00:00-01:00', at(2), 'child-1'],
+  ] as const)('compares %s and %s by instant then id before cutting the list', (a, b, first) => {
+    const update = temp.db.prepare('UPDATE sessions SET started_at = ? WHERE id = ?');
+    update.run(a, 'child-1');
+    update.run(b, 'child-2');
+
+    const { derived, coverage } = read('parent', 1);
+    expect(derived).toEqual([
+      {
+        sessionId: first,
+        relation: 'subprocess',
+        startedAt: first === 'child-1' ? a : b,
+        known: true,
+      },
+    ]);
+    expect(coverage.derived).toBe(3);
+  });
+
   it('names its sources with the start the record gives, and one the database lacks', () => {
     expect(read('child-1')).toMatchObject({
       resumed: false,

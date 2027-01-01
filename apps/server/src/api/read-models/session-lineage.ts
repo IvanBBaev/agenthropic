@@ -13,6 +13,7 @@ import type { LineageLinkDto, SessionLineageDto } from '@agenthropic/shared';
 import type { SqliteDatabase } from '../../db/connection';
 import { MAX_SESSION_LINEAGE_LINKS } from '../../limits';
 import { toHonesty } from './sessions';
+import { canonicalInstant } from './shared';
 
 /** Forward: the table's primary key. Exported so a test can pin the plan. */
 export const SESSION_SOURCES_SQL = `
@@ -23,13 +24,16 @@ export const SESSION_SOURCES_SQL = `
    WHERE l.session_id = ?
    ORDER BY l.source_started_at DESC, l.source_session_id, l.relation`;
 
-/** Reverse: `idx_session_lineage_source`. Exported so a test can pin the plan. */
+/**
+ * Reverse: `idx_session_lineage_source`. Older sessions can store offsets or
+ * whole seconds, so order by the instant but return the recorded spelling.
+ */
 export const DERIVED_SESSIONS_SQL = `
   SELECT l.session_id AS other_id, l.relation, s.started_at, s.id IS NOT NULL AS known
     FROM session_lineage l
     LEFT JOIN sessions s ON s.id = l.session_id
    WHERE l.source_session_id = ?
-   ORDER BY s.started_at DESC, l.session_id, l.relation`;
+   ORDER BY ${canonicalInstant('s.started_at')} DESC, l.session_id, l.relation`;
 
 interface LineageRow {
   readonly other_id: string;
