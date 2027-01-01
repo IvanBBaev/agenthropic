@@ -154,12 +154,12 @@ export function getUsageByDimension(
   filter: CostSummaryFilter,
   nowMs: number,
 ): UsageByDimensionDto {
-  const { to, project } = filter;
-  const from =
-    filter.from ??
-    (to === undefined
-      ? new Date(nowMs - (DEFAULT_DIMENSION_DAYS - 1) * DAY_MS).toISOString().slice(0, 10)
-      : undefined);
+  const { project } = filter;
+  const defaultWindow = filter.from === undefined && filter.to === undefined;
+  const from = defaultWindow
+    ? new Date(nowMs - (DEFAULT_DIMENSION_DAYS - 1) * DAY_MS).toISOString().slice(0, 10)
+    : filter.from;
+  const to = defaultWindow ? new Date(nowMs).toISOString().slice(0, 10) : filter.to;
   const dated = datedInWindowSql({
     ...(from === undefined ? {} : { from }),
     ...(to === undefined ? {} : { to }),

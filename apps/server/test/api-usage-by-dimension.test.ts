@@ -457,8 +457,29 @@ describe('GET /api/cost/by-dimension (DIM-5, DIM-6)', () => {
     insertUsage(temp.db, { ...main, id: 'edge', at: '2026-07-05T00:00:00.000Z', mtok: 10 });
     insertUsage(temp.db, { ...main, id: 'old', at: '2026-07-04T23:59:59.999Z', mtok: 100 });
     const answer = getUsageByDimension(temp.db, 'skill', {}, NOW);
-    expect(answer.scope).toMatchObject({ from: '2026-07-05', to: null });
+    expect(answer.scope).toMatchObject({ from: '2026-07-05', to: D2 });
     expect(answer.total.tokens).toBe(23 * MTOK);
+  });
+
+  it('excludes tomorrow by default but leaves an explicit start open-ended', () => {
+    seed(temp.db);
+    const main = { session: 's-alpha', agent: 'm-alpha', model: SONNET };
+    const tomorrow = '2026-07-12T00:00:00.000Z';
+    insertUsage(temp.db, { ...main, id: 'future', at: tomorrow, mtok: 100 });
+    label(temp.db, 'future', 'future-only');
+
+    const filter = { project: 'proj-alpha' };
+    const recent = getUsageByDimension(temp.db, 'skill', filter, NOW);
+    expect(recent.total).toMatchObject({ tokens: 6 * MTOK, lastAt: AT2 });
+    expect(split(recent)).toEqual([
+      ['tidy-notes', 4],
+      [null, 2],
+    ]);
+
+    const open = getUsageByDimension(temp.db, 'skill', { ...filter, from: D1 }, NOW);
+    expect(open.scope.to).toBeNull();
+    expect(open.total).toMatchObject({ tokens: 106 * MTOK, lastAt: tomorrow });
+    expect(split(open)).toContainEqual(['future-only', 100]);
   });
 
   it('uses the clock of the server for that default', async () => {
