@@ -25,6 +25,7 @@ export type PeerSessionsScope =
 /** One end of a message, in the column order of {@link sentSql} and {@link receivedSql}. */
 type EndRow = readonly [
   message: string,
+  matchKey: string | null,
   sessionId: string,
   peerKind: 'agent' | 'name' | 'session' | 'main' | 'parent' | null,
   senderName: string | null,
@@ -39,7 +40,7 @@ const WITHIN = {
 } as const;
 
 /** A message without a key is known by its record alone. */
-const MESSAGE = `COALESCE(m.match_key, '#' || m.id)`;
+const MESSAGE = `COALESCE(m.match_key, '#' || m.id), m.match_key`;
 
 export const sentSql = (scope: keyof typeof WITHIN): string =>
   `SELECT ${MESSAGE}, m.session_id, m.peer_kind, o.peer_name,
@@ -54,6 +55,25 @@ export const receivedSql = (scope: keyof typeof WITHIN): string =>
   FROM agent_messages m
     LEFT JOIN agent_messages o ON o.match_key = m.match_key AND o.direction = 'sent'
   WHERE ${WITHIN[scope]} AND m.direction = 'received'`;
+
+/**
+ * A receiver can record one keyed arrival more than once. Its first instant
+ * owns the message when no send is stored, even across a period boundary.
+ * Keep a sender name only when the copies that supply one agree. A name
+ * alone leaves the sender unplaced unless a copy identifies its kind.
+ */
+export const arrivalSql = `SELECT MIN(occurred_at) AS firstAt,
+    CASE WHEN MIN(peer_name) = MAX(peer_name) THEN MIN(peer_name) END AS senderName,
+    MAX(CASE WHEN peer_kind = 'session' THEN 1
+             WHEN peer_kind IN ('agent', 'main', 'parent') THEN 0 END) AS fromSession
+  FROM agent_messages INDEXED BY idx_agent_messages_match_key
+  WHERE match_key = ? AND session_id = ? AND direction = 'received'`;
+
+interface Arrival {
+  readonly firstAt: string;
+  readonly senderName: string | null;
+  readonly fromSession: 0 | 1 | null;
+}
 
 const NO_ROW = `NOT EXISTS (SELECT 1 FROM session_durations d WHERE d.session_id = s.id)`;
 
@@ -115,6 +135,18 @@ export function getPeerSessions(
     return ref;
   };
 
+  const arrival = db.prepare(arrivalSql);
+  const arrivals = new Map<string, Arrival>();
+  const arrivalOf = (matchKey: string, receiver: string): Arrival => {
+    const key = JSON.stringify([matchKey, receiver]);
+    let facts = arrivals.get(key);
+    if (facts === undefined) {
+      facts = arrival.get(matchKey, receiver) as Arrival;
+      arrivals.set(key, facts);
+    }
+    return facts;
+  };
+
   const messages = new Set<string>();
   const unplaced = { sent: new Set<string>(), received: new Set<string>() };
   const pairs = new Map<string, Pair>();
@@ -125,14 +157,10 @@ export function getPeerSessions(
       .raw()
       .iterate(...bounds);
     for (const row of rows as IterableIterator<EndRow>) {
-      const [message, sessionId, peerKind, senderName, at, delivered, otherId] = row;
+      const [message, matchKey, sessionId, peerKind, senderName, at, delivered, otherId] = row;
       if (otherId === sessionId) continue;
       // The send owns the period even when its session record is gone.
       if (scope.kind === 'period' && direction === 'received' && otherId !== null) continue;
-      if (otherId === null && peerKind !== 'session') {
-        if (peerKind === null || peerKind === 'name') unplaced[direction].add(message);
-        continue;
-      }
       const own = refOf(sessionId);
       const other = otherId === null ? null : refOf(otherId);
       // Lead with the known session, or the lower id when both are known.
@@ -141,10 +169,25 @@ export function getPeerSessions(
         other !== null &&
         (own === null || other.sessionId < own.sessionId);
       const session = turned ? other : own;
-      if (session === null) continue;
       const peer = turned ? own : other;
       const side = (direction === 'sent') === turned ? 'received' : 'sent';
-      const name = peer === null && side === 'received' ? senderName : null;
+      const unknownSender = peer === null && side === 'received';
+      let name = unknownSender ? senderName : null;
+      let fromSession = peerKind === 'session';
+      if (unknownSender && matchKey !== null) {
+        // An unplaced arrival still has a receiver id even if its label is missing.
+        const facts = arrivalOf(matchKey, session?.sessionId ?? sessionId);
+        name = facts.senderName;
+        if (otherId === null) {
+          if (at !== facts.firstAt || facts.fromSession === 0) continue;
+          fromSession = facts.fromSession === 1;
+        }
+      }
+      if (otherId === null && !fromSession) {
+        if (peerKind === null || peerKind === 'name') unplaced[direction].add(message);
+        continue;
+      }
+      if (session === null) continue;
       const key = JSON.stringify([session.sessionId, peer?.sessionId, name]);
       let pair = pairs.get(key);
       if (pair === undefined) {

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Value } from '@sinclair/typebox/value';
 import { type PeerSessionsDto, PeerSessionsSchema } from '@agenthropic/shared';
 import { getPeerSessions } from '../src/api/queries';
-import { receivedSql, sentSql } from '../src/api/read-models/peer-sessions';
+import { arrivalSql, receivedSql, sentSql } from '../src/api/read-models/peer-sessions';
 import { openDatabase, type SqliteDatabase } from '../src/db/connection';
 import { buildServer, type BuildServerOptions } from '../src/server';
 import { createMigratedTempDb, TEST_TOKEN, type TempDb } from './helpers';
@@ -128,6 +128,68 @@ describe('getPeerSessions', () => {
       const { messages, pairs } = getPeerSessions(db, scope, 50);
       expect(messages).toBe(1);
       expect((pairs[0]?.sent ?? 0) + (pairs[0]?.received ?? 0)).toBe(1);
+    }
+  });
+
+  it('counts an arrival without a send in its first hour only, even when replayed', () => {
+    received('A', at(61), { key: 'again', name: 'desk' });
+    received('A', at(59), { key: 'again' });
+    const first = {
+      messages: 1,
+      pairCount: 1,
+      pairs: [{ session: ref('A'), peer: null, peerName: 'desk', received: 1, lastAt: at(59) }],
+    };
+    expect(getPeerSessions(db, HOUR, 50)).toMatchObject(first);
+    expect(getPeerSessions(db, of('A'), 50)).toMatchObject(first);
+    const next = { ...HOUR, untilMs: Date.parse(at(119)) };
+    expect(getPeerSessions(db, next, 50)).toMatchObject({ messages: 0, pairs: [] });
+  });
+
+  it('does not split one keyed arrival across names or count it as unplaced too', () => {
+    received('A', at(1), { key: 'again', kind: null });
+    received('A', at(2), { key: 'again', name: 'desk' });
+    received('A', at(3), { key: 'again', name: 'laptop' });
+    for (const scope of [HOUR, of('A')]) {
+      expect(getPeerSessions(db, scope, 50)).toMatchObject({
+        messages: 1,
+        pairCount: 1,
+        pairs: [{ peerName: null, received: 1, lastAt: at(1) }],
+        unplaced: { sent: 0, received: 0 },
+      });
+    }
+  });
+
+  it('counts an unplaced replay only once without a receiver session record', () => {
+    received('gone', at(60), { key: 'again', kind: 'name' });
+    received('gone', at(59, 59_999), { key: 'again', kind: null });
+    const next = { ...HOUR, untilMs: Date.parse(at(119)) };
+    expect(getPeerSessions(db, HOUR, 50).unplaced).toEqual({ sent: 0, received: 1 });
+    expect(getPeerSessions(db, next, 50).unplaced).toEqual({ sent: 0, received: 0 });
+  });
+
+  it('omits a repeated arrival identified by a later copy as internal', () => {
+    received('A', at(1), { key: 'inside', kind: 'name' });
+    received('A', at(61), { key: 'inside', kind: 'agent' });
+    received('A', at(2), { key: 'unknown', kind: 'name' });
+    for (const scope of [HOUR, of('A')]) {
+      expect(getPeerSessions(db, scope, 50)).toMatchObject({
+        messages: 0,
+        pairs: [],
+        unplaced: { sent: 0, received: 1 },
+      });
+    }
+  });
+
+  it('keeps one sender label for a named and an unnamed copy with a stored send', () => {
+    sent('ghost', at(1), { key: 'again', delivered: 0 });
+    received('A', at(2), { key: 'again' });
+    received('A', at(3), { key: 'again', name: 'desk' });
+    for (const scope of [HOUR, of('A')]) {
+      expect(getPeerSessions(db, scope, 50)).toMatchObject({
+        messages: 1,
+        pairCount: 1,
+        pairs: [{ peerName: 'desk', received: 1, notDelivered: 1, lastAt: at(1) }],
+      });
     }
   });
 
@@ -289,6 +351,15 @@ describe('getPeerSessions', () => {
 
 describe('the query plans', () => {
   const OTHER = 'SEARCH o USING INDEX idx_agent_messages_match_key (match_key=?) LEFT-JOIN';
+
+  it('finds repeated arrivals through the key index', () => {
+    const steps = db.prepare(`EXPLAIN QUERY PLAN ${arrivalSql}`).all('again', 'A') as {
+      detail: string;
+    }[];
+    expect(steps.map(({ detail }) => detail)).toEqual([
+      'SEARCH agent_messages USING INDEX idx_agent_messages_match_key (match_key=?)',
+    ]);
+  });
 
   it.each([
     [
