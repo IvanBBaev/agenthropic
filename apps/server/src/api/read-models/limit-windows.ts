@@ -33,7 +33,11 @@ const START_STEP_MS = 10 * MINUTE_MS;
 
 const iso = (ms: number): string => new Date(ms).toISOString();
 
-/** `:window` names a refusal's window, `:kind` the same limit in a `/usage` answer. */
+/**
+ * `:window` names a refusal's window, `:kind` the same limit in a `/usage` answer.
+ * A snapshot retains milliseconds at both ends. Round the elapsed days to
+ * milliseconds so the open lower and inclusive upper bounds are exact.
+ */
 const ANCHOR_SQL = `SELECT resets_at AS resetsAt, seen_at AS seenAt, source
   FROM (
     SELECT resets_at, occurred_at AS seen_at, 'refusal' AS source
@@ -43,7 +47,7 @@ const ANCHOR_SQL = `SELECT resets_at AS resetsAt, seen_at AS seenAt, source
     FROM usage_limit_snapshots WHERE limit_kind = :kind
   )
   WHERE seen_at <= :at
-    AND unixepoch(resets_at) - unixepoch(seen_at) BETWEEN 1 AND :seconds
+    AND ROUND((julianday(resets_at) - julianday(seen_at)) * 86400000) BETWEEN 1 AND :lengthMs
   ORDER BY resets_at DESC, seen_at DESC, source
   LIMIT 1`;
 
@@ -86,7 +90,7 @@ function anchorOf(
     // counts one model, so it says nothing about the window of all usage.
     kind: window === 'five_hour' ? window : 'weekly_all',
     at: iso(atMs),
-    seconds: lengthMs / 1000,
+    lengthMs,
   }) as LimitAnchorDto | undefined;
   return row ?? null;
 }

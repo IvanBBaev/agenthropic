@@ -218,6 +218,42 @@ describe('getLimitWindows', () => {
   });
 
   describe('the seven-day window', () => {
+    it('observes a reset one millisecond ahead until the instant it rolls over', () => {
+      const seenAt = '2026-12-08T10:00:00.001Z';
+      const resetsAt = '2026-12-08T10:00:00.002Z';
+      snapshot(seenAt, [{ kind: 'weekly_all', resetsAt }]);
+      use(seenAt, { input: 3 });
+      use(resetsAt, { output: 7 });
+
+      expect(sevenDay(seenAt)).toMatchObject({
+        state: 'observed',
+        anchor: { resetsAt, seenAt, source: 'usage_command' },
+        usage: { tokens: { input: 3, output: 0 }, requests: 1 },
+      });
+      expect(sevenDay(resetsAt)).toMatchObject({
+        state: 'estimated',
+        startsAt: resetsAt,
+        usage: { tokens: { input: 0, output: 7 }, requests: 1 },
+      });
+    });
+
+    it('accepts exactly a week but ignores a later reset one millisecond too far away', () => {
+      const seenAt = '2026-12-08T10:00:00.001Z';
+      const resetsAt = '2026-12-15T10:00:00.001Z';
+      snapshot(seenAt, [{ kind: 'weekly_all', resetsAt }]);
+      snapshot('2026-12-08T10:00:00.002Z', [
+        { kind: 'weekly_all', resetsAt: '2026-12-15T10:00:00.003Z' },
+      ]);
+      use(seenAt, { input: 3 });
+
+      expect(sevenDay(at('10:01'))).toMatchObject({
+        state: 'observed',
+        startsAt: seenAt,
+        anchor: { resetsAt, seenAt, source: 'usage_command' },
+        usage: { requests: 1 },
+      });
+    });
+
     it('is observed from a /usage answer, not from a limit scoped to one model', () => {
       snapshot(at('09:00'), [
         { kind: 'weekly_scoped', model: 'Synthetic', resetsAt: on(14, '04:00') },
